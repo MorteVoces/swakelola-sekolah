@@ -24,13 +24,9 @@ export async function ambilCco(proyekId: string): Promise<{ cco: Cco[]; item: Cc
 }
 export const useCco = (proyekId: string) => useQuery({ queryKey: ['cco', proyekId], queryFn: () => ambilCco(proyekId) })
 
+/** CCO beserta itemnya dalam satu transaksi database (simpan_cco). */
 export async function simpanCco(c: Omit<Cco, 'id' | 'status'> & { id?: string }, item: Omit<CcoItem, 'id' | 'cco_id' | 'proyek_id'>[]) {
-  const r = c.id
-    ? await supabase.from('cco').update({ nomor: c.nomor, tanggal: c.tanggal, alasan: c.alasan }).eq('id', c.id).select('id').single()
-    : await supabase.from('cco').insert({ proyek_id: c.proyek_id, nomor: c.nomor, tanggal: c.tanggal, alasan: c.alasan }).select('id').single()
-  const id = cek<{ id: string }>(r).id
-  cek(await supabase.from('cco_item').delete().eq('cco_id', id))
-  if (item.length) cek(await supabase.from('cco_item').insert(item.map((x) => ({ ...x, cco_id: id, proyek_id: c.proyek_id }))).select('id'))
+  cek(await supabase.rpc('simpan_cco', { p: { ...c, item } }))
 }
 export async function setujuiCco(id: string) {
   const r = await supabase.from('cco').update({ status: 'disetujui' }).eq('id', id).select('id')

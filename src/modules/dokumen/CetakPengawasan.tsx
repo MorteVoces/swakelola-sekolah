@@ -10,7 +10,8 @@ import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
 import { LABEL_CUACA, usePengawasan, type DataPengawasan } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
 import { JENIS_TENAGA, LABEL_TENAGA, mingguKe, rekapTenaga, rentangMinggu } from '../pengawasan/progres-core'
-import { formatPersen, hariIniIso, num, ringkasProgres, type Ringkasan } from '../pengawasan/ringkas'
+import { formatPersen, hariIniIso, num, ringkasProgres as ringkasDasar, volumeKontrak, type Ringkasan } from '../pengawasan/ringkas'
+import { useCco } from '../cco/api-cco'
 import { useProyek } from '../proyek/api'
 import { tanggalSelesai } from '../proyek/proyek-core'
 import { useAnggotaKantor, usePenugasan } from '../tim/api'
@@ -25,6 +26,7 @@ interface Data {
   rab: DataRab
   pg: DataPengawasan
   pengawas: string | undefined
+  kontrak: Map<string, number>
 }
 
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -37,11 +39,13 @@ function useData(): { data: Data | null; muat: boolean } {
   const g = usePengawasan(id!)
   const t = usePenugasan(id!)
   const a = useAnggotaKantor()
-  const muat = p.isLoading || r.isLoading || g.isLoading
+  const c = useCco(id!)
+  const muat = p.isLoading || r.isLoading || g.isLoading || c.isLoading
   if (!p.data || !r.data || !g.data) return { data: null, muat }
   const idPengawas = (t.data ?? []).find((x) => x.jabatan === 'pengawas')?.pengguna_id
   const pengawas = (a.data ?? []).find((x) => x.id === idPengawas)?.nama
-  return { data: { proyek: p.data.proyek, pejabat: p.data.pejabat, rab: r.data, pg: g.data, pengawas }, muat }
+  const kontrak = c.data ? volumeKontrak(c.data.cco, c.data.item) : new Map<string, number>()
+  return { data: { proyek: p.data.proyek, pejabat: p.data.pejabat, rab: r.data, pg: g.data, pengawas, kontrak }, muat }
 }
 
 function Bingkai({ jenis, akhiran, orientasi, children }: { jenis: string; akhiran?: string; orientasi?: 'portrait' | 'landscape'; children: (d: Data) => ReactNode }) {
@@ -53,8 +57,7 @@ function Bingkai({ jenis, akhiran, orientasi, children }: { jenis: string; akhir
 
 function Identitas({ proyek, baris }: { proyek: Proyek; baris?: [string, ReactNode][] }) {
   const isi: [string, ReactNode][] = [
-    ['Nama sekolah', proyek.nama_sekolah],
-    ['NPSN', proyek.npsn],
+    // Nama sekolah & NPSN sudah ada di kop
     ['Lokasi', [proyek.desa, proyek.kecamatan, proyek.kabupaten, proyek.provinsi].filter(Boolean).join(', ') || '—'],
     ['Nilai bantuan', formatRupiah(proyek.nilai_bantuan)],
     ...(baris ?? []),
@@ -129,7 +132,7 @@ export function HalamanCetakHarian() {
       {(d) => {
         const h = d.pg.harian.find((x) => x.tanggal === tanggal)
         if (!h) return <p>Laporan tanggal ini belum ada.</p>
-        const ring = ringkasProgres(d.rab, d.pg, d.proyek, tanggal!)
+        const ring = ringkasDasar(d.rab, d.pg, d.proyek, tanggal!, d.kontrak)
         const alat = d.pg.alat.filter((a) => a.laporan_id === h.id)
         return (
           <div>
@@ -169,7 +172,7 @@ export function HalamanCetakMingguan() {
         if (!d.proyek.tanggal_mulai) return <p>Tanggal mulai proyek belum diisi.</p>
         const rg = rentangMinggu(d.proyek.tanggal_mulai, m)
         const lap = laporanDalam(d.pg, rg.mulai, rg.selesai)
-        const ring = ringkasProgres(d.rab, d.pg, d.proyek, rg.selesai)
+        const ring = ringkasDasar(d.rab, d.pg, d.proyek, rg.selesai, d.kontrak)
         const rencana = ring.rencana[m - 1] ?? 0
         const real = ring.realisasi[m - 1] ?? 0
         const lalu = m > 1 ? ring.realisasi[m - 2] ?? 0 : 0
@@ -213,7 +216,7 @@ export function HalamanCetakBulanan() {
     <Bingkai jenis="Laporan Bulanan" akhiran={bulan}>
       {(d) => {
         const lap = laporanDalam(d.pg, dari, sampai)
-        const ring = ringkasProgres(d.rab, d.pg, d.proyek, sampai)
+        const ring = ringkasDasar(d.rab, d.pg, d.proyek, sampai, d.kontrak)
         return (
           <div>
             <KopSekolah proyek={d.proyek} />
@@ -240,7 +243,7 @@ export function HalamanCetakKurvaS() {
   return (
     <Bingkai jenis="Kurva S" orientasi="landscape">
       {(d) => {
-        const ring = ringkasProgres(d.rab, d.pg, d.proyek, hariIniIso())
+        const ring = ringkasDasar(d.rab, d.pg, d.proyek, hariIniIso(), d.kontrak)
         return (
           <div>
             <KopSekolah proyek={d.proyek} />
@@ -314,7 +317,7 @@ export function HalamanCetakPendahuluan() {
   return (
     <Bingkai jenis="Laporan Pendahuluan">
       {(d) => {
-        const ring = ringkasProgres(d.rab, d.pg, d.proyek, hariIniIso())
+        const ring = ringkasDasar(d.rab, d.pg, d.proyek, hariIniIso(), d.kontrak)
         const menu = [...d.rab.menu].sort((a, b) => a.urutan - b.urutan)
         const perMenu = new Map<string, bigint>()
         for (const i of ring.item) perMenu.set(i.menu_id, (perMenu.get(i.menu_id) ?? 0n) + (i.jumlah ?? 0n))

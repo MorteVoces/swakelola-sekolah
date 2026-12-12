@@ -49,27 +49,46 @@ function pengaruh(t: Trx, buku: Kas | 'semua'): [number, number] | null {
   return t.jenis === 'masuk' ? [t.nominal, 0] : [0, t.nominal]
 }
 
-const urut = (a: Trx, b: Trx) => a.tanggal.localeCompare(b.tanggal) || a.id.localeCompare(b.id)
+interface Kejadian { id: string; tanggal: string; uraian: string; nomor_bukti: string; kas: Kas; trx?: Trx; debet: number; kredit: number }
 
-export function bukuKas(trx: Trx[], buku: Kas | 'semua', dari: string, sampai: string): Buku {
+/**
+ * Kejadian kas: transaksi, ditambah pajak yang dipungut (diterima, debet) pada tanggal transaksi dan
+ * disetor (kredit) pada tanggal setor, di kas tempat transaksinya dibayar (spec §6: baris "diterima/disetor pajak").
+ */
+function kejadianPajak(trx: Trx[], pajak: Pajak[]): Kejadian[] {
+  const per = new Map(trx.map((t) => [t.id, t]))
+  return pajak.flatMap((p) => {
+    const t = per.get(p.transaksi_id)
+    if (!t) return []
+    const dasar = { kas: t.kas, nomor_bukti: t.nomor_bukti }
+    const terima: Kejadian = { ...dasar, id: `${p.id}-d`, tanggal: t.tanggal, uraian: `Diterima ${LABEL_PAJAK[p.jenis]}: ${t.uraian}`, debet: p.nominal, kredit: 0 }
+    return p.disetor_pada
+      ? [terima, { ...dasar, id: `${p.id}-k`, tanggal: p.disetor_pada, uraian: `Disetor ${LABEL_PAJAK[p.jenis]}: ${t.uraian}`, nomor_bukti: '', debet: 0, kredit: p.nominal }]
+      : [terima]
+  })
+}
+
+export function bukuKas(trx: Trx[], buku: Kas | 'semua', dari: string, sampai: string, pajak: Pajak[] = []): Buku {
+  const kej: Kejadian[] = [
+    ...trx.flatMap((t) => {
+      const p = pengaruh(t, buku)
+      return p ? [{ id: t.id, tanggal: t.tanggal, uraian: t.uraian, nomor_bukti: t.nomor_bukti, kas: t.kas, debet: p[0], kredit: p[1] }] : []
+    }),
+    ...kejadianPajak(trx, pajak).filter((k) => buku === 'semua' || k.kas === buku),
+  ]
+  // urut tanggal; pada tanggal sama transaksi lebih dulu dari pajaknya
+  kej.sort((a, b) => a.tanggal.localeCompare(b.tanggal) || Number(/-[dk]$/.test(a.id)) - Number(/-[dk]$/.test(b.id)) || a.id.localeCompare(b.id))
   let saldo = 0
+  let saldoAwal = 0
   const baris: BarisBuku[] = []
-  let totalDebet = 0
-  let totalKredit = 0
-  for (const t of [...trx].sort(urut)) {
-    const p = pengaruh(t, buku)
-    if (!p || t.tanggal > sampai) continue
-    if (t.tanggal < dari) {
-      saldo += p[0] - p[1]
-      continue
-    }
-    if (baris.length === 0) totalDebet = totalKredit = 0
-    saldo += p[0] - p[1]
-    totalDebet += p[0]
-    totalKredit += p[1]
-    baris.push({ id: t.id, tanggal: t.tanggal, uraian: t.uraian, nomor_bukti: t.nomor_bukti, debet: p[0], kredit: p[1], saldo })
+  for (const k of kej) {
+    if (k.tanggal > sampai) continue
+    saldo += k.debet - k.kredit
+    if (k.tanggal < dari) { saldoAwal = saldo; continue }
+    baris.push({ id: k.id, tanggal: k.tanggal, uraian: k.uraian, nomor_bukti: k.nomor_bukti, debet: k.debet, kredit: k.kredit, saldo })
   }
-  const saldoAwal = saldo - totalDebet + totalKredit
+  const totalDebet = baris.reduce((s, b) => s + b.debet, 0)
+  const totalKredit = baris.reduce((s, b) => s + b.kredit, 0)
   return { saldoAwal, baris, totalDebet, totalKredit, saldoAkhir: saldo }
 }
 

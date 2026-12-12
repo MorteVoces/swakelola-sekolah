@@ -8,7 +8,7 @@ import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import {
-  bacaAntreanHarian, kirimAntreanHarian, LABEL_CUACA, simpanHarian, usePengawasan,
+  bacaAntreanHarian, bacaGagalHarian, hapusGagalHarian, kirimAntreanHarian, LABEL_CUACA, simpanHarian, usePengawasan,
   type Cuaca, type DataPengawasan, type HarianKirim, type LaporanHarian,
 } from './api-pengawasan'
 import { JENIS_TENAGA, LABEL_TENAGA, mingguKe, type JenisTenaga } from './progres-core'
@@ -43,6 +43,8 @@ export function HalamanHarian() {
   const qR = useRab(proyekId)
   const qG = usePengawasan(proyekId)
   const antre = useAntreanHarian()
+  const gagal = bacaGagalHarian().filter((g) => g.laporan.proyek_id === proyekId)
+  const [, segarGagal] = useState(0)
   const [form, setForm] = useState<string | null>(null)
   const [pesan, setPesan] = useState<string | null>(null)
   const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'isi_harian') || !!pengguna?.team_leader
@@ -63,6 +65,13 @@ export function HalamanHarian() {
         <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
       {pesan && <p className="badge ok" role="status">{pesan}</p>}
+      {gagal.map((g) => (
+        <div key={g.laporan.id} className="list-row flex flex-wrap items-center gap-2 text-sm" role="alert">
+          <span className="badge bad">Gagal terkirim</span>
+          <span className="mr-auto">Laporan {formatTanggal(g.laporan.tanggal)} dari antrean ditolak: {g.pesan}</span>
+          <button type="button" className="btn btn-sm" onClick={() => { hapusGagalHarian(g.laporan.id); segarGagal((n) => n + 1) }}>Buang</button>
+        </div>
+      ))}
       {boleh && !form && (
         <button type="button" className="btn btn-primary" onClick={() => { setPesan(null); setForm(hariIniIso()) }}>Isi laporan hari ini</button>
       )}
@@ -146,6 +155,17 @@ export function FormHarian({ proyekId, tanggal, data, item, onBatal, onSelesai }
   const [galat, setGalat] = useState<string | null>(null)
   const [proses, setProses] = useState(false)
 
+  /** Tanggal yang sudah punya laporan lain: muat laporan itu supaya tidak tertimpa form kosong. */
+  function gantiTanggal(t: string) {
+    const ada = data.harian.find((h) => h.tanggal === t)
+    if (!ada || ada.id === f.id) return setF({ ...f, tanggal: t })
+    const isi = awalForm(proyekId, t, data)
+    setF(isi)
+    setKegiatan(isi.kegiatan.map((k) => ({ ...k, kunci: kunci() })))
+    setMaterial(isi.material.map((m) => ({ ...m, kunci: kunci() })))
+    setAlat(isi.alat.map((a) => ({ nama: a.nama, jumlah: String(a.jumlah), kunci: kunci() })))
+  }
+
   async function simpan() {
     setGalat(null)
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.tanggal)) return setGalat('Tanggal wajib diisi')
@@ -180,7 +200,7 @@ export function FormHarian({ proyekId, tanggal, data, item, onBatal, onSelesai }
       <div className="grid gap-3 sm:grid-cols-4">
         <div>
           <label className="label" htmlFor="hr-tanggal">Tanggal</label>
-          <input id="hr-tanggal" type="date" className="input" value={f.tanggal} onChange={(e) => setF({ ...f, tanggal: e.target.value })} />
+          <input id="hr-tanggal" type="date" className="input" value={f.tanggal} onChange={(e) => gantiTanggal(e.target.value)} />
         </div>
         {(['cuaca_pagi', 'cuaca_siang', 'cuaca_sore'] as const).map((k) => (
           <div key={k}>

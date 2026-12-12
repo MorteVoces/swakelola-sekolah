@@ -6,7 +6,8 @@ import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persist
 import { removeOldestQuery } from '@tanstack/react-query-persist-client'
 
 const UMUR_MAKS = 7 * 24 * 60 * 60 * 1000
-const KUNCI_OFFLINE = new Set(['proyek', 'penugasan', 'rab', 'foto', 'anggota'])
+// pengawasan: form laporan harian harus bisa dibuka tanpa sinyal (spec §3)
+const KUNCI_OFFLINE = new Set(['proyek', 'penugasan', 'rab', 'foto', 'anggota', 'pengawasan'])
 
 export function bolehSimpanOffline(queryKey: QueryKey): boolean {
   return typeof queryKey[0] === 'string' && KUNCI_OFFLINE.has(queryKey[0])

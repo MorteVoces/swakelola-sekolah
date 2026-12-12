@@ -11,7 +11,7 @@ import { useKeuangan } from '../keuangan/api-keuangan'
 import { usePengawasan, type DataPengawasan } from '../pengawasan/api-pengawasan'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { KurvaS } from '../pengawasan/KurvaS'
-import { formatPersen, hariIniIso, ringkasProgres } from '../pengawasan/ringkas'
+import { formatPersen, hariIniIso, ringkasProgres, volumeKontrak } from '../pengawasan/ringkas'
 import { useProyek } from '../proyek/api'
 import { useAnggotaKantor, usePenugasan } from '../tim/api'
 import { BlokTandaTangan } from './BlokTandaTangan'
@@ -103,19 +103,20 @@ function LaporanKemajuan({ tahap }: { tahap: 50 | 100 }) {
   const k = useKeuangan(id!)
   const c = useCco(id!)
   const pengawas = usePengawas(id!)
-  if (p.isLoading || r.isLoading || g.isLoading || k.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
+  if (p.isLoading || r.isLoading || g.isLoading || k.isLoading || c.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
   if (!p.data || !r.data || !g.data || !k.data) return <p className="list-row text-sm" role="alert">Data tidak bisa dimuat.</p>
   return <IsiKemajuan tahap={tahap} proyek={p.data.proyek} pejabat={p.data.pejabat} rab={r.data} pg={g.data}
     masuk={k.data.transaksi.filter((t) => t.jenis === 'masuk').reduce((s, t) => s + t.nominal, 0)}
     keluar={k.data.transaksi.filter((t) => t.jenis === 'keluar').reduce((s, t) => s + t.nominal, 0)}
-    ccoDisetujui={(c.data?.cco ?? []).filter((x) => x.status === 'disetujui').length} pengawas={pengawas} />
+    ccoDisetujui={(c.data?.cco ?? []).filter((x) => x.status === 'disetujui').length} pengawas={pengawas}
+    kontrak={c.data ? volumeKontrak(c.data.cco, c.data.item) : new Map()} />
 }
 
-function IsiKemajuan({ tahap, proyek, pejabat, rab, pg, masuk, keluar, ccoDisetujui, pengawas }: {
+function IsiKemajuan({ tahap, proyek, pejabat, rab, pg, masuk, keluar, ccoDisetujui, pengawas, kontrak }: {
   tahap: 50 | 100; proyek: Proyek; pejabat: PejabatProyek[]; rab: DataRab; pg: DataPengawasan
-  masuk: number; keluar: number; ccoDisetujui: number; pengawas: string | undefined
+  masuk: number; keluar: number; ccoDisetujui: number; pengawas: string | undefined; kontrak: Map<string, number>
 }) {
-  const ring = ringkasProgres(rab, pg, proyek, hariIniIso())
+  const ring = ringkasProgres(rab, pg, proyek, hariIniIso(), kontrak)
   const menu = [...rab.menu].sort((a, b) => a.urutan - b.urutan)
   return (
     <HalamanA4 namaFile={namaFileDokumen(tahap === 50 ? 'Laporan Kemajuan 50' : 'Laporan Akhir 100', proyek.nama_sekolah)}>

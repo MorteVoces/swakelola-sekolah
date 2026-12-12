@@ -63,7 +63,7 @@ export function HalamanCetakBuku() {
     <Bingkai jenis={JUDUL_BUKU[jenis!] ?? 'Buku'} akhiran={bulan} orientasi="landscape">
       {(d) => {
         const buku = jenis === 'pajak' ? bukuPajak(d.k.transaksi, d.k.pajak, dari, sampai)
-          : bukuKas(d.k.transaksi, jenis === 'bku' ? 'semua' : (jenis as 'tunai' | 'bank'), dari, sampai)
+          : bukuKas(d.k.transaksi, jenis === 'bku' ? 'semua' : (jenis as 'tunai' | 'bank'), dari, sampai, d.k.pajak)
         return (
           <div>
             <KopSekolah proyek={d.proyek} />

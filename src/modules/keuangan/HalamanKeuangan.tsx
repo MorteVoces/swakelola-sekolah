@@ -39,17 +39,20 @@ export function HalamanKeuangan() {
   const proyek = qP.data.proyek
   const d = qK.data
   const hariIni = hariIniIso()
-  const bank = bukuKas(d.transaksi, 'bank', '2000-01-01', hariIni).saldoAkhir
-  const tunai = bukuKas(d.transaksi, 'tunai', '2000-01-01', hariIni).saldoAkhir
+  const bank = bukuKas(d.transaksi, 'bank', '2000-01-01', hariIni, d.pajak).saldoAkhir
+  const tunai = bukuKas(d.transaksi, 'tunai', '2000-01-01', hariIni, d.pajak).saldoAkhir
   const pajak = bukuPajak(d.transaksi, d.pajak, '2000-01-01', '2100-12-31').belumDisetor
   const masuk = d.transaksi.filter((t) => t.jenis === 'masuk').reduce((s, t) => s + t.nominal, 0)
+  /** true bila berhasil; form hanya dikosongkan saat berhasil supaya isian tidak hilang. */
   const jalankan = async (f: () => Promise<unknown>) => {
     setGalat(null)
     try {
       await f()
       await qc.invalidateQueries({ queryKey: ['keuangan', proyekId] })
+      return true
     } catch (e) {
       setGalat(e instanceof Error ? e.message : 'Gagal menyimpan')
+      return false
     }
   }
   const tabs: [Tab, string][] = [['transaksi', 'Transaksi'], ['upah', 'Upah & HOK'], ['material', 'Material'], ['transport', 'Transport'],
@@ -95,7 +98,7 @@ function Bidang({ id, label, children }: { id: string; label: string; children: 
   return <div><label className="label" htmlFor={id}>{label}</label>{children}</div>
 }
 
-type Jalankan = (f: () => Promise<unknown>) => Promise<void>
+type Jalankan = (f: () => Promise<unknown>) => Promise<boolean>
 
 function TombolHapus({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -107,8 +110,10 @@ function TombolHapus({ label, onClick }: { label: string; onClick: () => void })
 
 // ---------- Transaksi ----------
 function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: DataKeuangan; boleh: boolean; jalankan: Jalankan }) {
-  const kosong = { tanggal: hariIniIso(), jenis: 'keluar' as JenisTrx, kas: 'tunai' as Kas, ke_kas: 'tunai' as Kas, kategori: 'bahan' as KategoriTrx, uraian: '', penerima: '', nominal: '', nomor_bukti: '' }
+  // id dibuat di HP: kirim ulang setelah galat/ketuk dua kali memperbarui transaksi yang sama, tidak menggandakannya
+  const kosong = () => ({ id: crypto.randomUUID(), tanggal: hariIniIso(), jenis: 'keluar' as JenisTrx, kas: 'tunai' as Kas, ke_kas: 'tunai' as Kas, kategori: 'bahan' as KategoriTrx, uraian: '', penerima: '', nominal: '', nomor_bukti: '' })
   const [f, setF] = useState(kosong)
+  const [proses, setProses] = useState(false)
   const [pajak, setPajak] = useState<{ jenis: JenisPajak; nominal: string }[]>([])
   const [galat, setGalat] = useState<string | null>(null)
   const urut = [...d.transaksi].sort((a, b) => b.tanggal.localeCompare(a.tanggal))
@@ -120,13 +125,16 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
     const pj = pajak.map((p) => ({ jenis: p.jenis, nominal: parseRupiah(p.nominal) ?? 0, disetor_pada: null }))
     if (pj.some((p) => p.nominal <= 0)) return setGalat('Nominal pajak harus diisi')
     if (f.jenis === 'pindah' && f.ke_kas === f.kas) return setGalat('Kas tujuan harus berbeda dengan kas asal')
-    await jalankan(() => simpanTransaksi({
-      proyek_id: proyekId, tanggal: f.tanggal, uraian: f.uraian.trim(), jenis: f.jenis, kas: f.kas,
+    setProses(true)
+    const ok = await jalankan(() => simpanTransaksi({
+      id: f.id, proyek_id: proyekId, tanggal: f.tanggal, uraian: f.uraian.trim(), jenis: f.jenis, kas: f.kas,
       ke_kas: f.jenis === 'pindah' ? f.ke_kas : null,
       kategori: f.jenis === 'masuk' ? 'dana_masuk' : f.jenis === 'pindah' ? 'pindah_buku' : f.kategori,
       nominal: n, penerima: f.penerima.trim(), nomor_bukti: f.nomor_bukti.trim(), pajak: f.jenis === 'keluar' ? pj : [],
     }))
-    setF({ ...kosong, tanggal: f.tanggal })
+    setProses(false)
+    if (!ok) return
+    setF({ ...kosong(), tanggal: f.tanggal })
     setPajak([])
   }
 
@@ -191,7 +199,7 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
             </div>
           )}
           {galat && <p className="field-error" role="alert">{galat}</p>}
-          <div className="flex justify-end"><button type="button" className="btn btn-primary" onClick={() => void simpan()}>Simpan transaksi</button></div>
+          <div className="flex justify-end"><button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan transaksi'}</button></div>
         </div>
       )}
       {urut.length === 0 ? <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada transaksi.</p> : urut.map((t) => {
@@ -248,7 +256,7 @@ function TabUpah({ proyekId, d, boleh, jalankan }: { proyekId: string; d: DataKe
           <button type="button" className="btn" onClick={() => {
             const u = parseRupiah(baru.upah)
             if (!baru.nama.trim() || u === null) return
-            void jalankan(() => tambahPekerja({ proyek_id: proyekId, nama: baru.nama.trim(), jenis: baru.jenis, upah_harian: u })).then(() => setBaru({ nama: '', jenis: baru.jenis, upah: baru.upah }))
+            void jalankan(() => tambahPekerja({ proyek_id: proyekId, nama: baru.nama.trim(), jenis: baru.jenis, upah_harian: u })).then((ok) => { if (ok) setBaru({ nama: '', jenis: baru.jenis, upah: baru.upah }) })
           }}>Tambah pekerja</button>
         </div>
       )}
@@ -311,7 +319,7 @@ function TabMaterial({ proyekId, d, boleh, jalankan }: { proyekId: string; d: Da
               const v = Number(f.volume.replace(',', '.'))
               if (!f.nama.trim() || !f.satuan.trim() || !(v > 0)) return
               void jalankan(() => tambahMaterial({ proyek_id: proyekId, tanggal: f.tanggal, nama: f.nama.trim(), satuan: f.satuan.trim(), jenis: f.jenis, volume: v, keterangan: f.keterangan }))
-                .then(() => setF({ ...f, nama: '', volume: '' }))
+                .then((ok) => { if (ok) setF({ ...f, nama: '', volume: '' }) })
             }}>Catat mutasi</button>
           </div>
         </div>
@@ -360,7 +368,7 @@ function TabTransport({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
               const penerima = f.penerima.split('\n').map((x) => x.trim()).filter(Boolean).map((x) => { const [nama, ...j] = x.split(' - '); return { nama: nama.trim(), jabatan: j.join(' - ').trim() } })
               if (!f.kegiatan.trim() || !n || !penerima.length) return
               void jalankan(() => tambahTransport({ proyek_id: proyekId, tanggal: f.tanggal, kegiatan: f.kegiatan.trim(), nominal_per_orang: n }, penerima))
-                .then(() => setF({ ...f, kegiatan: '', penerima: '' }))
+                .then((ok) => { if (ok) setF({ ...f, kegiatan: '', penerima: '' }) })
             }}>Simpan daftar transport</button>
           </div>
         </div>
@@ -395,7 +403,7 @@ function TabAktual({ proyekId, d, jalankan }: { proyekId: string; d: DataKeuanga
         <button type="button" className="btn" onClick={() => {
           const n = parseRupiah(pl.plafon)
           if (!pl.nama.trim() || n === null) return
-          void jalankan(() => tambahPelaksana({ proyek_id: proyekId, nama: pl.nama.trim(), plafon: n })).then(() => setPl({ nama: '', plafon: '' }))
+          void jalankan(() => tambahPelaksana({ proyek_id: proyekId, nama: pl.nama.trim(), plafon: n })).then((ok) => { if (ok) setPl({ nama: '', plafon: '' }) })
         }}>Tambah pelaksana</button>
       </div>
       {d.pelaksana.map((p) => {
@@ -428,7 +436,7 @@ function TabAktual({ proyekId, d, jalankan }: { proyekId: string; d: DataKeuanga
               const n = parseRupiah(f.nominal)
               if (!f.uraian.trim() || !n) return
               void jalankan(() => tambahAktual({ proyek_id: proyekId, pelaksana_id: pilih, tanggal: f.tanggal, uraian: f.uraian.trim(), kategori: f.kategori, nominal: n }))
-                .then(() => setF({ ...f, uraian: '', nominal: '' }))
+                .then((ok) => { if (ok) setF({ ...f, uraian: '', nominal: '' }) })
             }}>Catat pengeluaran aktual</button>
           </div>
         </div>

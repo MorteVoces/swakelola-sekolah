@@ -1,4 +1,4 @@
-import { formatPersen, ringkasProgres } from './ringkas'
+import { formatPersen, ringkasProgres, volumeKontrak } from './ringkas'
 
 const item = (id: string, volume: string, harga: number) => ({
   id, proyek_id: 'p', menu_id: 'm', urutan: 1, ahsp_id: null, uraian: id, satuan: 'm2', volume, harga_manual: harga, dibuat_oleh: null,
@@ -27,4 +27,33 @@ test('persen nol negatif tampil 0%', () => {
   expect(formatPersen(-0)).toBe('0%')
   expect(formatPersen(-0.001)).toBe('0%')
   expect(formatPersen(12.345)).toBe('12,35%')
+})
+
+test('I6: ringkasan per tanggal hanya menghitung laporan sampai tanggal itu', () => {
+  const lap = (id: string, tanggal: string) => ({ id, proyek_id: 'p', tanggal, cuaca_pagi: null, cuaca_siang: null, cuaca_sore: null, catatan: '', kendala: '', dibuat_oleh: null })
+  const r = ringkasProgres(
+    { item: [item('a', '10', 1000)], komponen: [] },
+    { harian: [lap('h1', '2026-08-04'), lap('h2', '2026-09-10')],
+      kegiatan: [{ laporan_id: 'h1', rab_item_id: 'a', volume: '2' }, { laporan_id: 'h2', rab_item_id: 'a', volume: '8' }], jadwal: [] },
+    { tanggal_mulai: '2026-08-03', durasi_hari: 60 }, '2026-08-31',
+  )
+  expect(r.progresFisik).toBe(20)
+  expect(r.item[0].realisasi).toBe(2)
+})
+
+test('I7: volume kontrak dari CCO disetujui menggantikan volume RAB untuk progres', () => {
+  const lap = { id: 'h1', proyek_id: 'p', tanggal: '2026-08-04', cuaca_pagi: null, cuaca_siang: null, cuaca_sore: null, catatan: '', kendala: '', dibuat_oleh: null }
+  const r = ringkasProgres({ item: [item('a', '10', 1000)], komponen: [] },
+    { harian: [lap], kegiatan: [{ laporan_id: 'h1', rab_item_id: 'a', volume: '8' }], jadwal: [] },
+    { tanggal_mulai: '2026-08-03', durasi_hari: 60 }, '2026-08-31', new Map([['a', 8]]))
+  expect(r.item[0].progres).toBe(100)
+  expect(r.progresFisik).toBe(100)
+})
+
+test('I7: volume kontrak memakai CCO disetujui terakhir, usulan diabaikan', () => {
+  const v = volumeKontrak(
+    [{ id: 'c2', tanggal: '2026-10-01', status: 'disetujui' }, { id: 'c1', tanggal: '2026-09-01', status: 'disetujui' }, { id: 'c3', tanggal: '2026-11-01', status: 'usulan' }],
+    [{ cco_id: 'c1', rab_item_id: 'a', volume_menjadi: 12 }, { cco_id: 'c2', rab_item_id: 'a', volume_menjadi: 11 }, { cco_id: 'c3', rab_item_id: 'a', volume_menjadi: 99 }, { cco_id: 'c2', rab_item_id: null, volume_menjadi: 5 }],
+  )
+  expect([...v]).toEqual([['a', 11]])
 })

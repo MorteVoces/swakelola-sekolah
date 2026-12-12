@@ -8,7 +8,7 @@ import { ambilRab } from '../ahsp-rab/api-rab'
 import { ambilCco } from '../cco/api-cco'
 import { ambilKeuangan } from '../keuangan/api-keuangan'
 import { ambilPengawasan } from '../pengawasan/api-pengawasan'
-import { formatPersen, hariIniIso, ringkasProgres } from '../pengawasan/ringkas'
+import { formatPersen, hariIniIso, ringkasProgres, volumeKontrak } from '../pengawasan/ringkas'
 import { arusKas, statusDokumen } from './dashboard-core'
 
 async function ambilRingkasan(p: Proyek) {
@@ -16,7 +16,7 @@ async function ambilRingkasan(p: Proyek) {
     ambilRab(p.id), ambilPengawasan(p.id), ambilKeuangan(p.id), ambilCco(p.id),
     supabase.from('foto').select('tahap').eq('proyek_id', p.id).then((r) => (r.data ?? []) as { tahap: string }[]),
   ])
-  const ring = ringkasProgres(rab, pg, p, hariIniIso())
+  const ring = ringkasProgres(rab, pg, p, hariIniIso(), volumeKontrak(cco.cco, cco.item))
   const dok = statusDokumen({
     statusRab: p.status_rab, adaJadwal: pg.jadwal.length > 0, adaMc0: !!pg.mc0, jumlahHarian: pg.harian.length,
     adaDanaMasuk: keu.transaksi.some((t) => t.jenis === 'masuk'), fotoTahap: [...new Set(foto.map((f) => f.tahap))],

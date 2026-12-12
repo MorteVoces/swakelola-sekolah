@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { buatQueryClient, bolehSimpanOffline, pasangSimpanOffline } from './simpan-offline'
 
 test('yang disimpan untuk dibuka tanpa sinyal: proyek, penugasan, RAB, foto, anggota — bukan URL bertanda atau pemakaian storage', () => {
-  for (const k of [['proyek'], ['proyek', 'p1'], ['penugasan', 'p1'], ['rab', 'p1'], ['foto', 'p1'], ['anggota']]) expect(bolehSimpanOffline(k)).toBe(true)
+  for (const k of [['proyek'], ['proyek', 'p1'], ['penugasan', 'p1'], ['rab', 'p1'], ['foto', 'p1'], ['anggota'], ['pengawasan', 'p1']]) expect(bolehSimpanOffline(k)).toBe(true)
   for (const k of [['foto-url', ['a']], ['pemakaian-storage'], ['ahsp']]) expect(bolehSimpanOffline(k)).toBe(false)
 })
 

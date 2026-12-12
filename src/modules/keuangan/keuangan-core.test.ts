@@ -66,3 +66,14 @@ test('saldo material per nama dan satuan', () => {
 test('sisa plafon pelaksana', () => {
   expect(sisaPlafon({ id: 'p', plafon: 100 }, [{ pelaksana_id: 'p', nominal: 30 }, { pelaksana_id: 'q', nominal: 5 }])).toEqual({ terpakai: 30, sisa: 70, persen: 30 })
 })
+
+test('I9: BKU dan buku kas mencatat pajak diterima (dipungut) dan disetor di kas transaksinya', () => {
+  const pajak = [{ id: 'p1', transaksi_id: 'c', jenis: 'pph22' as const, nominal: 39_000, disetor_pada: '2026-08-10' }]
+  const tunai = bukuKas(TRX, 'tunai', '2026-08-01', '2026-08-31', pajak)
+  expect(tunai.baris.map((x) => [x.tanggal, x.debet, x.kredit])).toEqual([
+    ['2026-08-02', 20_000_000, 0], ['2026-08-03', 0, 2_600_000], ['2026-08-03', 39_000, 0], ['2026-08-10', 0, 39_000],
+  ])
+  expect(tunai.saldoAkhir).toBe(17_400_000)
+  const bku = bukuKas(TRX, 'semua', '2026-08-01', '2026-08-09', pajak)
+  expect(bku.saldoAkhir).toBe(207_439_000)
+})

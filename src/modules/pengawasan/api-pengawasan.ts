@@ -42,19 +42,24 @@ export interface DataPengawasan {
   mc0Item: Mc0Item[]
 }
 
-const semua = <T>(tabel: string, proyekId: string, urut: string) =>
-  ambilSemua<T>((a, z) => supabase.from(tabel).select('*').eq('proyek_id', proyekId).order(urut).range(a, z))
+/** Urutan baca berhalaman harus unik (kunci primer), kalau tidak baris bisa dobel/hilang antar halaman. */
+export const URUT_PENGAWASAN: Record<string, string[]> = {
+  laporan_harian: ['tanggal', 'id'], harian_tenaga: ['laporan_id', 'jenis'], harian_alat: ['id'], harian_material: ['id'],
+  harian_kegiatan: ['laporan_id', 'rab_item_id'], jadwal_item: ['rab_item_id'], mc0_item: ['rab_item_id'],
+}
+const semua = <T>(tabel: string, proyekId: string) =>
+  ambilSemua<T>((a, z) => URUT_PENGAWASAN[tabel].reduce((q, k) => q.order(k), supabase.from(tabel).select('*').eq('proyek_id', proyekId)).range(a, z))
 
 export async function ambilPengawasan(proyekId: string): Promise<DataPengawasan> {
   const [harian, tenaga, alat, material, kegiatan, jadwal, mc0, mc0Item] = await Promise.all([
-    semua<LaporanHarian>('laporan_harian', proyekId, 'tanggal'),
-    semua<HarianTenaga>('harian_tenaga', proyekId, 'laporan_id'),
-    semua<HarianAlat>('harian_alat', proyekId, 'id'),
-    semua<HarianMaterial>('harian_material', proyekId, 'id'),
-    semua<HarianKegiatan>('harian_kegiatan', proyekId, 'laporan_id'),
-    semua<JadwalItem>('jadwal_item', proyekId, 'rab_item_id'),
+    semua<LaporanHarian>('laporan_harian', proyekId),
+    semua<HarianTenaga>('harian_tenaga', proyekId),
+    semua<HarianAlat>('harian_alat', proyekId),
+    semua<HarianMaterial>('harian_material', proyekId),
+    semua<HarianKegiatan>('harian_kegiatan', proyekId),
+    semua<JadwalItem>('jadwal_item', proyekId),
     supabase.from('mc0').select('*').eq('proyek_id', proyekId).maybeSingle(),
-    semua<Mc0Item>('mc0_item', proyekId, 'rab_item_id'),
+    semua<Mc0Item>('mc0_item', proyekId),
   ])
   return { harian, tenaga, alat, material, kegiatan, jadwal, mc0: cek(mc0) as Mc0 | null, mc0Item }
 }
@@ -79,24 +84,34 @@ export interface HarianKirim {
 
 // ---------- Antre offline: laporan yang gagal terkirim karena sinyal disimpan lalu dikirim ulang ----------
 const KUNCI_ANTREAN = 'rs-antrean-harian'
+const KUNCI_GAGAL = 'rs-antrean-harian-gagal'
 
-export function bacaAntreanHarian(): HarianKirim[] {
+function baca<T>(kunci: string): T[] {
   try {
-    return JSON.parse(localStorage.getItem(KUNCI_ANTREAN) ?? '[]') as HarianKirim[]
+    return JSON.parse(localStorage.getItem(kunci) ?? '[]') as T[]
   } catch {
     return []
   }
 }
-function tulisAntrean(a: HarianKirim[]) {
-  localStorage.setItem(KUNCI_ANTREAN, JSON.stringify(a))
+export const bacaAntreanHarian = () => baca<HarianKirim>(KUNCI_ANTREAN)
+/** Laporan yang ditolak database (mis. tanggal bentrok); disimpan supaya bisa dilihat, tidak dibuang diam-diam. */
+export const bacaGagalHarian = () => baca<{ laporan: HarianKirim; pesan: string }>(KUNCI_GAGAL)
+function tulis(kunci: string, isi: unknown[]) {
+  localStorage.setItem(kunci, JSON.stringify(isi))
   window.dispatchEvent(new Event('antrean-harian'))
 }
 
+class GalatKirim extends Error {
+  constructor(pesan: string, readonly kode: string | undefined) { super(pesan) }
+}
 const gangguanJaringan = (e: unknown) =>
-  !navigator.onLine || (e instanceof TypeError) || (e instanceof Error && /fetch|network|Failed to fetch/i.test(e.message))
+  !navigator.onLine || (e instanceof TypeError) || (e instanceof Error && !(e instanceof GalatKirim) && /fetch|network/i.test(e.message))
+/** Hanya galat data (kelas 22/23: nilai salah, bentrok) yang pasti tidak akan berhasil bila dikirim ulang. */
+const galatData = (e: unknown) => e instanceof GalatKirim && /^2[23]/.test(e.kode ?? '')
 
 async function kirim(p: HarianKirim) {
-  cek(await supabase.rpc('simpan_harian', { p }))
+  const r = await supabase.rpc('simpan_harian', { p })
+  if (r.error) throw new GalatKirim(r.error.message, (r.error as { code?: string }).code)
 }
 
 /** Kirim laporan; bila sinyal putus, simpan ke antrean dan kembalikan 'antre'. Galat lain dilempar. */
@@ -106,28 +121,38 @@ export async function simpanHarian(p: HarianKirim): Promise<'terkirim' | 'antre'
     return 'terkirim'
   } catch (e) {
     if (!gangguanJaringan(e)) throw e
-    tulisAntrean([...bacaAntreanHarian().filter((x) => x.id !== p.id && !(x.proyek_id === p.proyek_id && x.tanggal === p.tanggal)), p])
+    tulis(KUNCI_ANTREAN, [...bacaAntreanHarian().filter((x) => x.id !== p.id && !(x.proyek_id === p.proyek_id && x.tanggal === p.tanggal)), p])
     return 'antre'
   }
 }
 
-/** Kirim ulang semua antrean; yang masih gagal jaringan tetap tinggal. Kembalikan jumlah terkirim. */
-export async function kirimAntreanHarian(): Promise<number> {
-  const antre = bacaAntreanHarian()
-  if (!antre.length) return 0
-  const sisa: HarianKirim[] = []
-  let n = 0
-  for (const p of antre) {
-    try {
-      await kirim(p)
-      n++
-    } catch (e) {
-      if (gangguanJaringan(e)) sisa.push(p)
-      // galat data (mis. hak dicabut) dibuang supaya antrean tidak macet selamanya
+let sedangKirim: Promise<number> | null = null
+
+/** Kirim ulang antrean (satu pengiriman pada satu waktu). Terkirim dan galat data dikeluarkan; sisanya tetap menunggu. */
+export function kirimAntreanHarian(): Promise<number> {
+  sedangKirim ??= (async () => {
+    let n = 0
+    for (const p of bacaAntreanHarian()) {
+      try {
+        await kirim(p)
+        n++
+        // hanya versi yang benar-benar terkirim; versi lebih baru yang masuk selagi menunggu tetap antre
+        tulis(KUNCI_ANTREAN, bacaAntreanHarian().filter((x) => JSON.stringify(x) !== JSON.stringify(p)))
+      } catch (e) {
+        if (galatData(e)) {
+          tulis(KUNCI_GAGAL, [...bacaGagalHarian(), { laporan: p, pesan: (e as Error).message }])
+          tulis(KUNCI_ANTREAN, bacaAntreanHarian().filter((x) => x.id !== p.id))
+        }
+        // galat lain (sinyal, sesi kedaluwarsa, server sibuk): tetap di antrean untuk dicoba lagi
+      }
     }
-  }
-  tulisAntrean(sisa)
-  return n
+    return n
+  })().finally(() => { sedangKirim = null })
+  return sedangKirim
+}
+
+export function hapusGagalHarian(id: string) {
+  tulis(KUNCI_GAGAL, bacaGagalHarian().filter((x) => x.laporan.id !== id))
 }
 
 export async function simpanJadwal(proyekId: string, rabItemId: string, mulai: number, selesai: number) {

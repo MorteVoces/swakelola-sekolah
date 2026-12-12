@@ -27,6 +27,7 @@ vi.mock('../pengawasan/api-pengawasan', async (asli) => ({ ...(await asli<object
   jadwal: [{ proyek_id: 'p1', rab_item_id: 'i1', minggu_mulai: 1, minggu_selesai: 2 }],
   mc0: { proyek_id: 'p1', tanggal: '2026-08-03', nomor: 'BA/MC0/01', notulen: 'Rapat MC' }, mc0Item: [{ proyek_id: 'p1', rab_item_id: 'i1', volume: '104', keterangan: '' }],
 } }) }))
+vi.mock('../cco/api-cco', () => ({ useCco: () => ({ isLoading: false, data: { cco: [], item: [] } }) }))
 vi.mock('../tim/api', () => ({
   usePenugasan: () => ({ data: [{ proyek_id: 'p1', pengguna_id: 'u2', jabatan: 'pengawas' }] }),
   useAnggotaKantor: () => ({ data: [{ id: 'u2', nama: 'Budi Pengawas' }] }),

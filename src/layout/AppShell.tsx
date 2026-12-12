@@ -21,6 +21,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     try {
       await gantiModeDemo(m)
       await muatUlang()
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : 'Gagal mengganti mode')
     } finally {
       setGanti(false)
     }

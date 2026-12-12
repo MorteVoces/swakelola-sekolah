@@ -48,3 +48,12 @@ test('laporan tanggal yang sudah ada terisi dengan data lamanya', () => {
   expect(screen.getByLabelText('Mandor')).toHaveValue('1')
   expect(screen.getByLabelText('Cuaca pagi')).toHaveValue('hujan')
 })
+
+test('I4: mengganti tanggal ke hari yang sudah punya laporan memuat laporan itu, bukan form kosong', async () => {
+  const data = { ...KOSONG, harian: [{ id: 'h1', proyek_id: 'p1', tanggal: '2026-08-05', cuaca_pagi: null, cuaca_siang: null, cuaca_sore: null, catatan: 'Cor kolom', kendala: '', dibuat_oleh: null }] }
+  render(<FormHarian proyekId="p1" tanggal="2026-08-06" data={data} item={ITEM} onBatal={vi.fn()} onSelesai={vi.fn()} />)
+  const t = screen.getByLabelText('Tanggal')
+  await userEvent.clear(t)
+  await userEvent.type(t, '2026-08-05')
+  expect(screen.getByLabelText('Catatan pekerjaan')).toHaveValue('Cor kolom')
+})

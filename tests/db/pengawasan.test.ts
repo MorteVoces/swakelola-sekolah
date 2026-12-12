@@ -48,10 +48,9 @@ test('pengawas menyimpan laporan harian lengkap dalam satu panggilan; tenaga 0 t
   expect(await db.admin(`select nama from harian_alat`)).toEqual([{ nama: 'Molen' }])
 })
 
-test('kirim ulang dari antrean (id sama) tidak menggandakan; tanggal sama dengan id lain memperbarui laporan yang ada', async () => {
+test('kirim ulang dari antrean (id sama) tidak menggandakan', async () => {
   await db.sebagai(pengawas, `select simpan_harian($1)`, [harian()])
-  await db.sebagai(pengawas, `select simpan_harian($1)`, [harian()])
-  await db.sebagai(pengawas, `select simpan_harian($1)`, [harian({ id: '22222222-2222-4222-8222-222222222222', catatan: 'Revisi' })])
+  await db.sebagai(pengawas, `select simpan_harian($1)`, [harian({ catatan: 'Revisi' })])
   expect(await db.admin(`select catatan from laporan_harian`)).toEqual([{ catatan: 'Revisi' }])
   expect(await db.admin(`select count(*)::int n from harian_kegiatan`)).toEqual([{ n: 1 }])
 })

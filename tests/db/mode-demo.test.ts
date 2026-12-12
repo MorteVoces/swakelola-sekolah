@@ -11,6 +11,7 @@ beforeEach(async () => {
   demo = await db.buatPengguna({ kantor, nama: 'Demo', teamLeader: true })
   biasa = await db.buatPengguna({ kantor, nama: 'Biasa', teamLeader: true })
   await db.admin(`update pengguna set demo = true where id = $1`, [demo])
+  await db.admin(`update kantor set demo = true where id = $1`, [kantor])
   for (const npsn of ['20311677', '20311678']) {
     await db.admin(`insert into proyek (kantor_id, nama_sekolah, npsn, jenjang, tahun_anggaran, nilai_bantuan) values ($1, 'SD', $2, 'SD', 2026, 1)`, [kantor, npsn])
   }

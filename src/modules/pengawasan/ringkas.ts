@@ -39,21 +39,24 @@ export function ringkasProgres(
   pg: Pick<DataPengawasan, 'harian' | 'kegiatan' | 'jadwal'>,
   proyek: { tanggal_mulai: string | null; durasi_hari: number | null },
   hariIni: string,
+  /** Volume kontrak per item setelah CCO disetujui (lihat volumeKontrak); kosong = volume RAB. */
+  kontrak?: Map<string, number>,
 ): Ringkasan {
   const baris = keBarisRab(rab.item, rab.komponen)
   const hasil = hitungRab(baris)
   const jumlahPer = new Map(hasil.baris.map((h) => [h.id, h.jumlah]))
   const bobot = bobotDariJumlah(hasil.baris.map((h) => ({ id: h.id, jumlah: h.jumlah })))
   const mulai = proyek.tanggal_mulai
-  const tanggalLap = new Map(pg.harian.map((h) => [h.id, h.tanggal]))
+  // Hanya laporan sampai tanggal acuan, supaya cetakan periode lalu tidak memakai progres hari ini
+  const tanggalLap = new Map(pg.harian.filter((h) => h.tanggal <= hariIni).map((h) => [h.id, h.tanggal]))
   const nMinggu = jumlahMinggu(proyek.durasi_hari ?? 120)
-  const keg = pg.kegiatan.map((k) => ({
+  const keg = pg.kegiatan.filter((k) => tanggalLap.has(k.laporan_id)).map((k) => ({
     rab_item_id: k.rab_item_id, volume: num(k.volume),
     minggu: mulai ? mingguKe(mulai, tanggalLap.get(k.laporan_id) ?? mulai) : 1,
   }))
   const jadwal = new Map(pg.jadwal.map((j) => [j.rab_item_id, j]))
   const item: ItemProgres[] = baris.map((b) => {
-    const vol = Number(b.volume) / 1e6
+    const vol = kontrak?.get(b.id) ?? Number(b.volume) / 1e6
     const real = keg.filter((k) => k.rab_item_id === b.id).reduce((s, k) => s + k.volume, 0)
     const j = jadwal.get(b.id)
     return {
@@ -80,3 +83,15 @@ export const hariIniIso = () => {
 
 /** -0 dan sisa pembulatan kecil ditampilkan sebagai 0%. */
 export const formatPersen = (n: number) => `${(Math.abs(n) < 0.005 ? 0 : n).toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`
+
+/** Volume kontrak per item RAB: volume_menjadi dari CCO disetujui terakhir (urut tanggal) yang memuat item itu. */
+export function volumeKontrak(
+  cco: { id: string; tanggal: string; status: 'usulan' | 'disetujui' }[],
+  item: { cco_id: string; rab_item_id: string | null; volume_menjadi: number }[],
+): Map<string, number> {
+  const hasil = new Map<string, number>()
+  for (const c of [...cco].filter((x) => x.status === 'disetujui').sort((a, b) => a.tanggal.localeCompare(b.tanggal))) {
+    for (const i of item) if (i.cco_id === c.id && i.rab_item_id) hasil.set(i.rab_item_id, i.volume_menjadi)
+  }
+  return hasil
+}

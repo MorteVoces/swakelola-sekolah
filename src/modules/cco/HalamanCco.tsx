@@ -7,7 +7,7 @@ import { useRab } from '../ahsp-rab/api-rab'
 import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
-import { hariIniIso, ringkasProgres } from '../pengawasan/ringkas'
+import { hariIniIso, ringkasProgres, volumeKontrak } from '../pengawasan/ringkas'
 import { hapusCco, setujuiCco, simpanCco, useCco, type Cco, type CcoItem } from './api-cco'
 import { cekPagu, nilaiCco } from './cco-core'
 
@@ -35,10 +35,15 @@ export function HalamanCco() {
   const ring = ringkasProgres(qR.data, { harian: [], kegiatan: [], jadwal: [] }, proyek, hariIniIso())
   const hargaItem = new Map(ring.item.map((i) => [i.id, i.jumlah !== null && i.volume > 0 ? Math.round(Number(i.jumlah) / i.volume) : 0]))
   const segarkan = () => qc.invalidateQueries({ queryKey: ['cco', proyekId] })
+  /** true bila berhasil; form hanya ditutup saat berhasil supaya isian tidak hilang. */
   const jalankan = async (f: () => Promise<unknown>) => {
     setGalat(null)
-    try { await f(); await segarkan() } catch (e) { setGalat(e instanceof Error ? e.message : 'Gagal') }
+    try { await f(); await segarkan(); return true } catch (e) { setGalat(e instanceof Error ? e.message : 'Gagal'); return false }
   }
+  const kontrak = volumeKontrak(qC.data.cco, qC.data.item)
+  // Nilai kontrak berjalan = RAB + selisih semua CCO yang sudah disetujui (selain yang sedang diubah)
+  const bersihDisetujui = (kecuali?: string) => qC.data!.cco.filter((c) => c.status === 'disetujui' && c.id !== kecuali)
+    .reduce((s, c) => s + nilaiCco(qC.data!.item.filter((x) => x.cco_id === c.id)).bersih, 0)
 
   return (
     <section className="space-y-4">
@@ -51,9 +56,9 @@ export function HalamanCco() {
       {boleh && !ubah && <button type="button" className="btn btn-primary" onClick={() => setUbah('baru')}>Usulkan CCO</button>}
       {ubah && (
         <FormCco proyekId={proyekId} awal={ubah === 'baru' ? null : ubah} item={ubah === 'baru' ? [] : qC.data.item.filter((x) => x.cco_id === ubah.id)}
-          rab={qR.data.item.map((i) => ({ id: i.id, uraian: i.uraian, satuan: i.satuan, volume: Number(i.volume), harga: hargaItem.get(i.id) ?? 0 }))}
-          totalRab={Number(ring.total)} nilaiBantuan={proyek.nilai_bantuan}
-          onBatal={() => setUbah(null)} onSimpan={async (c, it) => { await jalankan(() => simpanCco(c, it)); setUbah(null) }} />
+          rab={qR.data.item.map((i) => ({ id: i.id, uraian: i.uraian, satuan: i.satuan, volume: kontrak.get(i.id) ?? Number(i.volume), harga: hargaItem.get(i.id) ?? 0 }))}
+          totalRab={Number(ring.total) + bersihDisetujui(ubah === 'baru' ? undefined : ubah.id)} nilaiBantuan={proyek.nilai_bantuan}
+          onBatal={() => setUbah(null)} onSimpan={async (c, it) => { if (await jalankan(() => simpanCco(c, it))) setUbah(null) }} />
       )}
       {qC.data.cco.length === 0 && !ubah && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada CCO.</p>}
       {qC.data.cco.map((c) => {

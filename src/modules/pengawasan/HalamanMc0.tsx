@@ -28,7 +28,8 @@ export function HalamanMc0() {
 
   if (qP.isLoading || qR.isLoading || qG.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat MC 0%" />
   if (!qP.data || !qR.data || !qG.data) return <p className="list-row text-sm" role="alert">MC 0% tidak bisa dimuat.</p>
-  return <FormMc0 key={qG.dataUpdatedAt} proyekId={proyekId} nama={qP.data.proyek.nama_sekolah} boleh={boleh} rab={qR.data} pg={qG.data}
+  // key = proyek (bukan waktu muat) supaya isian volume tidak hilang saat data disegarkan di latar
+  return <FormMc0 key={proyekId} proyekId={proyekId} nama={qP.data.proyek.nama_sekolah} boleh={boleh} rab={qR.data} pg={qG.data}
     segarkan={() => qc.invalidateQueries({ queryKey: ['pengawasan', proyekId] })} />
 }
 

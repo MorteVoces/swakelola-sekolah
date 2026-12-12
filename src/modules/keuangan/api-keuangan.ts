@@ -27,22 +27,28 @@ export interface DataKeuangan {
   aktual: Aktual[]
 }
 
-const semua = <T>(tabel: string, proyekId: string, urut: string) =>
-  ambilSemua<T>((a, z) => supabase.from(tabel).select('*').eq('proyek_id', proyekId).order(urut).order('proyek_id').range(a, z))
+/** Urutan baca berhalaman harus unik (diakhiri kunci primer), kalau tidak baris bisa dobel/hilang antar halaman. */
+export const URUT_KEUANGAN: Record<string, string[]> = {
+  transaksi: ['tanggal', 'id'], transaksi_pajak: ['id'], pekerja: ['nama', 'id'], hari_kerja: ['tanggal', 'pekerja_id'],
+  material_mutasi: ['tanggal', 'id'], transport: ['tanggal', 'id'], transport_penerima: ['id'], pelaksana: ['nama', 'id'],
+  pengeluaran_aktual: ['tanggal', 'id'],
+}
+const semua = <T>(tabel: string, proyekId: string) =>
+  ambilSemua<T>((a, z) => URUT_KEUANGAN[tabel].reduce((q, k) => q.order(k), supabase.from(tabel).select('*').eq('proyek_id', proyekId)).range(a, z))
 const angka = <T extends object>(rows: T[], ...kolom: (keyof T)[]) =>
   rows.map((r) => ({ ...r, ...Object.fromEntries(kolom.map((k) => [k, Number(r[k])])) }) as T)
 
 export async function ambilKeuangan(proyekId: string): Promise<DataKeuangan> {
   const [transaksi, pajak, pekerja, hariKerja, material, transport, penerima, pelaksana, aktual] = await Promise.all([
-    semua<Trx>('transaksi', proyekId, 'tanggal'),
-    semua<Pajak>('transaksi_pajak', proyekId, 'id'),
-    semua<Pekerja>('pekerja', proyekId, 'nama'),
-    semua<HariKerja>('hari_kerja', proyekId, 'tanggal'),
-    semua<MaterialMutasi>('material_mutasi', proyekId, 'tanggal'),
-    semua<Transport>('transport', proyekId, 'tanggal'),
-    semua<TransportPenerima>('transport_penerima', proyekId, 'id'),
-    semua<Pelaksana>('pelaksana', proyekId, 'nama'),
-    semua<Aktual>('pengeluaran_aktual', proyekId, 'tanggal'),
+    semua<Trx>('transaksi', proyekId),
+    semua<Pajak>('transaksi_pajak', proyekId),
+    semua<Pekerja>('pekerja', proyekId),
+    semua<HariKerja>('hari_kerja', proyekId),
+    semua<MaterialMutasi>('material_mutasi', proyekId),
+    semua<Transport>('transport', proyekId),
+    semua<TransportPenerima>('transport_penerima', proyekId),
+    semua<Pelaksana>('pelaksana', proyekId),
+    semua<Aktual>('pengeluaran_aktual', proyekId),
   ])
   return {
     transaksi: angka(transaksi, 'nominal'), pajak: angka(pajak, 'nominal'), pekerja: angka(pekerja, 'upah_harian'),

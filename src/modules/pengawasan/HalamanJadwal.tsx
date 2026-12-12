@@ -8,7 +8,8 @@ import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { hapusJadwal, simpanJadwal, usePengawasan } from './api-pengawasan'
 import { KurvaS } from './KurvaS'
-import { formatPersen, hariIniIso, ringkasProgres } from './ringkas'
+import { formatPersen, hariIniIso, ringkasProgres, volumeKontrak } from './ringkas'
+import { useCco } from '../cco/api-cco'
 
 export function HalamanJadwal() {
   const { id } = useParams()
@@ -19,13 +20,14 @@ export function HalamanJadwal() {
   const qP = useProyek(proyekId)
   const qR = useRab(proyekId)
   const qG = usePengawasan(proyekId)
+  const qC = useCco(proyekId)
   const [galat, setGalat] = useState<string | null>(null)
   const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'kelola_rab') || !!pengguna?.team_leader
 
   if (qP.isLoading || qR.isLoading || qG.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat jadwal" />
   if (!qP.data || !qR.data || !qG.data) return <p className="list-row text-sm" role="alert">Jadwal tidak bisa dimuat.</p>
   const proyek = qP.data.proyek
-  const r = ringkasProgres(qR.data, qG.data, proyek, hariIniIso())
+  const r = ringkasProgres(qR.data, qG.data, proyek, hariIniIso(), qC.data ? volumeKontrak(qC.data.cco, qC.data.item) : undefined)
   const menu = [...qR.data.menu].sort((a, b) => a.urutan - b.urutan)
 
   async function ubah(itemId: string, mulai: string, selesai: string) {

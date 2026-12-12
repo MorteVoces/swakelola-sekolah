@@ -153,6 +153,18 @@ Storage: bucket privat `foto`, objek `<proyek_id>/<foto_id>.webp|.jpg` dan `-t` 
 
 **Pengesahan dan kunci.** `sahkan_rab`/`buka_kembali_rab` memakai `for update` pada baris proyek; trigger penjaga memakai `for key share` (cukup untuk menunggu pengesahan, dan tidak bentrok dengan perubahan data proyek oleh TL).
 
-## Belum ada (tahap berikutnya, lihat spec §6)
+## Tambahan Des 2026 (tahap A–D)
 
-`laporan_harian` dan turunannya, `mc`, `cco`, jadwal rencana; keuangan (`transaksi`, `transaksi_pajak`, `pbj`, `pelaksana`, `pengeluaran_aktual`, `material_mutasi`, `pekerja`, `hari_kerja`, `transport`) dan view buku resmi.
+**Pustaka acuan (`pustaka`).** Setiap kantor punya satu pustaka `custom` dan boleh banyak pustaka `acuan` (mis. "SE 30/2025 Jawa Barat", "HSPK DKI"). `sumber_daya` dan `ahsp` punya `pustaka_id` (FK komposit ke `pustaka(id, kantor_id)`); kode unik per pustaka. `rab_pengaturan.pustaka_id` = acuan proyek; AHSP Custom selalu boleh dipakai. Impor RAB mencari kode di acuan lalu Custom.
+
+**Mode demo.** `pengguna.demo` (hanya bisa diubah dari dasbor). `demo_ganti_mode(mode)` mengganti `team_leader` dan penugasan akun demo di semua proyek kantornya, jadi hak yang terlihat adalah hak sungguhan.
+
+**Pengawasan.** `jadwal_item` (rencana minggu per item RAB, ditulis perencana/TL), `laporan_harian` + `harian_tenaga`, `harian_alat`, `harian_material`, `harian_kegiatan` (volume per item RAB), `mc0` + `mc0_item` (ditulis pengawas/TL). `simpan_harian` atomik dan idempoten (id dari klien, satu laporan per tanggal) untuk antrean offline. Mingguan, bulanan, kurva S, progres = dihitung, tidak disimpan.
+
+**Keuangan.** `transaksi` (masuk/keluar/pindah buku, kas tunai/bank) + `transaksi_pajak` (dipungut, `disetor_pada`). BKU, kas tunai, bank, dan pajak dihitung dari dua tabel ini (`keuangan-core.ts`), tidak ada tabel buku terpisah. `pekerja` + `hari_kerja`, `material_mutasi`, `transport` + `transport_penerima`. `pelaksana` + `pengeluaran_aktual` hanya terbaca Admin & TL. Penulis semua tabel keuangan: Admin/TL (`app.proyek_admin()`).
+
+**CCO.** `cco` + `cco_item` (semula/menjadi per item RAB atau pekerjaan baru). Pengawas/TL mengusulkan; hanya TL menyetujui (trigger `jaga_cco`); yang disetujui terkunci kecuali dihapus TL / hapus berantai proyek.
+
+## Belum ada
+
+Rantai dokumen PBJ (perencanaan, pembandingan, negosiasi, pemesanan, pemeriksaan, BAST), unggah foto bukti transaksi, LPJ final.

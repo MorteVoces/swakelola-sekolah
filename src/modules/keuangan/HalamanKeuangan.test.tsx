@@ -35,7 +35,7 @@ beforeEach(() => vi.clearAllMocks())
 
 test('ringkasan saldo dihitung dari transaksi dan pajak', () => {
   tampil(['admin'])
-  expect(screen.getByText('Rp 207.400.000')).toBeInTheDocument()
+  expect(screen.getByText('Rp 207.439.000')).toBeInTheDocument()
   expect(screen.getByText('Rp 39.000')).toBeInTheDocument()
 })
 
@@ -63,4 +63,19 @@ test('cetak BKU Agustus: saldo akhir dan terbilang', () => {
   tampil(['admin'], '/proyek/p1/keuangan/cetak/buku/bku/2026-08', '/proyek/:id/keuangan/cetak/buku/:jenis/:bulan', <HalamanCetakBuku />)
   expect(screen.getByText(/BUKU KAS UMUM/)).toBeInTheDocument()
   expect(screen.getAllByText('Rp 207.400.000').length).toBeGreaterThan(0)
+})
+
+test('I10: simpan gagal tidak mengosongkan form; kirim ulang memakai id yang sama (tidak dobel)', async () => {
+  ;(api.simpanTransaksi as Mock).mockRejectedValueOnce(new Error('Sinyal putus')).mockResolvedValue(undefined)
+  tampil(['admin'])
+  await userEvent.type(screen.getByLabelText('Uraian'), 'Besi 10 mm')
+  await userEvent.type(screen.getByLabelText('Nominal (Rp)'), '15.000.000')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan transaksi' }))
+  expect(await screen.findByText('Sinyal putus')).toBeInTheDocument()
+  expect(screen.getByLabelText('Uraian')).toHaveValue('Besi 10 mm')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan transaksi' }))
+  await waitFor(() => expect(api.simpanTransaksi).toHaveBeenCalledTimes(2))
+  const [a, b] = (api.simpanTransaksi as Mock).mock.calls.map((c) => c[0].id)
+  expect(a).toBeTruthy()
+  expect(a).toBe(b)
 })
