@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
 import {
-  HalamanCetakBulanan, HalamanCetakHarian, HalamanCetakKurvaS, HalamanCetakMc0, HalamanCetakMingguan, HalamanCetakPendahuluan,
+  HalamanCetakBulanan, HalamanCetakHarian, HalamanCetakKurvaS, HalamanCetakMc0, HalamanCetakMingguan, HalamanCetakMingguanFasilitator, HalamanCetakPendahuluan,
 } from './CetakPengawasan'
 import { daftarBulan } from '../pengawasan/HalamanLaporan'
 
@@ -53,7 +53,7 @@ test('laporan harian memuat tenaga, kegiatan dengan progres, dan nama pengawas',
 test('laporan mingguan menghitung rencana dan realisasi minggu itu', () => {
   tampil('/proyek/p1/cetak/mingguan/1', '/proyek/:id/cetak/mingguan/:minggu', <HalamanCetakMingguan />)
   expect(screen.getByText('LAPORAN MINGGUAN KE-1')).toBeInTheDocument()
-  expect(screen.getAllByText('50%').length).toBeGreaterThan(0)
+  expect(screen.getByText(/Rencana kumulatif 50%, realisasi kumulatif 25%/)).toBeInTheDocument()
   expect(screen.getByText(/Hujan siang/)).toBeInTheDocument()
 })
 
@@ -82,4 +82,26 @@ test('laporan pendahuluan melampirkan maksimal 6 foto 0% per ruang, urut arah, t
   expect(foto).toHaveLength(6)
   expect(foto.map((i) => i.getAttribute('alt'))).toEqual([1, 2, 3, 4, 5, 6].map((a) => `Ruang Kelas 1 · 0% · arah ${a}`))
   expect(screen.queryByRole('img', { name: /100%/ })).toBeNull()
+})
+
+test('mingguan format P2SP: baris per menu dengan biaya, bobot, progres volume & bobot tercapai; TTD kepala sekolah, pengawas, pelaksana', () => {
+  tampil('/proyek/p1/cetak/mingguan/1', '/proyek/:id/cetak/mingguan/:minggu', <HalamanCetakMingguan />)
+  const baris = screen.getByRole('row', { name: /Rehabilitasi · Ruang Kelas 1/ })
+  expect(baris).toHaveTextContent('Rp 15.000.000')
+  expect(baris).toHaveTextContent('100%')
+  expect(baris).toHaveTextContent('25%')
+  expect(screen.getByRole('row', { name: /TOTAL BIAYA/ })).toHaveTextContent('25%')
+  expect(screen.getByText('Diperiksa, Tim Teknis (Pengawas),')).toBeInTheDocument()
+  expect(screen.getByText('Budi Pengawas')).toBeInTheDocument()
+})
+
+test('mingguan versi fasilitator: bobot dan progres per menu, foto per menu, lalu laporan harian minggu itu', () => {
+  tampil('/proyek/p1/cetak/mingguan/1/fasilitator', '/proyek/:id/cetak/mingguan/:minggu/fasilitator', <HalamanCetakMingguanFasilitator />)
+  expect(screen.getByText(/LAPORAN MINGGUAN FASILITATOR/)).toBeInTheDocument()
+  expect(screen.getAllByText('1 (Satu)', { selector: 'td' }).length).toBeGreaterThan(0)
+  expect(screen.getByRole('row', { name: /^1 Ruang Kelas 1/ })).toHaveTextContent('25%')
+  expect(screen.getByRole('img', { name: 'Menu 1 · Ruang Kelas 1' })).toBeInTheDocument()
+  expect(screen.getByText(/LAPORAN HARIAN/)).toBeInTheDocument()
+  expect(screen.getByText('Rabu')).toBeInTheDocument()
+  expect(screen.getByText('Pasangan bata: 25 m2')).toBeInTheDocument()
 })

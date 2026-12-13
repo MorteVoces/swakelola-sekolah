@@ -12,6 +12,10 @@ import { usePengawasan } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
 import { ringkasProgres } from '../pengawasan/ringkas'
 import { rencanaDana, susunRks } from '../perencanaan/perencanaan-core'
+import { useKerusakan } from '../perencanaan/api-kerusakan'
+import { klasifikasiKerusakan, tingkatKerusakan } from '../perencanaan/kerusakan-core'
+import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
+import { useAnggotaKantor, usePenugasan } from '../tim/api'
 import { useProyek } from '../proyek/api'
 import { BlokTandaTangan } from './BlokTandaTangan'
 import { HalamanA4 } from './HalamanA4'
@@ -126,6 +130,77 @@ export function HalamanCetakRks() {
               </div>
             ))}
             <div className="dok-penutup"><BlokTandaTangan kolom={TTD} pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} /></div>
+          </div>
+        )
+      }}
+    </Bingkai>
+  )
+}
+
+function FotoRuang0({ proyekId, menuId, nama }: { proyekId: string; menuId: string; nama: string }) {
+  const f = useFoto(proyekId)
+  const foto = (f.data ?? []).filter((x) => x.menu_id === menuId && x.tahap === 'nol')
+    .sort((a, b) => (a.arah ?? 9) - (b.arah ?? 9)).slice(0, 6)
+  const url = useUrlTanda(foto.map((x) => x.path_thumb).filter((x): x is string => !!x))
+  if (!foto.length) return <p>Belum ada foto kondisi (tahap 0%) untuk ruang ini.</p>
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2mm' }}>
+      {foto.map((x) => {
+        const src = x.path_thumb ? url.data?.get(x.path_thumb) : undefined
+        return (
+          <figure key={x.id} style={{ margin: 0 }}>
+            {src ? <img src={src} alt={`${nama} · kondisi · arah ${x.arah ?? '-'}`} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover' }} /> : <div style={{ aspectRatio: '4 / 3' }} />}
+            <figcaption style={{ fontSize: '8pt', textAlign: 'center' }}>Arah {x.arah ?? '-'}</figcaption>
+          </figure>
+        )
+      })}
+    </div>
+  )
+}
+
+export function HalamanCetakKerusakan() {
+  const { id } = useParams()
+  const qK = useKerusakan(id!)
+  const qT = usePenugasan(id!)
+  const qA = useAnggotaKantor()
+  return (
+    <Bingkai jenis="Analisis Kerusakan">
+      {(d) => {
+        const ada = [...d.rab.menu].sort((a, b) => a.urutan - b.urutan).flatMap((m) => {
+          const k = qK.data?.find((x) => x.menu_id === m.id)
+          return k ? [{ m, k }] : []
+        })
+        const idPerencana = (qT.data ?? []).find((x) => x.jabatan === 'perencana')?.pengguna_id
+        const perencana = (qA.data ?? []).find((x) => x.id === idPerencana)?.nama
+        if (!ada.length) return <p>Belum ada analisis kerusakan yang diisi.</p>
+        return (
+          <div>
+            <Judul d={d} judul="ANALISIS KERUSAKAN DAN KONDISI EKSISTING BANGUNAN" />
+            <table className="dok-tabel">
+              <thead><tr><th>No</th><th>Ruang</th><th>Tanggal survei</th><th>Tingkat kerusakan</th><th>Klasifikasi</th></tr></thead>
+              <tbody>{ada.map(({ m, k }, n) => { const p = tingkatKerusakan(k.komponen); return <tr key={m.id}><td className="dok-tengah">{n + 1}</td><td>{LABEL_KATEGORI[m.kategori]} · {m.nama}</td><td className="dok-tengah">{formatTanggal(k.tanggal_survei)}</td><td className="num">{p.toLocaleString('id-ID')}%</td><td className="dok-tengah">{klasifikasiKerusakan(p)}</td></tr> })}</tbody>
+            </table>
+            <p className="text-xs">Klasifikasi: ≤30% rusak ringan, &gt;30–45% rusak sedang, &gt;45–65% rusak berat, &gt;65% rusak total.</p>
+            {ada.map(({ m, k }, n) => {
+              const p = tingkatKerusakan(k.komponen)
+              return (
+                <div key={m.id} className="dok-halaman-baru">
+                  <p className="dok-subjudul">{n + 1}. {LABEL_KATEGORI[m.kategori]} · {m.nama}</p>
+                  <p><strong>Kondisi eksisting:</strong> {k.kondisi_eksisting || '—'}</p>
+                  <table className="dok-tabel">
+                    <thead><tr><th>No</th><th>Komponen</th><th>Bobot (%)</th><th>Rusak (%)</th><th>Nilai kerusakan (%)</th><th>Keterangan</th></tr></thead>
+                    <tbody>
+                      {k.komponen.map((c, i) => <tr key={i}><td className="dok-tengah">{i + 1}</td><td>{c.nama}</td><td className="num">{c.bobot.toLocaleString('id-ID')}</td><td className="num">{c.rusak.toLocaleString('id-ID')}</td><td className="num">{((c.bobot * c.rusak) / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })}</td><td>{c.keterangan}</td></tr>)}
+                      <tr className="dok-total"><td colSpan={4}>Tingkat kerusakan</td><td className="num">{p.toLocaleString('id-ID')}%</td><td>{klasifikasiKerusakan(p)}</td></tr>
+                    </tbody>
+                  </table>
+                  <p className="dok-subjudul">Foto kondisi</p>
+                  <FotoRuang0 proyekId={d.proyek.id} menuId={m.id} nama={m.nama} />
+                </div>
+              )
+            })}
+            <div className="dok-penutup"><BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined}
+              kolom={[{ judul: 'Perencana', nama: perencana }, { judul: 'Kepala Sekolah', peran: 'kepala_sekolah' }]} /></div>
           </div>
         )
       }}

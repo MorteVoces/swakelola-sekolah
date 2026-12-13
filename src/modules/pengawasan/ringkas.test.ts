@@ -57,3 +57,17 @@ test('I7: volume kontrak memakai CCO disetujui terakhir, usulan diabaikan', () =
   )
   expect([...v]).toEqual([['a', 11]])
 })
+
+test('rekap per menu: biaya, bobot, progres menu dan bobot tercapai s.d. minggu lalu & minggu ini', async () => {
+  const { rekapPerMenu } = await import('./ringkas')
+  const it = (id: string, menu_id: string, jumlah: number, bobot: number, progres: number) =>
+    ({ id, menu_id, uraian: id, satuan: 'm2', volume: 1, jumlah: BigInt(jumlah), bobot, realisasi: 0, progres, mulai: 1, selesai: 2 })
+  const menu = [{ id: 'm1', nama: 'Persiapan', kategori: 'persiapan' as const, urutan: 1 }, { id: 'm2', nama: 'Ruang Kelas 1', kategori: 'rehabilitasi' as const, urutan: 2 }]
+  const lalu = [it('a', 'm1', 100, 10, 100), it('b', 'm2', 600, 60, 0), it('c', 'm2', 300, 30, 0)]
+  const ini = [it('a', 'm1', 100, 10, 100), it('b', 'm2', 600, 60, 50), it('c', 'm2', 300, 30, 0)]
+  const r = rekapPerMenu(menu, ini, lalu)
+  expect(r).toEqual([
+    { menu: menu[0], biaya: 100, bobot: 10, progresLalu: 100, progresIni: 100, tercapaiLalu: 10, tercapaiIni: 10 },
+    { menu: menu[1], biaya: 900, bobot: 90, progresLalu: 0, progresIni: 33.33, tercapaiLalu: 0, tercapaiIni: 30 },
+  ])
+})

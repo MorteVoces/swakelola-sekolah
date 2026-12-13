@@ -4,14 +4,14 @@ import type { ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
 import { formatRupiah, formatTanggal } from '../../lib/format'
-import { terbilang } from '../../lib/terbilang'
+import { terbilang, terbilangAngka } from '../../lib/terbilang'
 import { useRab, type DataRab } from '../ahsp-rab/api-rab'
 import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
 import { LABEL_CUACA, usePengawasan, type DataPengawasan } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { JENIS_TENAGA, LABEL_TENAGA, mingguKe, rekapTenaga, rentangMinggu } from '../pengawasan/progres-core'
-import { formatPersen, hariIniIso, num, ringkasProgres as ringkasDasar, volumeKontrak, type Ringkasan } from '../pengawasan/ringkas'
+import { formatPersen, hariIniIso, num, rekapPerMenu, ringkasProgres as ringkasDasar, volumeKontrak, type Ringkasan } from '../pengawasan/ringkas'
 import { useCco } from '../cco/api-cco'
 import { useProyek } from '../proyek/api'
 import { tanggalSelesai } from '../proyek/proyek-core'
@@ -125,6 +125,160 @@ function TabelMaterial({ pg, laporan }: { pg: DataPengawasan; laporan: { id: str
   )
 }
 
+const pct = (n: number) => formatPersen(n)
+const GRUP: { kunci: string; label: string; kategori: string[] }[] = [
+  { kunci: 'I', label: 'PEKERJAAN FISIK', kategori: ['persiapan', 'bangun_baru', 'rehabilitasi'] },
+  { kunci: 'II', label: 'PEKERJAAN PERABOT', kategori: ['perabot'] },
+]
+
+/** Tabel laporan mingguan format P2SP: per menu RAB, biaya, bobot, progres volume, dan bobot tercapai. */
+function TabelProgresMenu({ d, ini, lalu }: { d: Data; ini: Ringkasan; lalu: Ringkasan }) {
+  const rekap = rekapPerMenu(d.rab.menu, ini.item, lalu.item)
+  const total = rekap.reduce((s, r) => s + r.biaya, 0)
+  const jum = (xs: typeof rekap) => ({
+    biaya: xs.reduce((s, r) => s + r.biaya, 0), bobot: Math.round(xs.reduce((s, r) => s + r.bobot, 0) * 100) / 100,
+    lalu: Math.round(xs.reduce((s, r) => s + r.tercapaiLalu, 0) * 100) / 100, ini: Math.round(xs.reduce((s, r) => s + r.tercapaiIni, 0) * 100) / 100,
+  })
+  const semua = jum(rekap)
+  return (
+    <table className="dok-tabel">
+      <thead>
+        <tr><th rowSpan={2}>No</th><th rowSpan={2}>Uraian</th><th colSpan={2}>Rencana anggaran biaya</th><th colSpan={2}>Progres volume</th><th colSpan={3}>Persentase bobot tercapai</th></tr>
+        <tr><th>Jumlah biaya (Rp)</th><th>Bobot</th><th>s.d. minggu lalu</th><th>s.d. minggu ini</th><th>s.d. minggu lalu</th><th>minggu ini</th><th>s.d. minggu ini</th></tr>
+      </thead>
+      <tbody>
+        {GRUP.map((g) => {
+          const isi = rekap.filter((r) => g.kategori.includes((r.menu as { kategori: string }).kategori))
+          if (!isi.length) return null
+          const sub = jum(isi)
+          return [
+            <tr key={g.kunci} className="dok-grup"><td>{g.kunci}.</td><td colSpan={8}>{g.label}</td></tr>,
+            ...isi.map((r, n) => (
+              <tr key={r.menu.id}><td className="dok-tengah">{n + 1}</td><td>{LABEL_KATEGORI[(r.menu as { kategori: keyof typeof LABEL_KATEGORI }).kategori]} · {(r.menu as { nama: string }).nama}</td>
+                <td className="num">{formatRupiah(r.biaya)}</td><td className="num">{pct(r.bobot)}</td><td className="num">{pct(r.progresLalu)}</td><td className="num">{pct(r.progresIni)}</td>
+                <td className="num">{pct(r.tercapaiLalu)}</td><td className="num">{pct(Math.round((r.tercapaiIni - r.tercapaiLalu) * 100) / 100)}</td><td className="num">{pct(r.tercapaiIni)}</td></tr>
+            )),
+            <tr key={`${g.kunci}-sub`} className="dok-sub"><td colSpan={2}>Subtotal pekerjaan {g.kunci}</td><td className="num">{formatRupiah(sub.biaya)}</td><td className="num">{pct(sub.bobot)}</td><td /><td />
+              <td className="num">{pct(sub.lalu)}</td><td className="num">{pct(Math.round((sub.ini - sub.lalu) * 100) / 100)}</td><td className="num">{pct(sub.ini)}</td></tr>,
+          ]
+        })}
+        <tr className="dok-total"><td colSpan={2}>TOTAL BIAYA</td><td className="num">{formatRupiah(total)}</td><td className="num">{pct(semua.bobot)}</td><td colSpan={2}>TOTAL PROGRES</td>
+          <td className="num">{pct(semua.lalu)}</td><td className="num">{pct(Math.round((semua.ini - semua.lalu) * 100) / 100)}</td><td className="num">{pct(semua.ini)}</td></tr>
+      </tbody>
+    </table>
+  )
+}
+
+// ---------- Mingguan versi fasilitator ----------
+const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
+const hariDari = (iso: string) => { const [y, m, dd] = iso.split('-').map(Number); return HARI[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()] }
+
+function FotoMenuMinggu({ d, sampai }: { d: Data; sampai: string }) {
+  const f = useFoto(d.proyek.id)
+  const pilih = [...d.rab.menu].sort((a, b) => a.urutan - b.urutan).flatMap((m) => {
+    const x = (f.data ?? []).filter((y) => y.menu_id === m.id && String(y.diambil_pada).slice(0, 10) <= sampai)
+      .sort((a, b) => String(b.diambil_pada).localeCompare(String(a.diambil_pada)))[0]
+    return x ? [{ menu: m, foto: x }] : []
+  })
+  const url = useUrlTanda(pilih.map((p) => p.foto.path_thumb).filter((x): x is string => !!x))
+  if (!pilih.length) return <p>Belum ada foto per menu sampai minggu ini.</p>
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2mm' }}>
+      {pilih.map((p, n) => {
+        const src = p.foto.path_thumb ? url.data?.get(p.foto.path_thumb) : undefined
+        return (
+          <figure key={p.menu.id} style={{ margin: 0, breakInside: 'avoid' }}>
+            {src ? <img src={src} alt={`Menu ${n + 1} · ${p.menu.nama}`} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover' }} /> : <div style={{ aspectRatio: '4 / 3' }} />}
+            <figcaption style={{ fontSize: '8pt', textAlign: 'center' }}>Menu-{n + 1}: {p.menu.nama}</figcaption>
+          </figure>
+        )
+      })}
+    </div>
+  )
+}
+
+export function HalamanCetakMingguanFasilitator() {
+  const { minggu } = useParams()
+  const m = Number(minggu)
+  return (
+    <Bingkai jenis="Laporan Mingguan Fasilitator" akhiran={`Minggu ${m}`}>
+      {(d) => {
+        if (!d.proyek.tanggal_mulai) return <p>Tanggal mulai proyek belum diisi.</p>
+        const rg = rentangMinggu(d.proyek.tanggal_mulai, m)
+        const lap = laporanDalam(d.pg, rg.mulai, rg.selesai)
+        const ini = ringkasDasar(d.rab, d.pg, d.proyek, rg.selesai, d.kontrak)
+        const lalu = ringkasDasar(d.rab, d.pg, d.proyek, m > 1 ? rentangMinggu(d.proyek.tanggal_mulai, m - 1).selesai : '1900-01-01', d.kontrak)
+        const rekap = rekapPerMenu(d.rab.menu, ini.item, lalu.item)
+        const urutKat = ['persiapan', 'bangun_baru', 'rehabilitasi', 'perabot'] as const
+        return (
+          <div>
+            <p className="dok-judul">PROGRAM REVITALISASI SATUAN PENDIDIKAN {d.proyek.jenjang === 'SD' ? 'SEKOLAH DASAR ' : ''}TAHUN {d.proyek.tahun_anggaran}<br />LAPORAN MINGGUAN FASILITATOR</p>
+            <table className="dok-identitas"><tbody>
+              <tr><td>Nama Sekolah</td><td>:</td><td>{d.proyek.nama_sekolah}</td><td>Fasilitator</td><td>:</td><td>{d.pengawas ?? '……………………'}</td></tr>
+              <tr><td>NPSN</td><td>:</td><td>{d.proyek.npsn}</td><td>Minggu ke</td><td>:</td><td>{m} ({terbilangAngka(m)})</td></tr>
+              <tr><td>Kab/Kota</td><td>:</td><td>{d.proyek.kabupaten ?? '—'}</td><td>Tanggal</td><td>:</td><td>{formatTanggal(rg.mulai)} s.d. {formatTanggal(rg.selesai)}</td></tr>
+              <tr><td>Provinsi</td><td>:</td><td>{d.proyek.provinsi ?? '—'}</td><td /><td /><td /></tr>
+            </tbody></table>
+            <table className="dok-tabel">
+              <thead><tr><th>No</th><th>Uraian Pekerjaan</th><th>Bobot (%)</th><th>Progress lalu (N-1)</th><th>Progress minggu ke-{m}</th></tr></thead>
+              <tbody>
+                {urutKat.map((k) => {
+                  const isi = rekap.filter((r) => (r.menu as { kategori: string }).kategori === k)
+                  if (!isi.length) return null
+                  return [
+                    <tr key={k} className="dok-grup"><td /><td colSpan={4}>{LABEL_KATEGORI[k]}</td></tr>,
+                    ...isi.map((r, n) => <tr key={r.menu.id}><td className="dok-tengah">{n + 1}</td><td>{(r.menu as { nama: string }).nama}</td>
+                      <td className="num">{pct(r.bobot)}</td><td className="num">{pct(r.tercapaiLalu)}</td><td className="num">{pct(r.tercapaiIni)}</td></tr>),
+                  ]
+                })}
+                <tr className="dok-total"><td colSpan={2}>Jumlah</td><td className="num">{pct(Math.round(rekap.reduce((s, r) => s + r.bobot, 0) * 100) / 100)}</td>
+                  <td className="num">{pct(Math.round(rekap.reduce((s, r) => s + r.tercapaiLalu, 0) * 100) / 100)}</td><td className="num">{pct(Math.round(rekap.reduce((s, r) => s + r.tercapaiIni, 0) * 100) / 100)}</td></tr>
+              </tbody>
+            </table>
+            <p className="dok-subjudul">Dokumentasi per menu</p>
+            <FotoMenuMinggu d={d} sampai={rg.selesai} />
+            <div className="dok-penutup">
+              <BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} tanggal={rg.selesai}
+                kolom={[{ judul: 'Mengetahui, Kepala Sekolah', peran: 'kepala_sekolah' }, { judul: 'Fasilitator', nama: d.pengawas }]} />
+            </div>
+            {lap.map((h) => {
+              const t = rekapTenaga([d.pg.tenaga.filter((x) => x.laporan_id === h.id)])
+              const alat = d.pg.alat.filter((a) => a.laporan_id === h.id)
+              const mat = d.pg.material.filter((x) => x.laporan_id === h.id)
+              const keg = d.pg.kegiatan.filter((k) => k.laporan_id === h.id)
+              return (
+                <div key={h.id} className="dok-halaman-baru">
+                  <p className="dok-judul">LAPORAN HARIAN<br />PROGRAM REVITALISASI SATUAN PENDIDIKAN TAHUN {d.proyek.tahun_anggaran}</p>
+                  <table className="dok-identitas"><tbody>
+                    <tr><td>Nama Sekolah</td><td>:</td><td>{d.proyek.nama_sekolah}</td><td>Hari</td><td>:</td><td>{hariDari(h.tanggal)}</td></tr>
+                    <tr><td>NPSN</td><td>:</td><td>{d.proyek.npsn}</td><td>Tanggal</td><td>:</td><td>{formatTanggal(h.tanggal)}</td></tr>
+                    <tr><td>Kabupaten/Kota</td><td>:</td><td>{d.proyek.kabupaten ?? '—'}</td><td>Minggu ke</td><td>:</td><td>{m} ({terbilangAngka(m)})</td></tr>
+                    <tr><td>Provinsi</td><td>:</td><td>{d.proyek.provinsi ?? '—'}</td><td>Bulan ke</td><td>:</td><td>{Math.floor((m - 1) / 4) + 1}</td></tr>
+                  </tbody></table>
+                  <table className="dok-tabel">
+                    <thead><tr><th>Tenaga kerja</th><th>Jumlah</th><th>Alat digunakan</th><th>Material onsite</th></tr></thead>
+                    <tbody><tr>
+                      <td>{JENIS_TENAGA.filter((j) => t[j]).map((j) => <div key={j}>{LABEL_TENAGA[j]}</div>)}</td>
+                      <td className="num">{JENIS_TENAGA.filter((j) => t[j]).map((j) => <div key={j}>{t[j]}</div>)}</td>
+                      <td>{alat.map((a) => <div key={a.id}>{a.nama} ({a.jumlah})</div>)}</td>
+                      <td>{mat.map((x) => <div key={x.id}>{x.nama} {fmtVol(num(x.volume))} {x.satuan}</div>)}</td>
+                    </tr></tbody>
+                  </table>
+                  <p>Cuaca: pagi {h.cuaca_pagi ? LABEL_CUACA[h.cuaca_pagi] : '—'}, siang {h.cuaca_siang ? LABEL_CUACA[h.cuaca_siang] : '—'}, sore {h.cuaca_sore ? LABEL_CUACA[h.cuaca_sore] : '—'}</p>
+                  <p className="dok-subjudul">Kegiatan</p>
+                  {keg.length ? <ul>{keg.map((k) => { const i = ini.item.find((x) => x.id === k.rab_item_id); return <li key={k.rab_item_id}>{i?.uraian ?? 'Item'}: {fmtVol(num(k.volume))} {i?.satuan}</li> })}</ul> : <p>—</p>}
+                  {h.catatan && <p>Catatan: {h.catatan}</p>}
+                  {h.kendala && <p>Kendala: {h.kendala}</p>}
+                </div>
+              )
+            })}
+          </div>
+        )
+      }}
+    </Bingkai>
+  )
+}
+
 // ---------- Harian ----------
 export function HalamanCetakHarian() {
   const { tanggal } = useParams()
@@ -176,21 +330,15 @@ export function HalamanCetakMingguan() {
         const ring = ringkasDasar(d.rab, d.pg, d.proyek, rg.selesai, d.kontrak)
         const rencana = ring.rencana[m - 1] ?? 0
         const real = ring.realisasi[m - 1] ?? 0
-        const lalu = m > 1 ? ring.realisasi[m - 2] ?? 0 : 0
+        const ringLalu = ringkasDasar(d.rab, d.pg, d.proyek, m > 1 ? rentangMinggu(d.proyek.tanggal_mulai, m - 1).selesai : '1900-01-01', d.kontrak)
         return (
           <div>
             <KopSekolah proyek={d.proyek} />
             <p className="dok-judul">LAPORAN MINGGUAN KE-{m}</p>
             <Identitas proyek={d.proyek} baris={[['Periode', `${formatTanggal(rg.mulai)} s.d. ${formatTanggal(rg.selesai)}`], ['Jumlah laporan harian', lap.length]]} />
-            <p className="dok-subjudul">A. Progres pekerjaan</p>
-            <table className="dok-tabel">
-              <thead><tr><th>Uraian</th><th>Rencana kumulatif</th><th>Realisasi s.d. minggu lalu</th><th>Realisasi minggu ini</th><th>Realisasi kumulatif</th><th>Deviasi</th></tr></thead>
-              <tbody><tr>
-                <td>Bobot pekerjaan</td><td className="num">{formatPersen(rencana)}</td><td className="num">{formatPersen(lalu)}</td>
-                <td className="num">{formatPersen(Math.round((real - lalu) * 100) / 100)}</td><td className="num">{formatPersen(real)}</td>
-                <td className="num">{formatPersen(Math.round((real - rencana) * 100) / 100)}</td>
-              </tr></tbody>
-            </table>
+            <p className="dok-subjudul">A. Progres per menu pekerjaan</p>
+            <TabelProgresMenu d={d} ini={ring} lalu={ringLalu} />
+            <p>Rencana kumulatif {formatPersen(rencana)}, realisasi kumulatif {formatPersen(real)}, deviasi {formatPersen(Math.round((real - rencana) * 100) / 100)}.</p>
             <p className="dok-subjudul">B. Kegiatan minggu ini</p>
             <TabelKegiatan d={d} laporan={lap} ring={ring} />
             <p className="dok-subjudul">C. Tenaga kerja</p>
@@ -199,7 +347,10 @@ export function HalamanCetakMingguan() {
             <TabelMaterial pg={d.pg} laporan={lap} />
             <p className="dok-subjudul">E. Kendala</p>
             {lap.filter((l) => l.kendala).length ? <ul>{lap.filter((l) => l.kendala).map((l) => <li key={l.id}>{formatTanggal(l.tanggal)}: {l.kendala}</li>)}</ul> : <p>Tidak ada.</p>}
-            <div className="dok-penutup">{ttdLapangan(d, rg.selesai)}</div>
+            <div className="dok-penutup">
+              <BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} tanggal={rg.selesai}
+                kolom={[{ judul: 'Mengetahui, Kepala Sekolah', peran: 'kepala_sekolah' }, { judul: 'Diperiksa, Tim Teknis (Pengawas)', nama: d.pengawas }, { judul: 'Dibuat oleh, Kepala Pelaksana', peran: 'pelaksana' }]} />
+            </div>
           </div>
         )
       }}

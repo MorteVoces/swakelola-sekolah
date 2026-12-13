@@ -95,3 +95,22 @@ export function volumeKontrak(
   }
   return hasil
 }
+
+export interface RekapMenu<M> { menu: M; biaya: number; bobot: number; progresLalu: number; progresIni: number; tercapaiLalu: number; tercapaiIni: number }
+
+/** Per menu RAB: biaya, bobot (%), progres menu (% dari menu itu) dan bobot tercapai (% dari total) s.d. minggu lalu & s.d. minggu ini. */
+export function rekapPerMenu<M extends { id: string; urutan: number }>(menu: M[], ini: ItemProgres[], lalu: ItemProgres[]): RekapMenu<M>[] {
+  const b2 = (n: number) => Math.round(n * 100) / 100
+  const tercapai = (xs: ItemProgres[], id: string) => xs.filter((i) => i.menu_id === id).reduce((s, i) => s + (i.bobot * i.progres) / 100, 0)
+  return [...menu].sort((a, b) => a.urutan - b.urutan).map((m) => {
+    const isi = ini.filter((i) => i.menu_id === m.id)
+    const bobot = isi.reduce((s, i) => s + i.bobot, 0)
+    const tLalu = tercapai(lalu, m.id)
+    const tIni = tercapai(ini, m.id)
+    return {
+      menu: m, biaya: isi.reduce((s, i) => s + Number(i.jumlah ?? 0n), 0), bobot: b2(bobot),
+      progresLalu: bobot ? b2((tLalu / bobot) * 100) : 0, progresIni: bobot ? b2((tIni / bobot) * 100) : 0,
+      tercapaiLalu: b2(tLalu), tercapaiIni: b2(tIni),
+    }
+  })
+}

@@ -58,6 +58,7 @@ export function HalamanLaporan() {
             <Link to={`${dasar}/boq`} className="btn btn-sm">BOQ</Link>
             <Link to={`${dasar}/rks`} className="btn btn-sm">RKS</Link>
             <Link to={`${dasar}/rpd`} className="btn btn-sm">RPD</Link>
+            <Link to={`${dasar}/kerusakan`} className="btn btn-sm">Analisis kerusakan</Link>
             <Link to={`${dasar}/kebutuhan`} className="btn btn-sm">Kebutuhan material &amp; HOK</Link>
             <Link to={`${dasar}/papan-nama`} className="btn btn-sm">Papan nama</Link>
           </div>
@@ -105,7 +106,8 @@ export function HalamanLaporan() {
                   {Array.from({ length: n }, (_, i) => i + 1).map((m) => <option key={m} value={m}>Minggu ke-{m}</option>)}
                 </select>
               </div>
-              <Link to={`${dasar}/mingguan/${pilihMinggu}`} className="btn btn-sm">Cetak mingguan</Link>
+              <Link to={`${dasar}/mingguan/${pilihMinggu}`} className="btn btn-sm">Versi P2SP</Link>
+              <Link to={`${dasar}/mingguan/${pilihMinggu}/fasilitator`} className="btn btn-sm">Versi fasilitator</Link>
             </div>
           </div>
         )}

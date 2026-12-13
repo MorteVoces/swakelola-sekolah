@@ -19,6 +19,7 @@ function daftarMenu(p: Proyek): { grup: string; menu: Menu[] }[] {
         { judul: 'Dokumen', ke: `${d}/laporan`, ket: 'Cetak laporan 0%, harian, mingguan, bulanan, 50%, akhir' },
         { judul: 'Galeri foto', ke: `${d}/galeri`, ket: 'Foto lapangan bertag per menu dan tahap' },
         { judul: 'Kop & info proyek', ke: `${d}/info`, ket: 'Data sekolah, pejabat, tanda tangan, logo, tim' },
+        { judul: 'Analisis kerusakan', ke: `${d}/kerusakan`, ket: 'Kondisi eksisting dan tingkat kerusakan per ruang' },
       ],
     },
     {

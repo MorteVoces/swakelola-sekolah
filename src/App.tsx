@@ -9,7 +9,8 @@ import { HalamanInfoProyek } from './modules/proyek/HalamanInfoProyek'
 import { HalamanPbj } from './modules/pbj/HalamanPbj'
 import { HalamanCetakPbj } from './modules/dokumen/CetakPbj'
 import { HalamanCetakLpj } from './modules/dokumen/CetakLpj'
-import { HalamanCetakBoq, HalamanCetakRks, HalamanCetakRpd } from './modules/dokumen/CetakPerencanaan'
+import { HalamanCetakBoq, HalamanCetakKerusakan, HalamanCetakRks, HalamanCetakRpd } from './modules/dokumen/CetakPerencanaan'
+import { HalamanKerusakan } from './modules/perencanaan/HalamanKerusakan'
 import { HalamanAnggota } from './modules/tim/HalamanAnggota'
 import { HalamanPapanNama } from './modules/dokumen/PapanNama'
 import { HalamanPustaka } from './modules/ahsp-rab/HalamanPustaka'
@@ -18,7 +19,7 @@ import { HalamanGaleri } from './modules/pengawasan/HalamanGaleri'
 import { HalamanKebutuhan } from './modules/ahsp-rab/HalamanKebutuhan'
 import { HalamanCetakKebutuhan, HalamanCetakRab } from './modules/dokumen/CetakRab'
 import {
-  HalamanCetakBulanan, HalamanCetakHarian, HalamanCetakKurvaS, HalamanCetakMc0, HalamanCetakMingguan, HalamanCetakPendahuluan,
+  HalamanCetakBulanan, HalamanCetakHarian, HalamanCetakKurvaS, HalamanCetakMc0, HalamanCetakMingguan, HalamanCetakMingguanFasilitator, HalamanCetakPendahuluan,
 } from './modules/dokumen/CetakPengawasan'
 import { HalamanHarian } from './modules/pengawasan/HalamanHarian'
 import { HalamanJadwal } from './modules/pengawasan/HalamanJadwal'
@@ -57,6 +58,8 @@ export default function App() {
                 <Route path="/proyek/:id/cetak/boq" element={<HalamanCetakBoq />} />
                 <Route path="/proyek/:id/cetak/rpd" element={<HalamanCetakRpd />} />
                 <Route path="/proyek/:id/cetak/rks" element={<HalamanCetakRks />} />
+                <Route path="/proyek/:id/cetak/kerusakan" element={<HalamanCetakKerusakan />} />
+                <Route path="/proyek/:id/kerusakan" element={<HalamanKerusakan />} />
                 <Route path="/anggota" element={<HalamanAnggota />} />
                 <Route path="/pustaka" element={<HalamanPustaka />} />
                 <Route path="/pustaka/:pustakaId" element={<HalamanPustaka />} />
@@ -72,6 +75,7 @@ export default function App() {
                 <Route path="/proyek/:id/laporan" element={<HalamanLaporan />} />
                 <Route path="/proyek/:id/cetak/harian/:tanggal" element={<HalamanCetakHarian />} />
                 <Route path="/proyek/:id/cetak/mingguan/:minggu" element={<HalamanCetakMingguan />} />
+                <Route path="/proyek/:id/cetak/mingguan/:minggu/fasilitator" element={<HalamanCetakMingguanFasilitator />} />
                 <Route path="/proyek/:id/cetak/bulanan/:bulan" element={<HalamanCetakBulanan />} />
                 <Route path="/proyek/:id/cetak/kurva-s" element={<HalamanCetakKurvaS />} />
                 <Route path="/proyek/:id/cetak/mc0" element={<HalamanCetakMc0 />} />

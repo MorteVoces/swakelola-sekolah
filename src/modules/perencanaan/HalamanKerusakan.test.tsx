@@ -1,0 +1,50 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { vi, type Mock } from 'vitest'
+import { HalamanKerusakan } from './HalamanKerusakan'
+import * as api from './api-kerusakan'
+import { useSesi } from '../../auth/useSesi'
+
+vi.mock('./api-kerusakan', () => ({ useKerusakan: vi.fn(), simpanKerusakan: vi.fn() }))
+vi.mock('../ahsp-rab/api-rab', () => ({ useRab: () => ({ isLoading: false, data: {
+  proyek: { id: 'p1', nama_sekolah: 'SDN 1', status_rab: 'disahkan' },
+  menu: [{ id: 'm1', proyek_id: 'p1', urutan: 1, kategori: 'rehabilitasi', nama: 'Ruang Kelas 1', jumlah: 1, satuan: 'Ruang' }], item: [], komponen: [],
+} }) }))
+vi.mock('../tim/useJabatan', () => ({ useJabatan: vi.fn(() => ['perencana']) }))
+vi.mock('../../auth/useSesi', () => ({ useSesi: vi.fn() }))
+
+function tampil() {
+  ;(useSesi as Mock).mockReturnValue({ pengguna: { id: 'u', team_leader: false } })
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/proyek/p1/kerusakan']}><Routes><Route path="/proyek/:id/kerusakan" element={<HalamanKerusakan />} /></Routes></MemoryRouter></QueryClientProvider>)
+}
+beforeEach(() => vi.clearAllMocks())
+
+test('Perencana mengisi persen rusak; tingkat kerusakan & klasifikasi dihitung; simpan mengirim komponen', async () => {
+  ;(api.useKerusakan as Mock).mockReturnValue({ isLoading: false, data: [] })
+  ;(api.simpanKerusakan as Mock).mockResolvedValue(undefined)
+  tampil()
+  const kartu = screen.getByRole('article', { name: 'Analisis Ruang Kelas 1' })
+  const atap = within(kartu).getByLabelText('Rusak Rangka atap Ruang Kelas 1')
+  await userEvent.clear(atap); await userEvent.type(atap, '100'); await userEvent.tab()
+  const dinding = within(kartu).getByLabelText('Rusak Dinding Ruang Kelas 1')
+  await userEvent.clear(dinding); await userEvent.type(dinding, '50'); await userEvent.tab()
+  expect(within(kartu).getByText('18%')).toBeInTheDocument()
+  expect(within(kartu).getAllByText(/Rusak ringan/).length).toBeGreaterThan(0)
+  await userEvent.click(within(kartu).getByRole('button', { name: 'Simpan analisis' }))
+  await waitFor(() => expect(api.simpanKerusakan).toHaveBeenCalledTimes(1))
+  const k = (api.simpanKerusakan as Mock).mock.calls[0][0]
+  expect(k.menu_id).toBe('m1')
+  expect(k.komponen.find((c: { nama: string }) => c.nama === 'Rangka atap').rusak).toBe(100)
+})
+
+test('bobot yang tidak berjumlah 100% ditolak sebelum dikirim', async () => {
+  ;(api.useKerusakan as Mock).mockReturnValue({ isLoading: false, data: [] })
+  tampil()
+  const b = screen.getByLabelText('Bobot Pengecatan Ruang Kelas 1')
+  await userEvent.clear(b); await userEvent.type(b, '10'); await userEvent.tab()
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan analisis' }))
+  expect(await screen.findByText('Total bobot komponen harus 100% (sekarang 106%).')).toBeInTheDocument()
+  expect(api.simpanKerusakan).not.toHaveBeenCalled()
+})
