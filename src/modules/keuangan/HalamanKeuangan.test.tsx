@@ -82,6 +82,21 @@ test('Ubah memuat transaksi ke form; simpan memakai id yang sama (bukan transaks
   expect((api.simpanTransaksi as Mock).mock.calls[0][0]).toMatchObject({ id: 't2', nominal: 2_600_000, uraian: 'Semen 40 zak' })
 })
 
+test('Ubah transaksi tidak menghapus tanggal setor pajak yang sudah dicatat', async () => {
+  ;(api.simpanTransaksi as Mock).mockResolvedValue(undefined)
+  data.pajak[0].disetor_pada = '2026-08-10'
+  try {
+    tampil(['admin'])
+    const baris = screen.getByText('Semen 40 zak').closest('.list-row') as HTMLElement
+    await userEvent.click(within(baris).getByRole('button', { name: 'Ubah' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan transaksi' }))
+    await waitFor(() => expect(api.simpanTransaksi).toHaveBeenCalled())
+    expect((api.simpanTransaksi as Mock).mock.calls[0][0].pajak).toEqual([{ jenis: 'pph22', nominal: 39_000, disetor_pada: '2026-08-10' }])
+  } finally {
+    data.pajak[0].disetor_pada = null
+  }
+})
+
 test('pengawas hanya melihat, tanpa form dan tanpa tab aktual', () => {
   tampil(['pengawas'])
   expect(screen.queryByRole('button', { name: 'Simpan transaksi' })).not.toBeInTheDocument()

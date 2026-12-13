@@ -116,7 +116,7 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
   const kosong = () => ({ id: crypto.randomUUID() as string, tanggal: hariIniIso(), jenis: 'keluar' as JenisTrx, kas: 'tunai' as Kas, ke_kas: 'tunai' as Kas, kategori: 'bahan' as KategoriTrx, uraian: '', penerima: '', nominal: '', nomor_bukti: '', kode_rekening: '', kode_kegiatan: '', penerima_wakil: '', penerima_jabatan: '' })
   const [f, setF] = useState(kosong)
   const [proses, setProses] = useState(false)
-  const [pajak, setPajak] = useState<{ jenis: JenisPajak; nominal: string }[]>([])
+  const [pajak, setPajak] = useState<{ jenis: JenisPajak; nominal: string; disetor_pada?: string | null }[]>([])
   const [galat, setGalat] = useState<string | null>(null)
   const urut = [...d.transaksi].sort((a, b) => b.tanggal.localeCompare(a.tanggal))
 
@@ -124,7 +124,7 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
     setGalat(null)
     const n = parseRupiah(f.nominal)
     if (!f.uraian.trim() || !n || n <= 0) return setGalat('Isi uraian dan nominal')
-    const pj = pajak.map((p) => ({ jenis: p.jenis, nominal: parseRupiah(p.nominal) ?? 0, disetor_pada: null }))
+    const pj = pajak.map((p) => ({ jenis: p.jenis, nominal: parseRupiah(p.nominal) ?? 0, disetor_pada: p.disetor_pada ?? null }))
     if (pj.some((p) => p.nominal <= 0)) return setGalat('Nominal pajak harus diisi')
     if (f.jenis === 'pindah' && f.ke_kas === f.kas) return setGalat('Kas tujuan harus berbeda dengan kas asal')
     setProses(true)
@@ -147,7 +147,7 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
     setF({ id: t.id, tanggal: t.tanggal, jenis: t.jenis, kas: t.kas, ke_kas: t.ke_kas ?? (t.kas === 'tunai' ? 'bank' : 'tunai'), kategori: t.kategori,
       uraian: t.uraian, penerima: t.penerima, nominal: t.nominal.toLocaleString('id-ID'), nomor_bukti: t.nomor_bukti,
       kode_rekening: t.kode_rekening ?? '', kode_kegiatan: t.kode_kegiatan ?? '', penerima_wakil: t.penerima_wakil ?? '', penerima_jabatan: t.penerima_jabatan ?? '' })
-    setPajak(d.pajak.filter((p) => p.transaksi_id === t.id).map((p) => ({ jenis: p.jenis, nominal: p.nominal.toLocaleString('id-ID') })))
+    setPajak(d.pajak.filter((p) => p.transaksi_id === t.id).map((p) => ({ jenis: p.jenis, nominal: p.nominal.toLocaleString('id-ID'), disetor_pada: p.disetor_pada })))
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
