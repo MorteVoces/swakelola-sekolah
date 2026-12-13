@@ -9,3 +9,18 @@ test('realisasi dokumen menghitung persentase dokumen kunci yang sudah ada', () 
 test('arus kas: pindah buku tidak dihitung masuk atau keluar', () => {
   expect(arusKas([{ jenis: 'masuk', nominal: 100 }, { jenis: 'pindah', nominal: 50 }, { jenis: 'keluar', nominal: 30 }])).toEqual({ masuk: 100, keluar: 30, saldo: 70 })
 })
+
+test('peringatan proyek: terlambat dari kurva S, beberapa hari tanpa laporan atau foto baru, hanya saat proyek berjalan', async () => {
+  const { peringatanProyek } = await import('./dashboard-core')
+  const dasar = { hariIni: '2026-10-20', mulai: '2026-08-03', selesai: '2026-11-30', deviasi: -2, progres: 40, harianTerakhir: '2026-10-19', fotoTerakhir: '2026-10-18' }
+  expect(peringatanProyek(dasar)).toEqual([])
+  expect(peringatanProyek({ ...dasar, deviasi: -7.5 })).toEqual(['Terlambat 7,5% dari rencana'])
+  expect(peringatanProyek({ ...dasar, harianTerakhir: '2026-10-14' })).toEqual(['6 hari tanpa laporan harian'])
+  expect(peringatanProyek({ ...dasar, harianTerakhir: null })).toEqual(['Belum ada laporan harian'])
+  expect(peringatanProyek({ ...dasar, fotoTerakhir: '2026-10-10' })).toEqual(['10 hari tanpa foto baru'])
+  // lewat masa pelaksanaan dan belum 100%
+  expect(peringatanProyek({ ...dasar, hariIni: '2026-12-05', harianTerakhir: '2026-11-30', fotoTerakhir: '2026-11-30', progres: 95 })).toEqual(['Melewati batas waktu, progres 95%'])
+  // proyek selesai 100% atau belum mulai: tidak ada peringatan laporan/foto
+  expect(peringatanProyek({ ...dasar, hariIni: '2026-12-05', progres: 100, harianTerakhir: '2026-11-30', fotoTerakhir: '2026-11-01' })).toEqual([])
+  expect(peringatanProyek({ ...dasar, hariIni: '2026-07-01', harianTerakhir: null, fotoTerakhir: null })).toEqual([])
+})

@@ -10,6 +10,7 @@ import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
 import { LABEL_CUACA, usePengawasan, type DataPengawasan } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
+import { useFotoTanggal } from '../pengawasan/FotoTanggal'
 import { JENIS_TENAGA, LABEL_TENAGA, mingguKe, rekapTenaga, rentangMinggu } from '../pengawasan/progres-core'
 import { formatPersen, hariIniIso, num, rekapPerMenu, ringkasProgres as ringkasDasar, volumeKontrak, type Ringkasan } from '../pengawasan/ringkas'
 import { useCco } from '../cco/api-cco'
@@ -279,6 +280,19 @@ export function HalamanCetakMingguanFasilitator() {
   )
 }
 
+function DokumentasiHarian({ proyekId, tanggal }: { proyekId: string; tanggal: string }) {
+  const { foto, url } = useFotoTanggal(proyekId, tanggal, 6)
+  if (!foto.length) return null
+  return (
+    <>
+      <p className="dok-subjudul">F. Dokumentasi</p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2mm' }}>
+        {foto.map((x) => { const src = url?.get(x.path_thumb); return src ? <img key={x.id} src={src} alt={x.keterangan || 'Foto lapangan'} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover' }} /> : <div key={x.id} style={{ aspectRatio: '4 / 3' }} /> })}
+      </div>
+    </>
+  )
+}
+
 // ---------- Harian ----------
 export function HalamanCetakHarian() {
   const { tanggal } = useParams()
@@ -309,6 +323,7 @@ export function HalamanCetakHarian() {
             <p className="dok-subjudul">E. Catatan dan kendala</p>
             <p>{h.catatan || '—'}</p>
             {h.kendala && <p>Kendala: {h.kendala}</p>}
+            <DokumentasiHarian proyekId={d.proyek.id} tanggal={h.tanggal} />
             <div className="dok-penutup">{ttdLapangan(d, h.tanggal)}</div>
           </div>
         )

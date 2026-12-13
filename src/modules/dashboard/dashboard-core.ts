@@ -30,3 +30,27 @@ export function arusKas(trx: { jenis: 'masuk' | 'keluar' | 'pindah'; nominal: nu
   const keluar = trx.filter((t) => t.jenis === 'keluar').reduce((s, t) => s + t.nominal, 0)
   return { masuk, keluar, saldo: masuk - keluar }
 }
+
+const selisihHari = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000)
+/** Batas hari tanpa laporan/foto sebelum diberi tanda. */
+export const BATAS_SEPI = { harian: 3, foto: 7 }
+
+/** Tanda untuk Team Leader: proyek terlambat dari rencana, lewat batas waktu, atau sepi laporan/foto selama pelaksanaan. */
+export function peringatanProyek(o: {
+  hariIni: string; mulai: string | null; selesai: string | null; deviasi: number; progres: number
+  harianTerakhir: string | null; fotoTerakhir: string | null
+}): string[] {
+  if (!o.mulai || o.hariIni < o.mulai || o.progres >= 100) return []
+  const p: string[] = []
+  const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 2 })
+  if (o.selesai && o.hariIni > o.selesai) p.push(`Melewati batas waktu, progres ${fmt(o.progres)}%`)
+  else if (o.deviasi < -5) p.push(`Terlambat ${fmt(-o.deviasi)}% dari rencana`)
+  const berjalan = !o.selesai || o.hariIni <= o.selesai
+  if (berjalan) {
+    if (!o.harianTerakhir) { if (selisihHari(o.mulai, o.hariIni) > BATAS_SEPI.harian) p.push('Belum ada laporan harian') }
+    else if (selisihHari(o.harianTerakhir, o.hariIni) > BATAS_SEPI.harian) p.push(`${selisihHari(o.harianTerakhir, o.hariIni)} hari tanpa laporan harian`)
+    const acuanFoto = o.fotoTerakhir ?? o.mulai
+    if (selisihHari(acuanFoto, o.hariIni) > BATAS_SEPI.foto) p.push(o.fotoTerakhir ? `${selisihHari(o.fotoTerakhir, o.hariIni)} hari tanpa foto baru` : 'Belum ada foto')
+  }
+  return p
+}

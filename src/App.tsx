@@ -3,6 +3,7 @@ import { AuthGate } from './auth/AuthGate'
 import { HalamanMasuk } from './auth/HalamanMasuk'
 import { AppShell } from './layout/AppShell'
 import { DaftarProyek } from './modules/proyek/DaftarProyek'
+import { lazy, Suspense } from 'react'
 import { HalamanProyekBaru } from './modules/proyek/HalamanProyek'
 import { HalamanMenuProyek } from './modules/proyek/HalamanMenuProyek'
 import { HalamanInfoProyek } from './modules/proyek/HalamanInfoProyek'
@@ -11,6 +12,8 @@ import { HalamanCetakPbj } from './modules/dokumen/CetakPbj'
 import { HalamanCetakLpj } from './modules/dokumen/CetakLpj'
 import { HalamanCetakBoq, HalamanCetakKerusakan, HalamanCetakRks, HalamanCetakRpd } from './modules/dokumen/CetakPerencanaan'
 import { HalamanKerusakan } from './modules/perencanaan/HalamanKerusakan'
+
+const HalamanPetaFoto = lazy(() => import('./modules/pengawasan/HalamanPetaFoto'))
 import { HalamanAnggota } from './modules/tim/HalamanAnggota'
 import { HalamanPapanNama } from './modules/dokumen/PapanNama'
 import { HalamanPustaka } from './modules/ahsp-rab/HalamanPustaka'
@@ -66,6 +69,7 @@ export default function App() {
                 <Route path="/proyek/:id/rab" element={<HalamanRab />} />
                 <Route path="/proyek/:id/kebutuhan" element={<HalamanKebutuhan />} />
                 <Route path="/proyek/:id/galeri" element={<HalamanGaleri />} />
+                <Route path="/proyek/:id/galeri/peta" element={<Suspense fallback={<div className="card animate-pulse h-40" aria-label="Memuat peta" />}><HalamanPetaFoto /></Suspense>} />
                 <Route path="/proyek/:id/cetak/rab" element={<HalamanCetakRab />} />
                 <Route path="/proyek/:id/cetak/kebutuhan" element={<HalamanCetakKebutuhan />} />
                 <Route path="/proyek/:id/cetak/papan-nama" element={<HalamanPapanNama />} />

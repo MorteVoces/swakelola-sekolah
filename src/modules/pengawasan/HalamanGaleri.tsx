@@ -10,7 +10,7 @@ import { useJabatan } from '../tim/useJabatan'
 import { ambilBerkas, buangDariAntrean, cobaLagi, daftarAntrean, EVENT_BERUBAH, type ItemAntrean } from './antrean-foto'
 import { hapusFoto, ubahTag, useFoto, useUrlTanda } from './api-foto'
 import { DetailFoto } from './DetailFoto'
-import { LABEL_TAHAP, saringFoto, URUTAN_TAHAP, type FilterGaleri } from './foto-core'
+import { belumDitag, LABEL_TAHAP, saringFoto, URUTAN_TAHAP, type FilterGaleri } from './foto-core'
 import { FormUnggah } from './FormUnggah'
 
 function useAntreanProyek(proyekId: string): ItemAntrean[] {
@@ -97,6 +97,7 @@ export function HalamanGaleri() {
             <PilihFile label="Pilih dari galeri" sumber="galeri" utama={false} onPilih={(files, sumber) => setPilihan({ files, sumber })} />
           </>
         )}
+        <Link to={`/proyek/${proyekId}/galeri/peta`} className="btn btn-sm btn-ghost">Peta foto</Link>
         <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
 
@@ -105,7 +106,17 @@ export function HalamanGaleri() {
           onSelesai={() => setPilihan(null)} onBatal={() => setPilihan(null)} />
       )}
 
-      <div className="flex flex-wrap gap-3">
+      {semua.filter(belumDitag).length > 0 && (
+        <div className="list-row flex flex-wrap items-center gap-2 text-sm" role="status">
+          <span className="badge warn num">{semua.filter(belumDitag).length}</span>
+          <span className="mr-auto">foto belum diberi tag ruang dan tahap. Rapikan supaya bisa dipakai di laporan.</span>
+          <button type="button" className="btn btn-sm" aria-pressed={!!filter.belumDitag} onClick={() => setFilter({ ...filter, belumDitag: !filter.belumDitag })}>
+            {filter.belumDitag ? 'Tampilkan semua' : 'Tampilkan yang belum ditag'}
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-end gap-3">
         <div>
           <label className="label" htmlFor="filter-tahap">Filter tahap</label>
           <select id="filter-tahap" className="input" value={filter.tahap}
@@ -163,6 +174,7 @@ export function HalamanGaleri() {
                     ? <img src={src} alt={teks} loading="lazy" className="aspect-square w-full rounded object-cover" />
                     : <div className="aspect-square w-full animate-pulse rounded" style={{ background: 'var(--bg-hover)' }} />}
                   <span className="mt-1 block truncate text-xs" style={{ color: 'var(--text-secondary)' }}>{teks}</span>
+                  {belumDitag(f) && <span className="badge warn">Belum ditag</span>}
                 </button>
               </li>
             )

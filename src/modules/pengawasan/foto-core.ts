@@ -130,11 +130,17 @@ export function pathFoto(proyekId: string, fotoId: string, tipe = 'image/webp'):
 export interface FilterGaleri {
   tahap: TahapFoto | 'semua'
   menuId: string | 'semua' | 'umum'
+  /** Hanya foto yang belum diberi tag (perlu dirapikan). */
+  belumDitag?: boolean
 }
+
+/** Belum ditag = tidak dikaitkan ke menu/ruang dan tahapnya masih bawaan (progres). */
+export const belumDitag = (x: Pick<Foto, 'tahap' | 'menu_id'>) => x.menu_id === null && x.tahap === 'progres'
 
 export function saringFoto<T extends Pick<Foto, 'tahap' | 'menu_id'>>(xs: T[], f: FilterGaleri): T[] {
   return xs.filter(
     (x) =>
+      (!f.belumDitag || belumDitag(x)) &&
       (f.tahap === 'semua' || x.tahap === f.tahap) &&
       (f.menuId === 'semua' || (f.menuId === 'umum' ? x.menu_id === null : x.menu_id === f.menuId)),
   )

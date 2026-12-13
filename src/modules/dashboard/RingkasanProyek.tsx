@@ -9,12 +9,13 @@ import { ambilCco } from '../cco/api-cco'
 import { ambilKeuangan } from '../keuangan/api-keuangan'
 import { ambilPengawasan } from '../pengawasan/api-pengawasan'
 import { formatPersen, hariIniIso, ringkasProgres, volumeKontrak } from '../pengawasan/ringkas'
-import { arusKas, statusDokumen } from './dashboard-core'
+import { arusKas, peringatanProyek, statusDokumen } from './dashboard-core'
+import { tanggalSelesai } from '../proyek/proyek-core'
 
 async function ambilRingkasan(p: Proyek) {
   const [rab, pg, keu, cco, foto] = await Promise.all([
     ambilRab(p.id), ambilPengawasan(p.id), ambilKeuangan(p.id), ambilCco(p.id),
-    supabase.from('foto').select('tahap').eq('proyek_id', p.id).then((r) => (r.data ?? []) as { tahap: string }[]),
+    supabase.from('foto').select('tahap, diambil_pada').eq('proyek_id', p.id).then((r) => (r.data ?? []) as { tahap: string; diambil_pada: string | null }[]),
   ])
   const ring = ringkasProgres(rab, pg, p, hariIniIso(), volumeKontrak(cco.cco, cco.item))
   const dok = statusDokumen({
@@ -22,7 +23,14 @@ async function ambilRingkasan(p: Proyek) {
     adaDanaMasuk: keu.transaksi.some((t) => t.jenis === 'masuk'), fotoTahap: [...new Set(foto.map((f) => f.tahap))],
     progresFisik: ring.progresFisik, ccoUsulan: cco.cco.filter((c) => c.status === 'usulan').length,
   })
-  return { ring, dok, kas: arusKas(keu.transaksi) }
+  const hariIni = hariIniIso()
+  const peringatan = peringatanProyek({
+    hariIni, mulai: p.tanggal_mulai, selesai: p.tanggal_mulai && p.durasi_hari ? tanggalSelesai(p.tanggal_mulai, p.durasi_hari) : null,
+    deviasi: ring.deviasi, progres: ring.progresFisik,
+    harianTerakhir: pg.harian.map((h) => h.tanggal).filter((t) => t <= hariIni).sort().pop() ?? null,
+    fotoTerakhir: foto.map((f) => String(f.diambil_pada ?? '').slice(0, 10)).filter((t) => t && t <= hariIni).sort().pop() ?? null,
+  })
+  return { ring, dok, kas: arusKas(keu.transaksi), peringatan }
 }
 
 const opsiRingkasan = (p: Proyek) => ({ queryKey: ['ringkasan', p.id], queryFn: () => ambilRingkasan(p), staleTime: 60_000 })
@@ -60,6 +68,11 @@ export function KartuRingkasanProyek({ proyek }: { proyek: Proyek }) {
             <div className="flex"><span>Realisasi dokumen</span><span className="ml-auto num">{q.data.dok.persen}%</span></div>
             <Batang persen={q.data.dok.persen} warna="var(--accent-line)" />
           </div>
+          {q.data.peringatan.length > 0 && (
+            <ul className="flex flex-wrap gap-1" aria-label="Perlu perhatian">
+              {q.data.peringatan.map((x) => <li key={x}><span className="badge warn">{x}</span></li>)}
+            </ul>
+          )}
           <div className="flex flex-wrap gap-x-3">
             <span>Masuk <span className="num">{formatRupiah(q.data.kas.masuk)}</span></span>
             <span>Keluar <span className="num">{formatRupiah(q.data.kas.keluar)}</span></span>
@@ -74,7 +87,7 @@ export function KartuRingkasanProyek({ proyek }: { proyek: Proyek }) {
 /** Angka total semua proyek di atas daftar. */
 export function TotalSemuaProyek({ proyek }: { proyek: Proyek[] }) {
   return (
-    <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
+    <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
       <Angka label="Jumlah proyek" nilai={String(proyek.length)} />
       <Angka label="Total nilai bantuan" nilai={formatRupiah(proyek.reduce((s, p) => s + Number(p.nilai_bantuan), 0))} />
       <TotalDariRingkasan proyek={proyek} />
@@ -92,6 +105,7 @@ function TotalDariRingkasan({ proyek }: { proyek: Proyek[] }) {
     <>
       <Angka label="Dana masuk / terpakai" nilai={`${formatRupiah(masuk)} / ${formatRupiah(keluar)}`} />
       <Angka label="Rata-rata progres fisik" nilai={formatPersen(rata)} />
+      <Angka label="Perlu perhatian" nilai={`${siap.filter((h) => h.peringatan.length > 0).length} proyek`} />
     </>
   )
 }

@@ -13,6 +13,7 @@ import {
 } from './api-pengawasan'
 import { JENIS_TENAGA, LABEL_TENAGA, mingguKe, type JenisTenaga } from './progres-core'
 import { hariIniIso, num } from './ringkas'
+import { FotoTanggal } from './FotoTanggal'
 
 const CUACA: Cuaca[] = ['cerah', 'berawan', 'hujan', 'hujan_lebat']
 
@@ -298,6 +299,7 @@ export function FormHarian({ proyekId, tanggal, data, item, onBatal, onSelesai }
           <textarea id="hr-kendala" className="input" rows={3} value={f.kendala} onChange={(e) => setF({ ...f, kendala: e.target.value })} />
         </div>
       </div>
+      <FotoTanggal proyekId={proyekId} tanggal={f.tanggal} />
       {galat && <p className="field-error" role="alert">{galat}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" className="btn" onClick={onBatal}>Batal</button>

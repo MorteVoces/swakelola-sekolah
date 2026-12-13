@@ -1,3 +1,4 @@
+import type React from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi, type Mock } from 'vitest'
@@ -5,6 +6,14 @@ import { FormHarian } from './HalamanHarian'
 import * as api from './api-pengawasan'
 
 vi.mock('./api-pengawasan', async (asli) => ({ ...(await asli<typeof api>()), simpanHarian: vi.fn() }))
+vi.mock('./api-foto', () => ({
+  useFoto: () => ({ data: [
+    { id: 'f1', menu_id: null, tahap: 'progres', keterangan: 'Pasang bata', diambil_pada: '2026-08-05T02:00:00Z', path_thumb: 'p1/f1-t.webp' },
+    { id: 'f2', menu_id: null, tahap: 'progres', keterangan: 'Kemarin', diambil_pada: '2026-08-04T02:00:00Z', path_thumb: 'p1/f2-t.webp' },
+  ] }),
+  useUrlTanda: (ps: string[]) => ({ data: new Map(ps.map((x) => [x, `https://foto.test/${x}`])) }),
+}))
+vi.mock('react-router-dom', async (asli) => ({ ...(await asli<object>()), Link: ({ to, children, className }: { to: string; children: React.ReactNode; className?: string }) => <a href={to} className={className}>{children}</a> }))
 
 const KOSONG: api.DataPengawasan = { harian: [], tenaga: [], alat: [], material: [], kegiatan: [], jadwal: [], mc0: null, mc0Item: [] }
 const ITEM = [{ id: 'i1', uraian: 'Pasangan bata', satuan: 'm2' }]
@@ -56,4 +65,11 @@ test('I4: mengganti tanggal ke hari yang sudah punya laporan memuat laporan itu,
   await userEvent.clear(t)
   await userEvent.type(t, '2026-08-05')
   expect(screen.getByLabelText('Catatan pekerjaan')).toHaveValue('Cor kolom')
+})
+
+test('foto galeri pada tanggal laporan langsung tampil di form, foto tanggal lain tidak', () => {
+  render(<FormHarian proyekId="p1" tanggal="2026-08-05" data={KOSONG} item={ITEM} onBatal={vi.fn()} onSelesai={vi.fn()} />)
+  expect(screen.getByRole('img', { name: /Pasang bata/ })).toBeInTheDocument()
+  expect(screen.queryByRole('img', { name: /Kemarin/ })).toBeNull()
+  expect(screen.getByRole('link', { name: 'Tambah foto di galeri' })).toHaveAttribute('href', '/proyek/p1/galeri')
 })

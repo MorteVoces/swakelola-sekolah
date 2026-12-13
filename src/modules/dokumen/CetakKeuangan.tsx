@@ -18,6 +18,8 @@ import { BlokTandaTangan } from './BlokTandaTangan'
 import { HalamanA4 } from './HalamanA4'
 import { KopSekolah, KopSurat } from './KopSekolah'
 import { namaFileDokumen } from './nama-file'
+import { bukuKeExcel } from '../keuangan/excel-buku'
+import { unduhBuffer } from '../ahsp-rab/excel-io'
 
 const rp = (n: number) => formatRupiah(n)
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -66,6 +68,12 @@ export function HalamanCetakBuku() {
           : bukuKas(d.k.transaksi, jenis === 'bku' ? 'semua' : (jenis as 'tunai' | 'bank'), dari, sampai, d.k.pajak)
         return (
           <div>
+            <div className="no-print flex justify-end mb-2">
+              <button type="button" className="btn btn-sm" onClick={async () => {
+                const buf = await bukuKeExcel({ judul: JUDUL_BUKU[jenis!], periode: namaBulan(bulan!), sekolah: d.proyek.nama_sekolah, npsn: d.proyek.npsn, buku })
+                unduhBuffer(buf, namaFileDokumen(JUDUL_BUKU[jenis!], d.proyek.nama_sekolah, bulan).replace(/\.pdf$/, '.xlsx'))
+              }}>Unduh Excel</button>
+            </div>
             <KopSekolah proyek={d.proyek} />
             <p className="dok-judul">{JUDUL_BUKU[jenis!]}<br />BULAN {namaBulan(bulan!).toUpperCase()}</p>
             <TabelBuku buku={buku} />

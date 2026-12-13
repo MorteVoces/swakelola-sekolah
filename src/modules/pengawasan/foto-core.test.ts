@@ -97,3 +97,10 @@ test('terjemahGalat: pesan server berbahasa Inggris jadi bahasa Indonesia', () =
   expect(terjemahGalat('JWT expired')).toBe('Sesi masuk habis; silakan masuk lagi')
   expect(terjemahGalat('Pesan lain')).toBe('Pesan lain')
 })
+
+test('foto belum ditag = tanpa menu dan masih tahap progres bawaan; filter khusus menampilkannya saja', async () => {
+  const { belumDitag, saringFoto } = await import('./foto-core')
+  const xs = [{ id: 1, tahap: 'progres' as const, menu_id: null }, { id: 2, tahap: 'nol' as const, menu_id: null }, { id: 3, tahap: 'progres' as const, menu_id: 'm1' }]
+  expect(xs.filter(belumDitag).map((x) => x.id)).toEqual([1])
+  expect(saringFoto(xs, { tahap: 'semua', menuId: 'semua', belumDitag: true }).map((x) => x.id)).toEqual([1])
+})
