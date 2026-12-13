@@ -62,8 +62,6 @@ export interface PejabatProyek {
   peran: PeranPejabat
   nama: string
   nip: string | null
-  /** Gambar tanda tangan opsional di bucket 'berkas'. */
-  ttd_path?: string | null
 }
 
 export interface Penugasan {

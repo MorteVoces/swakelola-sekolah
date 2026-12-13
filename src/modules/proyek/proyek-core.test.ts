@@ -82,6 +82,5 @@ describe('berkas kop & tanda tangan', () => {
     const a = pathBerkas('p1', 'logo', 'image/png')
     expect(a).toMatch(/^p1\/logo-[a-z0-9-]+\.png$/)
     expect(pathBerkas('p1', 'logo', 'image/png')).not.toBe(a)
-    expect(pathBerkas('p1', 'ttd-kepala_sekolah', 'image/jpeg')).toMatch(/^p1\/ttd-kepala_sekolah-[a-z0-9-]+\.jpg$/)
   })
 })

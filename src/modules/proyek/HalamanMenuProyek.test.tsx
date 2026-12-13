@@ -21,7 +21,7 @@ vi.mock('../dashboard/RingkasanProyek', () => ({ useRingkasanProyek: () => ({ da
 vi.mock('../tim/PanelPenugasan', () => ({ PanelPenugasan: () => <div>Tim proyek</div> }))
 vi.mock('../tim/useJabatan', () => ({ useJabatan: () => [] }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: vi.fn() }))
-vi.mock('./api-berkas', () => ({ useUrlBerkas: () => ({ data: undefined }), gantiLogo: vi.fn(), gantiTtd: vi.fn(), simpanKop: vi.fn() }))
+vi.mock('./api-berkas', () => ({ useUrlBerkas: () => ({ data: undefined }), gantiLogo: vi.fn(), simpanKop: vi.fn() }))
 
 function tampil(el: React.ReactElement, path: string, pola: string, tl = true) {
   ;(useSesi as Mock).mockReturnValue({ pengguna: { id: 'u', team_leader: tl } })
@@ -43,20 +43,15 @@ test('membuka proyek menampilkan menu utama dulu, bukan formulir', () => {
   expect(tautan.map((t) => t[1])).toEqual(expect.arrayContaining(['/proyek/p1/harian', '/proyek/p1/mc0', '/proyek/p1/cco', '/proyek/p1/keuangan']))
 })
 
-test('info proyek: TL menyimpan kop surat dan mengunggah tanda tangan pejabat yang sudah ada', async () => {
+test('info proyek: TL menyimpan kop surat; tidak ada unggah tanda tangan (tanda tangan basah)', async () => {
   ;(berkas.simpanKop as Mock).mockResolvedValue(undefined)
-  ;(berkas.gantiTtd as Mock).mockResolvedValue(undefined)
   tampil(<HalamanInfoProyek />, '/proyek/p1/info', '/proyek/:id/info')
   const telp = screen.getByLabelText('Telepon')
   await userEvent.type(telp, '0251-8321')
   await userEvent.click(screen.getByRole('button', { name: 'Simpan kop' }))
   await waitFor(() => expect(berkas.simpanKop).toHaveBeenCalledWith('p1', { kop_instansi: 'PEMERINTAH KOTA BOGOR', telepon: '0251-8321', email: '' }))
-
-  const f = new File(['x'], 'ttd.png', { type: 'image/png' })
-  await userEvent.upload(screen.getByLabelText('Tanda tangan Kepala Sekolah'), f)
-  await waitFor(() => expect(berkas.gantiTtd).toHaveBeenCalledWith('p1', 'kepala_sekolah', f, null))
-  // Pejabat yang belum diisi tidak punya tombol unggah
-  expect(screen.queryByLabelText('Tanda tangan Bendahara')).toBeNull()
+  expect(screen.queryByLabelText(/^Tanda tangan/)).toBeNull()
+  expect(screen.queryByRole('heading', { name: /Tanda tangan/ })).toBeNull()
 })
 
 test('info proyek: berkas bukan gambar ditolak dengan pesan di bawah field, tanpa unggah', async () => {

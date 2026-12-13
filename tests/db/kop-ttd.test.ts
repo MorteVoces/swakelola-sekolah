@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Kop surat (logo, instansi, kontak) dan tanda tangan pejabat (opsional), berkas di bucket privat 'berkas'.
+// Kop surat (logo, instansi, kontak), berkas di bucket privat 'berkas'. Tanda tangan pejabat basah (tidak diunggah).
 import { beforeEach, expect, test } from 'vitest'
 import { buatDb, type Db } from './harness'
 
@@ -29,31 +29,12 @@ test('TL mengisi kop surat proyek; anggota lain tidak bisa', async () => {
   expect(r).toEqual([])
 })
 
-test('tanda tangan pejabat tetap ada setelah data proyek disimpan ulang', async () => {
-  await db.sebagai(tl, `update pejabat_proyek set ttd_path = $2 where proyek_id = $1 and peran = 'kepala_sekolah'`, [p, `${p}/ttd-kepala_sekolah-1.png`])
-  await db.sebagai(tl, `select simpan_proyek($1, $2, $3)`, [p,
-    JSON.stringify({ nama_sekolah: 'SDN', npsn: '20311677', jenjang: 'SD', tahun_anggaran: 2026, nilai_bantuan: 1 }),
-    JSON.stringify([{ peran: 'kepala_sekolah', nama: 'Bu Kepala, S.Pd', nip: '' }])])
-  expect(await db.admin(`select nama, ttd_path from pejabat_proyek where proyek_id = $1`, [p]))
-    .toEqual([{ nama: 'Bu Kepala, S.Pd', ttd_path: `${p}/ttd-kepala_sekolah-1.png` }])
+test('tanda tangan basah: pejabat_proyek tidak menyimpan berkas tanda tangan', async () => {
+  const kolom = await db.admin(`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'pejabat_proyek'`)
+  expect(kolom.map((k) => k.column_name)).not.toContain('ttd_path')
 })
 
-test('pejabat diganti orang lain: tanda tangan lama dilepas (gelar saja yang berubah tidak)', async () => {
-  const simpan = (nama: string, nip = '') => db.sebagai(tl, `select simpan_proyek($1, $2, $3)`, [p,
-    JSON.stringify({ nama_sekolah: 'SDN', npsn: '20311677', jenjang: 'SD', tahun_anggaran: 2026, nilai_bantuan: 1 }),
-    JSON.stringify([{ peran: 'kepala_sekolah', nama, nip }])])
-  const ttd = async () => (await one<{ ttd_path: string | null }>(db.admin(`select ttd_path from pejabat_proyek where proyek_id = $1`, [p]))).ttd_path
-  await db.sebagai(tl, `update pejabat_proyek set ttd_path = $2 where proyek_id = $1`, [p, `${p}/ttd-kepala_sekolah-1.png`])
-  await simpan('Hj. Bu Kepala, S.Pd., M.M.', '197203141998022003')
-  expect(await ttd()).toBe(`${p}/ttd-kepala_sekolah-1.png`)
-  await simpan('Hj. Bu Kepala, S.Pd., M.M.', '198001012005012001')
-  expect(await ttd()).toBeNull()
-  await db.sebagai(tl, `update pejabat_proyek set ttd_path = $2 where proyek_id = $1`, [p, `${p}/ttd-kepala_sekolah-2.png`])
-  await simpan('Pak Pengganti, S.Pd.')
-  expect(await ttd()).toBeNull()
-})
-
-test('berkas kop/ttd: TL proyek boleh unggah & hapus, anggota hanya baca, bukan anggota tidak melihat', async () => {
+test('berkas kop: TL proyek boleh unggah & hapus, anggota hanya baca, bukan anggota tidak melihat', async () => {
   await objek(tl, `${p}/logo-1.png`)
   await expect(objek(pengawas, `${p}/logo-2.png`)).rejects.toThrow()
   expect(await db.sebagai(pengawas, `select name from storage.objects where bucket_id = 'berkas'`)).toEqual([{ name: `${p}/logo-1.png` }])

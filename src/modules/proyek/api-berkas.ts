@@ -1,13 +1,12 @@
-// Logo kop surat dan tanda tangan pejabat: berkas privat di bucket 'berkas', path disimpan di baris proyek / pejabat.
+// Logo kop surat: berkas privat di bucket 'berkas', path disimpan di baris proyek. Tanda tangan pejabat basah (tidak diunggah).
 import { useQuery } from '@tanstack/react-query'
-import type { PeranPejabat } from '../../lib/db-types'
 import { supabase } from '../../lib/supabase'
 import { cekBerkasGambar, pathBerkas } from './proyek-core'
 
 const BUCKET = 'berkas'
 const cek = (r: { error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message) }
 
-async function unggah(proyekId: string, jenis: 'logo' | `ttd-${PeranPejabat}`, f: File): Promise<string> {
+async function unggah(proyekId: string, jenis: 'logo', f: File): Promise<string> {
   const galat = cekBerkasGambar(f)
   if (galat) throw new Error(galat)
   const path = pathBerkas(proyekId, jenis, f.type)
@@ -30,15 +29,6 @@ export async function gantiLogo(proyekId: string, f: File | null, lama?: string 
   await buangLama(lama)
 }
 
-export async function gantiTtd(proyekId: string, peran: PeranPejabat, f: File | null, lama?: string | null) {
-  const path = f ? await unggah(proyekId, `ttd-${peran}`, f) : null
-  const r = await supabase.from('pejabat_proyek').update({ ttd_path: path }).eq('proyek_id', proyekId).eq('peran', peran).select('id')
-  if (r.error || !r.data?.length) {
-    if (path) await buangLama(path)
-    throw new Error(r.error?.message ?? 'Simpan data pejabat dulu sebelum mengunggah tanda tangan.')
-  }
-  await buangLama(lama)
-}
 
 export async function simpanKop(proyekId: string, k: { kop_instansi: string; telepon: string; email: string }) {
   const r = await supabase.from('proyek').update({

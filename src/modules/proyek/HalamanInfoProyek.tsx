@@ -1,17 +1,17 @@
-// Kop & info proyek: kop surat (logo, instansi, kontak), tanda tangan pejabat (opsional), tim, data sekolah & bantuan.
+// Kop & info proyek: kop surat (logo, instansi, kontak), tim, data sekolah & bantuan. Tanda tangan pejabat basah.
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useSesi } from '../../auth/useSesi'
-import { PERAN_PEJABAT, type PejabatProyek, type Proyek } from '../../lib/db-types'
+import type { Proyek } from '../../lib/db-types'
 import { PanelPenugasan } from '../tim/PanelPenugasan'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { GambarBerkas } from '../dokumen/GambarBerkas'
 import { FormProyek } from './FormProyek'
 import { keProyekInput, simpanProyek, useProyek } from './api'
-import { gantiLogo, gantiTtd, simpanKop } from './api-berkas'
-import { cekBerkasGambar, LABEL_PERAN, type ProyekInput } from './proyek-core'
+import { gantiLogo, simpanKop } from './api-berkas'
+import { cekBerkasGambar, type ProyekInput } from './proyek-core'
 
 const TERIMA = 'image/png,image/jpeg,image/webp'
 
@@ -102,39 +102,6 @@ function PanelKop({ proyek, bisaUbah, segarkan }: { proyek: Proyek; bisaUbah: bo
   )
 }
 
-function PanelTtd({ proyekId, pejabat, bisaUbah, segarkan }: { proyekId: string; pejabat: PejabatProyek[]; bisaUbah: boolean; segarkan: () => Promise<void> }) {
-  const terisi = PERAN_PEJABAT.map((peran) => pejabat.find((p) => p.peran === peran)).filter((p): p is PejabatProyek => !!p)
-  return (
-    <section className="card space-y-3">
-      <h2 className="font-semibold">Tanda tangan pejabat (opsional)</h2>
-      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-        Bila diisi, gambar tanda tangan tampil di blok tanda tangan dokumen. Kosongkan untuk ditandatangani basah. PNG latar transparan paling rapi.
-      </p>
-      {terisi.length === 0 && <p className="text-sm">Isi nama pejabat di data proyek di bawah lebih dulu.</p>}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {terisi.map((p) => (
-          <div key={p.peran} className="list-row space-y-2">
-            <p className="text-sm"><span className="font-semibold">{LABEL_PERAN[p.peran]}</span> · {p.nama}</p>
-            <div className="flex items-center justify-center" style={{ height: 64 }}>
-              {p.ttd_path ? <GambarBerkas path={p.ttd_path} alt={`Tanda tangan ${p.nama}`} className="max-h-full" />
-                : <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Tanpa tanda tangan digital</span>}
-            </div>
-            {bisaUbah && (
-              <div className="flex flex-wrap items-end gap-2">
-                <PilihGambar id={`ttd-${p.peran}`} label={`Tanda tangan ${LABEL_PERAN[p.peran]}`}
-                  onPilih={async (f) => { await gantiTtd(proyekId, p.peran, f, p.ttd_path ?? null); await segarkan() }} />
-                {p.ttd_path && (
-                  <button type="button" className="btn btn-sm btn-ghost" onClick={async () => { await gantiTtd(proyekId, p.peran, null, p.ttd_path); await segarkan() }}>Hapus</button>
-                )}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-    </section>
-  )
-}
-
 export function HalamanInfoProyek() {
   const { id } = useParams()
   const { pengguna } = useSesi()
@@ -157,7 +124,6 @@ export function HalamanInfoProyek() {
         <Link to={`/proyek/${proyek.id}`} className="btn btn-sm">Kembali ke menu</Link>
       </div>
       <PanelKop key={proyek.diubah_pada} proyek={proyek} bisaUbah={ubah} segarkan={segarkan} />
-      <PanelTtd proyekId={proyek.id} pejabat={pejabat} bisaUbah={ubah} segarkan={segarkan} />
       <PanelPenugasan proyekId={proyek.id} bisaUbah={bisa(hak, 'atur_penugasan')} />
       <FormProyek key={`f-${proyek.diubah_pada}`} awal={keProyekInput(proyek, pejabat)} bisaUbah={ubah} onSimpan={simpan} />
     </section>

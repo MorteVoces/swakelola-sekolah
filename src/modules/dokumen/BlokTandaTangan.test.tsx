@@ -20,18 +20,18 @@ test('nama dan NIP dari pejabat; peran kosong jadi garis titik-titik', () => {
   expect(screen.getByText('(..............................)')).toBeInTheDocument()
 })
 
-test('tanda tangan opsional: tampil sebagai gambar bila pejabat punya ttd_path, kosong bila tidak', () => {
-  render(
+test('tanda tangan basah: tiap kolom hanya ruang kosong di atas nama, tanpa gambar tanda tangan', () => {
+  const { container } = render(
     <BlokTandaTangan
       kolom={[{ judul: 'Kepala Sekolah', peran: 'kepala_sekolah' }, { judul: 'Bendahara', peran: 'bendahara' }]}
       pejabat={[
-        { id: 'j1', proyek_id: 'p1', peran: 'kepala_sekolah', nama: 'Wawan', nip: null, ttd_path: 'p1/ttd-kepala_sekolah-a.png' },
+        { id: 'j1', proyek_id: 'p1', peran: 'kepala_sekolah', nama: 'Wawan', nip: null },
         { id: 'j2', proyek_id: 'p1', peran: 'bendahara', nama: 'Rina', nip: null },
       ]}
     />,
   )
-  expect(screen.getByAltText('Tanda tangan Wawan')).toHaveAttribute('src', 'https://berkas.test/p1/ttd-kepala_sekolah-a.png')
-  expect(screen.queryByAltText('Tanda tangan Rina')).toBeNull()
+  expect(container.querySelectorAll('[data-sig-spacer]')).toHaveLength(2)
+  expect(container.querySelectorAll('[data-sig-spacer] img')).toHaveLength(0)
 })
 
 test('kop surat sekolah: logo, baris instansi, nama sekolah kapital, alamat dan kontak', () => {

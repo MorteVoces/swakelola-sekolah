@@ -87,6 +87,6 @@ export function cekBerkasGambar(f: Pick<File, 'type' | 'size'>): string | null {
 }
 
 /** Nama berkas selalu baru, supaya gambar lama di cache tidak tertukar dan tidak perlu menimpa objek. */
-export function pathBerkas(proyekId: string, jenis: 'logo' | `ttd-${PeranPejabat}`, tipe: string): string {
+export function pathBerkas(proyekId: string, jenis: 'logo', tipe: string): string {
   return `${proyekId}/${jenis}-${crypto.randomUUID()}.${EKSTENSI_GAMBAR[tipe] ?? 'png'}`
 }

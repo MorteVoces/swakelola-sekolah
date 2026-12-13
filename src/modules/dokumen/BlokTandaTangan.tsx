@@ -1,6 +1,5 @@
 import type { PejabatProyek, PeranPejabat } from '../../lib/db-types'
 import { formatTanggal } from '../../lib/format'
-import { GambarBerkas } from './GambarBerkas'
 
 interface Props {
   /** peran = pejabat sekolah dari pejabat_proyek; nama = penanda tangan lain (mis. pengawas dari daftar anggota). */
@@ -18,14 +17,13 @@ export function BlokTandaTangan({ kolom, pejabat, lokasi, tanggal }: Props) {
       )}
       <div className="ttd-kolom" style={{ gridTemplateColumns: `repeat(${kolom.length}, 1fr)` }}>
         {kolom.map((k) => {
-          const p: Pick<PejabatProyek, 'nama' | 'nip' | 'ttd_path'> | undefined =
+          const p: Pick<PejabatProyek, 'nama' | 'nip'> | undefined =
             k.peran ? pejabat.find((x) => x.peran === k.peran) : k.nama ? { nama: k.nama, nip: null } : undefined
           return (
             <div key={k.peran ?? k.judul}>
               <p>{k.judul},</p>
-              <div className="ttd-ruang" data-sig-spacer>
-                {p?.ttd_path && <GambarBerkas path={p.ttd_path} alt={`Tanda tangan ${p.nama}`} className="ttd-gambar" />}
-              </div>
+              {/* Ruang tanda tangan basah */}
+              <div className="ttd-ruang" data-sig-spacer />
               {p ? (
                 <>
                   <p className="ttd-nama">{p.nama}</p>
