@@ -24,3 +24,19 @@ export function terbilang(n: number): string {
     .trim()
     .replace(/\b\p{L}/gu, (h) => h.toUpperCase())
 }
+
+/** 18 → "Delapan Belas"; untuk tanggal & tahun di berita acara. */
+export function terbilangAngka(n: number): string {
+  const v = Math.round(Math.abs(n))
+  return (v === 0 ? 'nol' : kata(v)).replace(/\s+/g, ' ').trim().replace(/\b\p{L}/gu, (h) => h.toUpperCase())
+}
+
+const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
+const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+
+/** "2026-08-18" → "Selasa tanggal Delapan Belas bulan Agustus tahun Dua Ribu Dua Puluh Enam" (kalimat pembuka berita acara). */
+export function kalimatTanggal(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number)
+  const hari = HARI[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]
+  return `${hari} tanggal ${terbilangAngka(d)} bulan ${BULAN[m - 1]} tahun ${terbilangAngka(y)}`
+}

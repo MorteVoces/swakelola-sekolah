@@ -6,6 +6,8 @@ import { DaftarProyek } from './modules/proyek/DaftarProyek'
 import { HalamanProyekBaru } from './modules/proyek/HalamanProyek'
 import { HalamanMenuProyek } from './modules/proyek/HalamanMenuProyek'
 import { HalamanInfoProyek } from './modules/proyek/HalamanInfoProyek'
+import { HalamanPbj } from './modules/pbj/HalamanPbj'
+import { HalamanCetakPbj } from './modules/dokumen/CetakPbj'
 import { HalamanAnggota } from './modules/tim/HalamanAnggota'
 import { HalamanPapanNama } from './modules/dokumen/PapanNama'
 import { HalamanPustaka } from './modules/ahsp-rab/HalamanPustaka'
@@ -46,6 +48,9 @@ export default function App() {
                 <Route path="/proyek/baru" element={<HalamanProyekBaru />} />
                 <Route path="/proyek/:id" element={<HalamanMenuProyek />} />
                 <Route path="/proyek/:id/info" element={<HalamanInfoProyek />} />
+                <Route path="/proyek/:id/pbj" element={<HalamanPbj />} />
+                <Route path="/proyek/:id/pbj/:pbjId" element={<HalamanPbj />} />
+                <Route path="/proyek/:id/pbj/:pbjId/cetak/:dok" element={<HalamanCetakPbj />} />
                 <Route path="/anggota" element={<HalamanAnggota />} />
                 <Route path="/pustaka" element={<HalamanPustaka />} />
                 <Route path="/pustaka/:pustakaId" element={<HalamanPustaka />} />

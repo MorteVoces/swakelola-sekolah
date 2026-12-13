@@ -1,0 +1,371 @@
+// Rantai PBJ per pembelian: daftar paket + editor tujuh langkah (perencanaan s.d. bukti bayar).
+import { useMemo, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useSesi } from '../../auth/useSesi'
+import { formatRupiah, formatTanggal, parseRupiah } from '../../lib/format'
+import { kebutuhanSumberDaya } from '../ahsp-rab/ahsp-core'
+import { useRab } from '../ahsp-rab/api-rab'
+import { SKALA } from '../ahsp-rab/desimal'
+import { keBarisRab } from '../ahsp-rab/rab-data'
+import { useKeuangan } from '../keuangan/api-keuangan'
+import { jenisBukti } from '../keuangan/keuangan-core'
+import { hariIniIso } from '../pengawasan/ringkas'
+import { useProyek } from '../proyek/api'
+import { bisa } from '../tim/akses-core'
+import { useJabatan } from '../tim/useJabatan'
+import { hapusPbj, simpanPbj, usePbj } from './api-pbj'
+import {
+  hargaAkhir, langkahPbj, pbjKosong, penyediaTermurah, totalNego, totalPenawaran, validasiPbj,
+  type KunciLangkah, type Pbj, type PbjItem,
+} from './pbj-core'
+
+const rp = (n: number | null) => (n === null ? '—' : formatRupiah(n))
+const BUKTI = { nota: 'Nota (sampai Rp10 juta)', kwitansi: 'Kwitansi (Rp10–50 juta)', spk: 'SPK (di atas Rp50 juta)' }
+const DOK: Partial<Record<KunciLangkah, string>> = {
+  perencanaan: 'perencanaan', pembandingan: 'pembandingan', negosiasi: 'negosiasi', pemesanan: 'pemesanan', pemeriksaan: 'pemeriksaan', bast: 'bast',
+}
+const angka = (s: string) => {
+  const n = Number(s.replace(/\./g, '').replace(',', '.'))
+  return Number.isFinite(n) ? n : 0
+}
+const teksAngka = (n: number) => (n ? String(n).replace('.', ',') : '')
+
+function useBolehPbj(proyekId: string) {
+  const { pengguna } = useSesi()
+  const jabatan = useJabatan(proyekId)
+  const tl = !!pengguna?.team_leader
+  return bisa({ teamLeader: tl, jabatan }, 'kelola_keuangan') || tl
+}
+
+export function HalamanPbj() {
+  const { id, pbjId } = useParams()
+  return pbjId ? <EditorPbj proyekId={id!} pbjId={pbjId} /> : <DaftarPbj proyekId={id!} />
+}
+
+function DaftarPbj({ proyekId }: { proyekId: string }) {
+  const q = usePbj(proyekId)
+  const qP = useProyek(proyekId)
+  const boleh = useBolehPbj(proyekId)
+  if (q.isLoading || qP.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat PBJ" />
+  if (q.isError) return <p className="list-row text-sm" role="alert">{(q.error as Error).message}</p>
+  const daftar = [...(q.data ?? [])].sort((a, b) => b.tanggal_perencanaan.localeCompare(a.tanggal_perencanaan))
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-lg font-semibold mr-auto">PBJ · {qP.data?.proyek.nama_sekolah}</h1>
+        {boleh && <Link to={`/proyek/${proyekId}/pbj/baru`} className="btn btn-primary btn-sm">Paket PBJ baru</Link>}
+        <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
+      </div>
+      <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+        Satu paket = satu pembelian. Tiap paket menghasilkan tujuh bukti PBJ: perencanaan, hasil pembandingan, negosiasi, surat pemesanan, surat hasil pemeriksaan, berita acara serah terima, dan bukti pembayaran.
+      </p>
+      {daftar.length === 0 && <p className="card text-sm">Belum ada paket PBJ.</p>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {daftar.map((p) => {
+          const l = langkahPbj(p)
+          const n = l.filter((x) => x.selesai).length
+          const total = totalNego(p)
+          return (
+            <Link key={p.id} to={`/proyek/${proyekId}/pbj/${p.id}`} className="list-row block space-y-1">
+              <span className="flex items-start gap-2">
+                <span className="font-semibold" style={{ overflowWrap: 'anywhere' }}>{p.kategori}</span>
+                <span className={`badge ${n === 7 ? 'ok' : 'warn'} ml-auto num`}>{n}/7 langkah</span>
+              </span>
+              <span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>
+                {formatTanggal(p.tanggal_perencanaan)} · {p.item.length} barang · {total !== null ? `nilai ${rp(total)}` : `alokasi ${rp(p.alokasi)}`}
+              </span>
+              <span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>
+                {l.find((x) => !x.selesai)?.label ? `Berikutnya: ${l.find((x) => !x.selesai)!.label.toLowerCase()}` : 'Lengkap'}
+              </span>
+            </Link>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+function Bagian({ judul, cetak, selesai, children }: { judul: string; cetak?: string; selesai?: boolean; children: ReactNode }) {
+  return (
+    <section className="card space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold mr-auto">{judul}</h2>
+        {selesai !== undefined && <span className={`badge ${selesai ? 'ok' : ''}`}>{selesai ? 'Lengkap' : 'Belum'}</span>}
+        {cetak && <Link to={cetak} className="btn btn-sm btn-ghost">Cetak</Link>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Bidang({ id, label, children, lebar }: { id: string; label: string; children: ReactNode; lebar?: boolean }) {
+  return <div className={lebar ? 'sm:col-span-2' : undefined}><label className="label" htmlFor={id}>{label}</label>{children}</div>
+}
+
+function EditorPbj({ proyekId, pbjId }: { proyekId: string; pbjId: string }) {
+  const q = usePbj(proyekId)
+  const qP = useProyek(proyekId)
+  const qR = useRab(proyekId)
+  const qK = useKeuangan(proyekId)
+  const boleh = useBolehPbj(proyekId)
+  if (q.isLoading || qP.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat PBJ" />
+  const ada = q.data?.find((x) => x.id === pbjId)
+  if (pbjId !== 'baru' && !ada) return <p className="list-row text-sm" role="alert">Paket PBJ tidak ditemukan.</p>
+  const awal = ada ?? { ...pbjKosong(proyekId, hariIniIso()), lokasi_serah: qP.data?.proyek.nama_sekolah ?? '' }
+  return <FormPbj key={awal.id} awal={awal} baru={!ada} boleh={boleh} rab={qR.data} trx={qK.data?.transaksi ?? []} />
+}
+
+type Rab = ReturnType<typeof useRab>['data']
+
+function FormPbj({ awal, baru, boleh, rab, trx }: { awal: Pbj; baru: boolean; boleh: boolean; rab: Rab; trx: { id: string; tanggal: string; uraian: string; nominal: number; jenis: string; penerima: string }[] }) {
+  const qc = useQueryClient()
+  const nav = useNavigate()
+  const [p, setP] = useState<Pbj>(awal)
+  const [galat, setGalat] = useState<string[]>([])
+  const [proses, setProses] = useState(false)
+  const [pesan, setPesan] = useState<string | null>(null)
+  const dasar = `/proyek/${p.proyek_id}/pbj/${p.id}/cetak`
+  const ubah = (x: Partial<Pbj>) => setP((s) => ({ ...s, ...x }))
+  const ubahItem = (id: string, x: Partial<PbjItem>) => setP((s) => ({ ...s, item: s.item.map((i) => (i.id === id ? { ...i, ...x } : i)) }))
+  const setHarga = (itemId: string, penyediaId: string, kunci: 'harga' | 'harga_nego', nilai: number | null) =>
+    setP((s) => ({
+      ...s,
+      item: s.item.map((i) => {
+        if (i.id !== itemId) return i
+        const ada = i.harga.find((h) => h.penyedia_id === penyediaId)
+        if (kunci === 'harga' && nilai === null) return { ...i, harga: i.harga.filter((h) => h.penyedia_id !== penyediaId) }
+        if (!ada) return kunci === 'harga' ? { ...i, harga: [...i.harga, { penyedia_id: penyediaId, harga: nilai ?? 0, harga_nego: null }] } : i
+        return { ...i, harga: i.harga.map((h) => (h.penyedia_id === penyediaId ? { ...h, [kunci]: nilai } : h)) }
+      }),
+    }))
+  const langkah = langkahPbj(p)
+  const sel = (k: KunciLangkah) => langkah.find((l) => l.kunci === k)!.selesai
+  const termurah = penyediaTermurah(p)
+  const nego = totalNego(p)
+  const bahan = useMemo(() => (rab ? kebutuhanSumberDaya(keBarisRab(rab.item, rab.komponen)).filter((k) => k.jenis === 'bahan') : []), [rab])
+  const cocok = bahan.find((b) => b.nama.toLowerCase() === p.kategori.trim().toLowerCase())
+  const keluar = trx.filter((t) => t.jenis === 'keluar').sort((a, b) => b.tanggal.localeCompare(a.tanggal))
+  const dibayar = trx.find((t) => t.id === p.transaksi_id)
+  const dis = !boleh
+
+  async function simpan() {
+    const g = validasiPbj(p)
+    setGalat(g); setPesan(null)
+    if (g.length) return
+    setProses(true)
+    try {
+      await simpanPbj(p)
+      await qc.invalidateQueries({ queryKey: ['pbj', p.proyek_id] })
+      setPesan('Tersimpan.')
+      if (baru) nav(`/proyek/${p.proyek_id}/pbj/${p.id}`, { replace: true })
+    } catch (e) {
+      setGalat([e instanceof Error ? e.message : 'Gagal menyimpan'])
+    } finally {
+      setProses(false)
+    }
+  }
+  async function hapus() {
+    if (!window.confirm(`Hapus paket PBJ "${p.kategori}" beserta semua isiannya? Tindakan ini tidak bisa dibatalkan.`)) return
+    try {
+      await hapusPbj(p.id)
+      await qc.invalidateQueries({ queryKey: ['pbj', p.proyek_id] })
+      nav(`/proyek/${p.proyek_id}/pbj`)
+    } catch (e) {
+      setGalat([e instanceof Error ? e.message : 'Gagal menghapus'])
+    }
+  }
+  const cetak = (k: KunciLangkah) => (!baru && DOK[k] ? `${dasar}/${DOK[k]}` : undefined)
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-lg font-semibold mr-auto" style={{ overflowWrap: 'anywhere' }}>{baru ? 'Paket PBJ baru' : `PBJ · ${awal.kategori}`}</h1>
+        {!baru && <Link to={`${dasar}/semua`} className="btn btn-sm btn-ghost">Cetak semua dokumen</Link>}
+        <Link to={`/proyek/${p.proyek_id}/pbj`} className="btn btn-sm">Semua paket</Link>
+      </div>
+      <ol className="flex flex-wrap gap-2 text-xs" aria-label="Langkah PBJ">
+        {langkah.map((l, i) => <li key={l.kunci}><span className={`badge ${l.selesai ? 'ok' : ''}`}>{i + 1}. {l.label}</span></li>)}
+      </ol>
+
+      <Bagian judul="1. Perencanaan" cetak={cetak('perencanaan')} selesai={sel('perencanaan')}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Bidang id="pbj-kategori" label="Kategori barang/jasa">
+            <input id="pbj-kategori" className="input" list="pbj-bahan" disabled={dis} value={p.kategori} placeholder="mis. Semen, Material atap"
+              onChange={(e) => ubah({ kategori: e.target.value })} />
+            <datalist id="pbj-bahan">{bahan.map((b) => <option key={b.sumber_daya_id} value={b.nama} />)}</datalist>
+          </Bidang>
+          <Bidang id="pbj-tanggal" label="Tanggal perencanaan">
+            <input id="pbj-tanggal" type="date" className="input" disabled={dis} value={p.tanggal_perencanaan} onChange={(e) => ubah({ tanggal_perencanaan: e.target.value })} />
+          </Bidang>
+          <Bidang id="pbj-spek" label="Spesifikasi / ruang lingkup" lebar>
+            <input id="pbj-spek" className="input" disabled={dis} value={p.spesifikasi} onChange={(e) => ubah({ spesifikasi: e.target.value })} />
+          </Bidang>
+          <Bidang id="pbj-serah" label="Waktu serah terima">
+            <input id="pbj-serah" type="date" className="input" disabled={dis} value={p.waktu_serah ?? ''} onChange={(e) => ubah({ waktu_serah: e.target.value || null })} />
+          </Bidang>
+          <Bidang id="pbj-lokasi" label="Lokasi serah terima">
+            <input id="pbj-lokasi" className="input" disabled={dis} value={p.lokasi_serah} onChange={(e) => ubah({ lokasi_serah: e.target.value })} />
+          </Bidang>
+          <Bidang id="pbj-alokasi" label="Alokasi anggaran (Rp)">
+            <input id="pbj-alokasi" className="input num" inputMode="numeric" disabled={dis} value={p.alokasi ? p.alokasi.toLocaleString('id-ID') : ''}
+              onChange={(e) => ubah({ alokasi: parseRupiah(e.target.value) ?? 0 })} />
+          </Bidang>
+          <Bidang id="pbj-syarat" label="Persyaratan penyedia">
+            <textarea id="pbj-syarat" className="input" rows={3} disabled={dis} value={p.persyaratan} onChange={(e) => ubah({ persyaratan: e.target.value })} />
+          </Bidang>
+        </div>
+        {boleh && cocok && !p.item.some((i) => i.nama === cocok.nama) && (
+          <button type="button" className="btn btn-sm" onClick={() => {
+            const jumlah = Math.round((Number(cocok.kuantitas) / Number(SKALA)) * 100) / 100
+            setP((s) => ({
+              ...s,
+              alokasi: s.alokasi || Number(cocok.biaya ?? 0n),
+              item: [...s.item, { id: crypto.randomUUID(), urutan: s.item.length + 1, nama: cocok.nama, satuan: cocok.satuan, jumlah, spesifikasi: '', sesuai: null, kondisi_baik: null, harga: [] }],
+            }))
+          }}>Isi dari kebutuhan RAB ({cocok.nama})</button>
+        )}
+      </Bagian>
+
+      <Bagian judul="Barang/jasa">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead><tr style={{ background: 'var(--bg-table-head)' }}>
+              <th className="p-2 text-left">Nama</th><th className="p-2">Satuan</th><th className="p-2 text-right">Jumlah</th><th className="p-2 text-left">Spesifikasi</th>{boleh && <th className="p-2" />}
+            </tr></thead>
+            <tbody>
+              {p.item.map((i, n) => (
+                <tr key={i.id} style={{ borderTop: '1px solid var(--border-subtle)' }}>
+                  <td className="p-1"><input aria-label={`Nama barang ${n + 1}`} className="input" disabled={dis} value={i.nama} onChange={(e) => ubahItem(i.id, { nama: e.target.value })} /></td>
+                  <td className="p-1"><input aria-label={`Satuan barang ${n + 1}`} className="input w-20" disabled={dis} value={i.satuan} onChange={(e) => ubahItem(i.id, { satuan: e.target.value })} /></td>
+                  <td className="p-1"><input aria-label={`Jumlah barang ${n + 1}`} className="input num w-24" inputMode="decimal" disabled={dis} defaultValue={teksAngka(i.jumlah)} onBlur={(e) => ubahItem(i.id, { jumlah: angka(e.target.value) })} /></td>
+                  <td className="p-1"><input aria-label={`Spesifikasi barang ${n + 1}`} className="input" disabled={dis} value={i.spesifikasi} onChange={(e) => ubahItem(i.id, { spesifikasi: e.target.value })} /></td>
+                  {boleh && <td className="p-1"><button type="button" className="btn btn-sm btn-ghost" aria-label={`Hapus barang ${i.nama || n + 1}`} onClick={() => setP((s) => ({ ...s, item: s.item.filter((x) => x.id !== i.id) }))}>Hapus</button></td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {boleh && (
+          <button type="button" className="btn btn-sm" onClick={() => setP((s) => ({ ...s, item: [...s.item, { id: crypto.randomUUID(), urutan: s.item.length + 1, nama: '', satuan: '', jumlah: 1, spesifikasi: '', sesuai: null, kondisi_baik: null, harga: [] }] }))}>Tambah barang</button>
+        )}
+      </Bagian>
+
+      <Bagian judul="2. Penawaran dan hasil pembandingan" cetak={cetak('pembandingan')} selesai={sel('pembandingan')}>
+        <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Bandingkan minimal dua calon penyedia. Penawaran termurah yang lengkap ditandai.</p>
+        <div className="grid gap-3 md:grid-cols-2">
+          {p.penyedia.map((s, n) => {
+            const total = totalPenawaran(p, s.id)
+            return (
+              <div key={s.id} className="list-row space-y-2">
+                <div className="flex items-center gap-2">
+                  <p className="font-semibold mr-auto">Penyedia {n + 1}</p>
+                  {termurah === s.id && <span className="badge ok">Termurah</span>}
+                  {boleh && <button type="button" className="btn btn-sm btn-ghost" aria-label={`Hapus penyedia ${s.nama || n + 1}`}
+                    onClick={() => setP((x) => ({ ...x, penyedia_terpilih: x.penyedia_terpilih === s.id ? null : x.penyedia_terpilih, penyedia: x.penyedia.filter((y) => y.id !== s.id), item: x.item.map((i) => ({ ...i, harga: i.harga.filter((h) => h.penyedia_id !== s.id) })) }))}>Hapus</button>}
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Bidang id={`py-nama-${n}`} label="Nama toko/penyedia"><input id={`py-nama-${n}`} className="input" disabled={dis} value={s.nama} onChange={(e) => setP((x) => ({ ...x, penyedia: x.penyedia.map((y) => (y.id === s.id ? { ...y, nama: e.target.value } : y)) }))} /></Bidang>
+                  <Bidang id={`py-kirim-${n}`} label="Estimasi pengiriman"><input id={`py-kirim-${n}`} className="input" disabled={dis} value={s.estimasi_kirim} onChange={(e) => setP((x) => ({ ...x, penyedia: x.penyedia.map((y) => (y.id === s.id ? { ...y, estimasi_kirim: e.target.value } : y)) }))} /></Bidang>
+                  <Bidang id={`py-alamat-${n}`} label="Alamat" lebar><input id={`py-alamat-${n}`} className="input" disabled={dis} value={s.alamat} onChange={(e) => setP((x) => ({ ...x, penyedia: x.penyedia.map((y) => (y.id === s.id ? { ...y, alamat: e.target.value } : y)) }))} /></Bidang>
+                </div>
+                {p.item.map((i) => {
+                  const h = i.harga.find((x) => x.penyedia_id === s.id)
+                  return (
+                    <div key={i.id} className="flex items-center gap-2 text-sm">
+                      <label className="grow" htmlFor={`hg-${s.id}-${i.id}`}>Harga satuan {i.nama || 'barang'}</label>
+                      <input id={`hg-${s.id}-${i.id}`} className="input num w-36" inputMode="numeric" disabled={dis} value={h ? h.harga.toLocaleString('id-ID') : ''}
+                        onChange={(e) => setHarga(i.id, s.id, 'harga', e.target.value.trim() ? parseRupiah(e.target.value) ?? 0 : null)} />
+                    </div>
+                  )
+                })}
+                <p className="text-sm">Total penawaran: <strong className="num">{rp(total)}</strong></p>
+              </div>
+            )
+          })}
+        </div>
+        {boleh && <button type="button" className="btn btn-sm" onClick={() => setP((s) => ({ ...s, penyedia: [...s.penyedia, { id: crypto.randomUUID(), urutan: s.penyedia.length + 1, nama: '', alamat: '', estimasi_kirim: '' }] }))}>Tambah penyedia</button>}
+      </Bagian>
+
+      <Bagian judul="3. Negosiasi" cetak={cetak('negosiasi')} selesai={sel('negosiasi')}>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Bidang id="ng-pilih" label="Penyedia terpilih">
+            <select id="ng-pilih" className="input" disabled={dis} value={p.penyedia_terpilih ?? ''} onChange={(e) => ubah({ penyedia_terpilih: e.target.value || null })}>
+              <option value="">Pilih penyedia</option>
+              {p.penyedia.map((s) => <option key={s.id} value={s.id}>{s.nama || 'Tanpa nama'}{s.id === termurah ? ' (termurah)' : ''}</option>)}
+            </select>
+          </Bidang>
+          <Bidang id="ng-tanggal" label="Tanggal negosiasi"><input id="ng-tanggal" type="date" className="input" disabled={dis} value={p.tanggal_negosiasi ?? ''} onChange={(e) => ubah({ tanggal_negosiasi: e.target.value || null })} /></Bidang>
+          <Bidang id="ng-kirim" label="Biaya pengiriman (Rp)"><input id="ng-kirim" className="input num" inputMode="numeric" disabled={dis} value={p.biaya_kirim ? p.biaya_kirim.toLocaleString('id-ID') : ''} onChange={(e) => ubah({ biaya_kirim: parseRupiah(e.target.value) ?? 0 })} /></Bidang>
+        </div>
+        {p.penyedia_terpilih && p.item.map((i) => {
+          const h = i.harga.find((x) => x.penyedia_id === p.penyedia_terpilih)
+          return (
+            <div key={i.id} className="flex flex-wrap items-center gap-2 text-sm">
+              <label className="grow" htmlFor={`ng-${i.id}`}>Harga nego {i.nama} (penawaran {rp(h?.harga ?? null)})</label>
+              <input id={`ng-${i.id}`} className="input num w-36" inputMode="numeric" disabled={dis || !h} placeholder="Sama dengan penawaran"
+                value={h?.harga_nego != null ? h.harga_nego.toLocaleString('id-ID') : ''}
+                onChange={(e) => setHarga(i.id, p.penyedia_terpilih!, 'harga_nego', e.target.value.trim() ? parseRupiah(e.target.value) ?? 0 : null)} />
+              <span className="num w-32 text-right">{rp(hargaAkhir(i, p.penyedia_terpilih!) === null ? null : Math.round(i.jumlah * hargaAkhir(i, p.penyedia_terpilih!)!))}</span>
+            </div>
+          )
+        })}
+        <p className="text-sm">Total hasil negosiasi: <strong className="num">{rp(nego)}</strong>{nego !== null && <> · bukti bayar: {BUKTI[jenisBukti(nego)]}</>}</p>
+        {nego !== null && p.alokasi > 0 && nego > p.alokasi && <p className="field-error">Total melebihi alokasi anggaran {rp(p.alokasi)}.</p>}
+      </Bagian>
+
+      <Bagian judul="4. Surat pemesanan" cetak={cetak('pemesanan')} selesai={sel('pemesanan')}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Bidang id="ps-nomor" label="Nomor surat"><input id="ps-nomor" className="input" disabled={dis} value={p.nomor_pemesanan} onChange={(e) => ubah({ nomor_pemesanan: e.target.value })} /></Bidang>
+          <Bidang id="ps-tanggal" label="Tanggal surat"><input id="ps-tanggal" type="date" className="input" disabled={dis} value={p.tanggal_pemesanan ?? ''} onChange={(e) => ubah({ tanggal_pemesanan: e.target.value || null })} /></Bidang>
+        </div>
+      </Bagian>
+
+      <Bagian judul="5. Pemeriksaan barang/jasa" cetak={cetak('pemeriksaan')} selesai={sel('pemeriksaan')}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Bidang id="pr-tanggal" label="Tanggal pemeriksaan"><input id="pr-tanggal" type="date" className="input" disabled={dis} value={p.tanggal_pemeriksaan ?? ''} onChange={(e) => ubah({ tanggal_pemeriksaan: e.target.value || null })} /></Bidang>
+          <Bidang id="pr-pemeriksa" label="Nama pemeriksa barang"><input id="pr-pemeriksa" className="input" disabled={dis} value={p.pemeriksa} onChange={(e) => ubah({ pemeriksa: e.target.value })} /></Bidang>
+        </div>
+        {p.item.map((i) => (
+          <div key={i.id} className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="grow">{i.nama}</span>
+            <label className="sr-only" htmlFor={`pr-s-${i.id}`}>Spesifikasi {i.nama}</label>
+            <select id={`pr-s-${i.id}`} className="input w-36" disabled={dis} value={i.sesuai === null ? '' : i.sesuai ? 'ya' : 'tidak'} onChange={(e) => ubahItem(i.id, { sesuai: e.target.value === '' ? null : e.target.value === 'ya' })}>
+              <option value="">Spesifikasi?</option><option value="ya">Sesuai</option><option value="tidak">Belum sesuai</option>
+            </select>
+            <label className="sr-only" htmlFor={`pr-k-${i.id}`}>Kondisi {i.nama}</label>
+            <select id={`pr-k-${i.id}`} className="input w-32" disabled={dis} value={i.kondisi_baik === null ? '' : i.kondisi_baik ? 'ya' : 'tidak'} onChange={(e) => ubahItem(i.id, { kondisi_baik: e.target.value === '' ? null : e.target.value === 'ya' })}>
+              <option value="">Kondisi?</option><option value="ya">Baik</option><option value="tidak">Rusak</option>
+            </select>
+          </div>
+        ))}
+      </Bagian>
+
+      <Bagian judul="6. Berita acara serah terima" cetak={cetak('bast')} selesai={sel('bast')}>
+        <Bidang id="bast-tanggal" label="Tanggal serah terima"><input id="bast-tanggal" type="date" className="input sm:w-56" disabled={dis} value={p.tanggal_bast ?? ''} onChange={(e) => ubah({ tanggal_bast: e.target.value || null })} /></Bidang>
+      </Bagian>
+
+      <Bagian judul="7. Bukti pembayaran" cetak={dibayar ? `/proyek/${p.proyek_id}/keuangan/cetak/bukti/${dibayar.id}` : undefined} selesai={sel('bayar')}>
+        <Bidang id="by-trx" label="Transaksi pembayaran (dari buku kas)">
+          <select id="by-trx" className="input" disabled={dis} value={p.transaksi_id ?? ''} onChange={(e) => ubah({ transaksi_id: e.target.value || null })}>
+            <option value="">Belum dibayar</option>
+            {keluar.map((t) => <option key={t.id} value={t.id}>{formatTanggal(t.tanggal)} · {t.uraian} · {rp(t.nominal)}</option>)}
+          </select>
+        </Bidang>
+        {dibayar && nego !== null && dibayar.nominal !== nego && (
+          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Nominal transaksi {rp(dibayar.nominal)} berbeda dengan hasil negosiasi {rp(nego)}.</p>
+        )}
+        <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Catat pembayarannya dulu di Keuangan › Transaksi, lalu pilih di sini.</p>
+      </Bagian>
+
+      {galat.length > 0 && <ul className="field-error" role="alert">{galat.map((g) => <li key={g}>{g}</li>)}</ul>}
+      {boleh && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan paket'}</button>
+          {pesan && <span className="text-sm" role="status">{pesan}</span>}
+          {!baru && <button type="button" className="btn btn-ghost btn-danger ml-auto" onClick={() => void hapus()}>Hapus paket</button>}
+        </div>
+      )}
+    </section>
+  )
+}

@@ -12,3 +12,11 @@ test('terbilang rupiah', () => {
   )
   expect(terbilang(2_000_000_000)).toBe('Dua Miliar Rupiah')
 })
+
+test('terbilangAngka dan kalimat tanggal berita acara', async () => {
+  const { terbilangAngka, kalimatTanggal } = await import('./terbilang')
+  expect(terbilangAngka(18)).toBe('Delapan Belas')
+  expect(terbilangAngka(2026)).toBe('Dua Ribu Dua Puluh Enam')
+  expect(kalimatTanggal('2026-08-18')).toBe('Selasa tanggal Delapan Belas bulan Agustus tahun Dua Ribu Dua Puluh Enam')
+  expect(kalimatTanggal('2026-11-30')).toBe('Senin tanggal Tiga Puluh bulan November tahun Dua Ribu Dua Puluh Enam')
+})

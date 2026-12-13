@@ -28,6 +28,7 @@
 
   .ttd { margin-top: 10mm; break-inside: avoid; }
   .dok-penutup { break-inside: avoid; }
+  .dok-halaman-baru { break-before: page; page-break-before: always; margin-top: 10mm; }
   .ttd-tempat { text-align: right; margin-bottom: 4mm; }
   .ttd-kolom { display: grid; gap: 8mm; text-align: center; }
   .ttd-ruang { height: 22mm; display: flex; align-items: center; justify-content: center; }

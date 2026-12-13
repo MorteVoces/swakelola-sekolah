@@ -33,6 +33,7 @@ function daftarMenu(p: Proyek): { grup: string; menu: Menu[] }[] {
       grup: 'Keuangan',
       menu: [
         { judul: 'Keuangan', ke: `${d}/keuangan`, ket: 'Transaksi, pajak, upah, material, transport, aktual' },
+        { judul: 'PBJ', ke: `${d}/pbj`, ket: 'Perencanaan, pembandingan, negosiasi, pemesanan, pemeriksaan, BAST' },
         { judul: 'Cetak buku & laporan keuangan', ke: `${d}/keuangan/cetak`, ket: 'BKU, kas, bank, pajak, kwitansi, upah, material' },
       ],
     },
