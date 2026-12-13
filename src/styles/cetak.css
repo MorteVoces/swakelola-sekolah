@@ -16,6 +16,7 @@
 
   .kop { text-align: center; margin-bottom: 8mm; position: relative; }
   .kop-logo { position: absolute; left: 0; top: 0; max-width: 20mm; max-height: 20mm; object-fit: contain; }
+  .kop:has(.kop-logo) { padding: 0 22mm; min-height: 20mm; }
   .kop-surat { display: flex; align-items: center; gap: 4mm; border-bottom: 3px double currentColor; padding-bottom: 3mm; margin-bottom: 6mm; }
   .kop-surat-logo { width: 22mm; height: 22mm; object-fit: contain; flex: none; }
   .kop-surat-teks { flex: 1; text-align: center; }
