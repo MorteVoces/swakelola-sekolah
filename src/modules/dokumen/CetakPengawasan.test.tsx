@@ -27,6 +27,12 @@ vi.mock('../pengawasan/api-pengawasan', async (asli) => ({ ...(await asli<object
   jadwal: [{ proyek_id: 'p1', rab_item_id: 'i1', minggu_mulai: 1, minggu_selesai: 2 }],
   mc0: { proyek_id: 'p1', tanggal: '2026-08-03', nomor: 'BA/MC0/01', notulen: 'Rapat MC' }, mc0Item: [{ proyek_id: 'p1', rab_item_id: 'i1', volume: '104', keterangan: '' }],
 } }) }))
+const FOTO = [1, 2, 3, 4, 5, 6, 7].map((arah) => ({ id: `f${arah}`, proyek_id: 'p1', menu_id: 'm1', tahap: 'nol', arah: arah > 6 ? 6 : arah, path_thumb: `p1/f${arah}-t.webp`, diambil_pada: '2026-08-04T09:00:00Z' }))
+  .concat([{ id: 'f9', proyek_id: 'p1', menu_id: 'm1', tahap: 'seratus', arah: 1, path_thumb: 'p1/f9-t.webp', diambil_pada: '2026-11-30T09:00:00Z' }])
+vi.mock('../pengawasan/api-foto', () => ({
+  useFoto: () => ({ data: FOTO }),
+  useUrlTanda: (ps: string[]) => ({ data: new Map(ps.map((x) => [x, `https://foto.test/${x}`])) }),
+}))
 vi.mock('../cco/api-cco', () => ({ useCco: () => ({ isLoading: false, data: { cco: [], item: [] } }) }))
 vi.mock('../tim/api', () => ({
   usePenugasan: () => ({ data: [{ proyek_id: 'p1', pengguna_id: 'u2', jabatan: 'pengawas' }] }),
@@ -68,4 +74,12 @@ test('bulanan, kurva S, dan pendahuluan tampil tanpa galat', () => {
 
 test('daftar bulan dari mulai sampai selesai, lintas tahun', () => {
   expect(daftarBulan('2026-11-15', '2027-02-10')).toEqual(['2026-11', '2026-12', '2027-01', '2027-02'])
+})
+
+test('laporan pendahuluan melampirkan maksimal 6 foto 0% per ruang, urut arah, tanpa foto tahap lain', () => {
+  tampil('/proyek/p1/cetak/pendahuluan', '/proyek/:id/cetak/pendahuluan', <HalamanCetakPendahuluan />)
+  const foto = screen.getAllByRole('img', { name: /^Ruang Kelas 1 · 0% · arah/ })
+  expect(foto).toHaveLength(6)
+  expect(foto.map((i) => i.getAttribute('alt'))).toEqual([1, 2, 3, 4, 5, 6].map((a) => `Ruang Kelas 1 · 0% · arah ${a}`))
+  expect(screen.queryByRole('img', { name: /100%/ })).toBeNull()
 })

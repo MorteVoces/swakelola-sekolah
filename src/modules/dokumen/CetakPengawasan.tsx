@@ -9,6 +9,7 @@ import { useRab, type DataRab } from '../ahsp-rab/api-rab'
 import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
 import { LABEL_CUACA, usePengawasan, type DataPengawasan } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
+import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { JENIS_TENAGA, LABEL_TENAGA, mingguKe, rekapTenaga, rentangMinggu } from '../pengawasan/progres-core'
 import { formatPersen, hariIniIso, num, ringkasProgres as ringkasDasar, volumeKontrak, type Ringkasan } from '../pengawasan/ringkas'
 import { useCco } from '../cco/api-cco'
@@ -346,7 +347,7 @@ export function HalamanCetakPendahuluan() {
             <p className="dok-subjudul">4. Hasil MC 0%</p>
             <p>{d.pg.mc0 ? `Mutual check dilaksanakan ${formatTanggal(d.pg.mc0.tanggal)}${d.pg.mc0.nomor ? ` (BA nomor ${d.pg.mc0.nomor})` : ''}.` : 'MC 0% belum dilaksanakan.'}</p>
             <p className="dok-subjudul">5. Dokumentasi 0%</p>
-            <p>Foto kondisi 0% per ruang terlampir dari galeri proyek (tahap 0%).</p>
+            <LampiranFoto0 proyekId={d.proyek.id} rab={d.rab} />
             <div className="dok-penutup">
               <BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined}
                 kolom={[{ judul: 'Pengawas', nama: d.pengawas }, { judul: 'Ketua P2SP', peran: 'ketua_p2sp' }, { judul: 'Kepala Sekolah', peran: 'kepala_sekolah' }]} />
@@ -355,5 +356,38 @@ export function HalamanCetakPendahuluan() {
         )
       }}
     </Bingkai>
+  )
+}
+
+/** Lampiran foto kondisi 0%: sampai 6 foto per ruang (arah 1–6), diambil dari galeri bertanda tahap 0%. */
+function LampiranFoto0({ proyekId, rab }: { proyekId: string; rab: DataRab }) {
+  const f = useFoto(proyekId)
+  const per = rab.menu.map((m) => ({
+    menu: m,
+    foto: (f.data ?? []).filter((x) => x.menu_id === m.id && x.tahap === 'nol')
+      .sort((a, b) => (a.arah ?? 9) - (b.arah ?? 9) || String(a.diambil_pada).localeCompare(String(b.diambil_pada))).slice(0, 6),
+  })).filter((x) => x.foto.length)
+  const url = useUrlTanda(per.flatMap((x) => x.foto.map((y) => y.path_thumb)).filter((x): x is string => !!x))
+  if (!per.length) return <p>Belum ada foto bertanda 0% per ruang di galeri proyek.</p>
+  return (
+    <>
+      {per.map((x) => (
+        <div key={x.menu.id} style={{ breakInside: 'avoid' }}>
+          <p><strong>{x.menu.nama}</strong></p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2mm', marginBottom: '3mm' }}>
+            {x.foto.map((y) => {
+              const src = y.path_thumb ? url.data?.get(y.path_thumb) : undefined
+              const alt = `${x.menu.nama} · 0% · arah ${y.arah ?? '-'}`
+              return (
+                <figure key={y.id} style={{ margin: 0 }}>
+                  {src ? <img src={src} alt={alt} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover' }} /> : <div style={{ aspectRatio: '4 / 3' }} />}
+                  <figcaption style={{ fontSize: '8pt', textAlign: 'center' }}>Arah {y.arah ?? '-'}</figcaption>
+                </figure>
+              )
+            })}
+          </div>
+        </div>
+      ))}
+    </>
   )
 }
