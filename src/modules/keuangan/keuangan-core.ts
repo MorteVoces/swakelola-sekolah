@@ -149,3 +149,30 @@ export function sisaPlafon(p: { id: string; plafon: number }, aktual: { pelaksan
   const terpakai = aktual.filter((a) => a.pelaksana_id === p.id).reduce((s, a) => s + a.nominal, 0)
   return { terpakai, sisa: p.plafon - terpakai, persen: p.plafon > 0 ? Math.round((terpakai / p.plafon) * 10000) / 100 : 0 }
 }
+
+/** Ringkasan LPJ keuangan akhir: semua angka dihitung dari buku (bukan dirancang dari RAB). */
+export function rekapLpj(trx: Trx[], pajak: Pajak[], sampai: string) {
+  const s = trx.filter((t) => t.tanggal <= sampai)
+  const masuk = s.filter((t) => t.jenis === 'masuk').reduce((a, t) => a + t.nominal, 0)
+  const keluarTrx = s.filter((t) => t.jenis === 'keluar')
+  const keluar = keluarTrx.reduce((a, t) => a + t.nominal, 0)
+  const kat = new Map<KategoriTrx, number>()
+  for (const t of keluarTrx) kat.set(t.kategori, (kat.get(t.kategori) ?? 0) + t.nominal)
+  const perKategori = [...kat].map(([kategori, nominal]) => ({ kategori, nominal })).sort((a, b) => b.nominal - a.nominal)
+  const pj = pajak.filter((p) => s.some((t) => t.id === p.transaksi_id))
+  const dipungut = pj.reduce((a, p) => a + p.nominal, 0)
+  const disetor = pj.filter((p) => p.disetor_pada && p.disetor_pada <= sampai).reduce((a, p) => a + p.nominal, 0)
+  const saldoBank = bukuKas(s, 'bank', '2000-01-01', sampai, pj).saldoAkhir
+  const saldoTunai = bukuKas(s, 'tunai', '2000-01-01', sampai, pj).saldoAkhir
+  const saldoBku = saldoBank + saldoTunai
+  const bulan = [...new Set(s.map((t) => t.tanggal.slice(0, 7)).concat(pj.flatMap((p) => (p.disetor_pada && p.disetor_pada <= sampai ? [p.disetor_pada.slice(0, 7)] : []))))].sort()
+  const perBulan = bulan.map((b) => {
+    const [y, m] = b.split('-').map(Number)
+    const akhir = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+    const k = bukuKas(s, 'semua', `${b}-01`, akhir < sampai ? akhir : sampai, pj)
+    // pindah buku muncul di BKU sebagai debet sekaligus kredit; tidak dihitung sebagai penerimaan/pengeluaran
+    const pindah = s.filter((t) => t.jenis === 'pindah' && t.tanggal.startsWith(b)).reduce((a, t) => a + t.nominal, 0)
+    return { bulan: b, masuk: k.totalDebet - pindah, keluar: k.totalKredit - pindah, saldo: k.saldoAkhir }
+  })
+  return { masuk, keluar, perKategori, saldoBank, saldoTunai, saldoBku, sisaDana: saldoBku - (dipungut - disetor), pajak: { dipungut, disetor, belum: dipungut - disetor }, perBulan }
+}

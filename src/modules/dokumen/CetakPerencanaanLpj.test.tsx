@@ -1,0 +1,64 @@
+import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { vi } from 'vitest'
+import { dataRabContoh } from '../ahsp-rab/rab-uji'
+import { HalamanCetakBoq, HalamanCetakRks, HalamanCetakRpd } from './CetakPerencanaan'
+import { HalamanCetakLpj } from './CetakLpj'
+
+const proyek = {
+  id: 'p1', kantor_id: 'k1', nama_sekolah: 'SDN 1 Merdeka', npsn: '20311677', jenjang: 'SD', alamat: 'Jl. 1', desa: null, kecamatan: null,
+  kabupaten: 'Wonogiri', provinsi: 'Jawa Tengah', tahun_anggaran: 2026, nilai_bantuan: 300_000_000, nomor_sk: 'SK/1', nomor_pks: 'PKS/1',
+  tanggal_pks: null, tanggal_mulai: '2026-08-03', durasi_hari: 14, status_rab: 'disahkan', dibuat_oleh: null, dibuat_pada: '', diubah_pada: '',
+}
+const rab = dataRabContoh({ status: 'disahkan' })
+vi.mock('../proyek/api', () => ({ useProyek: () => ({ isLoading: false, data: { proyek, pejabat: [{ id: 'j', proyek_id: 'p1', peran: 'bendahara', nama: 'Rina', nip: null }] } }) }))
+vi.mock('../ahsp-rab/api-rab', () => ({ useRab: () => ({ isLoading: false, data: rab }) }))
+vi.mock('../pengawasan/api-pengawasan', async (asli) => ({ ...(await asli<object>()), usePengawasan: () => ({ isLoading: false, data: {
+  harian: [], tenaga: [], alat: [], material: [], kegiatan: [], mc0: null, mc0Item: [],
+  jadwal: rab.item.map((i: { id: string }, n: number) => ({ proyek_id: 'p1', rab_item_id: i.id, minggu_mulai: n === 0 ? 1 : 2, minggu_selesai: 2 })),
+} }) }))
+vi.mock('../keuangan/api-keuangan', () => ({ useKeuangan: () => ({ isLoading: false, data: {
+  transaksi: [
+    { id: 'a', tanggal: '2026-08-01', uraian: 'Dana tahap I', jenis: 'masuk', kas: 'bank', ke_kas: null, kategori: 'dana_masuk', nominal: 210_000_000, penerima: '', nomor_bukti: '' },
+    { id: 'b', tanggal: '2026-08-05', uraian: 'Semen', jenis: 'keluar', kas: 'bank', ke_kas: null, kategori: 'bahan', nominal: 15_000_000, penerima: 'TB', nomor_bukti: 'KW-1' },
+  ],
+  pajak: [{ id: 'x', transaksi_id: 'b', jenis: 'pph22', nominal: 225_000, disetor_pada: '2026-08-10' }],
+  pekerja: [], hariKerja: [], material: [], transport: [], penerima: [], pelaksana: [], aktual: [],
+} }) }))
+vi.mock('../pbj/api-pbj', () => ({ usePbj: () => ({ data: [] }) }))
+
+const tampil = (path: string, pola: string, el: React.ReactElement) =>
+  render(<MemoryRouter initialEntries={[path]}><Routes><Route path={pola} element={el} /></Routes></MemoryRouter>)
+
+test('BOQ: volume per baris tanpa kolom harga', () => {
+  tampil('/proyek/p1/cetak/boq', '/proyek/:id/cetak/boq', <HalamanCetakBoq />)
+  expect(screen.getByText('DAFTAR KUANTITAS PEKERJAAN (BILL OF QUANTITY)')).toBeInTheDocument()
+  expect(screen.getByText('Pasangan bata')).toBeInTheDocument()
+  expect(screen.queryByText(/Harga Satuan/)).toBeNull()
+})
+
+test('RPD: dana per minggu mengikuti bobot jadwal dan totalnya sama dengan RAB', () => {
+  tampil('/proyek/p1/cetak/rpd', '/proyek/:id/cetak/rpd', <HalamanCetakRpd />)
+  expect(screen.getByText('RENCANA PENARIKAN DANA (RPD)')).toBeInTheDocument()
+  const jumlah = screen.getAllByRole('row').find((r) => r.textContent?.startsWith('Jumlah'))!
+  expect(jumlah).toHaveTextContent('Rp 1.573.563')
+  expect(screen.getByRole('row', { name: /^2 / })).toHaveTextContent('100%')
+})
+
+test('RKS: syarat umum menyebut sekolah dan durasi, teknis sesuai pekerjaan RAB', () => {
+  tampil('/proyek/p1/cetak/rks', '/proyek/:id/cetak/rks', <HalamanCetakRks />)
+  expect(screen.getByText('1. Syarat umum')).toBeInTheDocument()
+  expect(screen.getByText(/14 \(empat belas\) hari kalender/)).toBeInTheDocument()
+  expect(screen.getByText(/Pekerjaan pasangan dan plesteran/)).toBeInTheDocument()
+})
+
+test('LPJ: penerimaan, penggunaan per komponen, posisi kas, sisa dana, daftar bukti, lampiran BKU', () => {
+  tampil('/proyek/p1/keuangan/cetak/lpj', '/proyek/:id/keuangan/cetak/lpj', <HalamanCetakLpj />)
+  expect(screen.getByText(/LAPORAN PERTANGGUNGJAWABAN PENGGUNAAN DANA/)).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: /Jumlah penerimaan/ })).toHaveTextContent('Rp 210.000.000')
+  expect(screen.getByRole('row', { name: /Sisa dana bantuan/ })).toHaveTextContent('Rp 195.000.000')
+  const bukti = screen.getAllByRole('row', { name: /KW-1/ }).find((r) => /Kwitansi/.test(r.textContent ?? ''))!
+  expect(within(bukti).getByText('Kwitansi')).toBeInTheDocument()
+  expect(screen.getByText(/LAMPIRAN · BUKU KAS UMUM/)).toBeInTheDocument()
+  expect(screen.getByText('Rina')).toBeInTheDocument()
+})

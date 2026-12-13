@@ -46,11 +46,28 @@ export function HalamanLaporan() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Laporan pengawasan · {p.nama_sekolah}</h1>
+        <h1 className="text-lg font-semibold mr-auto">Dokumen proyek · {p.nama_sekolah}</h1>
         <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
       {!mulai && <p className="list-row text-sm" role="status">Isi tanggal mulai proyek supaya laporan mingguan dan bulanan bisa dibuat.</p>}
       <div className="grid gap-3 sm:grid-cols-2">
+        <div className="card space-y-2">
+          <h2 className="font-semibold">Perencanaan</h2>
+          <div className="flex flex-wrap gap-2">
+            <Link to={`${dasar}/rab`} className="btn btn-sm">RAB</Link>
+            <Link to={`${dasar}/boq`} className="btn btn-sm">BOQ</Link>
+            <Link to={`${dasar}/rks`} className="btn btn-sm">RKS</Link>
+            <Link to={`${dasar}/rpd`} className="btn btn-sm">RPD</Link>
+            <Link to={`${dasar}/kebutuhan`} className="btn btn-sm">Kebutuhan material &amp; HOK</Link>
+            <Link to={`${dasar}/papan-nama`} className="btn btn-sm">Papan nama</Link>
+          </div>
+          <h2 className="font-semibold">Keuangan dan PBJ</h2>
+          <div className="flex flex-wrap gap-2">
+            <Link to={`/proyek/${proyekId}/keuangan/cetak`} className="btn btn-sm">Buku &amp; laporan keuangan</Link>
+            <Link to={`/proyek/${proyekId}/keuangan/cetak/lpj`} className="btn btn-sm">LPJ keuangan final</Link>
+            <Link to={`/proyek/${proyekId}/pbj`} className="btn btn-sm">Dokumen PBJ</Link>
+          </div>
+        </div>
         <div className="card space-y-2">
           <h2 className="font-semibold">Awal pekerjaan</h2>
           <div className="flex flex-wrap gap-2">

@@ -1,4 +1,4 @@
-import { bukuKas, bukuPajak, jenisBukti, rekapUpah, saldoMaterial, sisaPlafon, type Trx } from './keuangan-core'
+import { bukuKas, bukuPajak, jenisBukti, rekapLpj, rekapUpah, saldoMaterial, sisaPlafon, type Trx } from './keuangan-core'
 
 const t = (o: Partial<Trx>): Trx => ({ id: 'x', tanggal: '2026-08-01', uraian: '', jenis: 'keluar', kas: 'tunai', ke_kas: null, kategori: 'bahan', nominal: 0, penerima: '', nomor_bukti: '', ...o })
 
@@ -76,4 +76,26 @@ test('I9: BKU dan buku kas mencatat pajak diterima (dipungut) dan disetor di kas
   expect(tunai.saldoAkhir).toBe(17_400_000)
   const bku = bukuKas(TRX, 'semua', '2026-08-01', '2026-08-09', pajak)
   expect(bku.saldoAkhir).toBe(207_439_000)
+})
+
+test('rekap LPJ: dana masuk, pengeluaran per kategori, posisi saldo bank & tunai, pajak, dan rekap per bulan', () => {
+  const pajak = [
+    { id: 'p1', transaksi_id: 'd', jenis: 'pph22' as const, nominal: 225_000, disetor_pada: '2026-09-05' },
+    { id: 'p2', transaksi_id: 'c', jenis: 'ppn' as const, nominal: 100_000, disetor_pada: null },
+  ]
+  const r = rekapLpj(TRX, pajak, '2026-09-30')
+  expect(r.masuk).toBe(210_000_000)
+  expect(r.keluar).toBe(17_600_000)
+  expect(r.perKategori).toEqual([{ kategori: 'bahan', nominal: 17_600_000 }])
+  // bank 210 − 20 − 15 = 175 jt; tunai 20 − 2,6 + pajak ditahan 0,1 = 17,5 jt; PPh 22 disetor (netral)
+  expect(r.saldoBank).toBe(175_000_000)
+  expect(r.saldoTunai).toBe(17_500_000)
+  expect(r.saldoBku).toBe(192_500_000)
+  // sisa dana bantuan = saldo buku dikurangi pajak titipan yang belum disetor
+  expect(r.sisaDana).toBe(192_400_000)
+  expect(r.pajak).toEqual({ dipungut: 325_000, disetor: 225_000, belum: 100_000 })
+  expect(r.perBulan).toEqual([
+    { bulan: '2026-08', masuk: 210_100_000, keluar: 2_600_000, saldo: 207_500_000 },
+    { bulan: '2026-09', masuk: 225_000, keluar: 15_225_000, saldo: 192_500_000 },
+  ])
 })

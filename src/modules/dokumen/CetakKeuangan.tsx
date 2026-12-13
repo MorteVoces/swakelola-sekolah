@@ -70,6 +70,12 @@ export function HalamanCetakBuku() {
             <p className="dok-judul">{JUDUL_BUKU[jenis!]}<br />BULAN {namaBulan(bulan!).toUpperCase()}</p>
             <TabelBuku buku={buku} />
             <p className="dok-terbilang">Pada hari ini {formatTanggal(sampai)} buku ini ditutup dengan saldo {rp(buku.saldoAkhir)} (<em>{terbilang(buku.saldoAkhir)}</em>).</p>
+            {jenis === 'bku' && (
+              <table className="dok-identitas"><tbody>
+                <tr><td>Terdiri dari: 1. Saldo bank</td><td>:</td><td className="num">{rp(bukuKas(d.k.transaksi, 'bank', dari, sampai, d.k.pajak).saldoAkhir)}</td></tr>
+                <tr><td>2. Saldo kas tunai</td><td>:</td><td className="num">{rp(bukuKas(d.k.transaksi, 'tunai', dari, sampai, d.k.pajak).saldoAkhir)}</td></tr>
+              </tbody></table>
+            )}
             <div className="dok-penutup"><BlokTandaTangan kolom={TTD_KEU} pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} tanggal={sampai} /></div>
           </div>
         )
@@ -331,6 +337,8 @@ export function HalamanCetakKeuanganHub() {
       <div className="card flex flex-wrap gap-2">
         <Link className="btn btn-sm" to={`${dasar}/material`}>Buku material</Link>
         <Link className="btn btn-sm" to={`${dasar}/anggaran`}>Laporan sesuai anggaran</Link>
+        <Link className="btn btn-sm" to={`${dasar}/lpj`}>LPJ keuangan final</Link>
+        <Link className="btn btn-sm" to={`/proyek/${id}/pbj`}>Dokumen PBJ</Link>
         {k.data.pelaksana.length > 0 && <Link className="btn btn-sm" to={`${dasar}/aktual`}>Laporan pengeluaran aktual</Link>}
       </div>
     </section>
