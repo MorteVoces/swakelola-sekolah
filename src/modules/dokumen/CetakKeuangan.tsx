@@ -16,7 +16,7 @@ import { useProyek } from '../proyek/api'
 import { tanggalSelesai } from '../proyek/proyek-core'
 import { BlokTandaTangan } from './BlokTandaTangan'
 import { HalamanA4 } from './HalamanA4'
-import { KopSekolah } from './KopSekolah'
+import { KopSekolah, KopSurat } from './KopSekolah'
 import { namaFileDokumen } from './nama-file'
 
 const rp = (n: number) => formatRupiah(n)
@@ -122,7 +122,7 @@ export function HalamanCetakDanaMasuk() {
         if (!t) return <p>Transaksi tidak ditemukan.</p>
         return (
           <div>
-            <KopSekolah proyek={d.proyek} />
+            <KopSurat proyek={d.proyek} />
             <p className="dok-judul">SURAT PERNYATAAN DANA MASUK REKENING</p>
             <p>Yang bertanda tangan di bawah ini, Kepala Sekolah dan Bendahara {d.proyek.nama_sekolah}, menyatakan bahwa dana Program Revitalisasi Satuan Pendidikan telah masuk ke rekening sekolah dengan rincian:</p>
             <table className="dok-identitas"><tbody>

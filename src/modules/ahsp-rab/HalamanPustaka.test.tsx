@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi, type Mock } from 'vitest'
 import { HalamanPustaka } from './HalamanPustaka'
 import * as api from './api-pustaka'
@@ -52,8 +53,14 @@ function siapkan(o: { boleh?: boolean; tanpaHarga?: string } = {}) {
   ;(api.usePustaka as Mock).mockReturnValue({ data: PUSTAKA, isLoading: false })
 }
 
-function tampil() {
-  render(<QueryClientProvider client={new QueryClient()}><HalamanPustaka /></QueryClientProvider>)
+function tampil(path = '/pustaka/pJabar') {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes><Route path="/pustaka" element={<HalamanPustaka />} /><Route path="/pustaka/:pustakaId" element={<HalamanPustaka />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
 }
 
 beforeEach(() => vi.clearAllMocks())
@@ -176,20 +183,39 @@ test('impor AHSP menyimpan ke pustaka yang sedang dipilih', async () => {
   expect((api.imporAhsp as Mock).mock.calls[0][1]).toBe('pJabar')
 })
 
+test('membuka Pustaka AHSP menampilkan daftar set dulu; isi baru tampil setelah set diklik', async () => {
+  siapkan()
+  tampil('/pustaka')
+  expect(screen.queryByRole('table')).toBeNull()
+  const set = screen.getByRole('link', { name: /SE 30\/2025 Jawa Barat/ })
+  expect(set).toHaveTextContent('1 AHSP')
+  expect(set).toHaveTextContent('7 sumber daya')
+  expect(screen.getByRole('link', { name: /Custom/ })).toHaveTextContent('0 AHSP')
+  await userEvent.click(set)
+  expect(screen.getByRole('heading', { name: 'SE 30/2025 Jawa Barat' })).toBeInTheDocument()
+  expect(screen.getByRole('table')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('link', { name: 'Semua pustaka' }))
+  expect(screen.getByRole('link', { name: /Custom/ })).toBeInTheDocument()
+})
+
 test('pustaka Custom hanya menampilkan AHSP miliknya', async () => {
   siapkan()
-  tampil()
+  tampil('/pustaka/pJabar')
   await userEvent.click(screen.getByRole('tab', { name: 'AHSP' }))
   expect(screen.getByRole('row', { name: /A\.1/ })).toBeInTheDocument()
-  await userEvent.selectOptions(screen.getByLabelText('Pustaka'), 'pCustom')
+})
+
+test('pustaka Custom tidak menampilkan AHSP acuan', async () => {
+  siapkan()
+  tampil('/pustaka/pCustom')
+  await userEvent.click(screen.getByRole('tab', { name: 'AHSP' }))
   expect(screen.queryByRole('row', { name: /A\.1/ })).not.toBeInTheDocument()
 })
 
 test('AHSP baru di pustaka Custom memakai sumber daya pustaka acuan (dirujuk dengan id)', async () => {
   siapkan()
   ;(api.simpanAhsp as Mock).mockResolvedValue(undefined)
-  tampil()
-  await userEvent.selectOptions(screen.getByLabelText('Pustaka'), 'pCustom')
+  tampil('/pustaka/pCustom')
   await userEvent.click(screen.getByRole('tab', { name: 'AHSP' }))
   await userEvent.click(screen.getByRole('button', { name: 'Tambah AHSP' }))
   await userEvent.type(screen.getByLabelText('Kode'), 'C.01')
@@ -207,7 +233,7 @@ test('AHSP baru di pustaka Custom memakai sumber daya pustaka acuan (dirujuk den
 test('membuat pustaka acuan baru', async () => {
   siapkan()
   ;(api.buatPustaka as Mock).mockResolvedValue({ ...PUSTAKA[0], id: 'pDki', nama: 'HSPK DKI 2025' })
-  tampil()
+  tampil('/pustaka')
   await userEvent.click(screen.getByRole('button', { name: 'Pustaka acuan baru' }))
   await userEvent.type(screen.getByLabelText('Nama pustaka acuan'), 'HSPK DKI 2025')
   await userEvent.click(screen.getByRole('button', { name: 'Simpan pustaka' }))

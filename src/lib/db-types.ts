@@ -46,6 +46,11 @@ export interface Proyek {
   tanggal_mulai: string | null
   durasi_hari: number | null
   status_rab: StatusRab
+  /** Kop surat sekolah (migrasi 20261220000001_kop_ttd.sql); berkas di bucket 'berkas'. */
+  logo_path?: string | null
+  kop_instansi?: string | null
+  telepon?: string | null
+  email?: string | null
   dibuat_oleh: string | null
   dibuat_pada: string
   diubah_pada: string
@@ -57,6 +62,8 @@ export interface PejabatProyek {
   peran: PeranPejabat
   nama: string
   nip: string | null
+  /** Gambar tanda tangan opsional di bucket 'berkas'. */
+  ttd_path?: string | null
 }
 
 export interface Penugasan {

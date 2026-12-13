@@ -74,3 +74,19 @@ export function durasiDariTanggal(mulai: string, selesai: string): number | null
   const hari = Math.round((keUtc(selesai) - keUtc(mulai)) / 86_400_000) + 1
   return hari >= 1 ? hari : null
 }
+
+// ---------- Kop surat & tanda tangan (bucket privat 'berkas') ----------
+const EKSTENSI_GAMBAR: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
+export const BATAS_BERKAS_GAMBAR = 1_048_576
+
+/** null = boleh diunggah; selain itu pesan galat untuk ditampilkan di bawah field. */
+export function cekBerkasGambar(f: Pick<File, 'type' | 'size'>): string | null {
+  if (!EKSTENSI_GAMBAR[f.type]) return 'Pilih gambar PNG, JPG, atau WebP.'
+  if (f.size > BATAS_BERKAS_GAMBAR) return 'Ukuran gambar maksimal 1 MB.'
+  return null
+}
+
+/** Nama berkas selalu baru, supaya gambar lama di cache tidak tertukar dan tidak perlu menimpa objek. */
+export function pathBerkas(proyekId: string, jenis: 'logo' | `ttd-${PeranPejabat}`, tipe: string): string {
+  return `${proyekId}/${jenis}-${crypto.randomUUID()}.${EKSTENSI_GAMBAR[tipe] ?? 'png'}`
+}

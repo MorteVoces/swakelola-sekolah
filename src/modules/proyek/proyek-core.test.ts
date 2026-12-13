@@ -1,4 +1,4 @@
-import { durasiDariTanggal, LABEL_PERAN, proyekInputKosong, tanggalSelesai, validasiProyek, type ProyekInput } from './proyek-core'
+import { cekBerkasGambar, durasiDariTanggal, LABEL_PERAN, pathBerkas, proyekInputKosong, tanggalSelesai, validasiProyek, type ProyekInput } from './proyek-core'
 
 const valid = (o: Partial<ProyekInput> = {}): ProyekInput => {
   const i = proyekInputKosong()
@@ -66,5 +66,22 @@ test('label peran pejabat', () => {
     ketua_p2sp: 'Ketua P2SP',
     pelaksana: 'Pelaksana',
     sekretaris: 'Sekretaris/Logistik',
+  })
+})
+
+describe('berkas kop & tanda tangan', () => {
+  const f = (type: string, size: number) => ({ type, size }) as File
+  test('cekBerkasGambar menerima PNG/JPG/WebP sampai 1 MB, menolak selain itu', () => {
+    expect(cekBerkasGambar(f('image/png', 200_000))).toBeNull()
+    expect(cekBerkasGambar(f('image/jpeg', 1_048_576))).toBeNull()
+    expect(cekBerkasGambar(f('image/webp', 10))).toBeNull()
+    expect(cekBerkasGambar(f('application/pdf', 10))).toMatch(/PNG, JPG, atau WebP/)
+    expect(cekBerkasGambar(f('image/png', 1_048_577))).toMatch(/1 MB/)
+  })
+  test('pathBerkas: folder proyek, nama acak baru tiap unggah, ekstensi dari jenis berkas', () => {
+    const a = pathBerkas('p1', 'logo', 'image/png')
+    expect(a).toMatch(/^p1\/logo-[a-z0-9-]+\.png$/)
+    expect(pathBerkas('p1', 'logo', 'image/png')).not.toBe(a)
+    expect(pathBerkas('p1', 'ttd-kepala_sekolah', 'image/jpeg')).toMatch(/^p1\/ttd-kepala_sekolah-[a-z0-9-]+\.jpg$/)
   })
 })

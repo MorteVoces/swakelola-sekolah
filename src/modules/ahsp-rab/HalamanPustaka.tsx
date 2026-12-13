@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { JenisSumberDaya, Pustaka, SumberDaya } from '../../lib/db-types'
 import { formatRupiah, parseRupiah } from '../../lib/format'
 import { hargaSatuanAhsp, type Komponen } from './ahsp-core'
@@ -15,7 +16,56 @@ const LABEL_JENIS: Record<JenisSumberDaya, string> = { bahan: 'Bahan', upah: 'Up
 /** Daftar panjang (mis. 2.000+ AHSP SE) dipotong supaya HP tetap ringan; cari untuk mempersempit. */
 const BATAS_TAMPIL = 200
 
+const segarkanPustaka = (qc: ReturnType<typeof useQueryClient>) =>
+  // RAB draf memakai harga & koefisien pustaka: ikut disegarkan supaya total (dan konfirmasi pengesahan) tidak basi.
+  qc.invalidateQueries({ predicate: (q) => ['pustaka', 'sumber_daya', 'harga_dasar', 'ahsp', 'rab'].includes(String(q.queryKey[0])) })
+
+/** /pustaka → daftar set AHSP; /pustaka/:pustakaId → isi satu set. */
 export function HalamanPustaka() {
+  const { pustakaId } = useParams()
+  return pustakaId ? <DetailPustaka pustakaId={pustakaId} /> : <DaftarPustaka />
+}
+
+function DaftarPustaka() {
+  const qc = useQueryClient()
+  const nav = useNavigate()
+  const boleh = useBolehKelolaPustaka()
+  const qP = usePustaka()
+  const qSd = useSumberDaya()
+  const qA = useAhsp()
+  const daftar = [...(qP.data ?? [])].sort((a, b) => Number(a.jenis === 'custom') - Number(b.jenis === 'custom') || a.nama.localeCompare(b.nama))
+  const hitung = (id: string, xs: { pustaka_id: string }[] | undefined) => (xs ?? []).filter((x) => x.pustaka_id === id).length
+  return (
+    <section className="space-y-4">
+      <h1 className="text-lg font-semibold">Pustaka AHSP</h1>
+      <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+        Pilih set AHSP untuk melihat sumber daya, harga, dan analisanya. Setiap proyek memakai satu set acuan; pekerjaan yang tidak ada di acuan dianalisa di set Custom.
+      </p>
+      {qP.isLoading && <div className="card animate-pulse h-20" aria-label="Memuat pustaka" />}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {daftar.map((x) => (
+          <Link key={x.id} to={`/pustaka/${x.id}`} className="list-row block space-y-1">
+            <span className="flex items-start gap-2">
+              <span className="font-semibold" style={{ overflowWrap: 'anywhere' }}>{x.jenis === 'custom' ? 'Custom (di luar acuan)' : x.nama}</span>
+              <span className={`badge ${x.jenis === 'custom' ? 'warn' : 'info'} ml-auto`}>{x.jenis === 'custom' ? 'Custom' : 'Acuan'}</span>
+            </span>
+            <span className="block text-xs num" style={{ color: 'var(--text-secondary)' }}>
+              {hitung(x.id, qA.data)} AHSP · {hitung(x.id, qSd.data)} sumber daya
+            </span>
+            <span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>
+              {x.jenis === 'custom' ? 'Analisa sendiri untuk item baru; komponen boleh dari set mana pun.' : 'Acuan harga & koefisien resmi.'}
+            </span>
+          </Link>
+        ))}
+      </div>
+      {boleh && daftar.length > 0 && (
+        <PustakaBaru kantorId={daftar[0].kantor_id} onDibuat={(x) => { void segarkanPustaka(qc); nav(`/pustaka/${x.id}`) }} />
+      )}
+    </section>
+  )
+}
+
+function DetailPustaka({ pustakaId }: { pustakaId: string }) {
   const qc = useQueryClient()
   const boleh = useBolehKelolaPustaka()
   const qDt = useDaerahTahun()
@@ -24,8 +74,7 @@ export function HalamanPustaka() {
   const [tab, setTab] = useState<'sd' | 'ahsp'>('sd')
   const qP = usePustaka()
   const daftarPustaka = qP.data ?? []
-  const [pilihPustaka, setPilihPustaka] = useState('')
-  const pustaka = daftarPustaka.find((x) => x.id === pilihPustaka) ?? daftarPustaka.find((x) => x.jenis === 'acuan') ?? daftarPustaka[0]
+  const pustaka = daftarPustaka.find((x) => x.id === pustakaId)
 
   useEffect(() => {
     const pertama = qDt.data?.[0]
@@ -42,18 +91,23 @@ export function HalamanPustaka() {
   const semuaSd = qSd.data ?? []
   const sdPustaka = semuaSd.filter((x) => x.pustaka_id === pustaka?.id)
   const ahspPustaka = (qA.data ?? []).filter((x) => x.pustaka_id === pustaka?.id)
-  // RAB draf memakai harga & koefisien pustaka: ikut disegarkan supaya total (dan konfirmasi pengesahan) tidak basi.
-  const segarkan = () => qc.invalidateQueries({ predicate: (q) => ['pustaka', 'sumber_daya', 'harga_dasar', 'ahsp', 'rab'].includes(String(q.queryKey[0])) })
+  const segarkan = () => segarkanPustaka(qc)
+
+  if (!qP.isLoading && !pustaka) {
+    return (
+      <section className="space-y-3">
+        <p className="list-row text-sm" role="alert">Pustaka tidak ditemukan.</p>
+        <Link to="/pustaka" className="btn btn-sm">Semua pustaka</Link>
+      </section>
+    )
+  }
 
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <h1 className="text-lg font-semibold mr-auto">Pustaka AHSP</h1>
-        <div>
-          <label className="label" htmlFor="pk-pustaka">Pustaka</label>
-          <select id="pk-pustaka" className="input" value={pustaka?.id ?? ''} onChange={(e) => setPilihPustaka(e.target.value)}>
-            {daftarPustaka.map((x) => <option key={x.id} value={x.id}>{x.jenis === 'custom' ? 'Custom (di luar acuan)' : x.nama}</option>)}
-          </select>
+        <div className="mr-auto space-y-1">
+          <Link to="/pustaka" className="btn btn-sm btn-ghost">Semua pustaka</Link>
+          <h1 className="text-lg font-semibold" style={{ overflowWrap: 'anywhere' }}>{pustaka ? (pustaka.jenis === 'custom' ? 'Custom (di luar acuan)' : pustaka.nama) : 'Pustaka AHSP'}</h1>
         </div>
         <div>
           <label className="label" htmlFor="pk-daerah">Daerah harga</label>
@@ -69,13 +123,10 @@ export function HalamanPustaka() {
         </div>
       </div>
 
-      {boleh && daftarPustaka.length > 0 && (
-        <PustakaBaru kantorId={daftarPustaka[0].kantor_id} onDibuat={(x) => { setPilihPustaka(x.id); void segarkan() }} />
-      )}
       {pustaka && (
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
           {pustaka.jenis === 'custom'
-            ? 'Pustaka Custom: pekerjaan yang tidak ada di pustaka acuan. Komponennya boleh memakai sumber daya pustaka mana pun.'
+            ? 'Set Custom: analisa sendiri untuk pekerjaan yang tidak ada di pustaka acuan. Komponennya boleh memakai sumber daya pustaka mana pun.'
             : `Pustaka acuan ${pustaka.nama}. Proyek memilih satu pustaka acuan di halaman RAB.`}
         </p>
       )}

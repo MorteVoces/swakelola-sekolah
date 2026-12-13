@@ -3,7 +3,9 @@ import { AuthGate } from './auth/AuthGate'
 import { HalamanMasuk } from './auth/HalamanMasuk'
 import { AppShell } from './layout/AppShell'
 import { DaftarProyek } from './modules/proyek/DaftarProyek'
-import { HalamanProyek, HalamanProyekBaru } from './modules/proyek/HalamanProyek'
+import { HalamanProyekBaru } from './modules/proyek/HalamanProyek'
+import { HalamanMenuProyek } from './modules/proyek/HalamanMenuProyek'
+import { HalamanInfoProyek } from './modules/proyek/HalamanInfoProyek'
 import { HalamanAnggota } from './modules/tim/HalamanAnggota'
 import { HalamanPapanNama } from './modules/dokumen/PapanNama'
 import { HalamanPustaka } from './modules/ahsp-rab/HalamanPustaka'
@@ -42,9 +44,11 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<DaftarProyek />} />
                 <Route path="/proyek/baru" element={<HalamanProyekBaru />} />
-                <Route path="/proyek/:id" element={<HalamanProyek />} />
+                <Route path="/proyek/:id" element={<HalamanMenuProyek />} />
+                <Route path="/proyek/:id/info" element={<HalamanInfoProyek />} />
                 <Route path="/anggota" element={<HalamanAnggota />} />
                 <Route path="/pustaka" element={<HalamanPustaka />} />
+                <Route path="/pustaka/:pustakaId" element={<HalamanPustaka />} />
                 <Route path="/proyek/:id/rab" element={<HalamanRab />} />
                 <Route path="/proyek/:id/kebutuhan" element={<HalamanKebutuhan />} />
                 <Route path="/proyek/:id/galeri" element={<HalamanGaleri />} />
