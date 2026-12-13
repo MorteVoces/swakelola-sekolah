@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -51,6 +51,35 @@ test('admin mencatat pengeluaran beserta pajak', async () => {
   expect((api.simpanTransaksi as Mock).mock.calls[0][0]).toMatchObject({
     jenis: 'keluar', kategori: 'bahan', nominal: 15_000_000, pajak: [{ jenis: 'pph22', nominal: 225_000, disetor_pada: null }],
   })
+})
+
+test('pengeluaran menyimpan isian kuitansi BOSP (kode rekening dari daftar, kode kegiatan, wakil toko); uraian rekening tampil', async () => {
+  ;(api.simpanTransaksi as Mock).mockResolvedValue(undefined)
+  tampil(['admin'])
+  await userEvent.type(screen.getByLabelText('Uraian'), 'Cat tembok')
+  await userEvent.type(screen.getByLabelText('Nominal (Rp)'), '643.200')
+  await userEvent.type(screen.getByLabelText('Kode rekening (kuitansi)'), '5.1.02.01.01.0001')
+  expect(screen.getByText('Belanja Bahan-Bahan Bangunan dan Konstruksi', { selector: 'p' })).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Kode kegiatan'), '05.08.01')
+  await userEvent.type(screen.getByLabelText('Nama pemilik/direktur toko'), 'Komang Ruta')
+  await userEvent.type(screen.getByLabelText('Jabatan di toko'), 'Direktur')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan transaksi' }))
+  await waitFor(() => expect(api.simpanTransaksi).toHaveBeenCalled())
+  expect((api.simpanTransaksi as Mock).mock.calls[0][0]).toMatchObject({
+    kode_rekening: '5.1.02.01.01.0001', kode_kegiatan: '05.08.01', penerima_wakil: 'Komang Ruta', penerima_jabatan: 'Direktur',
+  })
+})
+
+test('Ubah memuat transaksi ke form; simpan memakai id yang sama (bukan transaksi baru)', async () => {
+  ;(api.simpanTransaksi as Mock).mockResolvedValue(undefined)
+  tampil(['admin'])
+  const baris = screen.getByText('Semen 40 zak').closest('.list-row') as HTMLElement
+  await userEvent.click(within(baris).getByRole('button', { name: 'Ubah' }))
+  expect(screen.getByRole('heading', { name: 'Ubah transaksi' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Uraian')).toHaveValue('Semen 40 zak')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan transaksi' }))
+  await waitFor(() => expect(api.simpanTransaksi).toHaveBeenCalled())
+  expect((api.simpanTransaksi as Mock).mock.calls[0][0]).toMatchObject({ id: 't2', nominal: 2_600_000, uraian: 'Semen 40 zak' })
 })
 
 test('pengawas hanya melihat, tanpa form dan tanpa tab aktual', () => {

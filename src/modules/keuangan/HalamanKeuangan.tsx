@@ -1,3 +1,5 @@
+import { KODE_REKENING } from './kode-rekening'
+import { uraianRekening } from './kuitansi-core'
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -111,7 +113,7 @@ function TombolHapus({ label, onClick }: { label: string; onClick: () => void })
 // ---------- Transaksi ----------
 function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: DataKeuangan; boleh: boolean; jalankan: Jalankan }) {
   // id dibuat di HP: kirim ulang setelah galat/ketuk dua kali memperbarui transaksi yang sama, tidak menggandakannya
-  const kosong = () => ({ id: crypto.randomUUID(), tanggal: hariIniIso(), jenis: 'keluar' as JenisTrx, kas: 'tunai' as Kas, ke_kas: 'tunai' as Kas, kategori: 'bahan' as KategoriTrx, uraian: '', penerima: '', nominal: '', nomor_bukti: '' })
+  const kosong = () => ({ id: crypto.randomUUID() as string, tanggal: hariIniIso(), jenis: 'keluar' as JenisTrx, kas: 'tunai' as Kas, ke_kas: 'tunai' as Kas, kategori: 'bahan' as KategoriTrx, uraian: '', penerima: '', nominal: '', nomor_bukti: '', kode_rekening: '', kode_kegiatan: '', penerima_wakil: '', penerima_jabatan: '' })
   const [f, setF] = useState(kosong)
   const [proses, setProses] = useState(false)
   const [pajak, setPajak] = useState<{ jenis: JenisPajak; nominal: string }[]>([])
@@ -131,11 +133,22 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
       ke_kas: f.jenis === 'pindah' ? f.ke_kas : null,
       kategori: f.jenis === 'masuk' ? 'dana_masuk' : f.jenis === 'pindah' ? 'pindah_buku' : f.kategori,
       nominal: n, penerima: f.penerima.trim(), nomor_bukti: f.nomor_bukti.trim(), pajak: f.jenis === 'keluar' ? pj : [],
+      ...(f.jenis === 'keluar'
+        ? { kode_rekening: f.kode_rekening.trim(), kode_kegiatan: f.kode_kegiatan.trim(), penerima_wakil: f.penerima_wakil.trim(), penerima_jabatan: f.penerima_jabatan.trim() }
+        : { kode_rekening: '', kode_kegiatan: '', penerima_wakil: '', penerima_jabatan: '' }),
     }))
     setProses(false)
     if (!ok) return
     setF({ ...kosong(), tanggal: f.tanggal })
     setPajak([])
+  }
+
+  function ubah(t: DataKeuangan['transaksi'][number]) {
+    setF({ id: t.id, tanggal: t.tanggal, jenis: t.jenis, kas: t.kas, ke_kas: t.ke_kas ?? (t.kas === 'tunai' ? 'bank' : 'tunai'), kategori: t.kategori,
+      uraian: t.uraian, penerima: t.penerima, nominal: t.nominal.toLocaleString('id-ID'), nomor_bukti: t.nomor_bukti,
+      kode_rekening: t.kode_rekening ?? '', kode_kegiatan: t.kode_kegiatan ?? '', penerima_wakil: t.penerima_wakil ?? '', penerima_jabatan: t.penerima_jabatan ?? '' })
+    setPajak(d.pajak.filter((p) => p.transaksi_id === t.id).map((p) => ({ jenis: p.jenis, nominal: p.nominal.toLocaleString('id-ID') })))
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   async function setor(pId: string, transaksiId: string) {
@@ -149,7 +162,7 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
     <div className="space-y-3">
       {boleh && (
         <div className="card space-y-3">
-          <h2 className="font-semibold">Catat transaksi</h2>
+          <h2 className="font-semibold">{d.transaksi.some((t) => t.id === f.id) ? 'Ubah transaksi' : 'Catat transaksi'}</h2>
           <div className="grid gap-3 sm:grid-cols-4">
             <Bidang id="tr-tanggal" label="Tanggal"><input id="tr-tanggal" type="date" className="input" value={f.tanggal} onChange={(e) => setF({ ...f, tanggal: e.target.value })} /></Bidang>
             <Bidang id="tr-jenis" label="Jenis">
@@ -180,6 +193,24 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
             <Bidang id="tr-nominal" label="Nominal (Rp)"><input id="tr-nominal" className="input num" inputMode="numeric" value={f.nominal} onChange={(e) => setF({ ...f, nominal: e.target.value })} /></Bidang>
             <Bidang id="tr-bukti" label="Nomor bukti"><input id="tr-bukti" className="input" value={f.nomor_bukti} onChange={(e) => setF({ ...f, nomor_bukti: e.target.value })} /></Bidang>
           </div>
+          {f.jenis === 'keluar' && (
+            <div className="grid gap-3 sm:grid-cols-4">
+              <div className="sm:col-span-2">
+                <Bidang id="tr-rekening" label="Kode rekening (kuitansi)">
+                  <input id="tr-rekening" className="input" list="daftar-kode-rekening" value={f.kode_rekening}
+                    onChange={(e) => setF({ ...f, kode_rekening: e.target.value.split(' ')[0] })} />
+                </Bidang>
+                <datalist id="daftar-kode-rekening">
+                  {KODE_REKENING.map(([k, u]) => <option key={k} value={k}>{u}</option>)}
+                </datalist>
+                {f.kode_rekening && <p className="text-xs mt-1" style={{ color: uraianRekening(f.kode_rekening) ? 'var(--text-secondary)' : 'var(--danger)' }}>{uraianRekening(f.kode_rekening) || 'Kode tidak ada di daftar'}</p>}
+              </div>
+              <Bidang id="tr-kegiatan" label="Kode kegiatan"><input id="tr-kegiatan" className="input" value={f.kode_kegiatan} onChange={(e) => setF({ ...f, kode_kegiatan: e.target.value })} /></Bidang>
+              <div />
+              <Bidang id="tr-wakil" label="Nama pemilik/direktur toko"><input id="tr-wakil" className="input" value={f.penerima_wakil} onChange={(e) => setF({ ...f, penerima_wakil: e.target.value })} /></Bidang>
+              <Bidang id="tr-jabatan" label="Jabatan di toko"><input id="tr-jabatan" className="input" placeholder="Direktur" value={f.penerima_jabatan} onChange={(e) => setF({ ...f, penerima_jabatan: e.target.value })} /></Bidang>
+            </div>
+          )}
           {f.jenis === 'keluar' && (
             <div className="space-y-2">
               {pajak.map((p, i) => (
@@ -219,7 +250,9 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
                 </span>
               ))}
               <span className="ml-auto flex gap-1">
+                {t.jenis === 'keluar' && <Link className="btn btn-sm btn-ghost" to={`/proyek/${proyekId}/keuangan/cetak/kuitansi/${t.id}`}>Kuitansi</Link>}
                 {t.jenis === 'keluar' && <Link className="btn btn-sm btn-ghost" to={`/proyek/${proyekId}/keuangan/cetak/bukti/${t.id}`}>Cetak {BUKTI[jenisBukti(t.nominal)]}</Link>}
+                {boleh && <button type="button" className="btn btn-sm btn-ghost" onClick={() => ubah(t)}>Ubah</button>}
                 {t.jenis === 'masuk' && <Link className="btn btn-sm btn-ghost" to={`/proyek/${proyekId}/keuangan/cetak/dana-masuk/${t.id}`}>Surat dana masuk</Link>}
                 {boleh && <TombolHapus label={`Hapus transaksi ${t.uraian}`} onClick={() => void jalankan(() => hapusTransaksi(t.id))} />}
               </span>

@@ -25,6 +25,7 @@ export const LABEL_PERAN: Record<PeranPejabat, string> = {
   ketua_p2sp: 'Ketua P2SP',
   pelaksana: 'Pelaksana',
   sekretaris: 'Sekretaris/Logistik',
+  ppk: 'PPK pemberi bantuan',
 }
 
 export function proyekInputKosong(): ProyekInput {

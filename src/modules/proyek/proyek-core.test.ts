@@ -66,6 +66,7 @@ test('label peran pejabat', () => {
     ketua_p2sp: 'Ketua P2SP',
     pelaksana: 'Pelaksana',
     sekretaris: 'Sekretaris/Logistik',
+    ppk: 'PPK pemberi bantuan',
   })
 })
 

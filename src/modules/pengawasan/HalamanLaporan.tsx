@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { formatTanggal } from '../../lib/format'
 import { useProyek } from '../proyek/api'
 import { tanggalSelesai } from '../proyek/proyek-core'
+import { PanelDokumenSekolah } from '../dokumen-sekolah/PanelDokumenSekolah'
 import { usePengawasan } from './api-pengawasan'
 import { jumlahMinggu, mingguKe } from './progres-core'
 import { hariIniIso } from './ringkas'
@@ -50,6 +51,7 @@ export function HalamanLaporan() {
         <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
       {!mulai && <p className="list-row text-sm" role="status">Isi tanggal mulai proyek supaya laporan mingguan dan bulanan bisa dibuat.</p>}
+      <PanelDokumenSekolah proyekId={proyekId} />
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="card space-y-2">
           <h2 className="font-semibold">Perencanaan</h2>
@@ -72,13 +74,13 @@ export function HalamanLaporan() {
         <div className="card space-y-2">
           <h2 className="font-semibold">Awal pekerjaan</h2>
           <div className="flex flex-wrap gap-2">
-            <Link to={`${dasar}/pendahuluan`} className="btn btn-sm">Laporan Pendahuluan 0%</Link>
+            <Link to={`${dasar}/pendahuluan`} className="btn btn-sm">Laporan Pendahuluan 0% (pengawas)</Link>
             <Link to={`${dasar}/mc0`} className="btn btn-sm">BA MC 0%</Link>
             <Link to={`${dasar}/kurva-s`} className="btn btn-sm">Kurva S</Link>
           </div>
           <h2 className="font-semibold">Kemajuan dan akhir</h2>
           <div className="flex flex-wrap gap-2">
-            <Link to={`${dasar}/kemajuan-50`} className="btn btn-sm">Laporan kemajuan 50%</Link>
+            <Link to={`${dasar}/kemajuan-50`} className="btn btn-sm">Laporan kemajuan 50% (pengawas)</Link>
             <Link to={`${dasar}/akhir-100`} className="btn btn-sm">Laporan akhir 100%</Link>
           </div>
         </div>

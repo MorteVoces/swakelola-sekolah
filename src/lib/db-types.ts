@@ -2,12 +2,12 @@
 
 export type Jenjang = 'SD' | 'SLB' | 'TK-PAUD'
 export type Jabatan = 'perencana' | 'pengawas' | 'admin'
-export type PeranPejabat = 'kepala_sekolah' | 'bendahara' | 'ketua_p2sp' | 'pelaksana' | 'sekretaris'
+export type PeranPejabat = 'kepala_sekolah' | 'bendahara' | 'ketua_p2sp' | 'pelaksana' | 'sekretaris' | 'ppk'
 export type StatusRab = 'draf' | 'disahkan'
 
 export const JENJANG: readonly Jenjang[] = ['SD', 'SLB', 'TK-PAUD']
 export const JABATAN: readonly Jabatan[] = ['perencana', 'pengawas', 'admin']
-export const PERAN_PEJABAT: readonly PeranPejabat[] = ['kepala_sekolah', 'bendahara', 'ketua_p2sp', 'pelaksana', 'sekretaris']
+export const PERAN_PEJABAT: readonly PeranPejabat[] = ['kepala_sekolah', 'bendahara', 'ketua_p2sp', 'pelaksana', 'sekretaris', 'ppk']
 
 export interface Kantor {
   id: string

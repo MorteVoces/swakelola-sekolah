@@ -20,6 +20,7 @@ import { KopSekolah, KopSurat } from './KopSekolah'
 import { namaFileDokumen } from './nama-file'
 import { bukuKeExcel } from '../keuangan/excel-buku'
 import { unduhBuffer } from '../ahsp-rab/excel-io'
+import { semuaKuitansiKeExcel } from '../dokumen-sekolah/kuitansi-semua'
 
 const rp = (n: number) => formatRupiah(n)
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -348,6 +349,12 @@ export function HalamanCetakKeuanganHub() {
         <Link className="btn btn-sm" to={`${dasar}/lpj`}>LPJ keuangan final</Link>
         <Link className="btn btn-sm" to={`/proyek/${id}/pbj`}>Dokumen PBJ</Link>
         {k.data.pelaksana.length > 0 && <Link className="btn btn-sm" to={`${dasar}/aktual`}>Laporan pengeluaran aktual</Link>}
+        {k.data.transaksi.some((t) => t.jenis === 'keluar') && (
+          <button type="button" className="btn btn-sm" onClick={async () => {
+            const buf = await semuaKuitansiKeExcel(pr, p.data!.pejabat, k.data!.transaksi)
+            unduhBuffer(buf, namaFileDokumen('Kuitansi BOSP', pr.nama_sekolah).replace(/\.pdf$/, '.xlsx'))
+          }}>Semua kuitansi (Excel)</button>
+        )}
       </div>
     </section>
   )

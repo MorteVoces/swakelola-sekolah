@@ -22,7 +22,7 @@ import { namaFileDokumen } from './nama-file'
 const rp = (n: number) => formatRupiah(n)
 const fv = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 4 })
 
-function usePengawas(id: string) {
+export function usePengawas(id: string) {
   const t = usePenugasan(id)
   const a = useAnggotaKantor()
   const pid = (t.data ?? []).find((x) => x.jabatan === 'pengawas')?.pengguna_id

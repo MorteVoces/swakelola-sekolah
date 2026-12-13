@@ -58,6 +58,16 @@
   .papan-label { white-space: nowrap; font-weight: 700; }
   .papan-rincian { margin: 1mm 0 0 5mm; list-style: disc; }
   .papan-catatan { margin: 0 8mm; font-size: 9pt; font-style: italic; }
+  .kuitansi-kode { margin-left: auto; margin-right: 0; }
+  .kuitansi-judul { text-decoration: underline; margin: 8mm 0 6mm; }
+  .kuitansi-isian { width: 100%; border-collapse: collapse; }
+  .kuitansi-isian td { padding: 2mm 1.5mm; vertical-align: top; }
+  .kuitansi-isian td:first-child { width: 38mm; white-space: nowrap; padding-left: 0; }
+  .kuitansi-isian td:nth-child(2) { width: 4mm; }
+  .kuitansi-kotak { border: 1px solid var(--ink-line); padding: 1.5mm 3mm; }
+  .kuitansi-angka { display: inline-block; min-width: 40mm; text-align: center; font-size: 12pt; }
+  .kuitansi-ttd { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; text-align: center; margin-top: 8mm; break-inside: avoid; }
+  .kuitansi-mengetahui { text-align: center; margin-top: 6mm; break-inside: avoid; }
   .papan-kaki { margin-top: auto; text-align: center; padding: 6mm; border-top: 2px solid var(--ink-line); font-weight: 700; }
 }
 

@@ -22,6 +22,12 @@ export interface Trx {
   nominal: number
   penerima: string
   nomor_bukti: string
+  /** Kuitansi BOSP (migrasi 20261224000001). */
+  kode_rekening?: string
+  kode_kegiatan?: string
+  /** Pemilik/direktur toko yang menandatangani kuitansi. */
+  penerima_wakil?: string
+  penerima_jabatan?: string
 }
 export interface Pajak { id: string; transaksi_id: string; jenis: JenisPajak; nominal: number; disetor_pada: string | null }
 

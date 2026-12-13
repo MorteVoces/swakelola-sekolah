@@ -31,6 +31,7 @@ import { HalamanLaporan } from './modules/pengawasan/HalamanLaporan'
 import { HalamanKeuangan } from './modules/keuangan/HalamanKeuangan'
 import { HalamanCco } from './modules/cco/HalamanCco'
 import { HalamanCetakAkhir100, HalamanCetakCco, HalamanCetakKemajuan50 } from './modules/dokumen/CetakLanjutan'
+import { HalamanCetakBast, HalamanCetakKemajuanSekolah, HalamanCetakKuitansi, HalamanCetakPendahuluanSekolah } from './modules/dokumen-sekolah/CetakSekolah'
 import {
   HalamanCetakAktual, HalamanCetakAnggaran, HalamanCetakBuku, HalamanCetakBukti, HalamanCetakDanaMasuk, HalamanCetakKeuanganHub,
   HalamanCetakMaterial, HalamanCetakTransport, HalamanCetakUpah,
@@ -89,6 +90,10 @@ export default function App() {
                 <Route path="/proyek/:id/cetak/cco/:ccoId" element={<HalamanCetakCco />} />
                 <Route path="/proyek/:id/cetak/kemajuan-50" element={<HalamanCetakKemajuan50 />} />
                 <Route path="/proyek/:id/cetak/akhir-100" element={<HalamanCetakAkhir100 />} />
+                <Route path="/proyek/:id/cetak/sekolah/pendahuluan" element={<HalamanCetakPendahuluanSekolah />} />
+                <Route path="/proyek/:id/cetak/sekolah/kemajuan" element={<HalamanCetakKemajuanSekolah />} />
+                <Route path="/proyek/:id/cetak/sekolah/bast/:pihak" element={<HalamanCetakBast />} />
+                <Route path="/proyek/:id/keuangan/cetak/kuitansi/:trxId" element={<HalamanCetakKuitansi />} />
                 <Route path="/proyek/:id/keuangan/cetak" element={<HalamanCetakKeuanganHub />} />
                 <Route path="/proyek/:id/keuangan/cetak/buku/:jenis/:bulan" element={<HalamanCetakBuku />} />
                 <Route path="/proyek/:id/keuangan/cetak/bukti/:trxId" element={<HalamanCetakBukti />} />
