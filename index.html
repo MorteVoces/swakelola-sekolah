@@ -8,15 +8,24 @@
     <script>
       // Pemulihan: bila skrip aplikasi gagal dimuat (versi lama tertahan di cache), cabut service worker,
       // hapus cache, lalu muat ulang sekali. Penanda di sessionStorage mencegah muat ulang berulang.
-      window.addEventListener('error', function (e) {
-        var t = e.target
-        if (!t || t.tagName !== 'SCRIPT' || !/\/assets\//.test(t.src || '')) return
-        if (sessionStorage.getItem('pulih-sw')) return
+      // Saat offline tidak dilakukan: aplikasi masih bisa jalan dari cache.
+      function pulihSw() {
+        if (navigator.onLine === false || sessionStorage.getItem('pulih-sw')) return false
         sessionStorage.setItem('pulih-sw', '1')
         var sw = navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister() })) }) : Promise.resolve()
         var c = window.caches ? caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n) })) }) : Promise.resolve()
         Promise.all([sw, c]).then(function () { location.reload() }, function () { location.reload() })
+        return true
+      }
+      window.addEventListener('error', function (e) {
+        var t = e.target
+        if (!t || t.tagName !== 'SCRIPT' || !/\/assets\//.test(t.src || '')) return
+        pulihSw()
       }, true)
+      // Potongan kode yang dimuat belakangan (peta foto, ekspor Excel) hilang setelah versi baru terbit.
+      window.addEventListener('vite:preloadError', function (e) {
+        if (pulihSw()) e.preventDefault()
+      })
     </script>
   </head>
   <body>

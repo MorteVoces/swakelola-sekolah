@@ -38,6 +38,21 @@ test('tanda tangan pejabat tetap ada setelah data proyek disimpan ulang', async 
     .toEqual([{ nama: 'Bu Kepala, S.Pd', ttd_path: `${p}/ttd-kepala_sekolah-1.png` }])
 })
 
+test('pejabat diganti orang lain: tanda tangan lama dilepas (gelar saja yang berubah tidak)', async () => {
+  const simpan = (nama: string, nip = '') => db.sebagai(tl, `select simpan_proyek($1, $2, $3)`, [p,
+    JSON.stringify({ nama_sekolah: 'SDN', npsn: '20311677', jenjang: 'SD', tahun_anggaran: 2026, nilai_bantuan: 1 }),
+    JSON.stringify([{ peran: 'kepala_sekolah', nama, nip }])])
+  const ttd = async () => (await one<{ ttd_path: string | null }>(db.admin(`select ttd_path from pejabat_proyek where proyek_id = $1`, [p]))).ttd_path
+  await db.sebagai(tl, `update pejabat_proyek set ttd_path = $2 where proyek_id = $1`, [p, `${p}/ttd-kepala_sekolah-1.png`])
+  await simpan('Hj. Bu Kepala, S.Pd., M.M.', '197203141998022003')
+  expect(await ttd()).toBe(`${p}/ttd-kepala_sekolah-1.png`)
+  await simpan('Hj. Bu Kepala, S.Pd., M.M.', '198001012005012001')
+  expect(await ttd()).toBeNull()
+  await db.sebagai(tl, `update pejabat_proyek set ttd_path = $2 where proyek_id = $1`, [p, `${p}/ttd-kepala_sekolah-2.png`])
+  await simpan('Pak Pengganti, S.Pd.')
+  expect(await ttd()).toBeNull()
+})
+
 test('berkas kop/ttd: TL proyek boleh unggah & hapus, anggota hanya baca, bukan anggota tidak melihat', async () => {
   await objek(tl, `${p}/logo-1.png`)
   await expect(objek(pengawas, `${p}/logo-2.png`)).rejects.toThrow()

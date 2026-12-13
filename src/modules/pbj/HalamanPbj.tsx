@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useSesi } from '../../auth/useSesi'
-import { formatRupiah, formatTanggal, parseRupiah } from '../../lib/format'
+import { formatRupiah, formatTanggal, rupiahKetik } from '../../lib/format'
 import { kebutuhanSumberDaya } from '../ahsp-rab/ahsp-core'
 import { useRab } from '../ahsp-rab/api-rab'
 import { SKALA } from '../ahsp-rab/desimal'
@@ -25,8 +25,11 @@ const BUKTI = { nota: 'Nota (sampai Rp10 juta)', kwitansi: 'Kwitansi (Rp10–50 
 const DOK: Partial<Record<KunciLangkah, string>> = {
   perencanaan: 'perencanaan', pembandingan: 'pembandingan', negosiasi: 'negosiasi', pemesanan: 'pemesanan', pemeriksaan: 'pemeriksaan', bast: 'bast',
 }
-const angka = (s: string) => {
-  const n = Number(s.replace(/\./g, '').replace(',', '.'))
+/** Jumlah barang: koma = desimal; titik = ribuan hanya bila diikuti tepat tiga angka ("1.250"), selain itu desimal ("2.5"). */
+export const angka = (s: string) => {
+  const t = s.trim()
+  const ribuan = /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)
+  const n = Number(ribuan ? t.replace(/\./g, '').replace(',', '.') : t.replace(',', '.'))
   return Number.isFinite(n) ? n : 0
 }
 const teksAngka = (n: number) => (n ? String(n).replace('.', ',') : '')
@@ -209,7 +212,7 @@ function FormPbj({ awal, baru, boleh, rab, trx }: { awal: Pbj; baru: boolean; bo
           </Bidang>
           <Bidang id="pbj-alokasi" label="Alokasi anggaran (Rp)">
             <input id="pbj-alokasi" className="input num" inputMode="numeric" disabled={dis} value={p.alokasi ? p.alokasi.toLocaleString('id-ID') : ''}
-              onChange={(e) => ubah({ alokasi: parseRupiah(e.target.value) ?? 0 })} />
+              onChange={(e) => ubah({ alokasi: rupiahKetik(e.target.value) ?? 0 })} />
           </Bidang>
           <Bidang id="pbj-syarat" label="Persyaratan penyedia">
             <textarea id="pbj-syarat" className="input" rows={3} disabled={dis} value={p.persyaratan} onChange={(e) => ubah({ persyaratan: e.target.value })} />
@@ -275,7 +278,7 @@ function FormPbj({ awal, baru, boleh, rab, trx }: { awal: Pbj; baru: boolean; bo
                     <div key={i.id} className="flex items-center gap-2 text-sm">
                       <label className="grow" htmlFor={`hg-${s.id}-${i.id}`}>Harga satuan {i.nama || 'barang'}</label>
                       <input id={`hg-${s.id}-${i.id}`} className="input num w-36" inputMode="numeric" disabled={dis} value={h ? h.harga.toLocaleString('id-ID') : ''}
-                        onChange={(e) => setHarga(i.id, s.id, 'harga', e.target.value.trim() ? parseRupiah(e.target.value) ?? 0 : null)} />
+                        onChange={(e) => setHarga(i.id, s.id, 'harga', rupiahKetik(e.target.value))} />
                     </div>
                   )
                 })}
@@ -296,7 +299,7 @@ function FormPbj({ awal, baru, boleh, rab, trx }: { awal: Pbj; baru: boolean; bo
             </select>
           </Bidang>
           <Bidang id="ng-tanggal" label="Tanggal negosiasi"><input id="ng-tanggal" type="date" className="input" disabled={dis} value={p.tanggal_negosiasi ?? ''} onChange={(e) => ubah({ tanggal_negosiasi: e.target.value || null })} /></Bidang>
-          <Bidang id="ng-kirim" label="Biaya pengiriman (Rp)"><input id="ng-kirim" className="input num" inputMode="numeric" disabled={dis} value={p.biaya_kirim ? p.biaya_kirim.toLocaleString('id-ID') : ''} onChange={(e) => ubah({ biaya_kirim: parseRupiah(e.target.value) ?? 0 })} /></Bidang>
+          <Bidang id="ng-kirim" label="Biaya pengiriman (Rp)"><input id="ng-kirim" className="input num" inputMode="numeric" disabled={dis} value={p.biaya_kirim ? p.biaya_kirim.toLocaleString('id-ID') : ''} onChange={(e) => ubah({ biaya_kirim: rupiahKetik(e.target.value) ?? 0 })} /></Bidang>
         </div>
         {p.penyedia_terpilih && p.item.map((i) => {
           const h = i.harga.find((x) => x.penyedia_id === p.penyedia_terpilih)
@@ -305,7 +308,7 @@ function FormPbj({ awal, baru, boleh, rab, trx }: { awal: Pbj; baru: boolean; bo
               <label className="grow" htmlFor={`ng-${i.id}`}>Harga nego {i.nama} (penawaran {rp(h?.harga ?? null)})</label>
               <input id={`ng-${i.id}`} className="input num w-36" inputMode="numeric" disabled={dis || !h} placeholder="Sama dengan penawaran"
                 value={h?.harga_nego != null ? h.harga_nego.toLocaleString('id-ID') : ''}
-                onChange={(e) => setHarga(i.id, p.penyedia_terpilih!, 'harga_nego', e.target.value.trim() ? parseRupiah(e.target.value) ?? 0 : null)} />
+                onChange={(e) => setHarga(i.id, p.penyedia_terpilih!, 'harga_nego', rupiahKetik(e.target.value))} />
               <span className="num w-32 text-right">{rp(hargaAkhir(i, p.penyedia_terpilih!) === null ? null : Math.round(i.jumlah * hargaAkhir(i, p.penyedia_terpilih!)!))}</span>
             </div>
           )

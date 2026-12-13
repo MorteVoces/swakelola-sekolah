@@ -43,6 +43,7 @@ function tampil(path: string, opsi: { tl?: boolean; data?: Pbj[] } = {}) {
 }
 
 beforeEach(() => vi.clearAllMocks())
+afterEach(() => vi.restoreAllMocks())
 
 test('daftar paket menampilkan kategori, nilai hasil negosiasi, dan kemajuan langkah', () => {
   tampil('/proyek/p1/pbj')
@@ -99,4 +100,28 @@ test('cetak semua: enam dokumen berurutan dalam satu berkas; pemeriksaan memakai
   }
   expect(screen.getByText('Pemesanan Semen')).toBeInTheDocument()
   expect(screen.getAllByText(/Selasa tanggal Delapan Belas bulan Agustus tahun Dua Ribu Dua Puluh Enam/)).toHaveLength(2)
+})
+
+test('nominal rupiah diketik angka per angka tetap terbaca (Rp10.000 ke atas tidak terhapus)', async () => {
+  tampil('/proyek/p1/pbj/k1')
+  const alokasi = screen.getByLabelText('Alokasi anggaran (Rp)')
+  await userEvent.clear(alokasi)
+  await userEvent.type(alokasi, '6250000')
+  expect(alokasi).toHaveValue('6.250.000')
+  const kirim = screen.getByLabelText('Biaya pengiriman (Rp)')
+  await userEvent.clear(kirim)
+  await userEvent.type(kirim, '125000')
+  expect(kirim).toHaveValue('125.000')
+})
+
+test('jumlah barang: titik desimal dibaca desimal, titik ribuan tetap ribuan', async () => {
+  ;(api.simpanPbj as Mock).mockResolvedValue(undefined)
+  tampil('/proyek/p1/pbj/k1')
+  const jml = screen.getByLabelText('Jumlah barang 1')
+  await userEvent.clear(jml)
+  await userEvent.type(jml, '2.5')
+  await userEvent.tab()
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan paket' }))
+  await waitFor(() => expect(api.simpanPbj).toHaveBeenCalledTimes(1))
+  expect(((api.simpanPbj as Mock).mock.calls[0][0] as Pbj).item[0].jumlah).toBe(2.5)
 })
