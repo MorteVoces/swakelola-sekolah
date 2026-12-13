@@ -6,6 +6,7 @@ import App from './App'
 import { SesiProvider } from './auth/useSesi'
 import { buatQueryClient, pasangSimpanOffline } from './lib/simpan-offline'
 import { bacaTema, pasangTema } from './layout/tema'
+import { BannerVersiBaru } from './layout/BannerVersiBaru'
 import './styles/app.css'
 
 pasangTema(bacaTema())
@@ -21,6 +22,7 @@ createRoot(document.getElementById('root')!).render(
         <BrowserRouter>
           <App />
         </BrowserRouter>
+        <BannerVersiBaru />
       </SesiProvider>
     </QueryClientProvider>
   </StrictMode>,
