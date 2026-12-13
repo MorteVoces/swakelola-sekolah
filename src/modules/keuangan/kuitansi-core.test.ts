@@ -1,4 +1,4 @@
-import { nomorBuku, romawi, untukPembayaran, uraianRekening } from './kuitansi-core'
+import { nomorBuku, nomorBukuBaru, romawi, untukPembayaran, uraianRekening } from './kuitansi-core'
 
 test('angka romawi bulan', () => {
   expect([1, 4, 9, 12].map(romawi)).toEqual(['I', 'IV', 'IX', 'XII'])
@@ -26,4 +26,26 @@ test('untuk pembayaran: uraian rekening, uraian transaksi, sumber dana revitalis
     .toBe('Belanja Bahan-Bahan Bangunan dan Konstruksi, Semen 40 zak, sumber dana Bantuan Pemerintah Program Revitalisasi Satuan Pendidikan tahun 2026, sesuai nota terlampir')
   expect(untukPembayaran({ uraian: 'Upah tukang', kode_rekening: '' }, 2026))
     .toBe('Upah tukang, sumber dana Bantuan Pemerintah Program Revitalisasi Satuan Pendidikan tahun 2026, sesuai nota terlampir')
+})
+
+test('nomor otomatis berurut menurut urutan input (dibuat_pada), bukan tanggal: transaksi susulan tidak menggeser nomor lama', () => {
+  const trx = [
+    { id: 'z', tanggal: '2026-08-10', jenis: 'keluar', nomor_bukti: '', dibuat_pada: '2026-08-10T01:00:00Z' },
+    { id: 'a', tanggal: '2026-08-05', jenis: 'keluar', nomor_bukti: '', dibuat_pada: '2026-08-12T01:00:00Z' },
+  ]
+  expect(nomorBuku(trx[0], trx)).toBe('BNU 1/REVIT/VIII/2026')
+  expect(nomorBuku(trx[1], trx)).toBe('BNU 2/REVIT/VIII/2026')
+})
+
+test('nomor baru saat menyimpan: lanjut dari nomor BNU terbesar yang tersimpan', () => {
+  const trx = [
+    { id: 'a', tanggal: '2026-08-05', jenis: 'keluar', nomor_bukti: 'BNU 7/REVIT/VIII/2026' },
+    { id: 'b', tanggal: '2026-08-06', jenis: 'keluar', nomor_bukti: 'N-01' },
+    { id: 'c', tanggal: '2026-08-07', jenis: 'keluar', nomor_bukti: '' },
+  ]
+  expect(nomorBukuBaru(trx, '2026-09-02')).toBe('BNU 8/REVIT/IX/2026')
+  expect(nomorBukuBaru([], '2026-09-02')).toBe('BNU 1/REVIT/IX/2026')
+  // transaksi lama tanpa nomor tampil BNU 1..3 di kuitansi: nomor baru harus di atasnya
+  const lama = ['a', 'b', 'c'].map((id) => ({ id, tanggal: '2026-08-05', jenis: 'keluar', nomor_bukti: '' }))
+  expect(nomorBukuBaru(lama, '2026-09-02')).toBe('BNU 4/REVIT/IX/2026')
 })

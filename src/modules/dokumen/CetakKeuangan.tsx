@@ -312,6 +312,8 @@ export function HalamanCetakKeuanganHub() {
   const p = useProyek(id)
   const k = useKeuangan(id!)
   const [bulan, setBulan] = useState('')
+  const [prosesKw, setProsesKw] = useState(false)
+  const [galatKw, setGalatKw] = useState<string | null>(null)
   if (!p.data || !k.data) return <div className="card animate-pulse h-40" aria-label="Memuat" />
   const pr = p.data.proyek
   const tgl = k.data.transaksi.map((t) => t.tanggal).sort()
@@ -350,11 +352,15 @@ export function HalamanCetakKeuanganHub() {
         <Link className="btn btn-sm" to={`/proyek/${id}/pbj`}>Dokumen PBJ</Link>
         {k.data.pelaksana.length > 0 && <Link className="btn btn-sm" to={`${dasar}/aktual`}>Laporan pengeluaran aktual</Link>}
         {k.data.transaksi.some((t) => t.jenis === 'keluar') && (
-          <button type="button" className="btn btn-sm" onClick={async () => {
-            const buf = await semuaKuitansiKeExcel(pr, p.data!.pejabat, k.data!.transaksi)
-            unduhBuffer(buf, namaFileDokumen('Kuitansi BOSP', pr.nama_sekolah).replace(/\.pdf$/, '.xlsx'))
-          }}>Semua kuitansi (Excel)</button>
+          <button type="button" className="btn btn-sm" disabled={prosesKw} onClick={async () => {
+            setProsesKw(true); setGalatKw(null)
+            try {
+              const buf = await semuaKuitansiKeExcel(pr, p.data!.pejabat, k.data!.transaksi)
+              unduhBuffer(buf, namaFileDokumen('Kuitansi BOSP', pr.nama_sekolah).replace(/\.pdf$/, '.xlsx'))
+            } catch (e) { setGalatKw(e instanceof Error ? e.message : 'Gagal membuat Excel') } finally { setProsesKw(false) }
+          }}>{prosesKw ? 'Menyiapkan…' : 'Semua kuitansi (Excel)'}</button>
         )}
+        {galatKw && <p className="field-error w-full" role="alert">{galatKw}</p>}
       </div>
     </section>
   )

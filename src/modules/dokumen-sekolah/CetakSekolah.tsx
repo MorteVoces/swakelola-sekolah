@@ -29,13 +29,13 @@ const Memuat = () => <div className="card animate-pulse h-40" aria-label="Memuat
 const Galat = ({ teks }: { teks: string }) => <p className="list-row text-sm" role="alert">{teks}</p>
 const xlsx = (nama: string) => nama.replace(/\.pdf$/, '.xlsx')
 
-function TombolExcel({ buat }: { buat: () => Promise<{ buf: ArrayBuffer; nama: string }> }) {
+function TombolExcel({ buat, siap = true }: { buat: () => Promise<{ buf: ArrayBuffer; nama: string }>; siap?: boolean }) {
   const [proses, setProses] = useState(false)
   const [galat, setGalat] = useState<string | null>(null)
   return (
     <div className="no-print flex flex-wrap items-center justify-end gap-2 mb-2">
       {galat && <span className="field-error" role="alert">{galat}</span>}
-      <button type="button" className="btn btn-sm" disabled={proses} onClick={async () => {
+      <button type="button" className="btn btn-sm" disabled={proses || !siap} onClick={async () => {
         setProses(true); setGalat(null)
         try { const { buf, nama } = await buat(); unduhBuffer(buf, nama) } catch (e) { setGalat(e instanceof Error ? e.message : 'Gagal membuat Excel') } finally { setProses(false) }
       }}>{proses ? 'Menyiapkan Excel…' : 'Unduh Excel'}</button>
@@ -122,6 +122,8 @@ function Bingkai({ children }: { children: (d: DataSekolah) => ReactNode }) {
   return <>{children(d)}</>
 }
 
+/** Hanya CCO yang sudah ada pada tanggal dokumen, supaya cetak ulang tidak berubah karena CCO sesudahnya. */
+const ccoSampai = (d: DataSekolah, tanggal: string) => d.cco.cco.filter((c) => c.tanggal <= tanggal)
 const dokDari = (d: DataSekolah, j: JenisDokSekolah) => { const x = d.dok.get(j); return x ? { nomor: x.nomor, tanggal: x.tanggal } : undefined }
 const fotoMenu = (foto: Foto[], menuId: string, tahap: Foto['tahap']) =>
   foto.filter((x) => x.menu_id === menuId && x.tahap === tahap).sort((a, b) => (a.arah ?? 9) - (b.arah ?? 9) || String(a.diambil_pada).localeCompare(String(b.diambil_pada)))
@@ -143,8 +145,8 @@ function Pendahuluan({ d }: { d: DataSekolah }) {
     <HalamanA4 namaFile={nama}>
       <TombolExcel buat={async () => {
         const g = await Promise.all(foto.map((x) => muatGambarJpeg(url.data?.get(x.f.path_thumb))))
-        return { buf: await pendahuluanKeExcel(isi, d.proyek, foto.map((x, i) => ({ menu: x.menu, arah: x.f.arah ?? i + 1, gambar: g[i] }))), nama: xlsx(nama) }
-      }} />
+        return { buf: await pendahuluanKeExcel(isi, d.proyek, foto.map((x, i) => ({ menu: x.menu, arah: x.f.arah, gambar: g[i] }))), nama: xlsx(nama) }
+      }} siap={foto.length === 0 || !!url.data} />
       {judulProgram(d.proyek).map((j) => <p key={j} className="dok-judul" style={{ margin: 0 }}>{j}</p>)}
       <p className="dok-judul">LAPORAN PENDAHULUAN (0%)</p>
       <table className="dok-identitas"><tbody>{isi.identitas.map(([l, v]) => <tr key={l}><td>{l}</td><td>:</td><td>{v}</td></tr>)}</tbody></table>
@@ -191,7 +193,7 @@ export function HalamanCetakKemajuanSekolah() {
 function Kemajuan({ d }: { d: DataSekolah }) {
   const dok = dokDari(d, 'kemajuan')
   const tanggal = dok?.tanggal ?? hariIniIso()
-  const ring = ringkasProgres(d.rab, d.pg, d.proyek, tanggal, volumeKontrak(d.cco.cco, d.cco.item))
+  const ring = ringkasProgres(d.rab, d.pg, d.proyek, tanggal, volumeKontrak(ccoSampai(d, tanggal), d.cco.item))
   const menu = [...d.rab.menu].sort((a, b) => a.urutan - b.urutan)
   const isi = susunKemajuan({ proyek: d.proyek, pejabat: d.pejabat, menu, dok, persen: ring.progresFisik })
   // Per ruang: pasangan foto 0% dan ≥50% menurut arah 1–6
@@ -209,7 +211,7 @@ function Kemajuan({ d }: { d: DataSekolah }) {
       <TombolExcel buat={async () => {
         const g = await Promise.all(pasangan.map(async (x) => ({ menu: `${x.menu} · arah ${x.arah}`, nol: await muatGambarJpeg(src(x.nol)), akhir: await muatGambarJpeg(src(x.akhir)) })))
         return { buf: await kemajuanKeExcel(isi, d.proyek, g), nama: xlsx(nama) }
-      }} />
+      }} siap={pasangan.length === 0 || !!url.data} />
       <KopSurat proyek={d.proyek} />
       <p className="dok-judul" style={{ marginBottom: 0 }}>LAPORAN KEMAJUAN PENYELESAIAN PEKERJAAN</p>
       <p className="dok-tengah">NOMOR {isi.nomor}</p>
@@ -220,7 +222,7 @@ function Kemajuan({ d }: { d: DataSekolah }) {
       <p>{isi.penutup}</p>
       <div className="dok-penutup kuitansi-mengetahui" style={{ marginLeft: '50%' }}>
         <p>{isi.tempatTanggal}</p><p>{isi.jabatanTtd}</p><div className="ttd-ruang" />
-        <p className="ttd-nama">{isi.kepala.nama || '(..............................)'}</p><p>NIP. {isi.kepala.nip ?? '……………………'}</p>
+        <p className="ttd-nama">{isi.kepala.nama || '(..............................)'}</p><p>NIP. {isi.kepala.nip || '……………………'}</p>
       </div>
       <div className="dok-halaman-baru" />
       <p className="dok-judul">FOTO-FOTO KEMAJUAN PEKERJAAN</p>
@@ -249,11 +251,11 @@ function Bast({ d, pihak }: { d: DataSekolah; pihak: 'p2sp' | 'dinas' }) {
   const dok = dokDari(d, pihak === 'p2sp' ? 'bast_p2sp' : 'bast_dinas')
   const tanggal = dok?.tanggal ?? hariIniIso()
   const menu = [...d.rab.menu].sort((a, b) => a.urutan - b.urutan)
-  const ring = ringkasProgres(d.rab, d.pg, d.proyek, tanggal, volumeKontrak(d.cco.cco, d.cco.item))
+  const ring = ringkasProgres(d.rab, d.pg, d.proyek, tanggal, volumeKontrak(ccoSampai(d, tanggal), d.cco.item))
   const progresMenu = new Map(rekapPerMenu(menu, ring.item, ring.item).map((x) => [x.menu.id, x.progresIni]))
-  const cco = ccoTerakhir(d.cco.cco)
+  const cco = ccoTerakhir(ccoSampai(d, tanggal))
   const isi = susunBast({ proyek: d.proyek, pejabat: d.pejabat, menu, pihak, dok, progresMenu,
-    nilaiAkhir: nilaiAkhirPerMenu(nilaiMenu(d.rab), d.cco.cco, d.cco.item), cco: cco ? { nomor: cco.nomor, tanggal: cco.tanggal } : null })
+    nilaiAkhir: nilaiAkhirPerMenu(nilaiMenu(d.rab), ccoSampai(d, tanggal), d.cco.item), cco: cco ? { nomor: cco.nomor, tanggal: cco.tanggal } : null })
   const nama = namaFileDokumen(pihak === 'p2sp' ? 'BAST P2SP ke Kepala Sekolah' : 'BAST Sekolah ke PPK', d.proyek.nama_sekolah, dok?.tanggal ?? undefined)
   return (
     <HalamanA4 namaFile={nama}>

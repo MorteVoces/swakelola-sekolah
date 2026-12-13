@@ -28,6 +28,7 @@ export interface Trx {
   /** Pemilik/direktur toko yang menandatangani kuitansi. */
   penerima_wakil?: string
   penerima_jabatan?: string
+  dibuat_pada?: string
 }
 export interface Pajak { id: string; transaksi_id: string; jenis: JenisPajak; nominal: number; disetor_pada: string | null }
 

@@ -15,7 +15,7 @@ const TITIK = '…………………………'
 
 const orang = (pejabat: PejabatProyek[], peran: PeranPejabat) => {
   const p = pejabat.find((x) => x.peran === peran)
-  return { nama: p?.nama ?? '', nip: p?.nip ?? null }
+  return { nama: p?.nama ?? '', nip: p?.nip || null }
 }
 export const alamatSekolah = (p: Proyek) => [p.alamat, p.desa, p.kecamatan, p.kabupaten, p.provinsi].filter(Boolean).join(', ')
 const tempat = (p: Proyek, tanggal: string | null | undefined) => `${p.kabupaten ?? TITIK}, ${tanggal ? formatTanggal(tanggal) : TITIK}`

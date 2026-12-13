@@ -97,6 +97,25 @@ test('Ubah transaksi tidak menghapus tanggal setor pajak yang sudah dicatat', as
   }
 })
 
+test('Batal mengembalikan form ke catat transaksi baru', async () => {
+  tampil(['admin'])
+  const baris = screen.getByText('Semen 40 zak').closest('.list-row') as HTMLElement
+  await userEvent.click(within(baris).getByRole('button', { name: 'Ubah' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Batal' }))
+  expect(screen.getByRole('heading', { name: 'Catat transaksi' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Uraian')).toHaveValue('')
+})
+
+test('pengeluaran baru tanpa nomor bukti diberi nomor BNU lanjutan saat disimpan', async () => {
+  ;(api.simpanTransaksi as Mock).mockResolvedValue(undefined)
+  tampil(['admin'])
+  await userEvent.type(screen.getByLabelText('Uraian'), 'Pasir')
+  await userEvent.type(screen.getByLabelText('Nominal (Rp)'), '500.000')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan transaksi' }))
+  await waitFor(() => expect(api.simpanTransaksi).toHaveBeenCalled())
+  expect((api.simpanTransaksi as Mock).mock.calls[0][0].nomor_bukti).toMatch(/^BNU 2\/REVIT\/[IVX]+\/\d{4}$/)
+})
+
 test('pengawas hanya melihat, tanpa form dan tanpa tab aktual', () => {
   tampil(['pengawas'])
   expect(screen.queryByRole('button', { name: 'Simpan transaksi' })).not.toBeInTheDocument()

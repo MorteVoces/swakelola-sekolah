@@ -81,8 +81,8 @@ test('laporan pendahuluan sekolah: tabel bantuan, dana tahap I, penanda tangan, 
 test('laporan kemajuan sekolah: persen kemajuan s.d. tanggal laporan dari harian & CCO, foto berpasangan', () => {
   tampil('/proyek/p1/cetak/sekolah/kemajuan', '/proyek/:id/cetak/sekolah/kemajuan', <HalamanCetakKemajuanSekolah />)
   expect(screen.getByText('NOMOR 421/015')).toBeInTheDocument()
-  // 45 dari volume kontrak 90 (CCO) = 50%
-  expect(screen.getByText(/kemajuan penyelesaian pekerjaan Program Revitalisasi Satuan Pendidikan sebesar 50%/)).toBeInTheDocument()
+  // CCO 20 Sep disetujui setelah tanggal laporan 5 Sep → volume RAB 100 yang dipakai: 45/100 = 45%
+  expect(screen.getByText(/kemajuan penyelesaian pekerjaan Program Revitalisasi Satuan Pendidikan sebesar 45%/)).toBeInTheDocument()
   expect(screen.getByAltText('Ruang Kelas 1 arah 1 0%')).toBeInTheDocument()
   expect(screen.getByAltText('Ruang Kelas 1 arah 1 50%')).toBeInTheDocument()
 })

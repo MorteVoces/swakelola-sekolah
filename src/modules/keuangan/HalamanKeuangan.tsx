@@ -1,5 +1,5 @@
 import { KODE_REKENING } from './kode-rekening'
-import { uraianRekening } from './kuitansi-core'
+import { nomorBukuBaru, uraianRekening } from './kuitansi-core'
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -119,6 +119,7 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
   const [pajak, setPajak] = useState<{ jenis: JenisPajak; nominal: string; disetor_pada?: string | null }[]>([])
   const [galat, setGalat] = useState<string | null>(null)
   const urut = [...d.transaksi].sort((a, b) => b.tanggal.localeCompare(a.tanggal))
+  const sedangUbah = d.transaksi.some((t) => t.id === f.id)
 
   async function simpan() {
     setGalat(null)
@@ -132,7 +133,9 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
       id: f.id, proyek_id: proyekId, tanggal: f.tanggal, uraian: f.uraian.trim(), jenis: f.jenis, kas: f.kas,
       ke_kas: f.jenis === 'pindah' ? f.ke_kas : null,
       kategori: f.jenis === 'masuk' ? 'dana_masuk' : f.jenis === 'pindah' ? 'pindah_buku' : f.kategori,
-      nominal: n, penerima: f.penerima.trim(), nomor_bukti: f.nomor_bukti.trim(), pajak: f.jenis === 'keluar' ? pj : [],
+      nominal: n, penerima: f.penerima.trim(), pajak: f.jenis === 'keluar' ? pj : [],
+      // Pengeluaran baru tanpa nomor bukti: nomor BNU disimpan, supaya kuitansi cetak ulang selalu sama
+      nomor_bukti: f.nomor_bukti.trim() || (f.jenis === 'keluar' && !sedangUbah ? nomorBukuBaru(d.transaksi, f.tanggal) : ''),
       ...(f.jenis === 'keluar'
         ? { kode_rekening: f.kode_rekening.trim(), kode_kegiatan: f.kode_kegiatan.trim(), penerima_wakil: f.penerima_wakil.trim(), penerima_jabatan: f.penerima_jabatan.trim() }
         : { kode_rekening: '', kode_kegiatan: '', penerima_wakil: '', penerima_jabatan: '' }),
@@ -162,7 +165,7 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
     <div className="space-y-3">
       {boleh && (
         <div className="card space-y-3">
-          <h2 className="font-semibold">{d.transaksi.some((t) => t.id === f.id) ? 'Ubah transaksi' : 'Catat transaksi'}</h2>
+          <h2 className="font-semibold">{sedangUbah ? 'Ubah transaksi' : 'Catat transaksi'}</h2>
           <div className="grid gap-3 sm:grid-cols-4">
             <Bidang id="tr-tanggal" label="Tanggal"><input id="tr-tanggal" type="date" className="input" value={f.tanggal} onChange={(e) => setF({ ...f, tanggal: e.target.value })} /></Bidang>
             <Bidang id="tr-jenis" label="Jenis">
@@ -230,7 +233,10 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
             </div>
           )}
           {galat && <p className="field-error" role="alert">{galat}</p>}
-          <div className="flex justify-end"><button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan transaksi'}</button></div>
+          <div className="flex justify-end gap-2">
+            {sedangUbah && <button type="button" className="btn" onClick={() => { setF(kosong()); setPajak([]); setGalat(null) }}>Batal</button>}
+            <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan transaksi'}</button>
+          </div>
         </div>
       )}
       {urut.length === 0 ? <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada transaksi.</p> : urut.map((t) => {

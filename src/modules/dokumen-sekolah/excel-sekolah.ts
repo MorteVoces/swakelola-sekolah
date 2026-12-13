@@ -25,7 +25,17 @@ const gabung = (ws: Worksheet, rentang: string, nilai: string | number, gaya?: P
 }
 const garis = { top: { style: 'thin' as const }, left: { style: 'thin' as const }, bottom: { style: 'thin' as const }, right: { style: 'thin' as const } }
 const buffer = (wb: Workbook) => wb.xlsx.writeBuffer() as Promise<ArrayBuffer>
-const namaLembar = (s: string) => s.replace(/[\\/?*[\]:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || 'Lembar'
+const namaLembar = (s: string) => s.replace(/[\\/?*[\]:]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^'+|'+$/g, '').trim() || 'Lembar'
+/** Nama lembar unik (Excel membandingkan tanpa beda huruf besar-kecil, maks 31 karakter, "History" dilarang). */
+function lembarUnik(dasar: string, dipakai: Set<string>): string {
+  const b = namaLembar(dasar)
+  for (let i = 1; ; i++) {
+    const suf = i === 1 ? '' : ` (${i})`
+    const nama = `${b.slice(0, 31 - suf.length).trim()}${suf}`
+    const kunci = nama.toLowerCase()
+    if (!dipakai.has(kunci) && kunci !== 'history') { dipakai.add(kunci); return nama }
+  }
+}
 
 function sisipFoto(wb: Workbook, ws: Worksheet, g: Gambar | undefined, kolom: number, baris: number, lebar = 220, tinggi = 165) {
   if (!g) return
@@ -39,9 +49,7 @@ export async function kuitansiKeExcel(daftar: DataKuitansi[]): Promise<ArrayBuff
   const wb = new Excel.Workbook()
   const dipakai = new Set<string>()
   for (const k of daftar) {
-    let nama = namaLembar(k.nomorBuku)
-    for (let i = 2; dipakai.has(nama); i++) nama = namaLembar(`${k.nomorBuku} ${i}`)
-    dipakai.add(nama)
+    const nama = lembarUnik(k.nomorBuku, dipakai)
     const ws = wb.addWorksheet(nama, { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
     ws.columns = [{ width: 2 }, { width: 18 }, { width: 2 }, { width: 22 }, { width: 14 }, { width: 14 }, { width: 22 }]
     tulis(ws, 'E2', 'No. Buku'); tulis(ws, 'F2', ':'); tulis(ws, 'G2', k.nomorBuku)
@@ -72,7 +80,7 @@ export async function kuitansiKeExcel(daftar: DataKuitansi[]): Promise<ArrayBuff
 }
 
 // ---------- Laporan Pendahuluan (versi sekolah) ----------
-export async function pendahuluanKeExcel(d: ReturnType<typeof susunPendahuluan>, proyek: Proyek, foto: { menu: string; arah: number; gambar?: Gambar }[]): Promise<ArrayBuffer> {
+export async function pendahuluanKeExcel(d: ReturnType<typeof susunPendahuluan>, proyek: Proyek, foto: { menu: string; arah: number | null; gambar?: Gambar }[]): Promise<ArrayBuffer> {
   const Excel = await muatExcel()
   const wb = new Excel.Workbook()
   const ws = wb.addWorksheet('Laporan Pendahuluan', { pageSetup: { paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
@@ -118,7 +126,7 @@ export async function pendahuluanKeExcel(d: ReturnType<typeof susunPendahuluan>,
   ;['No', 'Ketersediaan', 'Catatan', 'Foto Dokumentasi'].forEach((t, i) => { kp.getCell(i + 1).value = t; kp.getCell(i + 1).font = tebal; kp.getCell(i + 1).border = garis })
   foto.forEach((f, i) => {
     const row = dok.getRow(4 + i)
-    row.values = [i + 1, f.menu, `Foto arah ${f.arah}`, f.gambar ? '' : '(foto belum ada)']
+    row.values = [i + 1, f.menu, `Foto arah ${f.arah ?? '-'}`, f.gambar ? '' : '(foto belum ada)']
     row.height = f.gambar ? 128 : 18
     for (let c = 1; c <= 4; c++) row.getCell(c).border = garis
     sisipFoto(wb, dok, f.gambar, 3, 3 + i, 220, 165)
@@ -148,7 +156,7 @@ export async function kemajuanKeExcel(d: ReturnType<typeof susunKemajuan>, proye
   tulis(ws, `D${r++}`, d.jabatanTtd)
   r += 3
   tulis(ws, `D${r++}`, d.kepala.nama || '…………………………', { bold: true, underline: true })
-  tulis(ws, `D${r++}`, `NIP. ${d.kepala.nip ?? '…………………………'}`)
+  tulis(ws, `D${r++}`, `NIP. ${d.kepala.nip || '…………………………'}`)
   const f = wb.addWorksheet('Foto Kemajuan', { pageSetup: { paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
   f.columns = [{ width: 34 }, { width: 34 }]
   gabung(f, 'A1:B1', 'FOTO-FOTO KEMAJUAN PEKERJAAN', tebal, true)

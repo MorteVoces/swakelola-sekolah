@@ -60,3 +60,12 @@ test('BAST: pihak, rincian nilai akhir, total rumus SUM dan terbilang', async ()
   expect(v.formula).toMatch(/^SUM\(/)
   expect(v.result).toBe(199e6)
 })
+
+test('nama lembar kuitansi selalu unik walau nomor panjang, beda huruf besar-kecil, atau berkutip', async () => {
+  const k = (nomorBuku: string) => susunKuitansi({ proyek, pejabat, nomorBuku, trx: { tanggal: '2026-09-02', uraian: 'x', nominal: 1, penerima: 'TB' } })
+  const panjang = '001/BKU/SDN CIBADAK 01/REVIT/VIII/2026/'
+  const wb = await buka(await kuitansiKeExcel([k(`${panjang}A`), k(`${panjang}B`), k('bnu 1/x'), k('BNU 1/x'), k("'kutip'"), k('History')]))
+  const nama = wb.worksheets.map((w) => w.name)
+  expect(new Set(nama.map((n) => n.toLowerCase())).size).toBe(6)
+  expect(nama.every((n) => n.length <= 31 && !n.startsWith("'") && !n.endsWith("'"))).toBe(true)
+})

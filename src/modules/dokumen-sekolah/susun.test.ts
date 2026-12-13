@@ -70,3 +70,8 @@ test('BAST P2SP→KS dan KS→PPK: pihak dari data pejabat, dasar CCO terakhir, 
   expect(b.pihak2).toMatchObject({ nama: 'Zimmy Z. Iman, S.E., M.M', nip: '19780721200801009', jabatan: 'Pejabat Pembuat Komitmen Direktorat Sekolah Dasar' })
   expect(b.dasar).not.toContain('CCO')
 })
+
+test('NIP kosong dianggap tidak ada (tidak mencetak "NIP. " kosong)', () => {
+  const d = susunKemajuan({ proyek, pejabat: [pj('kepala_sekolah', 'Nurjaman', '')], menu, dok: undefined, persen: 0 })
+  expect(d.kepala.nip).toBeNull()
+})

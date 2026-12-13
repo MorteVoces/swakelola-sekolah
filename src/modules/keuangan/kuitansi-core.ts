@@ -8,15 +8,24 @@ export const romawi = (bulan: number) => ROMAWI[bulan - 1] ?? ''
 
 export const uraianRekening = (kode: string) => URAIAN.get(kode.trim()) ?? ''
 
-type TrxNomor = { id: string; tanggal: string; jenis: string; nomor_bukti: string }
+type TrxNomor = { id: string; tanggal: string; jenis: string; nomor_bukti: string; dibuat_pada?: string }
 
-/** Nomor bukti bila diisi Admin; bila kosong "BNU <urut pengeluaran>/REVIT/<bulan romawi>/<tahun>" (urut tanggal, lalu id). */
+const formatBnu = (urut: number, tanggal: string) => { const [y, m] = tanggal.split('-').map(Number); return `BNU ${urut}/REVIT/${romawi(m)}/${y}` }
+
+/** Nomor bukti tersimpan; untuk transaksi lama tanpa nomor: "BNU <urut input pengeluaran>/REVIT/<bulan romawi>/<tahun>". */
 export function nomorBuku(t: TrxNomor, semua: TrxNomor[]): string {
   if (t.nomor_bukti.trim()) return t.nomor_bukti.trim()
-  const keluar = semua.filter((x) => x.jenis === 'keluar').sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.id.localeCompare(b.id))
-  const urut = keluar.findIndex((x) => x.id === t.id) + 1
-  const [y, m] = t.tanggal.split('-').map(Number)
-  return `BNU ${urut}/REVIT/${romawi(m)}/${y}`
+  const keluar = semua.filter((x) => x.jenis === 'keluar')
+    .sort((a, b) => (a.dibuat_pada ?? '').localeCompare(b.dibuat_pada ?? '') || a.tanggal.localeCompare(b.tanggal) || a.id.localeCompare(b.id))
+  return formatBnu(keluar.findIndex((x) => x.id === t.id) + 1, t.tanggal)
+}
+
+/** Nomor untuk pengeluaran baru (disimpan bersama transaksi supaya kuitansi cetak ulang tetap sama).
+ *  Di atas BNU terbesar yang tersimpan dan di atas nomor hitungan transaksi lama tanpa nomor (1..jumlah pengeluaran). */
+export function nomorBukuBaru(semua: TrxNomor[], tanggal: string): string {
+  const keluar = semua.filter((x) => x.jenis === 'keluar')
+  const maks = keluar.reduce((m, x) => Math.max(m, Number(/^BNU (\d+)\//.exec(x.nomor_bukti.trim())?.[1] ?? 0)), 0)
+  return formatBnu(Math.max(maks, keluar.length) + 1, tanggal)
 }
 
 export function untukPembayaran(t: { uraian: string; kode_rekening: string }, tahun: number): string {
