@@ -5,6 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0178A5" />
     <title>Revitalisasi Sekolah</title>
+    <script>
+      // Pemulihan: bila skrip aplikasi gagal dimuat (versi lama tertahan di cache), cabut service worker,
+      // hapus cache, lalu muat ulang sekali. Penanda di sessionStorage mencegah muat ulang berulang.
+      window.addEventListener('error', function (e) {
+        var t = e.target
+        if (!t || t.tagName !== 'SCRIPT' || !/\/assets\//.test(t.src || '')) return
+        if (sessionStorage.getItem('pulih-sw')) return
+        sessionStorage.setItem('pulih-sw', '1')
+        var sw = navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister() })) }) : Promise.resolve()
+        var c = window.caches ? caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n) })) }) : Promise.resolve()
+        Promise.all([sw, c]).then(function () { location.reload() }, function () { location.reload() })
+      }, true)
+    </script>
   </head>
   <body>
     <div id="root"></div>

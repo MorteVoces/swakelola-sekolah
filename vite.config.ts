@@ -18,7 +18,7 @@ export default defineConfig({
         background_color: '#F8FAFC',
         icons: [{ src: '/ikon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },
-      workbox: { navigateFallback: '/index.html', globPatterns: ['**/*.{js,css,html,svg,woff2}'] },
+      workbox: { navigateFallback: '/index.html', navigateFallbackDenylist: [/^\/assets\//], globPatterns: ['**/*.{js,css,html,svg,woff2}'], globIgnores: ['404.html'], cleanupOutdatedCaches: true },
     }),
   ],
   test: {
