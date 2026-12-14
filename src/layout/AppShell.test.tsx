@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -160,4 +160,13 @@ test('HP: laci tertutup tidak bisa dijangkau Tab/pembaca layar; saat terbuka fok
 test('laptop: sidebar selalu bisa dijangkau (tidak inert)', () => {
   tampil()
   expect(screen.getByRole('complementary', { name: 'Navigasi' })).not.toHaveAttribute('inert')
+})
+
+test('layar diubah dari laptop ke HP (putar layar/resize): laci tertutup ikut jadi tak terjangkau', async () => {
+  tampil()
+  const nav = screen.getByRole('complementary', { name: 'Navigasi' })
+  expect(nav).not.toHaveAttribute('inert')
+  hp(true)
+  await act(async () => { window.dispatchEvent(new Event('resize')) })
+  expect(nav).toHaveAttribute('inert')
 })

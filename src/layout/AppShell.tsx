@@ -14,11 +14,11 @@ const KUERI_HP = '(max-width: 767px)'
 function useLayarHp(): boolean {
   const [hp, setHp] = useState(() => window.matchMedia?.(KUERI_HP).matches ?? false)
   useEffect(() => {
+    const ubah = () => setHp(window.matchMedia?.(KUERI_HP).matches ?? false)
     const m = window.matchMedia?.(KUERI_HP)
-    if (!m?.addEventListener) return
-    const ubah = () => setHp(m.matches)
-    m.addEventListener('change', ubah)
-    return () => m.removeEventListener('change', ubah)
+    m?.addEventListener?.('change', ubah)
+    window.addEventListener('resize', ubah) // cadangan: sebagian peramban tidak mengirim 'change'
+    return () => { m?.removeEventListener?.('change', ubah); window.removeEventListener('resize', ubah) }
   }, [])
   return hp
 }
