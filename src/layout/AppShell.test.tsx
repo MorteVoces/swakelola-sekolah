@@ -29,7 +29,10 @@ const tampil = (url = '/') => render(
   </QueryClientProvider>,
 )
 
-beforeEach(() => { sesi.demo = false; sesi.tl = true; localStorage.clear(); vi.clearAllMocks() })
+const hp = (ya: boolean) => {
+  window.matchMedia = ((q: string) => ({ matches: ya && q.includes('max-width'), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+}
+beforeEach(() => { sesi.demo = false; sesi.tl = true; localStorage.clear(); vi.clearAllMocks(); hp(false) })
 
 test('akun biasa tidak melihat pilihan mode demo', () => {
   tampil()
@@ -56,26 +59,41 @@ test('sidebar menampilkan nama & peran, menu master, dan tanpa dock di luar proy
   expect(screen.queryByRole('navigation', { name: 'Menu proyek' })).toBeNull()
 })
 
-test('di dalam proyek: dock ala Rumpaka dengan tab aktif dan submenu', async () => {
+test('di dalam proyek: dock ala Rumpaka dengan tab aktif dan submenu (pola buka-tutup, bukan menu panah)', async () => {
   tampil('/proyek/p1/cco')
   const dock = screen.getByRole('navigation', { name: 'Menu proyek' })
   expect(within(dock).getByRole('button', { name: 'Kontrak' })).toHaveClass('is-active')
   expect(within(dock).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/proyek/p1')
   expect(within(dock).getByRole('link', { name: 'Cetak' })).toHaveAttribute('href', '/proyek/p1/laporan')
-  await userEvent.click(within(dock).getByRole('button', { name: 'Keuangan' }))
-  const sub = within(dock).getByRole('menu', { name: 'Keuangan' })
-  await userEvent.click(within(sub).getByRole('menuitem', { name: /PBJ/ }))
-  expect(screen.getByLabelText('lokasi')).toHaveTextContent('/proyek/p1/pbj')
+  const keu = within(dock).getByRole('button', { name: 'Keuangan' })
+  expect(keu).toHaveAttribute('aria-expanded', 'false')
+  await userEvent.click(keu)
+  expect(keu).toHaveAttribute('aria-expanded', 'true')
+  const panel = document.getElementById(keu.getAttribute('aria-controls')!)!
   expect(within(dock).queryByRole('menu')).toBeNull()
+  // panel tepat setelah tombolnya: Tab dari tombol langsung masuk ke isi submenu
+  expect(keu.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  await userEvent.tab()
+  expect(document.activeElement).toBe(within(panel).getAllByRole('link')[0])
+  await userEvent.click(within(panel).getByRole('link', { name: /PBJ/ }))
+  expect(screen.getByLabelText('lokasi')).toHaveTextContent('/proyek/p1/pbj')
+  expect(document.getElementById(keu.getAttribute('aria-controls')!)).toBeNull()
 })
 
-test('Esc menutup submenu dock', async () => {
+test('Esc menutup submenu dock dan fokus kembali ke tombolnya', async () => {
   tampil('/proyek/p1')
   const dock = screen.getByRole('navigation', { name: 'Menu proyek' })
-  await userEvent.click(within(dock).getByRole('button', { name: 'Harian' }))
-  expect(within(dock).getByRole('menu')).toBeInTheDocument()
+  const harian = within(dock).getByRole('button', { name: 'Harian' })
+  await userEvent.click(harian)
+  await userEvent.tab()
   await userEvent.keyboard('{Escape}')
-  expect(within(dock).queryByRole('menu')).toBeNull()
+  expect(harian).toHaveAttribute('aria-expanded', 'false')
+  expect(document.activeElement).toBe(harian)
+})
+
+test('tab dock yang aktif diumumkan ke pembaca layar (aria-current), juga di Kop & info', () => {
+  tampil('/proyek/p1/info')
+  expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
 })
 
 test('tombol + pengawas membuka form harian hari ini', async () => {
@@ -107,6 +125,7 @@ test('sidebar bisa dilipat dan pilihan diingat', async () => {
 })
 
 test('HP: tombol menu membuka laci sidebar, pindah halaman menutupnya', async () => {
+  hp(true)
   tampil()
   const nav = screen.getByRole('complementary', { name: 'Navigasi' })
   expect(nav).not.toHaveClass('is-open')
@@ -121,4 +140,24 @@ test('HP: dock disembunyikan selama laci sidebar terbuka supaya tidak menutupi m
   expect(screen.getByRole('navigation', { name: 'Menu proyek' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Buka menu navigasi' }))
   expect(screen.queryByRole('navigation', { name: 'Menu proyek' })).toBeNull()
+})
+
+test('HP: laci tertutup tidak bisa dijangkau Tab/pembaca layar; saat terbuka fokus masuk ke laci, Esc menutup dan fokus kembali', async () => {
+  hp(true)
+  tampil('/proyek/p1')
+  const nav = screen.getByRole('complementary', { name: 'Navigasi', hidden: true })
+  expect(nav).toHaveAttribute('inert')
+  const buka = screen.getByRole('button', { name: 'Buka menu navigasi' })
+  await userEvent.click(buka)
+  expect(nav).not.toHaveAttribute('inert')
+  expect(nav.contains(document.activeElement)).toBe(true)
+  expect(document.querySelector('.app-main-wrap')).toHaveAttribute('inert')
+  await userEvent.keyboard('{Escape}')
+  expect(nav).toHaveAttribute('inert')
+  expect(document.activeElement).toBe(buka)
+})
+
+test('laptop: sidebar selalu bisa dijangkau (tidak inert)', () => {
+  tampil()
+  expect(screen.getByRole('complementary', { name: 'Navigasi' })).not.toHaveAttribute('inert')
 })

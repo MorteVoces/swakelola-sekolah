@@ -19,7 +19,8 @@ export function tabAktif(path: string): TabDock | null {
   if (/^\/(harian|galeri)\b|^\/cetak\/harian\b/.test(s)) return 'harian'
   if (/^\/(mc0|cco)\b|^\/cetak\/(mc0|cco)\b/.test(s)) return 'kontrak'
   if (/^\/(keuangan|pbj)\b/.test(s)) return 'keuangan'
-  return 'cetak'
+  if (/^\/(laporan|cetak)\b/.test(s)) return 'cetak'
+  return null
 }
 
 export function menuDock(id: string): ItemDock[] {
@@ -60,6 +61,12 @@ export function aksiCepat(o: { teamLeader: boolean; jabatan: Jabatan[] }, id: st
 
 const HALAMAN_INDUK = ['rab', 'kebutuhan', 'jadwal', 'kerusakan', 'harian', 'galeri', 'mc0', 'cco', 'keuangan', 'pbj', 'laporan', 'info']
 
+/** Halaman cetak satu modul → halaman modul itu di proyek lain (cetak/harian/… → harian). */
+const INDUK_CETAK: Record<string, string> = {
+  harian: 'harian', rab: 'rab', kebutuhan: 'kebutuhan', boq: 'rab', rpd: 'rab', rks: 'rab', kerusakan: 'kerusakan',
+  'kurva-s': 'jadwal', mc0: 'mc0', cco: 'cco',
+}
+
 /** Rute saat proyek diganti dari sidebar: halaman sejenis di proyek lain; halaman rincian/cetak kembali ke induknya. */
 export function pindahProyek(path: string, idBaru: string): string {
   const id = proyekDariPath(path)
@@ -68,5 +75,6 @@ export function pindahProyek(path: string, idBaru: string): string {
   const seg = path.slice(`/proyek/${id}`.length).split('/').filter(Boolean)
   if (!seg.length) return d
   if (HALAMAN_INDUK.includes(seg[0])) return `${d}/${seg[0]}`
-  return tabAktif(path) === 'cetak' ? `${d}/laporan` : d
+  if (seg[0] === 'cetak') return `${d}/${INDUK_CETAK[seg[1]] ?? 'laporan'}`
+  return d
 }

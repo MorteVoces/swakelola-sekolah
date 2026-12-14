@@ -1,6 +1,6 @@
 // Sidebar kiri ala RumpakaSupervisor: zona atas (logo, proyek aktif), tengah (menu), bawah (mode demo, akun, tema, keluar).
 // Di laptop bisa dilipat jadi ikon; di HP jadi laci yang dibuka dari tombol menu.
-import { useState } from 'react'
+import { useState, type Ref } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { BookOpen, ChevronLeft, ChevronRight, FolderKanban, FolderOpen, FolderPlus, Images, LogOut, Moon, Settings, Sun, Users, X } from 'lucide-react'
 import { useSesi } from '../auth/useSesi'
@@ -37,7 +37,9 @@ export function PemilihProyek({ className, label = 'Ganti proyek' }: { className
   )
 }
 
-export function Sidebar({ terbuka, kecil, onTutup, onKecil }: { terbuka: boolean; kecil: boolean; onTutup: () => void; onKecil: (k: boolean) => void }) {
+export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: {
+  ref?: Ref<HTMLElement>; terbuka: boolean; kecil: boolean; tersembunyi: boolean; onTutup: () => void; onKecil: (k: boolean) => void
+}) {
   const { pengguna, keluar, muatUlang } = useSesi()
   const jabatan = useJabatanSaya()
   const antreHarian = useAntreanHarian()
@@ -57,7 +59,7 @@ export function Sidebar({ terbuka, kecil, onTutup, onKecil }: { terbuka: boolean
   }
 
   return (
-    <aside className={`app-sidebar no-print${terbuka ? ' is-open' : ''}${kecil ? ' is-collapsed' : ''}`} aria-label="Navigasi">
+    <aside ref={ref} inert={tersembunyi} className={`app-sidebar no-print${terbuka ? ' is-open' : ''}${kecil ? ' is-collapsed' : ''}`} aria-label="Navigasi">
       <div className="sidebar-zone space-y-2.5">
         <div className="flex items-center justify-between gap-2" style={kecil ? { flexDirection: 'column' } : undefined}>
           <NavLink to="/" onClick={onTutup} className="flex items-center gap-2.5 min-w-0" aria-label="Ke daftar proyek">
@@ -69,11 +71,11 @@ export function Sidebar({ terbuka, kecil, onTutup, onKecil }: { terbuka: boolean
               <span className="block text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>{proyek ? 'Ruang kerja proyek' : 'Portofolio proyek'}</span>
             </span>
           </NavLink>
-          <button type="button" className="hidden md:inline-flex w-7 h-7 rounded-lg items-center justify-center shrink-0" style={{ color: 'var(--text-secondary)' }}
+          <button type="button" className="sidebar-ikon hidden md:inline-flex shrink-0"
             aria-label={kecil ? 'Lebarkan sidebar' : 'Lipat sidebar'} onClick={() => onKecil(!kecil)}>
             {kecil ? <ChevronRight {...ikon} /> : <ChevronLeft {...ikon} />}
           </button>
-          <button type="button" className="md:hidden w-7 h-7 rounded-lg inline-flex items-center justify-center" style={{ color: 'var(--text-secondary)' }} aria-label="Tutup menu" onClick={onTutup}>
+          <button type="button" className="sidebar-ikon sidebar-tutup md:hidden inline-flex" aria-label="Tutup menu" onClick={onTutup}>
             <X {...ikon} />
           </button>
         </div>
@@ -88,7 +90,7 @@ export function Sidebar({ terbuka, kecil, onTutup, onKecil }: { terbuka: boolean
         )}
       </div>
 
-      <div className="sidebar-zone flex-1 overflow-y-auto space-y-1">
+      <nav className="sidebar-zone flex-1 overflow-y-auto space-y-1" aria-label="Navigasi utama">
         <p className="sidebar-title">Proyek</p>
         <Item ke="/" akhir label="Semua proyek" Ikon={FolderKanban} onPilih={onTutup} />
         {tl && <Item ke="/proyek/baru" label="Proyek baru" Ikon={FolderPlus} onPilih={onTutup} />}
@@ -104,7 +106,7 @@ export function Sidebar({ terbuka, kecil, onTutup, onKecil }: { terbuka: boolean
           <ChipAntrean />
           {antreHarian > 0 && <span className="badge warn" role="status">{antreHarian} laporan harian menunggu sinyal</span>}
         </div>
-      </div>
+      </nav>
 
       <div className="sidebar-zone space-y-1.5">
         {pengguna?.demo && (

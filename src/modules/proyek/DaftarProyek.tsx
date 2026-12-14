@@ -85,7 +85,9 @@ export function DaftarProyek() {
           {tl ? 'Belum ada proyek. Buat proyek pertama untuk mulai.' : 'Belum ada proyek yang ditugaskan kepada Anda.'}
         </p>
       )}
-      {semua.length > 0 && tampil.length === 0 && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Tidak ada proyek yang cocok.</p>}
+      {saring === 'perhatian' && ringkas.size < semua.length
+        ? <p className="text-sm" role="status" style={{ color: 'var(--text-secondary)' }}>Memuat ringkasan proyek…</p>
+        : semua.length > 0 && tampil.length === 0 && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Tidak ada proyek yang cocok.</p>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {tampil.map((p) => <KartuRingkasanProyek key={p.id} proyek={p} />)}
       </div>

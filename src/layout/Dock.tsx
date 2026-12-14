@@ -20,11 +20,16 @@ export function Dock({ proyekId }: { proyekId: string }) {
   const menu = menuDock(proyekId)
   const cepat = aksiCepat({ teamLeader: !!pengguna?.team_leader, jabatan }, proyekId)
 
+  const pemicu = useRef(new Map<TabDock, HTMLButtonElement>())
   useEffect(() => setBuka(null), [pathname, search])
   useEffect(() => {
     if (!buka) return
     const luar = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setBuka(null) }
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setBuka(null) }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      pemicu.current.get(buka)?.focus()
+      setBuka(null)
+    }
     document.addEventListener('pointerdown', luar)
     document.addEventListener('keydown', esc)
     return () => { document.removeEventListener('pointerdown', luar); document.removeEventListener('keydown', esc) }
@@ -39,33 +44,42 @@ export function Dock({ proyekId }: { proyekId: string }) {
     )
   }
 
+  // Submenu memakai pola buka-tutup (disclosure): panel tepat setelah tombolnya, jadi Tab langsung masuk ke isinya.
   const tab = (t: (typeof menu)[number], i: number) => {
     const Ikon = IKON[t.tab]
-    const kelas = `dock-tab${aktif === t.tab ? ' is-active' : ''}`
+    const aktifIni = aktif === t.tab
+    const kelas = `dock-tab${aktifIni ? ' is-active' : ''}`
     const isi = <><Ikon aria-hidden="true" /><span>{t.label}</span></>
-    const tombol = t.sub
-      ? <button type="button" className={kelas} aria-expanded={buka === t.tab} aria-haspopup="menu" onClick={() => setBuka(buka === t.tab ? null : t.tab)}>{isi}</button>
-      : <NavLink to={t.ke} end className={kelas} aria-current={aktif === t.tab ? 'page' : undefined}>{isi}</NavLink>
+    const idPanel = `dock-sub-${t.tab}`
     return [
       i === 2 && (
         <Link key="cepat" to={cepat.ke} className="dock-fab" aria-label={cepat.label} title={cepat.label}><Plus aria-hidden="true" /></Link>
       ),
-      <span key={t.tab} className="contents">{tombol}</span>,
+      <span key={t.tab} className="contents">
+        {t.sub ? (
+          <>
+            <button type="button" className={kelas} aria-expanded={buka === t.tab} aria-controls={idPanel}
+              ref={(el) => { if (el) pemicu.current.set(t.tab, el); else pemicu.current.delete(t.tab) }}
+              onClick={() => setBuka(buka === t.tab ? null : t.tab)}>{isi}</button>
+            {buka === t.tab && (
+              <div id={idPanel} className="dock-sub" aria-label={t.label}>
+                {t.sub.map((s) => (
+                  <NavLink key={s.ke} to={s.ke} end className={({ isActive }) => `dock-sub-item${isActive ? ' is-active' : ''}`}>
+                    <span>{s.label}</span>{s.ket && <span className="ket">{s.ket}</span>}
+                  </NavLink>
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          <Link to={t.ke} className={kelas} aria-current={aktifIni ? 'page' : undefined}>{isi}</Link>
+        )}
+      </span>,
     ]
   }
 
-  const sub = menu.find((m) => m.tab === buka)?.sub
   return (
     <nav ref={ref} className="dock no-print" aria-label="Menu proyek">
-      {sub && (
-        <div className="dock-sub" role="menu" aria-label={menu.find((m) => m.tab === buka)?.label}>
-          {sub.map((s) => (
-            <NavLink key={s.ke} to={s.ke} end role="menuitem" className={({ isActive }) => `dock-sub-item${isActive ? ' is-active' : ''}`}>
-              <span>{s.label}</span>{s.ket && <span className="ket">{s.ket}</span>}
-            </NavLink>
-          ))}
-        </div>
-      )}
       <div className="dock-baris">
         {menu.flatMap(tab)}
         <span className="dock-pisah" aria-hidden="true" />

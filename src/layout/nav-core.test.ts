@@ -16,6 +16,7 @@ test('tab dock yang aktif mengikuti halaman', () => {
   expect([t('/keuangan'), t('/keuangan/cetak'), t('/pbj/x')]).toEqual(['keuangan', 'keuangan', 'keuangan'])
   expect([t('/laporan'), t('/cetak/sekolah/bast/p2sp'), t('/cetak/mingguan/3')]).toEqual(['cetak', 'cetak', 'cetak'])
   expect(tabAktif('/pustaka')).toBeNull()
+  expect(tabAktif('/proyek/p1/halaman-tak-ada')).toBeNull()
 })
 
 test('menu dock: urutan Rumpaka dengan submenu; semua halaman proyek terjangkau', () => {
@@ -41,5 +42,9 @@ test('ganti proyek: tetap di halaman sejenis; halaman dengan id rincian kembali 
   expect(pindahProyek('/proyek/a/pbj/123', 'b')).toBe('/proyek/b/pbj')
   expect(pindahProyek('/proyek/a/keuangan/cetak/kuitansi/t1', 'b')).toBe('/proyek/b/keuangan')
   expect(pindahProyek('/proyek/a/cetak/sekolah/bast/p2sp', 'b')).toBe('/proyek/b/laporan')
+  expect(pindahProyek('/proyek/a/cetak/harian/2026-09-01', 'b')).toBe('/proyek/b/harian')
+  expect(pindahProyek('/proyek/a/cetak/rab', 'b')).toBe('/proyek/b/rab')
+  expect(pindahProyek('/proyek/a/cetak/cco/c1', 'b')).toBe('/proyek/b/cco')
+  expect(pindahProyek('/proyek/a/cetak/mc0', 'b')).toBe('/proyek/b/mc0')
   expect(pindahProyek('/pustaka', 'b')).toBe('/proyek/b')
 })

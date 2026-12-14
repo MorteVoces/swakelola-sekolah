@@ -17,7 +17,7 @@ export function BannerVersiBaru() {
   useEffect(() => { document.documentElement.dataset.versiBaru = perlu ? '1' : '' }, [perlu])
   if (!perlu) return null
   return (
-    <div role="status" className="card fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 shadow-lg" style={{ maxWidth: 'calc(100vw - 2rem)' }}>
+    <div role="status" className="card banner-versi no-print flex items-center gap-3 shadow-lg">
       <span className="text-sm">Versi baru aplikasi tersedia.</span>
       <button type="button" className="btn btn-primary btn-sm" onClick={() => void updateServiceWorker(true)}>Perbarui sekarang</button>
     </div>

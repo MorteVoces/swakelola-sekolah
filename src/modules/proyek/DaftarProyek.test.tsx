@@ -12,8 +12,9 @@ vi.mock('./api', () => ({ useDaftarProyek: () => ({ isLoading: false, data: [
   P('a', 'SD Negeri Bantarjati 5', '20219105'), P('b', 'SD Negeri Cibuluh 1', '20219106'), P('c', 'SLB Negeri Bogor', '20219999', 'SLB', 400_000_000),
 ] }) }))
 const R = (progres: number, deviasi: number, peringatan: string[] = []) => ({ ring: { progresFisik: progres, deviasi, mingguSekarang: 3 }, dok: { persen: 50 }, kas: { masuk: 0, keluar: 0, saldo: 0 }, peringatan })
+const ringkasSemua = vi.hoisted(() => ({ lengkap: true }))
 vi.mock('../dashboard/RingkasanProyek', () => ({
-  useRingkasanSemua: () => new Map([['a', R(100, 0)], ['b', R(40, -10.13, ['Terlambat 10,13%'])], ['c', R(10, 0)]]),
+  useRingkasanSemua: () => new Map([['a', R(100, 0)], ...(ringkasSemua.lengkap ? [['b', R(40, -10.13, ['Terlambat 10,13%'])], ['c', R(10, 0)]] as const : [])]),
   KartuRingkasanProyek: ({ proyek }: { proyek: { nama_sekolah: string } }) => <a href="#" className="list-row">{proyek.nama_sekolah}</a>,
 }))
 
@@ -43,4 +44,16 @@ test('cari nama/NPSN dan saring: perlu perhatian, jenjang', async () => {
   await userEvent.selectOptions(screen.getByLabelText('Saring proyek'), 'semua')
   await userEvent.type(screen.getByLabelText('Cari proyek'), 'tidak ada')
   expect(screen.getByText('Tidak ada proyek yang cocok.')).toBeInTheDocument()
+})
+
+test('saringan perlu perhatian menunggu ringkasan selesai dimuat, bukan langsung "tidak ada yang cocok"', async () => {
+  ringkasSemua.lengkap = false
+  try {
+    tampil()
+    await userEvent.selectOptions(screen.getByLabelText('Saring proyek'), 'perhatian')
+    expect(screen.queryByText('Tidak ada proyek yang cocok.')).toBeNull()
+    expect(screen.getByText('Memuat ringkasan proyek…')).toBeInTheDocument()
+  } finally {
+    ringkasSemua.lengkap = true
+  }
 })
