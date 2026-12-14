@@ -1,0 +1,46 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { vi } from 'vitest'
+import { DaftarProyek } from './DaftarProyek'
+
+vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u', team_leader: true } }) }))
+vi.mock('../pengawasan/KartuStorage', () => ({ KartuStorage: () => null }))
+const P = (id: string, nama: string, npsn: string, jenjang = 'SD', nilai = 300_000_000) =>
+  ({ id, nama_sekolah: nama, npsn, jenjang, kabupaten: 'Kota Bogor', nilai_bantuan: nilai })
+vi.mock('./api', () => ({ useDaftarProyek: () => ({ isLoading: false, data: [
+  P('a', 'SD Negeri Bantarjati 5', '20219105'), P('b', 'SD Negeri Cibuluh 1', '20219106'), P('c', 'SLB Negeri Bogor', '20219999', 'SLB', 400_000_000),
+] }) }))
+const R = (progres: number, deviasi: number, peringatan: string[] = []) => ({ ring: { progresFisik: progres, deviasi, mingguSekarang: 3 }, dok: { persen: 50 }, kas: { masuk: 0, keluar: 0, saldo: 0 }, peringatan })
+vi.mock('../dashboard/RingkasanProyek', () => ({
+  useRingkasanSemua: () => new Map([['a', R(100, 0)], ['b', R(40, -10.13, ['Terlambat 10,13%'])], ['c', R(10, 0)]]),
+  KartuRingkasanProyek: ({ proyek }: { proyek: { nama_sekolah: string } }) => <a href="#" className="list-row">{proyek.nama_sekolah}</a>,
+}))
+
+const tampil = () => render(<MemoryRouter><DaftarProyek /></MemoryRouter>)
+
+test('daftar proyek ala Rumpaka: satu kartu besar dengan judul, tombol proyek baru, dan empat kartu angka', () => {
+  tampil()
+  expect(screen.getByRole('heading', { name: 'Daftar proyek revitalisasi' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Proyek baru' })).toHaveAttribute('href', '/proyek/baru')
+  const angka = (judul: string) => screen.getByText(judul).closest('.card') as HTMLElement
+  expect(within(angka('Total paket proyek')).getByText('3 proyek')).toBeInTheDocument()
+  expect(within(angka('Total nilai bantuan')).getByText('Rp 1.000.000.000')).toBeInTheDocument()
+  expect(within(angka('Rata-rata realisasi fisik')).getByText('50%')).toBeInTheDocument()
+  expect(within(angka('Status portofolio')).getByText('1 perlu perhatian')).toBeInTheDocument()
+})
+
+test('cari nama/NPSN dan saring: perlu perhatian, jenjang', async () => {
+  tampil()
+  const nama = () => screen.getAllByRole('link').filter((a) => a.classList.contains('list-row')).map((a) => a.textContent)
+  await userEvent.type(screen.getByLabelText('Cari proyek'), '20219106')
+  expect(nama()).toEqual(['SD Negeri Cibuluh 1'])
+  await userEvent.clear(screen.getByLabelText('Cari proyek'))
+  await userEvent.selectOptions(screen.getByLabelText('Saring proyek'), 'perhatian')
+  expect(nama()).toEqual(['SD Negeri Cibuluh 1'])
+  await userEvent.selectOptions(screen.getByLabelText('Saring proyek'), 'SLB')
+  expect(nama()).toEqual(['SLB Negeri Bogor'])
+  await userEvent.selectOptions(screen.getByLabelText('Saring proyek'), 'semua')
+  await userEvent.type(screen.getByLabelText('Cari proyek'), 'tidak ada')
+  expect(screen.getByText('Tidak ada proyek yang cocok.')).toBeInTheDocument()
+})

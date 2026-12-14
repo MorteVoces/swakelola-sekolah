@@ -51,9 +51,9 @@ test('menu Anggota hanya untuk Team Leader', () => {
       <MemoryRouter initialEntries={['/x']}><App /></MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(screen.queryByRole('link', { name: 'Anggota' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Anggota tim' })).not.toBeInTheDocument()
   unmount()
   mockSesi.mockReturnValue({ status: 'masuk', pengguna: pengguna({ team_leader: true }), pesan: null, keluar: vi.fn() })
   tampil('/x')
-  expect(screen.getByRole('link', { name: 'Anggota' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Anggota tim' })).toBeInTheDocument()
 })

@@ -84,37 +84,8 @@ export function KartuRingkasanProyek({ proyek }: { proyek: Proyek }) {
   )
 }
 
-/** Angka total semua proyek di atas daftar. */
-export function TotalSemuaProyek({ proyek }: { proyek: Proyek[] }) {
-  return (
-    <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
-      <Angka label="Jumlah proyek" nilai={String(proyek.length)} />
-      <Angka label="Total nilai bantuan" nilai={formatRupiah(proyek.reduce((s, p) => s + Number(p.nilai_bantuan), 0))} />
-      <TotalDariRingkasan proyek={proyek} />
-    </div>
-  )
-}
-
-function TotalDariRingkasan({ proyek }: { proyek: Proyek[] }) {
-  const hasil = useQueries({ queries: proyek.map(opsiRingkasan) }).map((q) => q.data)
-  const siap = hasil.filter((h): h is NonNullable<typeof h> => !!h)
-  const masuk = siap.reduce((s, h) => s + h.kas.masuk, 0)
-  const keluar = siap.reduce((s, h) => s + h.kas.keluar, 0)
-  const rata = siap.length ? Math.round((siap.reduce((s, h) => s + h.ring.progresFisik, 0) / siap.length) * 100) / 100 : 0
-  return (
-    <>
-      <Angka label="Dana masuk / terpakai" nilai={`${formatRupiah(masuk)} / ${formatRupiah(keluar)}`} />
-      <Angka label="Rata-rata progres fisik" nilai={formatPersen(rata)} />
-      <Angka label="Perlu perhatian" nilai={`${siap.filter((h) => h.peringatan.length > 0).length} proyek`} />
-    </>
-  )
-}
-
-function Angka({ label, nilai }: { label: string; nilai: string }) {
-  return (
-    <div className="card space-y-1">
-      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{label}</p>
-      <p className="font-semibold num text-sm">{nilai}</p>
-    </div>
-  )
+/** Ringkasan semua proyek (dipakai kartu angka & saringan daftar proyek). */
+export function useRingkasanSemua(proyek: Proyek[]) {
+  const hasil = useQueries({ queries: proyek.map(opsiRingkasan) })
+  return new Map(proyek.flatMap((p, i) => (hasil[i]?.data ? [[p.id, hasil[i].data!] as const] : [])))
 }

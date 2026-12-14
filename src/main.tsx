@@ -5,11 +5,11 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 import { SesiProvider } from './auth/useSesi'
 import { buatQueryClient, pasangSimpanOffline } from './lib/simpan-offline'
-import { bacaTema, pasangTema } from './layout/tema'
+import { bacaTema, terapkanTema } from './layout/tema'
 import { BannerVersiBaru } from './layout/BannerVersiBaru'
 import './styles/app.css'
 
-pasangTema(bacaTema())
+terapkanTema(bacaTema())
 // Aplikasi berhasil dimuat: izinkan pemulihan otomatis lagi bila nanti versi lama tertahan di cache (lihat index.html)
 try { sessionStorage.removeItem('pulih-sw') } catch { /* mode privat */ }
 

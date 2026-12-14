@@ -102,6 +102,25 @@
     --tour-scrim: rgba(0, 0, 0, 0.66);
   }
 
+  /* Dock bawah hitam matte & laci HP (sama di Light dan Dark, seperti RumpakaSupervisor) */
+  :root, [data-theme="dark"] {
+    --dock-bg: rgba(2, 6, 23, 0.95);
+    --dock-border: #1E293B;
+    --dock-border-sub: #334155;
+    --dock-text: #CBD5E1;
+    --dock-text-sub: #E2E8F0;
+    --dock-muted: #94A3B8;
+    --dock-hover: #1E293B;
+    --dock-active: #0284C7;
+    --dock-on: #FFFFFF;
+    --dock-accent: #7DD3FC;
+    --dock-fab-from: #018ABE;
+    --dock-fab-to: #97CADB;
+    --scrim: rgba(2, 6, 23, 0.40);
+    --shadow-dock: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+    --shadow-fab: 0 10px 15px -3px rgba(0, 0, 0, 0.30);
+  }
+
   /* Kertas cetak: selalu putih/hitam di Light maupun Dark */
   :root, [data-theme="dark"] {
     --paper: #FFFFFF;

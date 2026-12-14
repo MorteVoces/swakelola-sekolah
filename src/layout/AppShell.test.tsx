@@ -1,26 +1,35 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { vi } from 'vitest'
 import { AppShell } from './AppShell'
 
-const sesi = vi.hoisted(() => ({ demo: false, muatUlang: vi.fn() }))
+const sesi = vi.hoisted(() => ({ demo: false, tl: true, muatUlang: vi.fn() }))
 vi.mock('../auth/useSesi', () => ({
   useSesi: () => ({ status: 'masuk', pesan: null, keluar: vi.fn(), muatUlang: sesi.muatUlang,
-    pengguna: { id: 'u1', kantor_id: 'k', nama: 'Admin Demo', email: 'a@b.c', team_leader: true, aktif: true, demo: sesi.demo, dibuat_pada: '' } }),
+    pengguna: { id: 'u1', kantor_id: 'k', nama: 'Admin Demo', email: 'a@b.c', team_leader: sesi.tl, aktif: true, demo: sesi.demo, dibuat_pada: '' } }),
 }))
 const gantiModeDemo = vi.hoisted(() => vi.fn())
 vi.mock('../modules/tim/api', () => ({ useJabatanSaya: () => ['perencana'], gantiModeDemo }))
+vi.mock('../modules/tim/useJabatan', () => ({ useJabatan: () => (sesi.tl ? [] : ['pengawas']) }))
 vi.mock('../modules/pengawasan/ChipAntrean', () => ({ ChipAntrean: () => null }))
+vi.mock('../modules/pengawasan/HalamanHarian', () => ({ useAntreanHarian: () => 0 }))
+vi.mock('../modules/proyek/api', () => ({ useDaftarProyek: () => ({ data: [
+  { id: 'p1', nama_sekolah: 'SD Negeri Bantarjati 5', npsn: '20219105', kabupaten: 'Kota Bogor' },
+  { id: 'p2', nama_sekolah: 'SD Negeri Cibuluh 1', npsn: '20219106', kabupaten: 'Kota Bogor' },
+] }) }))
 
-const tampil = () => render(
+function Lokasi() { const l = useLocation(); return <output aria-label="lokasi">{l.pathname}{l.search}</output> }
+const tampil = (url = '/') => render(
   <QueryClientProvider client={new QueryClient()}>
-    <MemoryRouter><AppShell>isi</AppShell></MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
+      <Routes><Route path="*" element={<AppShell><Lokasi /></AppShell>} /></Routes>
+    </MemoryRouter>
   </QueryClientProvider>,
 )
 
-beforeEach(() => { sesi.demo = false; vi.clearAllMocks() })
+beforeEach(() => { sesi.demo = false; sesi.tl = true; localStorage.clear(); vi.clearAllMocks() })
 
 test('akun biasa tidak melihat pilihan mode demo', () => {
   tampil()
@@ -37,12 +46,72 @@ test('akun demo berganti mode lalu sesi dimuat ulang', async () => {
   await waitFor(() => expect(sesi.muatUlang).toHaveBeenCalled())
 })
 
-test('header menampilkan nama dan peran pengguna yang login', () => {
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter><AppShell>isi</AppShell></MemoryRouter>
-    </QueryClientProvider>,
-  )
-  expect(screen.getByText('Admin Demo')).toBeInTheDocument()
-  expect(screen.getByText('Team Leader · Perencana')).toBeInTheDocument()
+test('sidebar menampilkan nama & peran, menu master, dan tanpa dock di luar proyek', () => {
+  tampil('/pustaka')
+  const nav = screen.getByRole('complementary', { name: 'Navigasi' })
+  expect(within(nav).getByText('Admin Demo')).toBeInTheDocument()
+  expect(within(nav).getByText('Team Leader · Perencana')).toBeInTheDocument()
+  expect(within(nav).getByRole('link', { name: 'Pustaka AHSP' })).toHaveClass('is-active')
+  expect(within(nav).getByRole('link', { name: 'Anggota tim' })).toBeInTheDocument()
+  expect(screen.queryByRole('navigation', { name: 'Menu proyek' })).toBeNull()
+})
+
+test('di dalam proyek: dock ala Rumpaka dengan tab aktif dan submenu', async () => {
+  tampil('/proyek/p1/cco')
+  const dock = screen.getByRole('navigation', { name: 'Menu proyek' })
+  expect(within(dock).getByRole('button', { name: 'Kontrak' })).toHaveClass('is-active')
+  expect(within(dock).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/proyek/p1')
+  expect(within(dock).getByRole('link', { name: 'Cetak' })).toHaveAttribute('href', '/proyek/p1/laporan')
+  await userEvent.click(within(dock).getByRole('button', { name: 'Keuangan' }))
+  const sub = within(dock).getByRole('menu', { name: 'Keuangan' })
+  await userEvent.click(within(sub).getByRole('menuitem', { name: /PBJ/ }))
+  expect(screen.getByLabelText('lokasi')).toHaveTextContent('/proyek/p1/pbj')
+  expect(within(dock).queryByRole('menu')).toBeNull()
+})
+
+test('Esc menutup submenu dock', async () => {
+  tampil('/proyek/p1')
+  const dock = screen.getByRole('navigation', { name: 'Menu proyek' })
+  await userEvent.click(within(dock).getByRole('button', { name: 'Harian' }))
+  expect(within(dock).getByRole('menu')).toBeInTheDocument()
+  await userEvent.keyboard('{Escape}')
+  expect(within(dock).queryByRole('menu')).toBeNull()
+})
+
+test('tombol + pengawas membuka form harian hari ini', async () => {
+  sesi.tl = false
+  tampil('/proyek/p1/rab')
+  await userEvent.click(screen.getByRole('link', { name: 'Isi laporan harian hari ini' }))
+  expect(screen.getByLabelText('lokasi')).toHaveTextContent('/proyek/p1/harian?isi=hari-ini')
+})
+
+test('dock bisa diperkecil jadi tombol Menu dan dibuka lagi', async () => {
+  tampil('/proyek/p1')
+  await userEvent.click(screen.getByRole('button', { name: 'Perkecil menu proyek' }))
+  expect(screen.queryByRole('navigation', { name: 'Menu proyek' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Tampilkan menu proyek' }))
+  expect(screen.getByRole('navigation', { name: 'Menu proyek' })).toBeInTheDocument()
+})
+
+test('ganti proyek dari sidebar tetap di halaman sejenis', async () => {
+  tampil('/proyek/p1/harian')
+  await userEvent.selectOptions(screen.getByLabelText('Ganti proyek'), 'p2')
+  expect(screen.getByLabelText('lokasi')).toHaveTextContent('/proyek/p2/harian')
+})
+
+test('sidebar bisa dilipat dan pilihan diingat', async () => {
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Lipat sidebar' }))
+  expect(screen.getByRole('complementary', { name: 'Navigasi' })).toHaveClass('is-collapsed')
+  expect(localStorage.getItem('rs-sidebar-kecil')).toBe('1')
+})
+
+test('HP: tombol menu membuka laci sidebar, pindah halaman menutupnya', async () => {
+  tampil()
+  const nav = screen.getByRole('complementary', { name: 'Navigasi' })
+  expect(nav).not.toHaveClass('is-open')
+  await userEvent.click(screen.getByRole('button', { name: 'Buka menu navigasi' }))
+  expect(nav).toHaveClass('is-open')
+  await userEvent.click(within(nav).getByRole('link', { name: 'Pustaka AHSP' }))
+  expect(nav).not.toHaveClass('is-open')
 })

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSesi } from '../../auth/useSesi'
 import { formatTanggal } from '../../lib/format'
@@ -49,6 +49,15 @@ export function HalamanHarian() {
   const [form, setForm] = useState<string | null>(null)
   const [pesan, setPesan] = useState<string | null>(null)
   const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'isi_harian') || !!pengguna?.team_leader
+  // Tombol + di dock membuka langsung form laporan hari ini
+  const [sp, setSp] = useSearchParams()
+  const isiDariDock = sp.get('isi') === 'hari-ini'
+  useEffect(() => {
+    if (!isiDariDock || !boleh) return
+    setPesan(null)
+    setForm(hariIniIso())
+    setSp({}, { replace: true })
+  }, [isiDariDock, boleh, setSp])
 
   if (qP.isLoading || qG.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat laporan harian" />
   if (!qP.data || !qG.data) return <p className="list-row text-sm" role="alert">Laporan harian tidak bisa dimuat.</p>

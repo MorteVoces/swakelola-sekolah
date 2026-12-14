@@ -1,61 +1,162 @@
-// Halaman pertama saat proyek dibuka: ringkasan singkat + menu modul proyek.
+// Halaman pertama saat proyek dibuka: "Dashboard & Kurva-S" ala RumpakaSupervisor.
+// Navigasi ke modul lain lewat dock bawah dan sidebar.
+import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { Activity, CalendarClock, TrendingUp, Users, type LucideIcon } from 'lucide-react'
+import { useSesi } from '../../auth/useSesi'
 import type { Proyek } from '../../lib/db-types'
-import { formatRupiah } from '../../lib/format'
+import { formatRupiah, formatTanggal } from '../../lib/format'
 import { useRingkasanProyek } from '../dashboard/RingkasanProyek'
+import { LABEL_CUACA, usePengawasan } from '../pengawasan/api-pengawasan'
+import { KurvaS } from '../pengawasan/KurvaS'
 import { formatPersen } from '../pengawasan/ringkas'
+import { bisa } from '../tim/akses-core'
+import { useJabatan } from '../tim/useJabatan'
 import { useProyek } from './api'
 
-interface Menu { judul: string; ke: string; ket: string }
+const Kerangka = () => <div className="animate-pulse h-8 rounded-lg" style={{ background: 'var(--bg-hover)' }} aria-label="Memuat ringkasan" />
+const tanda = (n: number) => `${n > 0 ? '+' : ''}${formatPersen(n)}`
 
-function daftarMenu(p: Proyek): { grup: string; menu: Menu[] }[] {
-  const d = `/proyek/${p.id}`
-  return [
-    {
-      grup: 'Utama',
-      menu: [
-        { judul: 'RAB', ke: `${d}/rab`, ket: p.status_rab === 'disahkan' ? 'Disahkan · rincian, kebutuhan material & HOK' : 'Draf · susun dan sahkan RAB' },
-        { judul: 'Kurva S & jadwal', ke: `${d}/jadwal`, ket: 'Rencana mingguan, realisasi, deviasi' },
-        { judul: 'Dokumen', ke: `${d}/laporan`, ket: 'Cetak laporan 0%, harian, mingguan, bulanan, 50%, akhir' },
-        { judul: 'Galeri foto', ke: `${d}/galeri`, ket: 'Foto lapangan bertag per menu dan tahap' },
-        { judul: 'Kop & info proyek', ke: `${d}/info`, ket: 'Data sekolah, pejabat, logo, tim' },
-        { judul: 'Analisis kerusakan', ke: `${d}/kerusakan`, ket: 'Kondisi eksisting dan tingkat kerusakan per ruang' },
-      ],
-    },
-    {
-      grup: 'Pengawasan',
-      menu: [
-        { judul: 'Laporan harian', ke: `${d}/harian`, ket: 'Tenaga, alat, material, cuaca, kegiatan' },
-        { judul: 'MC 0%', ke: `${d}/mc0`, ket: 'Volume terukur awal dan berita acara' },
-        { judul: 'CCO', ke: `${d}/cco`, ket: 'Usulan dan persetujuan perubahan volume' },
-      ],
-    },
-    {
-      grup: 'Keuangan',
-      menu: [
-        { judul: 'Keuangan', ke: `${d}/keuangan`, ket: 'Transaksi, pajak, upah, material, transport, aktual' },
-        { judul: 'PBJ', ke: `${d}/pbj`, ket: 'Perencanaan, pembandingan, negosiasi, pemesanan, pemeriksaan, BAST' },
-        { judul: 'Cetak buku & laporan keuangan', ke: `${d}/keuangan/cetak`, ket: 'BKU, kas, bank, pajak, kwitansi, upah, material' },
-      ],
-    },
-  ]
-}
-
-function Ringkas({ proyek }: { proyek: Proyek }) {
-  const q = useRingkasanProyek(proyek)
-  const sel = (label: string, nilai: string | undefined) => (
-    <div className="card space-y-1">
-      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{label}</p>
-      <p className="font-semibold num text-sm">{nilai ?? '…'}</p>
+function KartuAngka({ judul, Ikon, children }: { judul: string; Ikon: LucideIcon; children: ReactNode }) {
+  return (
+    <div className="card space-y-2">
+      <div className="flex items-start gap-2">
+        <h2 className="text-xs font-medium mr-auto" style={{ color: 'var(--text-secondary)' }}>{judul}</h2>
+        <Ikon size={16} strokeWidth={1.75} aria-hidden="true" style={{ color: 'var(--text-muted)' }} />
+      </div>
+      {children}
     </div>
   )
+}
+const Besar = ({ children, warna }: { children: ReactNode; warna?: string }) => (
+  <span className="num font-semibold" style={{ fontSize: 28, lineHeight: 1.1, color: warna }}>{children}</span>
+)
+const Ket = ({ children }: { children: ReactNode }) => <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{children}</p>
+
+function Riwayat({ proyekId, boleh }: { proyekId: string; boleh: boolean }) {
+  const q = usePengawasan(proyekId)
+  const urut = [...(q.data?.harian ?? [])].sort((a, b) => b.tanggal.localeCompare(a.tanggal)).slice(0, 5)
+  const tenaga = (id: string) => (q.data?.tenaga ?? []).filter((t) => t.laporan_id === id).reduce((s, t) => s + t.jumlah, 0)
   return (
-    <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
-      {sel('Nilai bantuan', formatRupiah(Number(proyek.nilai_bantuan)))}
-      {sel('Realisasi pekerjaan', q.data && formatPersen(q.data.ring.progresFisik))}
-      {sel('Realisasi dokumen', q.data && `${q.data.dok.persen}%`)}
-      {sel('Saldo dana', q.data && formatRupiah(q.data.kas.saldo))}
+    <div className="card space-y-3">
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="mr-auto">
+          <h2 className="font-semibold">Riwayat laporan harian</h2>
+          <Ket>Lima laporan terakhir; buka Harian di dock untuk semua laporan</Ket>
+        </div>
+        {boleh && <Link to={`/proyek/${proyekId}/harian?isi=hari-ini`} className="btn btn-primary">Laporan baru</Link>}
+      </div>
+      {!q.data ? <Kerangka /> : urut.length === 0 ? <Ket>Belum ada laporan harian.</Ket> : (
+        <div className="overflow-x-auto">
+          <table className="tabel w-full text-sm">
+            <thead><tr><th>Tanggal</th><th>Tenaga</th><th>Cuaca pagi</th><th>Catatan</th></tr></thead>
+            <tbody>{urut.map((h) => (
+              <tr key={h.id}>
+                <td><Link to={`/proyek/${proyekId}/harian`} className="font-medium">{formatTanggal(h.tanggal)}</Link></td>
+                <td className="num">{tenaga(h.id)} orang</td>
+                <td>{h.cuaca_pagi ? LABEL_CUACA[h.cuaca_pagi] : '-'}</td>
+                <td style={{ overflowWrap: 'anywhere' }}>{h.catatan || '-'}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
     </div>
+  )
+}
+
+function Dashboard({ proyek }: { proyek: Proyek }) {
+  const q = useRingkasanProyek(proyek)
+  const { pengguna } = useSesi()
+  const jabatan = useJabatan(proyek.id)
+  const pg = usePengawasan(proyek.id)
+  const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'isi_harian') || !!pengguna?.team_leader
+  const r = q.data?.ring
+  const harian = pg.data?.harian ?? []
+  const terakhir = harian.map((h) => h.tanggal).sort().pop()
+  const telat = !!r && r.deviasi < 0
+
+  return (
+    <section className="space-y-5">
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="mr-auto min-w-0">
+          <h1 className="text-xl font-semibold">Dashboard &amp; Kurva-S</h1>
+          <p className="text-sm" style={{ color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>
+            {proyek.nama_sekolah} · NPSN {proyek.npsn} · {proyek.jenjang}{proyek.kabupaten ? ` · ${proyek.kabupaten}` : ''}
+          </p>
+        </div>
+        <Link to={`/proyek/${proyek.id}/info`} className="btn btn-ghost">Kop &amp; info proyek</Link>
+      </div>
+
+      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+        <KartuAngka judul="Progres rencana" Ikon={CalendarClock}>
+          {!r ? <Kerangka /> : <>
+            <div className="flex flex-wrap items-center gap-2"><Besar>{formatPersen(r.rencanaSekarang)}</Besar>
+              {r.mingguSekarang > 0 && <span className="badge info">Minggu ke-{r.mingguSekarang}</span>}</div>
+            <Ket>Target kumulatif s/d minggu aktif</Ket>
+          </>}
+        </KartuAngka>
+        <KartuAngka judul="Realisasi fisik" Ikon={TrendingUp}>
+          {!r ? <Kerangka /> : <>
+            <Besar>{formatPersen(r.progresFisik)}</Besar>
+            <div style={{ height: 6, background: 'var(--bg-hover)', borderRadius: 3 }} aria-hidden="true">
+              <div style={{ width: `${Math.max(0, Math.min(100, r.progresFisik))}%`, height: 6, borderRadius: 3, background: 'var(--accent-primary)' }} />
+            </div>
+          </>}
+        </KartuAngka>
+        <KartuAngka judul="Deviasi progres" Ikon={Activity}>
+          {!r ? <Kerangka /> : <>
+            <Besar warna={telat ? 'var(--danger)' : 'var(--success)'}>{tanda(r.deviasi)}</Besar>
+            <span className={`badge ${r.deviasi < -5 ? 'bad' : telat ? 'warn' : 'ok'}`}>{telat ? 'Terlambat dari jadwal' : 'Sesuai / lebih cepat dari jadwal'}</span>
+          </>}
+        </KartuAngka>
+        <KartuAngka judul="Log pengawasan" Ikon={Users}>
+          {!pg.data ? <Kerangka /> : <>
+            <div className="flex items-baseline gap-2"><Besar>{harian.length}</Besar><span className="text-sm" style={{ color: 'var(--text-secondary)' }}>Laporan harian</span></div>
+            <Ket>{terakhir ? `Terakhir ${formatTanggal(terakhir)}` : 'Belum ada laporan'}</Ket>
+          </>}
+        </KartuAngka>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="card space-y-2 lg:col-span-2">
+          <div className="flex flex-wrap items-start gap-2">
+            <div className="mr-auto">
+              <h2 className="font-semibold text-lg">Grafik Kurva-S (Rencana vs Realisasi)</h2>
+              <Ket>Akumulasi bobot pekerjaan (%) per minggu pelaksanaan proyek</Ket>
+            </div>
+            <Link to={`/proyek/${proyek.id}/jadwal`} className="btn btn-sm">Atur jadwal</Link>
+          </div>
+          {!r ? <Kerangka /> : r.rencana.length === 0 ? <Ket>Jadwal rencana belum diisi.</Ket>
+            : <KurvaS rencana={r.rencana} realisasi={r.realisasi} mingguSekarang={r.mingguSekarang} />}
+        </div>
+        <div className="card space-y-3">
+          <h2 className="font-semibold text-lg">Keuangan proyek</h2>
+          {!q.data ? <Kerangka /> : <>
+            <dl className="space-y-1.5 text-sm">
+              {([['Nilai bantuan', Number(proyek.nilai_bantuan)], ['Dana masuk', q.data.kas.masuk], ['Dana keluar', q.data.kas.keluar]] as const).map(([l, v]) => (
+                <div key={l} className="flex gap-2"><dt style={{ color: 'var(--text-secondary)' }}>{l}</dt><dd className="ml-auto num">{formatRupiah(v)}</dd></div>
+              ))}
+              <div className="flex gap-2 pt-1.5" style={{ borderTop: '1px solid var(--border-subtle)' }}><dt className="font-medium">Saldo</dt><dd className="ml-auto num font-semibold">{formatRupiah(q.data.kas.saldo)}</dd></div>
+            </dl>
+            <div className="space-y-1">
+              <div className="flex text-xs"><span style={{ color: 'var(--text-secondary)' }}>Kelengkapan dokumen</span><span className="ml-auto num">{q.data.dok.persen}%</span></div>
+              <div style={{ height: 6, background: 'var(--bg-hover)', borderRadius: 3 }} aria-hidden="true">
+                <div style={{ width: `${q.data.dok.persen}%`, height: 6, borderRadius: 3, background: 'var(--accent-line)' }} />
+              </div>
+            </div>
+            {q.data.peringatan.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>Perlu perhatian</p>
+                <ul className="flex flex-wrap gap-1">{q.data.peringatan.map((x) => <li key={x}><span className="badge warn">{x}</span></li>)}</ul>
+              </div>
+            )}
+          </>}
+        </div>
+      </div>
+
+      <Riwayat proyekId={proyek.id} boleh={boleh} />
+    </section>
   )
 }
 
@@ -66,34 +167,5 @@ export function HalamanMenuProyek() {
   if (q.isError || !q.data) {
     return <p className="list-row text-sm" role="alert">{(q.error as Error | null)?.message ?? 'Proyek tidak ditemukan.'}</p>
   }
-  const { proyek } = q.data
-  return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="mr-auto">
-          <h1 className="text-lg font-semibold" style={{ overflowWrap: 'anywhere' }}>{proyek.nama_sekolah}</h1>
-          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-            NPSN {proyek.npsn} · {proyek.jenjang}{proyek.kabupaten ? ` · ${proyek.kabupaten}` : ''}
-          </p>
-        </div>
-        <Link to="/" className="btn btn-sm">Semua proyek</Link>
-      </div>
-      <Ringkas proyek={proyek} />
-      <nav aria-label="Menu proyek" className="space-y-4">
-        {daftarMenu(proyek).map((g) => (
-          <div key={g.grup} className="space-y-2">
-            <h2 className="text-sm font-semibold" style={{ color: 'var(--text-secondary)' }}>{g.grup}</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {g.menu.map((m) => (
-                <Link key={m.ke} to={m.ke} className="list-row block space-y-1">
-                  <span className="menu-judul block font-semibold">{m.judul}</span>
-                  <span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>{m.ket}</span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        ))}
-      </nav>
-    </section>
-  )
+  return <Dashboard proyek={q.data.proyek} />
 }
