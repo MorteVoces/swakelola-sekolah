@@ -115,3 +115,10 @@ test('HP: tombol menu membuka laci sidebar, pindah halaman menutupnya', async ()
   await userEvent.click(within(nav).getByRole('link', { name: 'Pustaka AHSP' }))
   expect(nav).not.toHaveClass('is-open')
 })
+
+test('HP: dock disembunyikan selama laci sidebar terbuka supaya tidak menutupi menu akun', async () => {
+  tampil('/proyek/p1')
+  expect(screen.getByRole('navigation', { name: 'Menu proyek' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Buka menu navigasi' }))
+  expect(screen.queryByRole('navigation', { name: 'Menu proyek' })).toBeNull()
+})

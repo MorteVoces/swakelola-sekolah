@@ -29,7 +29,7 @@ function KartuAngka({ judul, Ikon, children }: { judul: string; Ikon: LucideIcon
   )
 }
 const Besar = ({ children, warna }: { children: ReactNode; warna?: string }) => (
-  <span className="num font-semibold" style={{ fontSize: 28, lineHeight: 1.1, color: warna }}>{children}</span>
+  <span className="num font-semibold angka-besar" style={{ color: warna }}>{children}</span>
 )
 const Ket = ({ children }: { children: ReactNode }) => <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{children}</p>
 
@@ -88,7 +88,7 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
         <Link to={`/proyek/${proyek.id}/info`} className="btn btn-ghost">Kop &amp; info proyek</Link>
       </div>
 
-      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:gap-4 grid-cols-2 xl:grid-cols-4">
         <KartuAngka judul="Progres rencana" Ikon={CalendarClock}>
           {!r ? <Kerangka /> : <>
             <div className="flex flex-wrap items-center gap-2"><Besar>{formatPersen(r.rencanaSekarang)}</Besar>
@@ -135,9 +135,9 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
           {!q.data ? <Kerangka /> : <>
             <dl className="space-y-1.5 text-sm">
               {([['Nilai bantuan', Number(proyek.nilai_bantuan)], ['Dana masuk', q.data.kas.masuk], ['Dana keluar', q.data.kas.keluar]] as const).map(([l, v]) => (
-                <div key={l} className="flex gap-2"><dt style={{ color: 'var(--text-secondary)' }}>{l}</dt><dd className="ml-auto num">{formatRupiah(v)}</dd></div>
+                <div key={l} className="flex gap-2"><dt className="whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>{l}</dt><dd className="ml-auto num whitespace-nowrap">{formatRupiah(v)}</dd></div>
               ))}
-              <div className="flex gap-2 pt-1.5" style={{ borderTop: '1px solid var(--border-subtle)' }}><dt className="font-medium">Saldo</dt><dd className="ml-auto num font-semibold">{formatRupiah(q.data.kas.saldo)}</dd></div>
+              <div className="flex gap-2 pt-1.5" style={{ borderTop: '1px solid var(--border-subtle)' }}><dt className="font-medium">Saldo</dt><dd className="ml-auto num font-semibold whitespace-nowrap">{formatRupiah(q.data.kas.saldo)}</dd></div>
             </dl>
             <div className="space-y-1">
               <div className="flex text-xs"><span style={{ color: 'var(--text-secondary)' }}>Kelengkapan dokumen</span><span className="ml-auto num">{q.data.dok.persen}%</span></div>

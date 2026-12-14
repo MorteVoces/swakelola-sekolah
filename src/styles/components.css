@@ -417,5 +417,12 @@
   .tabel th:last-child, .app-main table.w-full th:last-child { border-top-right-radius: var(--radius-control); }
   .tabel td, .app-main table.w-full td { padding: 8px 10px; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
   .tabel tbody tr:hover td, .app-main table.w-full tbody tr:hover td { background: var(--bg-hover); }
+
+  .angka-besar { font-size: 22px; line-height: 1.15; }
+  @media (min-width: 640px) { .angka-besar { font-size: 28px; line-height: 1.1; } }
+
+  .angka-sedang { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+  @media (min-width: 640px) { .angka-sedang { font-size: 20px; } }
+  @media (max-width: 767px) { .app-sidebar { background: var(--bg-surface-solid); } }
 }
 

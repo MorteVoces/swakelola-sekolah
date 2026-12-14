@@ -41,7 +41,7 @@ export function DaftarProyek() {
   const jenjang = [...new Set(semua.map((p) => p.jenjang))]
 
   return (
-    <section className="card space-y-4" style={{ padding: 'var(--space-6)' }}>
+    <section className="card space-y-4 sm:p-6">
       <div className="flex flex-wrap items-start gap-3 pb-4" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
         <div className="mr-auto min-w-0">
           <h1 className="text-xl font-semibold">Daftar proyek revitalisasi</h1>
@@ -51,10 +51,10 @@ export function DaftarProyek() {
       </div>
 
       {semua.length > 0 && (
-        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
-          <Angka judul="Total paket proyek"><p className="num font-semibold text-xl">{semua.length} proyek</p></Angka>
-          <Angka judul="Total nilai bantuan"><p className="num font-semibold text-xl">{formatRupiah(semua.reduce((s, p) => s + Number(p.nilai_bantuan), 0))}</p></Angka>
-          <Angka judul="Rata-rata realisasi fisik"><p className="num font-semibold text-xl" style={{ color: 'var(--accent-primary)' }}>{formatPersen(rata)}</p></Angka>
+        <div className="grid gap-3 sm:gap-4 grid-cols-2 xl:grid-cols-4">
+          <Angka judul="Total paket proyek"><p className="num font-semibold text-left angka-sedang">{semua.length} proyek</p></Angka>
+          <Angka judul="Total nilai bantuan"><p className="num font-semibold text-left angka-sedang">{formatRupiah(semua.reduce((s, p) => s + Number(p.nilai_bantuan), 0))}</p></Angka>
+          <Angka judul="Rata-rata realisasi fisik"><p className="num font-semibold text-left angka-sedang" style={{ color: 'var(--accent-primary)' }}>{formatPersen(rata)}</p></Angka>
           <Angka judul="Status portofolio">
             <span className={`badge ${perhatian ? 'warn' : 'ok'}`}>{perhatian ? `${perhatian} perlu perhatian` : 'Semua terpantau'}</span>
           </Angka>

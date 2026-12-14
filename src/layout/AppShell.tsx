@@ -34,7 +34,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Sidebar terbuka={laci} kecil={kecil} onTutup={() => setLaci(false)} onKecil={ubahKecil} />
       <div className={`app-main-wrap${kecil ? ' sidebar-kecil' : ''}`}>
         <main className={`app-main${proyekId ? ' ada-dock' : ''}`}>{children}</main>
-        {proyekId && <div className={kecil ? 'sidebar-kecil' : undefined}><Dock proyekId={proyekId} /></div>}
+        {proyekId && !laci && <div className={kecil ? 'sidebar-kecil' : undefined}><Dock proyekId={proyekId} /></div>}
       </div>
     </div>
   )
