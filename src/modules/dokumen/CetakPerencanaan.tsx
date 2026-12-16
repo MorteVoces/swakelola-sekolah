@@ -256,13 +256,16 @@ export function HalamanCetakRks() {
   return (
     <Bingkai jenis="RKS">
       {(d) => {
-        const bab = susunRks(d.proyek, keBarisRab(d.rab.item, d.rab.komponen).map((b) => b.uraian))
+        const bab = susunRks(d.proyek, [...d.rab.item].sort((a, b) => a.urutan - b.urutan))
         return (
           <div>
             <Judul d={d} judul="RENCANA KERJA DAN SYARAT-SYARAT (RKS)" />
             {bab.map((b, n) => (
               <div key={b.judul} style={{ breakInside: 'avoid' }}>
                 <p className="dok-subjudul">{n + 1}. {b.judul}</p>
+                {b.lingkup && b.lingkup.length > 0 && (
+                  <p style={{ fontSize: '9.5pt' }}>Lingkup pekerjaan (sesuai RAB): {b.lingkup.join('; ')}.</p>
+                )}
                 <ol style={{ paddingLeft: '6mm', listStyle: 'decimal' }}>{b.poin.map((p) => <li key={p}>{p}</li>)}</ol>
               </div>
             ))}

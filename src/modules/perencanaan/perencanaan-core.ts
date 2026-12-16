@@ -1,6 +1,7 @@
 // Logika murni dokumen perencanaan: RPD (rencana penggunaan dana & penarikan dana per minggu) dan RKS (rencana kerja dan syarat).
 import { terbilangAngka } from '../../lib/terbilang'
 import { rentangMinggu } from '../pengawasan/progres-core'
+import { JENIS_PEKERJAAN, KELOMPOK_LAIN, kelompokItem } from '../ahsp-rab/kelompok-core'
 
 export interface BarisRpd { minggu: number; mulai: string; selesai: string; bobot: number; nilai: number; kumulatif: number; kumulatifPersen: number }
 
@@ -17,14 +18,8 @@ export function rencanaDana(rencanaKum: number[], total: number, tanggalMulai: s
   })
 }
 
-/** Angka romawi (I, II, ... ) untuk nomor baris dokumen. */
-export function romawi(n: number): string {
-  const daftar: [number, string][] = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]
-  let sisa = Math.max(0, Math.floor(n))
-  let h = ''
-  for (const [v, r] of daftar) while (sisa >= v) { h += r; sisa -= v }
-  return h
-}
+import { romawi } from '../../lib/romawi'
+export { romawi }
 
 /** "3 BULAN (84 HARI KALENDER)" dari durasi kontrak. */
 export function masaPelaksanaan(hari: number | null): string {
@@ -74,7 +69,7 @@ export function susunRpd(o: {
   return { a, subA, b, subB, c, subC, total, dibulatkan: Math.floor(total / 1000) * 1000, pengaturan: atur }
 }
 
-export interface BabRks { judul: string; poin: string[] }
+export interface BabRks { judul: string; poin: string[]; /** uraian pekerjaan RAB yang tercakup (tanpa duplikat) */ lingkup?: string[] }
 interface ProyekRks { nama_sekolah: string; alamat: string | null; kabupaten: string | null; tahun_anggaran: number; durasi_hari: number | null; nilai_bantuan: number }
 
 const TEKNIS: { judul: string; kunci: RegExp; poin: string[] }[] = [
@@ -83,7 +78,7 @@ const TEKNIS: { judul: string; kunci: RegExp; poin: string[] }[] = [
     'Papan nama proyek dipasang di tempat yang mudah dilihat sejak awal pelaksanaan.',
     'Pengukuran dan pematokan dilakukan bersama pengawas dan dicatat dalam berita acara MC 0%.',
   ] },
-  { judul: 'Pekerjaan tanah dan pondasi', kunci: /galian|urugan|pondasi|tanah|batu kali|aanstamping/i, poin: [
+  { judul: 'Pekerjaan pondasi', kunci: /galian|urugan|pondasi|tanah|batu kali|aanstamping/i, poin: [
     'Galian sesuai ukuran gambar; dasar galian rata dan bebas dari air serta lumpur sebelum diurug atau dipasang pondasi.',
     'Urugan dipadatkan lapis demi lapis setebal paling banyak 20 cm.',
     'Pasangan pondasi batu kali memakai adukan sesuai analisa, siar penuh terisi adukan.',
@@ -93,11 +88,11 @@ const TEKNIS: { judul: string; kunci: RegExp; poin: string[] }[] = [
     'Bekisting kokoh, rapat, dan tidak bocor; pengecoran dilakukan sekaligus dan dipadatkan.',
     'Beton dirawat basah sekurang-kurangnya 7 hari setelah pengecoran.',
   ] },
-  { judul: 'Pekerjaan pasangan dan plesteran', kunci: /pasangan|bata|batako|hebel|plester|acian|trasram/i, poin: [
+  { judul: 'Pekerjaan dinding', kunci: /pasangan|bata|batako|hebel|plester|acian|trasram/i, poin: [
     'Bata direndam sebelum dipasang; pasangan tegak lurus, siar rata, dan tidak lebih dari 1 m tinggi per hari.',
     'Plesteran rata dan tegak dengan tebal sesuai analisa; acian halus tanpa retak rambut.',
   ] },
-  { judul: 'Pekerjaan kusen, pintu, dan jendela', kunci: /kusen|pintu|jendela|engsel|kunci|kaca|handle|grendel/i, poin: [
+  { judul: 'Pekerjaan kusen, pintu & jendela', kunci: /kusen|pintu|jendela|engsel|kunci|kaca|handle|grendel/i, poin: [
     'Kayu kusen kering, lurus, dan bebas cacat; ukuran profil sesuai gambar.',
     'Daun pintu dan jendela terpasang rata dan dapat dibuka-tutup tanpa macet; perlengkapan (engsel, kunci, grendel) terpasang lengkap.',
   ] },
@@ -132,7 +127,15 @@ const TEKNIS: { judul: string; kunci: RegExp; poin: string[] }[] = [
 ]
 
 /** RKS dari data proyek dan uraian pekerjaan RAB: syarat umum, administrasi, teknis per jenis pekerjaan, K3. */
-export function susunRks(p: ProyekRks, uraian: string[]): BabRks[] {
+const UMUM_TEKNIS = 'Pekerjaan dilaksanakan sesuai gambar, RAB, dan petunjuk tertulis pengawas; bahan yang dipakai baru, sesuai spesifikasi, dan diperiksa pengawas sebelum dipasang.'
+const POIN_TAMBAHAN: Record<string, string[]> = {
+  'Pekerjaan bongkaran': ['Bongkaran dilakukan hati-hati agar bagian bangunan yang dipertahankan tidak rusak; puing dibuang ke tempat yang disetujui sekolah.', 'Bahan bongkaran yang masih layak didata dan diserahkan kepada sekolah.'],
+  'Pekerjaan tanah': ['Galian sesuai ukuran gambar; dasar galian rata dan bebas dari air serta lumpur.', 'Urugan dipadatkan lapis demi lapis setebal paling banyak 20 cm.'],
+}
+const normUraian = (u: string) => u.toLowerCase().replace(/\s+/g, ' ').trim()
+
+export function susunRks(p: ProyekRks, itemRab: (string | { uraian: string; kelompok?: string | null })[]): BabRks[] {
+  const item = itemRab.map((x) => (typeof x === 'string' ? { uraian: x, kelompok: '' } : x))
   const hari = p.durasi_hari ?? 120
   const umum: BabRks = { judul: 'Syarat umum', poin: [
     `Pekerjaan ini adalah Program Revitalisasi Satuan Pendidikan Tahun ${p.tahun_anggaran} pada ${p.nama_sekolah}${p.alamat ? `, ${p.alamat}` : ''}${p.kabupaten ? `, ${p.kabupaten}` : ''}.`,
@@ -147,8 +150,18 @@ export function susunRks(p: ProyekRks, uraian: string[]): BabRks[] {
     'Pengadaan barang/jasa mengikuti rantai PBJ: perencanaan, pembandingan, negosiasi, surat pemesanan, pemeriksaan, berita acara serah terima, dan bukti pembayaran.',
     'Setiap pengeluaran dicatat dalam Buku Kas Umum beserta bukti yang sah (nota, kwitansi, atau SPK sesuai nilainya) dan pajak yang wajib dipungut.',
   ] }
-  const teks = uraian.join(' \n ')
-  const teknis = TEKNIS.filter((t) => t.kunci.test(teks)).map((t) => ({ judul: t.judul, poin: t.poin }))
+  // Satu bab teknis per kelompok pekerjaan RAB (urut jenis baku), lingkupnya = uraian RAB tanpa duplikat antar ruang.
+  const per = new Map<string, string[]>()
+  for (const i of item) {
+    const k = kelompokItem(i)
+    const xs = per.get(k) ?? []
+    if (!xs.some((u) => normUraian(u) === normUraian(i.uraian))) xs.push(i.uraian.trim())
+    per.set(k, xs)
+  }
+  const urut = (k: string) => { const i = JENIS_PEKERJAAN.findIndex(([n]) => n === k); return i < 0 ? (k === KELOMPOK_LAIN ? 999 : 500) : i }
+  const teknis: BabRks[] = [...per].sort((a, b) => urut(a[0]) - urut(b[0])).map(([judul, lingkup]) => ({
+    judul, lingkup, poin: TEKNIS.find((t) => t.judul === judul)?.poin ?? POIN_TAMBAHAN[judul] ?? [UMUM_TEKNIS],
+  }))
   const k3: BabRks = { judul: 'Keselamatan dan kesehatan kerja', poin: [
     'Pekerja memakai alat pelindung diri (helm, sepatu, sarung tangan, rompi) selama bekerja.',
     'Area kerja diberi pembatas dan rambu agar aman bagi siswa dan warga sekolah; kotak P3K tersedia di lokasi.',

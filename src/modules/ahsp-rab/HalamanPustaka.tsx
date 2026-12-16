@@ -47,13 +47,13 @@ function DaftarPustaka() {
           <Link key={x.id} to={`/pustaka/${x.id}`} className="list-row block space-y-1">
             <span className="flex items-start gap-2">
               <span className="font-semibold" style={{ overflowWrap: 'anywhere' }}>{x.jenis === 'custom' ? 'Custom (di luar acuan)' : x.nama}</span>
-              <span className={`badge ${x.jenis === 'custom' ? 'warn' : 'info'} ml-auto`}>{x.jenis === 'custom' ? 'Custom' : 'Acuan'}</span>
+              <span className={`badge ${x.jenis === 'custom' ? 'warn' : 'ok'} ml-auto`}>{x.jenis === 'custom' ? 'Custom' : 'Resmi'}</span>
             </span>
             <span className="block text-xs num" style={{ color: 'var(--text-secondary)' }}>
               {hitung(x.id, qA.data)} AHSP · {hitung(x.id, qSd.data)} sumber daya
             </span>
             <span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>
-              {x.jenis === 'custom' ? 'Analisa sendiri untuk item baru; komponen boleh dari set mana pun.' : 'Acuan harga & koefisien resmi.'}
+              {x.jenis === 'custom' ? 'Analisa sendiri untuk item baru, dipakai bersama semua perencana kantor; harga mengikuti daerah & tahun proyek.' : 'Acuan harga & koefisien resmi daerah.'}
             </span>
           </Link>
         ))}

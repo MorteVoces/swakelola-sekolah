@@ -1,5 +1,5 @@
 import type React from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
 import {
@@ -104,4 +104,14 @@ test('mingguan versi fasilitator: bobot dan progres per menu, foto per menu, lal
   expect(screen.getByText(/LAPORAN HARIAN/)).toBeInTheDocument()
   expect(screen.getByText('Rabu')).toBeInTheDocument()
   expect(screen.getByText('Pasangan bata: 25 m2')).toBeInTheDocument()
+})
+
+test('kurva S templat klasik: jadwal pelaksanaan dengan bobot per minggu, kelompok pekerjaan, rencana kumulatif 100%', () => {
+  tampil('/proyek/p1/cetak/kurva-s?templat=klasik', '/proyek/:id/cetak/kurva-s', <HalamanCetakKurvaS />)
+  expect(screen.getByText('JADWAL PELAKSANAAN PEKERJAAN (KURVA S)')).toBeInTheDocument()
+  const t = screen.getByRole('table', { name: 'Jadwal pelaksanaan' })
+  expect(within(t).getByText(/Pekerjaan dinding/)).toBeInTheDocument()
+  const kum = within(t).getAllByRole('row').find((r) => r.textContent?.startsWith('Rencana kumulatif'))!
+  expect(kum).toHaveTextContent('100')
+  expect(screen.getByRole('link', { name: 'Templat standar' })).toBeInTheDocument()
 })

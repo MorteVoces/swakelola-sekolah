@@ -104,7 +104,8 @@ test('RKS: syarat umum menyebut sekolah dan durasi, teknis sesuai pekerjaan RAB'
   tampil('/proyek/p1/cetak/rks', '/proyek/:id/cetak/rks', <HalamanCetakRks />)
   expect(screen.getByText('1. Syarat umum')).toBeInTheDocument()
   expect(screen.getByText(/14 \(empat belas\) hari kalender/)).toBeInTheDocument()
-  expect(screen.getByText(/Pekerjaan pasangan dan plesteran/)).toBeInTheDocument()
+  expect(screen.getByText(/Pekerjaan dinding/)).toBeInTheDocument()
+  expect(screen.getByText(/Lingkup pekerjaan \(sesuai RAB\): Pasangan bata\./)).toBeInTheDocument()
 })
 
 test('LPJ: penerimaan, penggunaan per komponen, posisi kas, sisa dana, daftar bukti, lampiran BKU', () => {

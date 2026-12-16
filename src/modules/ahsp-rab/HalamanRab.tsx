@@ -20,6 +20,7 @@ import { keBarisRab } from './rab-data'
 import { usePengawasan } from '../pengawasan/api-pengawasan'
 import { useProyek } from '../proyek/api'
 import { JENIS_PEKERJAAN, kelompokItem, susunHierarki } from './kelompok-core'
+import { analisaTerpakai, LABEL_JENIS_ANALISA } from './analisa-core'
 
 export const LABEL_KATEGORI: Record<KategoriMenu, string> = {
   persiapan: 'Persiapan',
@@ -92,6 +93,7 @@ export function HalamanRab() {
           </p>
         </div>
         <Link to={`/proyek/${proyekId}/kebutuhan`} className="btn btn-sm btn-ghost">Kebutuhan material</Link>
+        <Link to={`/proyek/${proyekId}/rab/backup`} className="btn btn-sm btn-ghost">Backup volume</Link>
         <Link to={`/proyek/${proyekId}/cetak/rab`} className="btn btn-sm btn-ghost">Cetak RAB</Link>
         <button type="button" className="btn btn-sm btn-ghost"
           onClick={() => void jalankan(async () => unduhBuffer(await tulisRabXlsx(data, {
@@ -223,6 +225,13 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, bolehSahkan, bolehBuka, jalanka
   const [tambah, setTambah] = useState<{ menu: string; jenis: 'ahsp' | 'lumpsum' } | null>(null)
   const [menuBaru, setMenuBaru] = useState(false)
   const [ganti, setGanti] = useState<string | null>(null)
+  const [lihat, setLihat] = useState<string | null>(null)
+  const ahspPer = new Map(ahsp.map((a) => [a.id, a]))
+  const analisaPer = useMemo(() => {
+    const m = new Map<string, ReturnType<typeof analisaTerpakai>[number]>()
+    for (const a of analisaTerpakai(data.item, data.komponen)) for (const id of a.itemIds) m.set(id, a)
+    return m
+  }, [data.item, data.komponen])
   const [draftHarga, setDraftHarga] = useState<Record<string, string>>({})
   const [draftKelompok, setDraftKelompok] = useState<Record<string, string>>({})
   const [aturKelompok, setAturKelompok] = useState(false)
@@ -358,9 +367,12 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, bolehSahkan, bolehBuka, jalanka
                         <td className="p-2" style={{ overflowWrap: 'anywhere' }}>
                           {b.uraian}
                           {h.kurang.length > 0 && <div><span className="badge warn">Harga belum ada: {h.kurang.join(', ')}</span></div>}
-                          {bolehUbah && !lumpsum && (
-                            <div><button type="button" className="btn btn-sm btn-ghost" aria-label={`Ganti analisa ${b.uraian}`} onClick={() => setGanti(ganti === b.id ? null : b.id)}>Ganti analisa</button></div>
-                          )}
+                          <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                            {lumpsum ? <span className="badge">Lumpsum</span>
+                              : it.ahsp_id && ahspPer.get(it.ahsp_id) ? <span className={`badge ${sumber(ahspPer.get(it.ahsp_id)!) === 'custom' ? 'warn' : 'ok'}`}>{sumber(ahspPer.get(it.ahsp_id)!) === 'custom' ? 'Custom' : 'Resmi'}</span> : null}
+                            {!lumpsum && <button type="button" className="btn btn-sm btn-ghost" aria-label={`Lihat analisa ${b.uraian}`} aria-expanded={lihat === b.id} onClick={() => setLihat(lihat === b.id ? null : b.id)}>Analisa</button>}
+                            {bolehUbah && !lumpsum && <button type="button" className="btn btn-sm btn-ghost" aria-label={`Ganti analisa ${b.uraian}`} onClick={() => setGanti(ganti === b.id ? null : b.id)}>Ganti analisa</button>}
+                          </div>
                           {bolehUbah && aturKelompok && (
                             <div className="mt-1">
                               <input aria-label={`Kelompok ${b.uraian}`} className="input" list="rab-kelompok" value={draftKelompok[b.id] ?? kelompokItem(it)}
@@ -404,6 +416,12 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, bolehSahkan, bolehBuka, jalanka
                           </td>
                         )}
                       </tr>,
+                      ...(lihat === b.id && analisaPer.get(b.id) ? [
+                        <tr key={`${b.id}-analisa`}><td colSpan={bolehUbah ? 8 : 7} className="p-2">
+                          <PanelAnalisa a={analisaPer.get(b.id)!} judul={b.uraian} kode={it.ahsp_id ? ahspPer.get(it.ahsp_id)?.kode : undefined}
+                            ubahKe={it.ahsp_id && ahspPer.get(it.ahsp_id) ? `/pustaka/${ahspPer.get(it.ahsp_id)!.pustaka_id}` : undefined} />
+                        </td></tr>,
+                      ] : []),
                       ...(ganti === b.id ? [
                         <tr key={`${b.id}-ganti`}><td colSpan={bolehUbah ? 8 : 7} className="p-2">
                           <PilihAhsp ahsp={ahsp} sumber={sumber} onBatal={() => setGanti(null)}
@@ -446,6 +464,33 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, bolehSahkan, bolehBuka, jalanka
       ) : (
         <button type="button" className="btn" onClick={() => setMenuBaru(true)}>Tambah menu</button>
       ))}
+    </div>
+  )
+}
+
+/** Analisa lengkap satu pekerjaan (hanya baca): komponen × koefisien × harga; ubah analisanya di Pustaka. */
+function PanelAnalisa({ a, judul, kode, ubahKe }: { a: ReturnType<typeof analisaTerpakai>[number]; judul: string; kode?: string; ubahKe?: string }) {
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-sm font-semibold mr-auto">{kode ? `[${kode}] - ` : ''}{a.uraian} ({a.satuan})</p>
+        {ubahKe && <Link to={ubahKe} className="btn btn-sm btn-ghost">Ubah di Pustaka AHSP</Link>}
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm" aria-label={`Analisa ${judul}`}>
+          <thead><tr><th className="p-1 text-left">Komponen</th><th className="p-1 text-left">Kode</th><th className="p-1">Sat</th><th className="p-1 text-right">Koef</th><th className="p-1 text-right">Harga</th><th className="p-1 text-right">Jumlah</th></tr></thead>
+          <tbody>
+            {a.kelompok.flatMap((k) => [
+              <tr key={k.jenis}><td colSpan={6} className="p-1 font-semibold">{LABEL_JENIS_ANALISA[k.jenis]}</td></tr>,
+              ...k.baris.map((x) => (
+                <tr key={x.kode}><td className="p-1">{x.nama}</td><td className="p-1">{x.kode}</td><td className="p-1 text-center">{x.satuan}</td>
+                  <td className="p-1 num">{formatDes(x.koefisien, 4)}</td><td className="p-1 num">{rp(x.harga)}</td><td className="p-1 num">{rp(x.jumlah)}</td></tr>
+              )),
+            ])}
+            <tr><td colSpan={5} className="p-1 font-semibold">Harga satuan pekerjaan</td><td className="p-1 num font-semibold">{rp(a.hargaSatuan)}</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

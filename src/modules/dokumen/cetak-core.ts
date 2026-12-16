@@ -26,7 +26,8 @@ export function dokumenTab(tab: TabCetak, p: Periode, o: { kerusakan?: boolean }
     case 'perencanaan': return [
       { path: 'cetak/rab', label: 'RAB, analisa & rekap' }, { path: 'cetak/boq', label: 'BOQ' }, { path: 'cetak/rks', label: 'RKS' },
       { path: 'cetak/rpd', label: 'RPD (penggunaan dana)' }, { path: 'cetak/rpd-mingguan', label: 'Penarikan dana per minggu' },
-      { path: 'cetak/kurva-s', label: 'Kurva S rencana' },
+      { path: 'cetak/kurva-s', label: 'Kurva S rencana (standar)' },
+      { path: 'cetak/kurva-s?templat=klasik', label: 'Jadwal pelaksanaan (kurva S klasik)' },
       ...(o.kerusakan ? [{ path: 'cetak/kerusakan', label: 'Penilaian kerusakan bangunan' }] : []),
       { path: 'cetak/papan-nama', label: 'Papan nama' },
     ]

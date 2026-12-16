@@ -1,7 +1,7 @@
 // Dokumen pengawasan A4: harian, mingguan, bulanan, BA MC 0%, kurva S, Laporan Pendahuluan 0%.
 // Semua angka dihitung dari laporan harian + RAB (tidak ada angka yang diketik ulang).
 import type { ReactNode } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
 import { formatRupiah, formatTanggal } from '../../lib/format'
 import { terbilang, terbilangAngka } from '../../lib/terbilang'
@@ -20,6 +20,8 @@ import { useAnggotaKantor, usePenugasan } from '../tim/api'
 import { BlokTandaTangan } from './BlokTandaTangan'
 import { HalamanA4 } from './HalamanA4'
 import { GridFotoMc } from './GridFotoMc'
+import { JadwalKlasik } from '../pengawasan/JadwalKlasik'
+import { susunHierarki } from '../ahsp-rab/kelompok-core'
 import { KopSekolah } from './KopSekolah'
 import { namaFileDokumen } from './nama-file'
 
@@ -408,12 +410,43 @@ export function HalamanCetakBulanan() {
 
 // ---------- Kurva S ----------
 export function HalamanCetakKurvaS() {
+  const { id } = useParams()
+  const [q] = useSearchParams()
+  const klasik = q.get('templat') === 'klasik'
   return (
-    <Bingkai jenis="Kurva S" orientasi="landscape">
+    <Bingkai jenis={klasik ? 'Jadwal Pelaksanaan' : 'Kurva S'} orientasi="landscape">
       {(d) => {
         const ring = ringkasDasar(d.rab, d.pg, d.proyek, hariIniIso(), d.kontrak)
+        const pilih = (
+          <div className="no-print flex gap-2 mb-2">
+            <Link to={`/proyek/${id}/cetak/kurva-s`} className={`seg-btn${klasik ? '' : ' is-active'}`}>Templat standar</Link>
+            <Link to={`/proyek/${id}/cetak/kurva-s?templat=klasik`} className={`seg-btn${klasik ? ' is-active' : ''}`}>Templat klasik</Link>
+          </div>
+        )
+        if (klasik) {
+          const perId = new Map(ring.item.map((i) => [i.id, i]))
+          const baris = susunHierarki(d.rab.menu, d.rab.item).flatMap((h) => h.kelompok.flatMap((k) => k.baris.map((it) => {
+            const r = perId.get(it.id)
+            return { id: it.id, uraian: it.uraian, jumlah: Number(r?.jumlah ?? 0n), bobot: r?.bobot ?? 0, kelompok: `${h.menu.nama} · ${k.nama}` }
+          })))
+          return (
+            <div>
+              {pilih}
+              <KopSekolah proyek={d.proyek} />
+              <p className="dok-judul">JADWAL PELAKSANAAN PEKERJAAN (KURVA S)</p>
+              {!d.pg.jadwal.length && <p>Isi jadwal pekerjaan per item dulu (menu Kurva S &amp; jadwal) supaya batang & kurva rencana terbentuk.</p>}
+              <JadwalKlasik baris={baris} jadwal={d.pg.jadwal} nMinggu={ring.rencana.length} tanggalMulai={d.proyek.tanggal_mulai}
+                realisasi={ring.mingguSekarang > 0 ? ring.realisasi.slice(0, ring.mingguSekarang) : undefined} />
+              <div className="dok-penutup">
+                <BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined}
+                  kolom={[{ judul: 'Ketua P2SP', peran: 'ketua_p2sp' }, { judul: 'Kepala Sekolah', peran: 'kepala_sekolah' }]} />
+              </div>
+            </div>
+          )
+        }
         return (
           <div>
+            {pilih}
             <KopSekolah proyek={d.proyek} />
             <p className="dok-judul">KURVA S RENCANA DAN REALISASI</p>
             <KurvaS rencana={ring.rencana} realisasi={ring.realisasi} mingguSekarang={ring.mingguSekarang} cetak />

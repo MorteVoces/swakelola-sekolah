@@ -16,7 +16,7 @@ test('RKS: syarat umum dari data proyek dan syarat teknis hanya untuk jenis peke
   )
   const judul = bab.map((b) => b.judul)
   expect(judul.slice(0, 2)).toEqual(['Syarat umum', 'Syarat administrasi dan pelaporan'])
-  expect(judul).toEqual(expect.arrayContaining(['Pekerjaan persiapan', 'Pekerjaan pengecatan', 'Pekerjaan lantai', 'Pekerjaan pasangan dan plesteran']))
+  expect(judul).toEqual(expect.arrayContaining(['Pekerjaan persiapan', 'Pekerjaan pengecatan', 'Pekerjaan lantai', 'Pekerjaan dinding']))
   expect(judul).not.toContain('Pekerjaan atap')
   expect(bab[0].poin.join(' ')).toContain('SD Negeri Bantarjati 5')
   expect(bab[0].poin.join(' ')).toContain('120 (seratus dua puluh) hari kalender')
@@ -69,4 +69,23 @@ test('masa pelaksanaan dan angka romawi', () => {
   expect(masaPelaksanaan(120)).toBe('4 BULAN (120 HARI KALENDER)')
   expect(masaPelaksanaan(null)).toBe('')
   expect([1, 4, 9, 14].map(romawi)).toEqual(['I', 'IV', 'IX', 'XIV'])
+})
+
+test('RKS tertaut item RAB: satu bab per kelompok, lingkup = uraian RAB tanpa duplikat antar ruang', () => {
+  const bab = susunRks(
+    { nama_sekolah: 'SDN 1', alamat: null, kabupaten: null, tahun_anggaran: 2026, durasi_hari: 84, nilai_bantuan: 1 },
+    [
+      { uraian: 'Pengecatan tembok lama interior', kelompok: '' },
+      { uraian: 'Pengecatan tembok lama  Interior', kelompok: '' },
+      { uraian: 'Pemasangan atap genteng', kelompok: '' },
+      { uraian: 'Instalasi CCTV', kelompok: 'Pekerjaan keamanan' },
+    ],
+  )
+  const cat = bab.find((b) => b.judul === 'Pekerjaan pengecatan')!
+  expect(cat.lingkup).toEqual(['Pengecatan tembok lama interior'])
+  expect(cat.poin.length).toBeGreaterThan(0)
+  const aman = bab.find((b) => b.judul === 'Pekerjaan keamanan')!
+  expect(aman.lingkup).toEqual(['Instalasi CCTV'])
+  expect(aman.poin[0]).toMatch(/gambar, RAB/)
+  expect(bab.filter((b) => b.judul === 'Pekerjaan pengecatan')).toHaveLength(1)
 })

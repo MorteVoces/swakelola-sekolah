@@ -1,6 +1,6 @@
 // Hierarki RAB standar: judul (kategori · menu/ruang) → sub-judul (kelompok pekerjaan) → item.
 // Kelompok bisa diisi perencana; kosong = ditebak dari uraian.
-import { romawi } from '../perencanaan/perencanaan-core'
+import { romawi } from '../../lib/romawi'
 
 /** Urutan penting: aturan di atas menang (mis. "Pengecatan kusen" = pengecatan, "baja ringan" bukan ring balok). */
 export const JENIS_PEKERJAAN: [string, RegExp][] = [

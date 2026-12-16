@@ -25,7 +25,7 @@ test('perencana hanya melihat tab Perencanaan dengan dokumen tercentang & tautan
   tampil(['perencana'])
   expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Perencanaan'])
   expect(screen.getByRole('checkbox', { name: 'RPD (penggunaan dana)' })).toBeChecked()
-  expect(screen.getByRole('link', { name: /Cetak bundel \(7 dokumen\)/ })).toHaveAttribute('href', expect.stringContaining('/proyek/p1/cetak/bundel?judul=Perencanaan&d=cetak%2Frab'))
+  expect(screen.getByRole('link', { name: /Cetak bundel \(8 dokumen\)/ })).toHaveAttribute('href', expect.stringContaining('/proyek/p1/cetak/bundel?judul=Perencanaan&d=cetak%2Frab'))
 })
 
 test('pengawas: tab harian memakai tanggal terpilih; hilangkan centang mengurangi bundel; pratinjau langsung', async () => {

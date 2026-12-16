@@ -70,3 +70,7 @@ Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main
 - Final: minor (deferred): saldoMaterial tak terpakai; posisi FAB dock tak persis tengah untuk 3–4 tab.
 - Final: Ruling: A8 "Pengaturan tim" tetap hanya untuk TL; mode demo Perencana/Pengawas/Admin memang bukan TL — biaya bila salah: tester mengira menu hilang.
 - C1: rab_item.kelompok (migrasi 0006 + impor_rab bawa kelompok), kelompok-core (tebak kelompok dari uraian, susunHierarki), RAB berjenjang di HalamanRab & cetak, edit di tempat (ganti analisa, harga lumpsum, atur kelompok), label "[Kode] - Nama" + lencana Resmi/Custom, cetak RAB = rekap + RAB + analisa terpakai + backup volume rencana, Excel lengkap (Rekap/RAB/Analisa tertaut/Kurva S/HSPK/Database AHSP), impor pintar (impor-pintar.ts).
+- C2: PilihAhsp saring Resmi daerah/Custom (+jumlah), lencana sumber per baris RAB, panel "Analisa" (baca) + tautan "Ubah di Pustaka AHSP", lencana pustaka "Resmi".
+- Ruling: "custom AHSPK per daerah tersinkron antar perencana" = pustaka Custom satu per kantor (dipakai bersama semua perencana) + harga dasar per daerah/tahun yang sudah ada; tidak dibuat pustaka custom per daerah — biaya bila salah: perlu tabel/kolom daerah di pustaka custom.
+- C3: susunRks per kelompok RAB dengan lingkup = uraian RAB tanpa duplikat; backup rencana → volume RAB (simpan_backup migrasi 0007, hanya saat draf); HalamanBackup jenis="rencana" di /proyek/:id/rab/backup.
+- C4: jadwal-klasik.ts + JadwalKlasik (grid + kurva SVG), cetak kurva-s?templat=klasik, entri di tab Perencanaan.

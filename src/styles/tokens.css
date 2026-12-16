@@ -127,6 +127,10 @@
     --ink: #000000;
     --ink-line: #000000;
     --paper-shade: #F1F5F9;
+    /* Jadwal pelaksanaan klasik (dokumen cetak) */
+    --jadwal-batang: #CBD5E1;
+    --kurva-rencana: #1D4ED8;
+    --kurva-realisasi: #B91C1C;
   }
 
   body {
