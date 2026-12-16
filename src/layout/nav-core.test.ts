@@ -12,7 +12,7 @@ test('tab dock yang aktif mengikuti halaman', () => {
   expect([t(''), t('/info')]).toEqual(['dashboard', 'dashboard'])
   expect([t('/rab'), t('/jadwal'), t('/kerusakan'), t('/cetak/rks')]).toEqual(['rab', 'rab', 'rab', 'rab'])
   expect([t('/harian'), t('/galeri'), t('/galeri/peta'), t('/cetak/harian/2026-09-01')]).toEqual(['harian', 'harian', 'harian', 'harian'])
-  expect([t('/mc0'), t('/cco'), t('/cetak/cco/c1'), t('/cetak/mc0')]).toEqual(['kontrak', 'kontrak', 'kontrak', 'kontrak'])
+  expect([t('/mc0'), t('/cco'), t('/backup'), t('/cetak/cco/c1'), t('/cetak/mc0')]).toEqual(['kontrak', 'kontrak', 'kontrak', 'kontrak', 'kontrak'])
   expect([t('/keuangan'), t('/keuangan/cetak'), t('/pbj/x'), t('/kebutuhan'), t('/cetak/kebutuhan'), t('/logistik')]).toEqual(['keuangan', 'keuangan', 'keuangan', 'keuangan', 'keuangan', 'keuangan'])
   expect([t('/laporan'), t('/cetak/sekolah/bast/p2sp'), t('/cetak/mingguan/3')]).toEqual(['cetak', 'cetak', 'cetak'])
   expect(tabAktif('/pustaka')).toBeNull()
@@ -41,7 +41,7 @@ test('menu dock per peran: tiap jabatan hanya melihat pekerjaannya', () => {
   for (const k of ['/kebutuhan', '/mc0', '/cco', '/keuangan', '/pbj', '/logistik', '/harian']) expect(per).not.toContain(k)
 
   const pgw = tujuan({ teamLeader: false, jabatan: ['pengawas'] })
-  expect(pgw).toEqual(expect.arrayContaining(['/harian', '/mc0', '/cco', '', '/laporan']))
+  expect(pgw).toEqual(expect.arrayContaining(['/harian', '/mc0', '/backup', '/cco', '', '/laporan']))
   for (const k of ['/rab', '/kebutuhan', '/keuangan', '/pbj']) expect(pgw).not.toContain(k)
 
   const adm = tujuan({ teamLeader: false, jabatan: ['admin'] })

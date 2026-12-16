@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 
 interface Props {
   namaFile: string
@@ -6,7 +6,12 @@ interface Props {
   children: ReactNode
 }
 
+/** Di dalam bundel, tiap dokumen hanya menyumbang isinya; tombol cetak & lembar A4 milik halaman bundel. */
+export const KonteksBundel = createContext(false)
+
 export function HalamanA4({ namaFile, orientasi = 'portrait', children }: Props) {
+  const bundel = useContext(KonteksBundel)
+  if (bundel) return <section className="bundel-dok">{children}</section>
   function cetak() {
     const judulLama = document.title
     document.title = namaFile.replace(/\.pdf$/, '')

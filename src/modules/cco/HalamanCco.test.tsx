@@ -1,0 +1,69 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { vi, type Mock } from 'vitest'
+import { dataRabContoh } from '../ahsp-rab/rab-uji'
+import * as apiCco from './api-cco'
+import type { SegmenDb } from './api-backup'
+import { useJabatan } from '../tim/useJabatan'
+import { HalamanCco } from './HalamanCco'
+
+const rab = dataRabContoh({ status: 'disahkan', lumpsum: true })
+const backup: SegmenDb[] = [{ id: 's1', rab_item_id: 'i1', jenis: 'realisasi', urutan: 1, label: 'A', qty: 1, p: 15, l: null, t: null, koef: null }]
+vi.mock('./api-cco', async (asli) => ({ ...(await asli<typeof apiCco>()), useCco: () => ({ isLoading: false, data: { cco: [], item: [] } }), simpanCco: vi.fn() }))
+vi.mock('./api-backup', async (asli) => ({ ...(await asli<object>()), useBackup: () => ({ isLoading: false, data: backup }) }))
+vi.mock('../ahsp-rab/api-rab', () => ({ useRab: () => ({ isLoading: false, data: rab }) }))
+vi.mock('../proyek/api', () => ({ useProyek: () => ({ isLoading: false, data: { pejabat: [], proyek: { id: 'p1', nama_sekolah: 'SDN 1', nilai_bantuan: 300_000_000, tanggal_mulai: '2026-08-01', durasi_hari: 120 } } }) }))
+vi.mock('../tim/useJabatan', () => ({ useJabatan: vi.fn() }))
+vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u', team_leader: false } }) }))
+
+const tampil = () => {
+  ;(useJabatan as Mock).mockReturnValue(['pengawas'])
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/proyek/p1/cco']}><Routes><Route path="/proyek/:id/cco" element={<HalamanCco />} /></Routes></MemoryRouter></QueryClientProvider>)
+}
+beforeEach(() => vi.clearAllMocks())
+
+test('usulan CCO berupa tabel semua item RAB: volume CCO awal = kontrak, status Tetap', async () => {
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Usulkan CCO' }))
+  const bata = screen.getByRole('row', { name: /^Pasangan bata/ })
+  expect(within(bata).getByLabelText('Volume CCO Pasangan bata')).toHaveValue('12,5')
+  expect(within(bata).getByText('Tetap')).toBeInTheDocument()
+  expect(within(screen.getByRole('row', { name: /^Papan informasi/ })).getByText('Tetap')).toBeInTheDocument()
+})
+
+test('ubah volume → status Tambah, ringkasan Addendum; ambil dari backup; samakan dengan kontrak', async () => {
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Usulkan CCO' }))
+  const vol = screen.getByLabelText('Volume CCO Papan informasi')
+  await userEvent.clear(vol)
+  await userEvent.type(vol, '0')
+  expect(within(screen.getByRole('row', { name: /^Papan informasi/ })).getByText('Dihapus')).toBeInTheDocument()
+  expect(screen.getByRole('status', { name: 'Ringkasan CCO' })).toHaveTextContent('Addendum')
+  await userEvent.click(screen.getByRole('button', { name: 'Ambil volume dari backup data' }))
+  expect(screen.getByLabelText('Volume CCO Pasangan bata')).toHaveValue('15')
+  expect(within(screen.getByRole('row', { name: /^Pasangan bata/ })).getByText('Tambah')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Samakan semua volume CCO = kontrak awal' }))
+  expect(screen.getByLabelText('Volume CCO Pasangan bata')).toHaveValue('12,5')
+  expect(screen.getByLabelText('Volume CCO Papan informasi')).toHaveValue('1')
+})
+
+test('simpan hanya mengirim item yang berubah dan pekerjaan baru', async () => {
+  ;(apiCco.simpanCco as Mock).mockResolvedValue(undefined)
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Usulkan CCO' }))
+  await userEvent.type(screen.getByLabelText('Alasan perubahan'), 'Ukuran lapangan')
+  await userEvent.click(screen.getByRole('button', { name: 'Ambil volume dari backup data' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah pekerjaan baru' }))
+  await userEvent.type(screen.getByLabelText('Uraian pekerjaan baru 1'), 'Talang air')
+  await userEvent.type(screen.getByLabelText('Satuan pekerjaan baru 1'), 'm')
+  await userEvent.type(screen.getByLabelText('Volume pekerjaan baru 1'), '6')
+  await userEvent.type(screen.getByLabelText('Harga satuan pekerjaan baru 1'), '85.000')
+  expect(within(screen.getByRole('row', { name: /Talang air/ })).getByText('Baru')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan usulan' }))
+  expect(apiCco.simpanCco).toHaveBeenCalledWith(expect.objectContaining({ alasan: 'Ukuran lapangan' }), [
+    expect.objectContaining({ rab_item_id: 'i1', uraian: 'Pasangan bata', volume_semula: 12.5, volume_menjadi: 15 }),
+    { rab_item_id: null, uraian: 'Talang air', satuan: 'm', volume_semula: 0, volume_menjadi: 6, harga_satuan: 85_000 },
+  ])
+})

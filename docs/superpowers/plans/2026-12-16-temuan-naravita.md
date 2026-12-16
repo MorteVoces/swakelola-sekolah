@@ -48,3 +48,11 @@ Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main
 - A7: modul src/modules/logistik (HalamanLogistik, logistik-core, excel-logistik), kolom material_mutasi.nomor_bpb (migrasi 20261225000002, diterapkan; demo diberi nomor), tab Material di Keuangan dihapus.
 - Ruling: Buku bank tanpa baris pungutan/setoran pajak (templat klien tidak memuatnya; pajak tetap di BKU & buku pajak) — biaya bila salah: saldo bank antara pungut dan setor terlihat lebih rendah.
 - Ruling: RPD mebelair = isian nominal per menu + menu kategori perabot otomatis masuk C — biaya bila salah: perabot RAB tercatat di C bukan A.
+- B1: backup_segmen + simpan_backup (migrasi 20261225000003), HalamanBackup (/proyek/:id/backup, tab Kontrak). Realisasi = Σ segmen, tanpa segmen = volume kontrak.
+- B2: FormCco jadi tabel semua item RAB (backup-core: statusCco, ringkasCcoTabel), "Ambil volume dari backup data", "Samakan semua … = kontrak awal", pekerjaan baru, label CCO/Addendum & peringatan >10%.
+- Ruling: saklar "Aktifkan volume & bobot CCO" = persetujuan TL (CCO disetujui langsung dipakai dashboard/kurva S/laporan) — biaya bila salah: tidak bisa mematikan CCO disetujui tanpa CCO baru.
+- Ruling: harga satuan item kontrak di CCO tidak bisa diubah (harga kontrak tetap); item baru bebas — biaya bila salah: klien minta ubah harga item lama.
+- B3: rute-cetak.tsx (RUTE_DOKUMEN), HalamanBundel (/cetak/bundel?d=…, KonteksBundel di HalamanA4, reset UNSAFE_RouteContext), cetak-core (tab per peran), HalamanLaporan jadi panel cetak per peran + pratinjau langsung.
+- B4: tahap foto 'dua_lima' (25%) (migrasi 20261225000004), GridFotoMc (3 kolom) di kemajuan 50/akhir 100/MC0.
+- B5: HalamanHarian: saklar Harian/Mingguan (rs-harian-mode-<id>), dua kolom (form | riwayat + kelengkapan), salin ke hari ini, DaftarMinggu.
+- Migrasi backup_data + foto_25 BELUM diterapkan (apply_migration minta konfirmasi Haidar, timeout). Commit lokal, belum push.

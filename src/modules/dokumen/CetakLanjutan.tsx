@@ -9,13 +9,13 @@ import { useCco } from '../cco/api-cco'
 import { nilaiCco } from '../cco/cco-core'
 import { useKeuangan } from '../keuangan/api-keuangan'
 import { usePengawasan, type DataPengawasan } from '../pengawasan/api-pengawasan'
-import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { KurvaS } from '../pengawasan/KurvaS'
 import { formatPersen, hariIniIso, ringkasProgres, volumeKontrak } from '../pengawasan/ringkas'
 import { useProyek } from '../proyek/api'
 import { useAnggotaKantor, usePenugasan } from '../tim/api'
 import { BlokTandaTangan } from './BlokTandaTangan'
 import { HalamanA4 } from './HalamanA4'
+import { GridFotoMc } from './GridFotoMc'
 import { KopSekolah } from './KopSekolah'
 import { namaFileDokumen } from './nama-file'
 
@@ -73,28 +73,6 @@ export function HalamanCetakCco() {
   )
 }
 
-function FotoBerpasangan({ proyekId, rab, tahapAkhir }: { proyekId: string; rab: DataRab; tahapAkhir: 'lima_puluh' | 'seratus' }) {
-  const f = useFoto(proyekId)
-  const foto = f.data ?? []
-  const pilih = rab.menu.flatMap((m) => {
-    const nol = foto.find((x) => x.menu_id === m.id && x.tahap === 'nol')
-    const akhir = foto.find((x) => x.menu_id === m.id && x.tahap === tahapAkhir)
-    return nol || akhir ? [{ menu: m, nol, akhir }] : []
-  })
-  const url = useUrlTanda(pilih.flatMap((p) => [p.nol?.path_thumb, p.akhir?.path_thumb].filter((x): x is string => !!x)))
-  if (!pilih.length) return <p>Belum ada foto bertanda 0% dan {tahapAkhir === 'lima_puluh' ? '50%' : '100%'} per ruang di galeri.</p>
-  return (
-    <table className="dok-tabel">
-      <thead><tr><th>Ruang</th><th>Kondisi 0%</th><th>Kondisi {tahapAkhir === 'lima_puluh' ? '50%' : '100%'}</th></tr></thead>
-      <tbody>{pilih.map((p) => (
-        <tr key={p.menu.id}><td>{p.menu.nama}</td>
-          {[p.nol, p.akhir].map((x, i) => <td key={i} style={{ width: '40%' }}>{x && url.data?.get(x.path_thumb) ? <img src={url.data.get(x.path_thumb)} alt={`${p.menu.nama} ${i ? 'akhir' : '0%'}`} style={{ width: '100%' }} /> : '—'}</td>)}
-        </tr>
-      ))}</tbody>
-    </table>
-  )
-}
-
 function LaporanKemajuan({ tahap }: { tahap: 50 | 100 }) {
   const { id } = useParams()
   const p = useProyek(id)
@@ -143,7 +121,7 @@ function IsiKemajuan({ tahap, proyek, pejabat, rab, pg, masuk, keluar, ccoDisetu
       <p className="dok-subjudul">2. Kurva S</p>
       <KurvaS rencana={ring.rencana} realisasi={ring.realisasi} mingguSekarang={ring.mingguSekarang} cetak />
       <p className="dok-subjudul">3. Dokumentasi</p>
-      <FotoBerpasangan proyekId={proyek.id} rab={rab} tahapAkhir={tahap === 50 ? 'lima_puluh' : 'seratus'} />
+      <GridFotoMc proyekId={proyek.id} rab={rab} tahap={tahap === 50 ? ['nol', 'dua_lima', 'lima_puluh'] : ['nol', 'dua_lima', 'lima_puluh', 'seratus']} />
       {tahap === 100 && <p>Dengan selesainya pekerjaan, seluruh bangunan siap diserahterimakan kepada sekolah.</p>}
       <div className="dok-penutup">
         <BlokTandaTangan pejabat={pejabat} lokasi={proyek.kabupaten ?? undefined}

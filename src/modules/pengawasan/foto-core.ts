@@ -115,11 +115,12 @@ function bacaTiff(dv: DataView, tiff: number, akhir: number): MetaExif | null {
 
 export const LABEL_TAHAP: Record<TahapFoto, string> = {
   nol: 'Kondisi 0%',
+  dua_lima: '25%',
   progres: 'Progres',
   lima_puluh: '50%',
   seratus: '100%',
 }
-export const URUTAN_TAHAP: TahapFoto[] = ['nol', 'progres', 'lima_puluh', 'seratus']
+export const URUTAN_TAHAP: TahapFoto[] = ['nol', 'dua_lima', 'progres', 'lima_puluh', 'seratus']
 
 /** Ekstensi mengikuti isi berkas: WebP, atau JPEG cadangan di browser yang tidak bisa membuat WebP. */
 export function pathFoto(proyekId: string, fotoId: string, tipe = 'image/webp'): { path: string; path_thumb: string } {

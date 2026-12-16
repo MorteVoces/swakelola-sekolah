@@ -5,7 +5,7 @@ import { vi } from 'vitest'
 import {
   HalamanCetakBulanan, HalamanCetakHarian, HalamanCetakKurvaS, HalamanCetakMc0, HalamanCetakMingguan, HalamanCetakMingguanFasilitator, HalamanCetakPendahuluan,
 } from './CetakPengawasan'
-import { daftarBulan } from '../pengawasan/HalamanLaporan'
+import { daftarBulan } from '../pengawasan/progres-core'
 
 const proyek = {
   id: 'p1', kantor_id: 'k', nama_sekolah: 'SDN 1 Merdeka', npsn: '20311677', jenjang: 'SD', alamat: null, desa: 'Cibuluh', kecamatan: 'Bogor Utara',

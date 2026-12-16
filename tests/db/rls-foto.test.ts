@@ -161,3 +161,12 @@ describe('berkas yatim', () => {
     await expect(db.sebagai(null, 'select pemakaian_storage()')).rejects.toThrow(/permission denied/)
   })
 })
+test('tahap foto 25% (dua_lima) diterima untuk dokumentasi MC; tahap lain ditolak', async () => {
+  const id = randomUUID()
+  await db.sebagai(pengawasA, `insert into foto (id, proyek_id, tahap, sumber, path, path_thumb, ukuran_byte) values ($1, $2, 'dua_lima', 'kamera', $3, $4, 1)`,
+    [id, pA, `${pA}/${id}.webp`, `${pA}/${id}-t.webp`])
+  expect(await db.admin(`select tahap from foto where id = $1`, [id])).toEqual([{ tahap: 'dua_lima' }])
+  const x = randomUUID()
+  await expect(db.sebagai(pengawasA, `insert into foto (id, proyek_id, tahap, sumber, path, path_thumb, ukuran_byte) values ($1, $2, 'tujuh_lima', 'kamera', $3, $4, 1)`,
+    [x, pA, `${pA}/${x}.webp`, `${pA}/${x}-t.webp`])).rejects.toThrow()
+})

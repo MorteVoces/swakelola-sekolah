@@ -12,6 +12,15 @@
     box-sizing: border-box;
   }
   .halaman-a4.portrait { width: 210mm; min-height: 297mm; }
+  /* Dokumentasi foto MC: 3 foto per baris berlabel pekerjaan & persen */
+  .grid-foto-mc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; list-style: none; padding: 0; margin: 2mm 0; }
+  .grid-foto-mc li { break-inside: avoid; }
+  .grid-foto-mc figure { margin: 0; border: 1px solid var(--ink-line); padding: 1.5mm; }
+  .grid-foto-mc img, .grid-foto-kosong { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+  .grid-foto-kosong { background: var(--paper-shade); }
+  .grid-foto-mc figcaption { font-size: 8.5pt; text-align: center; margin-top: 1mm; }
+  /* Bundel: tiap dokumen mulai di halaman baru; di layar diberi garis pemisah */
+  .bundel-dok + .bundel-dok { break-before: page; margin-top: 12mm; padding-top: 12mm; border-top: 1px dashed var(--ink-line); }
   .halaman-a4.landscape { width: 297mm; min-height: 210mm; }
 
   .kop { text-align: center; margin-bottom: 8mm; position: relative; }
@@ -80,4 +89,5 @@
   .halaman-a4 { position: absolute; left: 0; top: 0; margin: 0; padding: 0; width: 100% !important; min-height: 0 !important; }
   .pratinjau-a4 { padding: 0; background: none; }
   .no-print { display: none !important; }
+  .bundel-dok + .bundel-dok { margin-top: 0; padding-top: 0; border-top: 0; }
 }

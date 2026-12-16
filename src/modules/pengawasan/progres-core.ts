@@ -85,3 +85,16 @@ export function bobotDariJumlah(jumlah: { id: string; jumlah: bigint | null }[])
   const total = jumlah.reduce((s, x) => s + (x.jumlah ?? 0n), 0n)
   return new Map(jumlah.map((x) => [x.id, total > 0n ? (Number(x.jumlah ?? 0n) / Number(total)) * 100 : 0]))
 }
+
+/** Daftar bulan (YYYY-MM) dari tanggal mulai sampai selesai. */
+export function daftarBulan(mulai: string, selesai: string): string[] {
+  const hasil: string[] = []
+  let [y, m] = mulai.split('-').map(Number)
+  const [ys, ms] = selesai.split('-').map(Number)
+  while (y < ys || (y === ys && m <= ms)) {
+    hasil.push(`${y}-${String(m).padStart(2, '0')}`)
+    m++
+    if (m > 12) { m = 1; y++ }
+  }
+  return hasil
+}

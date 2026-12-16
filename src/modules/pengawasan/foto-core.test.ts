@@ -70,7 +70,7 @@ test('pathFoto', () => {
 })
 
 test('label tahap', () => {
-  expect(LABEL_TAHAP).toEqual({ nol: 'Kondisi 0%', progres: 'Progres', lima_puluh: '50%', seratus: '100%' })
+  expect(LABEL_TAHAP).toEqual({ nol: 'Kondisi 0%', dua_lima: '25%', progres: 'Progres', lima_puluh: '50%', seratus: '100%' })
 })
 
 test('saringFoto berdasarkan tahap dan menu', () => {

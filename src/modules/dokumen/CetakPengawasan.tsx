@@ -19,6 +19,7 @@ import { tanggalSelesai } from '../proyek/proyek-core'
 import { useAnggotaKantor, usePenugasan } from '../tim/api'
 import { BlokTandaTangan } from './BlokTandaTangan'
 import { HalamanA4 } from './HalamanA4'
+import { GridFotoMc } from './GridFotoMc'
 import { KopSekolah } from './KopSekolah'
 import { namaFileDokumen } from './nama-file'
 
@@ -467,6 +468,8 @@ export function HalamanCetakMc0() {
               </tbody>
             </table>
             {mc.notulen && <><p className="dok-subjudul">Notulen</p><p style={{ whiteSpace: 'pre-wrap' }}>{mc.notulen}</p></>}
+            <p className="dok-subjudul">Dokumentasi kondisi awal (0%)</p>
+            <GridFotoMc proyekId={d.proyek.id} rab={d.rab} tahap={['nol']} />
             <p>Demikian berita acara ini dibuat untuk dipergunakan sebagaimana mestinya.</p>
             <div className="dok-penutup">
               <BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} tanggal={mc.tanggal}

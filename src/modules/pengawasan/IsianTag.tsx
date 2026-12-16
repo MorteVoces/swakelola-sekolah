@@ -3,7 +3,7 @@ import type { TagFoto } from './antrean-foto'
 import { LABEL_TAHAP, URUTAN_TAHAP } from './foto-core'
 
 /** Arah 1–6 hanya bermakna untuk foto dokumentasi tahap (0%, 50%, 100%). */
-export const PAKAI_ARAH: Record<TahapFoto, boolean> = { nol: true, progres: false, lima_puluh: true, seratus: true }
+export const PAKAI_ARAH: Record<TahapFoto, boolean> = { nol: true, dua_lima: true, progres: false, lima_puluh: true, seratus: true }
 
 export function IsianTag({ awalan, nilai, ubah, menu, item }: {
   awalan: string

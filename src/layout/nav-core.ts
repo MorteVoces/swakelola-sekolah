@@ -20,7 +20,7 @@ export function tabAktif(path: string): TabDock | null {
   if (s === '/' || s.startsWith('/info')) return 'dashboard'
   if (/^\/(rab|jadwal|kerusakan)\b|^\/cetak\/(rab|boq|rpd|rpd-mingguan|rks|kerusakan|kurva-s)\b/.test(s)) return 'rab'
   if (/^\/(harian|galeri)\b|^\/cetak\/harian\b/.test(s)) return 'harian'
-  if (/^\/(mc0|cco)\b|^\/cetak\/(mc0|cco)\b/.test(s)) return 'kontrak'
+  if (/^\/(mc0|cco|backup)\b|^\/cetak\/(mc0|cco|backup)\b/.test(s)) return 'kontrak'
   if (/^\/(keuangan|pbj|kebutuhan|logistik)\b|^\/cetak\/(kebutuhan|logistik)\b/.test(s)) return 'keuangan'
   if (/^\/(laporan|cetak)\b/.test(s)) return 'cetak'
   return null
@@ -43,6 +43,7 @@ function daftarMenu(id: string): TabDef[] {
     ] },
     { tab: 'kontrak', label: 'Kontrak', ke: `${d}/mc0`, sub: [
       { label: 'Mutual Check (MC 0%)', ke: `${d}/mc0`, milik: 'pengawas' },
+      { label: 'Backup data volume', ket: 'ukuran lapangan per segmen', ke: `${d}/backup`, milik: 'pengawas' },
       { label: 'Addendum / CCO', ke: `${d}/cco`, milik: 'pengawas' },
     ] },
     { tab: 'keuangan', label: 'Keuangan', ke: `${d}/keuangan`, sub: [
@@ -90,7 +91,7 @@ export function aksiCepat(o: { teamLeader: boolean; jabatan: Jabatan[] }, id: st
   return { label: 'Lihat laporan harian', ke: `${d}/harian` }
 }
 
-const HALAMAN_INDUK = ['rab', 'kebutuhan', 'jadwal', 'kerusakan', 'harian', 'galeri', 'mc0', 'cco', 'keuangan', 'pbj', 'logistik', 'laporan', 'info']
+const HALAMAN_INDUK = ['rab', 'kebutuhan', 'jadwal', 'kerusakan', 'harian', 'galeri', 'mc0', 'backup', 'cco', 'keuangan', 'pbj', 'logistik', 'laporan', 'info']
 
 /** Halaman cetak satu modul → halaman modul itu di proyek lain (cetak/harian/… → harian). */
 const INDUK_CETAK: Record<string, string> = {

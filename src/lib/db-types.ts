@@ -170,7 +170,7 @@ export interface RabKomponen {
   sumber: 'pustaka' | 'beku'
 }
 
-export type TahapFoto = 'nol' | 'progres' | 'lima_puluh' | 'seratus'
+export type TahapFoto = 'nol' | 'dua_lima' | 'progres' | 'lima_puluh' | 'seratus'
 export type SumberFoto = 'kamera' | 'galeri'
 export interface Foto {
   id: string
