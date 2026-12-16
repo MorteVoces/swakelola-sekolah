@@ -30,7 +30,7 @@ export interface DataKeuangan {
 /** Urutan baca berhalaman harus unik (diakhiri kunci primer), kalau tidak baris bisa dobel/hilang antar halaman. */
 export const URUT_KEUANGAN: Record<string, string[]> = {
   transaksi: ['tanggal', 'id'], transaksi_pajak: ['id'], pekerja: ['nama', 'id'], hari_kerja: ['tanggal', 'pekerja_id'],
-  material_mutasi: ['tanggal', 'id'], transport: ['tanggal', 'id'], transport_penerima: ['id'], pelaksana: ['nama', 'id'],
+  material_mutasi: ['tanggal', 'dibuat_pada', 'id'], transport: ['tanggal', 'id'], transport_penerima: ['id'], pelaksana: ['nama', 'id'],
   pengeluaran_aktual: ['tanggal', 'id'],
 }
 const semua = <T>(tabel: string, proyekId: string) =>

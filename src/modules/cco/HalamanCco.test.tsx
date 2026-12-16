@@ -67,3 +67,16 @@ test('simpan hanya mengirim item yang berubah dan pekerjaan baru', async () => {
     { rab_item_id: null, uraian: 'Talang air', satuan: 'm', volume_semula: 0, volume_menjadi: 6, harga_satuan: 85_000 },
   ])
 })
+
+test('volume dari keypad HP: satu titik = desimal (12.375 bukan 12375); isian salah diberi galat di bawah field', async () => {
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Usulkan CCO' }))
+  const vol = screen.getByLabelText('Volume CCO Pasangan bata')
+  await userEvent.clear(vol)
+  await userEvent.type(vol, '12.375')
+  expect(within(screen.getByRole('row', { name: /^Pasangan bata/ })).getByText('Kurang')).toBeInTheDocument()
+  await userEvent.clear(vol)
+  await userEvent.type(vol, '12,3x')
+  expect(vol).toHaveAttribute('aria-invalid', 'true')
+  expect(screen.getByText('Angka tidak terbaca')).toBeInTheDocument()
+})

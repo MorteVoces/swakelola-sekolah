@@ -12,7 +12,9 @@ import {
   type Cuaca, type DataPengawasan, type HarianKirim, type LaporanHarian,
 } from './api-pengawasan'
 import { JENIS_TENAGA, jumlahMinggu, LABEL_TENAGA, mingguKe, type JenisTenaga } from './progres-core'
-import { hariIniIso, num, ringkasProgres } from './ringkas'
+import { hariIniIso, num, ringkasProgres, volumeKontrak } from './ringkas'
+import { useCco } from '../cco/api-cco'
+import { tanggalLokal } from './FotoTanggal'
 import { useFoto } from './api-foto'
 import { daftarMingguHarian, kelengkapanHarian } from './harian-core'
 import { FotoTanggal } from './FotoTanggal'
@@ -81,7 +83,7 @@ export function HalamanHarian() {
   const urut = [...data.harian].sort((a, b) => b.tanggal.localeCompare(a.tanggal))
   const adaHariIni = data.harian.some((h) => h.tanggal === hariIni)
   const fotoPerTanggal = new Map<string, number>()
-  for (const f of qF.data ?? []) { const t = (f.diambil_pada ?? f.dibuat_pada ?? '').slice(0, 10); if (t) fotoPerTanggal.set(t, (fotoPerTanggal.get(t) ?? 0) + 1) }
+  for (const f of qF.data ?? []) { const t = tanggalLokal(f.diambil_pada); if (t) fotoPerTanggal.set(t, (fotoPerTanggal.get(t) ?? 0) + 1) }
   const buka = (tanggal: string, salinDari?: string) => { setPesan(null); setModeState('harian'); setForm({ tanggal, salinDari }) }
 
   const riwayat = (
@@ -176,10 +178,11 @@ function DaftarMinggu({ proyekId }: { proyekId: string }) {
   const qP = useProyek(proyekId)
   const qR = useRab(proyekId)
   const qG = usePengawasan(proyekId)
+  const qC = useCco(proyekId)
   const p = qP.data?.proyek
   if (!p || !qG.data) return null
   if (!p.tanggal_mulai) return <p className="list-row text-sm" role="status">Isi tanggal mulai proyek supaya daftar minggu bisa dibuat.</p>
-  const ring = qR.data?.komponen ? ringkasProgres(qR.data, qG.data, p, hariIniIso()) : null
+  const ring = qR.data?.komponen ? ringkasProgres(qR.data, qG.data, p, hariIniIso(), qC.data ? volumeKontrak(qC.data.cco, qC.data.item) : undefined) : null
   const minggu = daftarMingguHarian({
     mulai: p.tanggal_mulai, nMinggu: jumlahMinggu(p.durasi_hari ?? 120), hariIni: hariIniIso(),
     tanggalLaporan: qG.data.harian.map((h) => h.tanggal), rencana: ring?.rencana ?? [], realisasi: ring?.realisasi ?? [],

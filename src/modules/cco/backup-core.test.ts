@@ -31,3 +31,11 @@ test('ringkasan tabel CCO: nilai kontrak, nilai CCO, persen perubahan, jenis (CC
   const r2 = ringkasCcoTabel([{ baru: false, kontrak: 10, cco: 10, harga: 100_000 }, { baru: true, kontrak: 0, cco: 2, harga: 100_000 }])
   expect(r2).toMatchObject({ nilaiKontrak: 1_000_000, nilaiCco: 1_200_000, bersih: 200_000, persen: 20, jenis: 'addendum', lebih10: true })
 })
+
+test('peringatan 10% dihitung kumulatif terhadap kontrak awal (sebelum CCO apa pun)', () => {
+  // CCO lama sudah menambah 8% (100 → 108); usulan baru 108 → 113: per-CCO 4,63%, kumulatif 13%
+  const r = ringkasCcoTabel([{ baru: false, kontrak: 108, cco: 113, harga: 1000, asli: 100 }])
+  expect(r.persen).toBeCloseTo(4.63, 2)
+  expect(r.persenKumulatif).toBe(13)
+  expect(r.lebih10).toBe(true)
+})

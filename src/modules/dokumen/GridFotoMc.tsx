@@ -29,6 +29,7 @@ export function GridFotoMc({ proyekId, rab, tahap }: { proyekId: string; rab: Ra
   const q = useFoto(proyekId)
   const sel = susunGridFoto(rab, (q.data ?? []) as FotoMin[], tahap)
   const url = useUrlTanda(sel.map((s) => s.foto.path_thumb))
+  if (q.isLoading) return <p className="text-sm" role="status">Memuat foto…</p>
   if (!sel.length) return <p>Belum ada foto bertanda {tahap.map((t) => PERSEN[t]).join(', ')} di galeri.</p>
   return (
     <ul className="grid-foto-mc" aria-label="Dokumentasi foto">

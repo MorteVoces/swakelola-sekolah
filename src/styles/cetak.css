@@ -21,6 +21,7 @@
   .grid-foto-mc figcaption { font-size: 8.5pt; text-align: center; margin-top: 1mm; }
   /* Bundel: tiap dokumen mulai di halaman baru; di layar diberi garis pemisah */
   .bundel-dok + .bundel-dok { break-before: page; margin-top: 12mm; padding-top: 12mm; border-top: 1px dashed var(--ink-line); }
+  .halaman-a4:has(> .bundel-dok[data-orientasi="landscape"]) { width: 297mm; }
   .halaman-a4.landscape { width: 297mm; min-height: 210mm; }
 
   .kop { text-align: center; margin-bottom: 8mm; position: relative; }
@@ -80,6 +81,8 @@
   .papan-kaki { margin-top: auto; text-align: center; padding: 6mm; border-top: 2px solid var(--ink-line); font-weight: 700; }
 }
 
+@page lanskap { size: A4 landscape; margin: 12mm; }
+
 @media print {
   /* margin halaman lewat @page agar berlaku di setiap halaman, bukan hanya halaman pertama */
   @page { size: A4; margin: 15mm; }
@@ -90,4 +93,6 @@
   .pratinjau-a4 { padding: 0; background: none; }
   .no-print { display: none !important; }
   .bundel-dok + .bundel-dok { margin-top: 0; padding-top: 0; border-top: 0; }
+  /* Dokumen lanskap (BA MC, BKU, kurva S, ...) di dalam bundel memakai halaman lanskap sendiri */
+  .bundel-dok[data-orientasi="landscape"] { page: lanskap; }
 }

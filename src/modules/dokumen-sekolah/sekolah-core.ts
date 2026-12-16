@@ -43,7 +43,7 @@ export function nilaiAkhirPerMenu(
   let pekerjaanBaru = 0
   for (const b of ccoItem) {
     if (!setuju.has(b.cco_id)) continue
-    const selisih = Math.round((Number(b.volume_menjadi) - Number(b.volume_semula)) * Number(b.harga_satuan))
+    const selisih = Math.round(Number(b.volume_menjadi) * Number(b.harga_satuan)) - Math.round(Number(b.volume_semula) * Number(b.harga_satuan))
     const m = b.rab_item_id ? menuItem.get(b.rab_item_id) : undefined
     if (m) perMenu.set(m, (perMenu.get(m) ?? 0) + selisih)
     else pekerjaanBaru += selisih

@@ -46,7 +46,7 @@ export async function bukuMaterialKeExcel(o: {
       const c = ws.getRow(i).getCell(k)
       c.border = garis
       if (i <= 5) { c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.font = { bold: true } }
-      else if ([4, 6].includes(k)) c.numFmt = '#,##0.####'
+      else if ([4, 6].includes(k)) c.numFmt = typeof c.value === 'number' && !Number.isInteger(c.value) ? '#,##0.####' : '#,##0'
       else if (k <= 3 || k === 5 || k === 7) c.alignment = { horizontal: 'center' }
     }
     const t = r + 3

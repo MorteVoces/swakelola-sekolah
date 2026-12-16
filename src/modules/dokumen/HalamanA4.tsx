@@ -11,7 +11,7 @@ export const KonteksBundel = createContext(false)
 
 export function HalamanA4({ namaFile, orientasi = 'portrait', children }: Props) {
   const bundel = useContext(KonteksBundel)
-  if (bundel) return <section className="bundel-dok">{children}</section>
+  if (bundel) return <section className="bundel-dok" data-orientasi={orientasi}>{children}</section>
   function cetak() {
     const judulLama = document.title
     document.title = namaFile.replace(/\.pdf$/, '')

@@ -13,6 +13,7 @@ import { cekPagu, nilaiCco } from './cco-core'
 import { segmenPerItem, useBackup } from './api-backup'
 import { LABEL_STATUS_CCO, ringkasCcoTabel, statusCco, volumeBackup, type StatusCco } from './backup-core'
 import { Trash2 } from 'lucide-react'
+import { bacaAngka } from '../../lib/angka-ketik'
 
 let k = 0
 
@@ -67,7 +68,7 @@ export function HalamanCco() {
           rab={[...qR.data.item].sort((a, b) => a.urutan - b.urutan).map((i) => {
             const vk = kontrak.get(i.id) ?? Number(i.volume)
             const segs = backup.get(i.id) ?? []
-            return { id: i.id, menu_id: i.menu_id, uraian: i.uraian, satuan: i.satuan, volume: vk, harga: hargaItem.get(i.id) ?? 0, backup: segs.length ? volumeBackup(vk, segs).volume : null }
+            return { id: i.id, menu_id: i.menu_id, uraian: i.uraian, satuan: i.satuan, volume: vk, asli: Number(i.volume), harga: hargaItem.get(i.id) ?? 0, backup: segs.length ? volumeBackup(vk, segs).volume : null }
           })}
           totalRab={Number(ring.total) + bersihDisetujui(ubah === 'baru' ? undefined : ubah.id)} nilaiBantuan={proyek.nilai_bantuan}
           onBatal={() => setUbah(null)} onSimpan={async (c, it) => { if (await jalankan(() => simpanCco(c, it))) setUbah(null) }} />
@@ -92,9 +93,11 @@ export function HalamanCco() {
 }
 
 type BarisBaru = { kunci: number; uraian: string; satuan: string; volume: string; harga: string }
-interface ItemTabel { id: string; menu_id: string; uraian: string; satuan: string; volume: number; harga: number; backup: number | null }
+interface ItemTabel { id: string; menu_id: string; uraian: string; satuan: string; volume: number; asli: number; harga: number; backup: number | null }
 const teksVol = (n: number) => String(Math.round(n * 1e4) / 1e4).replace('.', ',')
-const keVol = (t: string) => { const v = t.trim().replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); return v === '' ? NaN : Number(v) }
+/** NaN bila kosong/tidak terbaca (dibedakan lewat salahVol). */
+const keVol = (t: string) => bacaAngka(t).nilai ?? NaN
+const salahVol = (t: string) => !Number.isFinite(keVol(t)) || keVol(t) < 0
 const KELAS_STATUS: Record<StatusCco, string> = { tetap: '', tambah: 'ok', kurang: 'warn', dihapus: 'bad', baru: 'ok' }
 
 /** Usulan CCO ala RumpakaSupervisor: semua item RAB dalam satu tabel, volume CCO bisa diambil dari backup data. */
@@ -121,10 +124,10 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
   const [hanyaBerubah, setHanyaBerubah] = useState(false)
   const [galat, setGalat] = useState<string | null>(null)
 
-  const volCco = (r: ItemTabel) => { const v = keVol(vol[r.id] ?? ''); return Number.isFinite(v) ? v : r.volume }
+  const volCco = (r: ItemTabel) => { const v = keVol(vol[r.id] ?? ''); return Number.isFinite(v) && v >= 0 ? v : r.volume }
   const hargaBaru = (b: BarisBaru) => parseRupiah(b.harga) ?? Math.round(keVol(b.harga) || 0)
   const tabel = [
-    ...rab.map((r) => ({ baru: false, kontrak: r.volume, cco: volCco(r), harga: r.harga })),
+    ...rab.map((r) => ({ baru: false, kontrak: r.volume, cco: volCco(r), harga: r.harga, asli: r.asli })),
     ...baru.map((b) => ({ baru: true, kontrak: 0, cco: keVol(b.volume) || 0, harga: hargaBaru(b) })),
   ]
   const ring = ringkasCcoTabel(tabel)
@@ -134,9 +137,9 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
   async function simpan() {
     setGalat(null)
     if (!alasan.trim()) return setGalat('Tulis alasan perubahan')
-    const salah = rab.find((r) => { const v = keVol(vol[r.id] ?? ''); return !Number.isFinite(v) || v < 0 })
+    const salah = rab.find((r) => salahVol(vol[r.id] ?? ''))
     if (salah) return setGalat(`Volume CCO "${salah.uraian}" belum benar`)
-    if (baru.some((b) => !b.uraian.trim() || !b.satuan.trim() || !(keVol(b.volume) >= 0))) return setGalat('Pekerjaan baru perlu uraian, satuan, dan volume')
+    if (baru.some((b) => !b.uraian.trim() || !b.satuan.trim() || salahVol(b.volume))) return setGalat('Pekerjaan baru perlu uraian, satuan, dan volume')
     const berubah = rab.filter((r) => Math.abs(volCco(r) - r.volume) > 1e-9)
     if (!berubah.length && !baru.length) return setGalat('Belum ada volume yang berubah')
     await onSimpan({ id: awal?.id, proyek_id: proyekId, nomor: nomor.trim(), tanggal, alasan: alasan.trim() }, [
@@ -169,7 +172,7 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
           </tr></thead>
           <tbody>
             {urutMenu.map((m) => {
-              const isi = rab.filter((r) => r.menu_id === m.id).filter((r) => !hanyaBerubah || Math.abs(volCco(r) - r.volume) > 1e-9)
+              const isi = rab.filter((r) => r.menu_id === m.id).filter((r) => !hanyaBerubah || salahVol(vol[r.id] ?? '') || Math.abs(volCco(r) - r.volume) > 1e-9)
               if (!isi.length) return null
               return [
                 <tr key={m.id} className="tbl-group"><td colSpan={10} className="p-2 font-semibold">{m.nama}</td></tr>,
@@ -183,7 +186,9 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
                       <td className="p-2">{r.uraian}</td><td className="p-2 text-center">{r.satuan}</td>
                       <td className="p-2 num">{teksVol(r.volume)}</td><td className="p-2 num">{r.backup === null ? '—' : teksVol(r.backup)}</td>
                       <td className="p-1"><input aria-label={`Volume CCO ${r.uraian}`} className="input num" style={{ minWidth: '5.5rem' }} inputMode="decimal" value={vol[r.id] ?? ''}
-                        onChange={(e) => setVol({ ...vol, [r.id]: e.target.value })} /></td>
+                        aria-invalid={salahVol(vol[r.id] ?? '') || undefined} aria-describedby={salahVol(vol[r.id] ?? '') ? `cco-g-${r.id}` : undefined}
+                        onChange={(e) => setVol({ ...vol, [r.id]: e.target.value })} />
+                        {salahVol(vol[r.id] ?? '') && <p id={`cco-g-${r.id}`} className="field-error">Angka tidak terbaca</p>}</td>
                       <td className="p-2 num">{formatRupiah(r.harga)}</td><td className="p-2 num">{formatRupiah(jk)}</td><td className="p-2 num">{formatRupiah(jc)}</td>
                       <td className="p-2 num">{jc === jk ? '' : `${jc > jk ? '+' : '−'}${formatRupiah(Math.abs(jc - jk))}`}</td>
                       <td className="p-2 text-center"><span className={`badge ${KELAS_STATUS[st]}`}>{LABEL_STATUS_CCO[st]}</span></td>
@@ -198,7 +203,7 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
               const h = hargaBaru(b)
               return (
                 <tr key={b.kunci}>
-                  <td className="p-1"><span className="sr-only">{b.uraian}</span><input aria-label={`Uraian pekerjaan baru ${i + 1}`} className="input" value={b.uraian} onChange={(e) => setBarisBaru(i, { uraian: e.target.value })} /></td>
+                  <td className="p-1"><input aria-label={`Uraian pekerjaan baru ${i + 1}`} className="input" value={b.uraian} onChange={(e) => setBarisBaru(i, { uraian: e.target.value })} /></td>
                   <td className="p-1"><input aria-label={`Satuan pekerjaan baru ${i + 1}`} className="input" style={{ minWidth: '4rem' }} value={b.satuan} onChange={(e) => setBarisBaru(i, { satuan: e.target.value })} /></td>
                   <td className="p-2 num">0</td><td className="p-2 num">—</td>
                   <td className="p-1"><input aria-label={`Volume pekerjaan baru ${i + 1}`} className="input num" style={{ minWidth: '5.5rem' }} inputMode="decimal" value={b.volume} onChange={(e) => setBarisBaru(i, { volume: e.target.value })} /></td>
@@ -219,7 +224,7 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
       <div role="status" aria-label="Ringkasan CCO" className="text-sm num space-y-1">
         <p><span className={`badge ${ring.jenis === 'cco' ? 'ok' : 'warn'}`}>{ring.jenis === 'cco' ? 'CCO (nilai kontrak tetap)' : 'Addendum (nilai kontrak berubah)'}</span></p>
         <p>Nilai kontrak {formatRupiah(ring.nilaiKontrak)} → nilai CCO {formatRupiah(ring.nilaiCco)} · Tambah {formatRupiah(ring.tambah)} · Kurang {formatRupiah(ring.kurang)} · Perubahan {ring.persen.toLocaleString('id-ID')}%</p>
-        {ring.lebih10 && <p><span className="badge bad">Perubahan lebih dari 10% nilai kontrak</span></p>}
+        {ring.lebih10 && <p><span className="badge bad">Perubahan kumulatif {ring.persenKumulatif.toLocaleString('id-ID')}% dari kontrak awal (lebih dari 10%)</span></p>}
         {pagu.melebihi && <p><span className="badge bad">Nilai baru {formatRupiah(pagu.baru)} melebihi nilai bantuan {formatRupiah(nilaiBantuan)}</span></p>}
       </div>
       {galat && <p className="field-error" role="alert">{galat}</p>}

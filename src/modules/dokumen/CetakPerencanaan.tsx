@@ -1,5 +1,5 @@
 // Dokumen perencanaan dari RAB: BOQ (daftar kuantitas tanpa harga), RPD (rencana penggunaan dana; penarikan dana per minggu), RKS.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
@@ -15,6 +15,7 @@ import { ringkasProgres } from '../pengawasan/ringkas'
 import { masaPelaksanaan, rencanaDana, RPD_BAWAAN, susunRpd, susunRks, type PengaturanRpd, type RpdMenu } from '../perencanaan/perencanaan-core'
 import { simpanRpd, useRpd } from '../perencanaan/api-rpd'
 import { useSesi } from '../../auth/useSesi'
+import { bacaAngka } from '../../lib/angka-ketik'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { useKerusakan } from '../perencanaan/api-kerusakan'
@@ -23,7 +24,7 @@ import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { useAnggotaKantor, usePenugasan } from '../tim/api'
 import { useProyek } from '../proyek/api'
 import { BlokTandaTangan } from './BlokTandaTangan'
-import { HalamanA4 } from './HalamanA4'
+import { HalamanA4, KonteksBundel } from './HalamanA4'
 import { KopSekolah } from './KopSekolah'
 import { namaFileDokumen } from './nama-file'
 
@@ -83,7 +84,9 @@ export function HalamanCetakBoq() {
 
 const PROGRAM: Record<string, string> = { SD: 'SEKOLAH DASAR', SLB: 'SEKOLAH LUAR BIASA', 'TK-PAUD': 'PENDIDIKAN ANAK USIA DINI' }
 const des2 = (n: number | null) => (n == null ? '' : n.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
-const angka = (s: string) => { const n = Number(s.replace(',', '.')); return Number.isFinite(n) ? n : 0 }
+/** Angka isian RPD; kosong/tak terbaca = 0 untuk pratinjau (penyimpanan ditolak lebih dulu bila salah). */
+const angka = (s: string) => bacaAngka(s).nilai ?? 0
+const salahPersen = (s: string) => { const r = bacaAngka(s); return r.salah || r.nilai === null || r.nilai < 0 || r.nilai > 100 }
 
 /** Isian perencana untuk RPD: persen biaya administrasi dan per menu volume/satuan tampilan + mebelair. Pratinjau langsung di bawahnya. */
 function PanelRpd({ proyekId, menu, atur, setAtur, isi, setIsi }: {
@@ -96,6 +99,10 @@ function PanelRpd({ proyekId, menu, atur, setAtur, isi, setIsi }: {
   const [pesan, setPesan] = useState<{ ok: boolean; teks: string } | null>(null)
   const ubahMenu = (id: string, k: 'volume' | 'satuan' | 'mebelair', v: string) => setIsi({ ...isi, [id]: { ...isi[id], [k]: v } })
   async function simpan() {
+    const salah = PERSEN.find(([k]) => salahPersen(atur[k]))
+    if (salah) { setPesan({ ok: false, teks: `${salah[1]} belum benar (isi 0–100).` }); return }
+    const salahMenu = menu.find((m) => bacaAngka(isi[m.id]?.volume ?? '').salah)
+    if (salahMenu) { setPesan({ ok: false, teks: `Volume ${salahMenu.nama} belum benar.` }); return }
     setProses(true); setPesan(null)
     try {
       await simpanRpd(proyekId, {
@@ -114,7 +121,9 @@ function PanelRpd({ proyekId, menu, atur, setAtur, isi, setIsi }: {
       <div className="grid sm:grid-cols-3 gap-3">
         {PERSEN.map(([k, l]) => (
           <div key={k}><label className="label" htmlFor={`rpd-${k}`}>{l}</label>
-            <input id={`rpd-${k}`} className="input num" inputMode="decimal" value={atur[k]} onChange={(e) => setAtur({ ...atur, [k]: e.target.value })} /></div>
+            <input id={`rpd-${k}`} className="input num" inputMode="decimal" value={atur[k]} onChange={(e) => setAtur({ ...atur, [k]: e.target.value })}
+              aria-invalid={salahPersen(atur[k]) || undefined} aria-describedby={salahPersen(atur[k]) ? `rpd-${k}-g` : undefined} />
+            {salahPersen(atur[k]) && <p id={`rpd-${k}-g`} className="field-error">Isi angka 0–100</p>}</div>
         ))}
       </div>
       <div className="overflow-x-auto">
@@ -133,7 +142,7 @@ function PanelRpd({ proyekId, menu, atur, setAtur, isi, setIsi }: {
         </table>
       </div>
       <div className="flex items-center gap-3">
-        <button type="button" className="btn btn-primary btn-sm" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan pengaturan RPD'}</button>
+        <button type="button" className="btn btn-sm" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan pengaturan RPD'}</button>
         {pesan && <p className={pesan.ok ? 'text-sm' : 'field-error'} role={pesan.ok ? 'status' : 'alert'}>{pesan.teks}</p>}
       </div>
     </div>
@@ -149,12 +158,13 @@ export function HalamanCetakRpd() {
   const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'kelola_rab') || !!pengguna?.team_leader
   const [atur, setAtur] = useState<Record<keyof PengaturanRpd, string> | null>(null)
   const [isi, setIsi] = useState<Record<string, { volume: string; satuan: string; mebelair: string }>>({})
+  const bundel = useContext(KonteksBundel)
   useEffect(() => {
-    if (!q.data || atur) return
-    const a = q.data.pengaturan ?? RPD_BAWAAN
+    if (atur || (!q.data && !q.isError)) return
+    const a = q.data?.pengaturan ?? RPD_BAWAAN
     setAtur({ persen_perencanaan: String(a.persen_perencanaan), persen_pengawasan: String(a.persen_pengawasan), persen_pengelolaan: String(a.persen_pengelolaan) })
-    setIsi(Object.fromEntries(q.data.menu.map((r) => [r.menu_id, { volume: r.volume == null ? '' : String(r.volume), satuan: r.satuan ?? '', mebelair: r.mebelair ? String(r.mebelair) : '' }])))
-  }, [q.data, atur])
+    setIsi(Object.fromEntries((q.data?.menu ?? []).map((r) => [r.menu_id, { volume: r.volume == null ? '' : String(r.volume), satuan: r.satuan ?? '', mebelair: r.mebelair ? String(r.mebelair) : '' }])))
+  }, [q.data, q.isError, atur])
   return (
     <Bingkai jenis="RPD">
       {(d) => {
@@ -173,7 +183,8 @@ export function HalamanCetakRpd() {
         ]
         return (
           <div>
-            {boleh && <PanelRpd proyekId={id!} menu={[...d.rab.menu].sort((a, b) => a.urutan - b.urutan)} atur={atur} setAtur={setAtur} isi={isi} setIsi={setIsi} />}
+            {q.isError && <p className="no-print field-error" role="alert">Isian RPD tersimpan tidak bisa dimuat; pratinjau memakai persen bawaan.</p>}
+            {boleh && !bundel && <PanelRpd proyekId={id!} menu={[...d.rab.menu].sort((a, b) => a.urutan - b.urutan)} atur={atur} setAtur={setAtur} isi={isi} setIsi={setIsi} />}
             <p className="dok-judul">RENCANA PENGGUNAAN DANA</p>
             <p className="dok-judul" style={{ marginTop: 0 }}>PROGRAM REVITALISASI {PROGRAM[pr.jenjang] ?? 'SATUAN PENDIDIKAN'}</p>
             {pr.status_rab === 'draf' && <p className="dok-draf">DRAF</p>}

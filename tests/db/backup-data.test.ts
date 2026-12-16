@@ -54,3 +54,9 @@ test('hapus item RAB ikut menghapus segmennya', async () => {
   await db.admin(`delete from rab_item where id = $1`, [item])
   expect(await db.admin(`select count(*)::int n from backup_segmen`)).toEqual([{ n: 0 }])
 })
+
+test('pencatat tidak bisa dipalsukan saat insert; segmen dibatasi 500', async () => {
+  await db.sebagai(pengawas, `insert into backup_segmen (proyek_id, rab_item_id, jenis, dibuat_oleh) values ($1, $2, 'realisasi', $3)`, [p, item, admin])
+  expect(await db.admin(`select dibuat_oleh from backup_segmen`)).toEqual([{ dibuat_oleh: pengawas }])
+  await expect(simpan(pengawas, 'realisasi', Array.from({ length: 501 }, () => ({ p: 1 })))).rejects.toThrow(/terlalu banyak/)
+})

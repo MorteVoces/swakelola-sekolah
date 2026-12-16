@@ -71,3 +71,13 @@ test('peran lain hanya melihat (tanpa form)', () => {
   expect(screen.queryByRole('button', { name: 'Catat mutasi' })).toBeNull()
   expect(screen.getByRole('table', { name: 'Sisa stok material' })).toBeInTheDocument()
 })
+
+test('volume dari keypad HP "2.5" dibaca 2,5 (bukan 25)', async () => {
+  ;(api.tambahMaterial as Mock).mockResolvedValue(undefined)
+  tampil(['admin'])
+  await userEvent.type(screen.getByLabelText('Material'), 'Pasir pasang')
+  await userEvent.type(screen.getByLabelText('Satuan'), 'm3')
+  await userEvent.type(screen.getByLabelText('Volume'), '2.5')
+  await userEvent.click(screen.getByRole('button', { name: 'Catat mutasi' }))
+  expect(api.tambahMaterial).toHaveBeenCalledWith(expect.objectContaining({ volume: 2.5 }))
+})

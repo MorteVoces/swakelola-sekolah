@@ -52,3 +52,12 @@ test('pencatat dokumen sekolah & RPD tidak bisa diubah lewat update', async () =
   await db.admin(`update dokumen_sekolah set dibuat_oleh = $1`, [luar])
   expect(await db.admin(`select dibuat_oleh from dokumen_sekolah`)).toEqual([{ dibuat_oleh: admin }])
 })
+
+test('pencatat RPD & dokumen sekolah tidak bisa dipalsukan saat insert', async () => {
+  await db.sebagai(perencana, `insert into rpd_pengaturan (proyek_id, dibuat_oleh) values ($1, $2)`, [p, luar])
+  expect(await db.admin(`select dibuat_oleh from rpd_pengaturan`)).toEqual([{ dibuat_oleh: perencana }])
+  await db.sebagai(perencana, `insert into rpd_menu (proyek_id, menu_id, dibuat_oleh) values ($1, $2, $3)`, [p, m, luar])
+  expect(await db.admin(`select dibuat_oleh from rpd_menu`)).toEqual([{ dibuat_oleh: perencana }])
+  await db.sebagai(admin, `insert into dokumen_sekolah (proyek_id, jenis, nomor, dibuat_oleh) values ($1, 'kemajuan', 'X', $2)`, [p, luar])
+  expect(await db.admin(`select dibuat_oleh from dokumen_sekolah`)).toEqual([{ dibuat_oleh: admin }])
+})

@@ -28,10 +28,14 @@ export function statusCco(b: { baru: boolean; kontrak: number; cco: number }): S
   return b.cco > b.kontrak ? 'tambah' : 'kurang'
 }
 
-/** Nilai kontrak vs CCO; perubahan nilai bersih 0 = CCO (nilai tetap), selain itu Addendum; peringatan bila > 10%. */
-export function ringkasCcoTabel(baris: { baru: boolean; kontrak: number; cco: number; harga: number }[]) {
-  let nilaiKontrak = 0, nilaiCco = 0, tambah = 0, kurang = 0
+/**
+ * Nilai kontrak vs CCO; perubahan nilai bersih 0 = CCO (nilai tetap), selain itu Addendum.
+ * Peringatan bila perubahan kumulatif terhadap kontrak awal (`asli`, sebelum CCO apa pun) lebih dari 10%.
+ */
+export function ringkasCcoTabel(baris: { baru: boolean; kontrak: number; cco: number; harga: number; asli?: number }[]) {
+  let nilaiKontrak = 0, nilaiCco = 0, tambah = 0, kurang = 0, nilaiAsli = 0
   for (const b of baris) {
+    nilaiAsli += b.baru ? 0 : Math.round((b.asli ?? b.kontrak) * b.harga)
     const awal = b.baru ? 0 : Math.round(b.kontrak * b.harga)
     const akhir = Math.round(b.cco * b.harga)
     nilaiKontrak += awal
@@ -41,5 +45,6 @@ export function ringkasCcoTabel(baris: { baru: boolean; kontrak: number; cco: nu
   }
   const bersih = tambah - kurang
   const persen = nilaiKontrak ? Math.round((bersih / nilaiKontrak) * 10000) / 100 : 0
-  return { nilaiKontrak, nilaiCco, tambah, kurang, bersih, persen, jenis: bersih === 0 ? 'cco' as const : 'addendum' as const, lebih10: Math.abs(persen) > 10 }
+  const persenKumulatif = nilaiAsli ? Math.round(((nilaiCco - nilaiAsli) / nilaiAsli) * 10000) / 100 : persen
+  return { nilaiKontrak, nilaiCco, tambah, kurang, bersih, persen, persenKumulatif, jenis: bersih === 0 ? 'cco' as const : 'addendum' as const, lebih10: Math.abs(persenKumulatif) > 10 }
 }

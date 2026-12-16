@@ -5,7 +5,8 @@ export function nilaiCco(baris: BarisCco[]) {
   let tambah = 0
   let kurang = 0
   for (const b of baris) {
-    const selisih = Math.round((b.volume_menjadi - b.volume_semula) * b.harga_satuan)
+    // dibulatkan per sisi, sama dengan kolom jumlah semula/menjadi di tabel CCO & BA
+    const selisih = Math.round(b.volume_menjadi * b.harga_satuan) - Math.round(b.volume_semula * b.harga_satuan)
     if (selisih > 0) tambah += selisih
     else kurang -= selisih
   }

@@ -28,6 +28,7 @@ vi.mock('../keuangan/api-keuangan', () => ({ useKeuangan: () => ({ isLoading: fa
   pajak: [{ id: 'x', transaksi_id: 'b', jenis: 'pph22', nominal: 225_000, disetor_pada: '2026-08-10' }],
   pekerja: [], hariKerja: [], material: [], transport: [], penerima: [], pelaksana: [], aktual: [],
 } }) }))
+beforeEach(() => vi.clearAllMocks())
 const peran = vi.hoisted(() => ({ jabatan: ['perencana'] as string[] }))
 vi.mock('../tim/useJabatan', () => ({ useJabatan: () => peran.jabatan }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u', team_leader: false } }) }))
@@ -77,6 +78,18 @@ test('RPD: perencana mengisi persen & mebelair dengan pratinjau langsung lalu me
     pengaturan: { persen_perencanaan: 3, persen_pengawasan: 2.75, persen_pengelolaan: 3.1 },
     menu: [expect.objectContaining({ menu_id: 'm1', volume: 112, satuan: 'm²', mebelair: 500_000 })],
   }))
+})
+
+test('RPD: persen tak terbaca diberi galat dan tidak disimpan sebagai 0', async () => {
+  peran.jabatan = ['perencana']
+  tampil('/proyek/p1/cetak/rpd', '/proyek/:id/cetak/rpd', <HalamanCetakRpd />)
+  const persen = screen.getByLabelText('Biaya pengawasan (%)')
+  await userEvent.clear(persen)
+  await userEvent.type(persen, 'dua')
+  expect(persen).toHaveAttribute('aria-invalid', 'true')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan pengaturan RPD' }))
+  expect(apiRpd.simpanRpd).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert')).toHaveTextContent(/belum benar/)
 })
 
 test('RPD per minggu: dana per minggu mengikuti bobot jadwal dan totalnya sama dengan RAB', () => {

@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { useSesi } from '../../auth/useSesi'
+import { bacaAngka } from '../../lib/angka-ketik'
 import { formatTanggal } from '../../lib/format'
 import { kebutuhanSumberDaya } from '../ahsp-rab/ahsp-core'
 import { useRab } from '../ahsp-rab/api-rab'
@@ -56,7 +57,7 @@ export function HalamanLogistik() {
   }
 
   async function catat() {
-    const v = Number(f.volume.replace(/\./g, '').replace(',', '.'))
+    const v = bacaAngka(f.volume).nilai ?? NaN
     if (!f.nama.trim() || !f.satuan.trim() || !(v > 0)) { setGalat('Isi material, satuan, dan volume lebih dari 0.'); return }
     const ok = await jalankan(() => tambahMaterial({
       proyek_id: proyekId, tanggal: f.tanggal, nama: f.nama.trim(), satuan: f.satuan.trim(), jenis: f.jenis, volume: v,

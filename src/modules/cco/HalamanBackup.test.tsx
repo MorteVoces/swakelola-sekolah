@@ -53,3 +53,30 @@ test('selain pengawas/TL hanya melihat', () => {
   const baris = screen.getByRole('row', { name: new RegExp(`^${item.uraian}`) })
   expect(within(baris).getByTestId('vol-realisasi')).toHaveTextContent('6')
 })
+
+test('ukuran "1.234,5" dibaca 1234,5; isian tak terbaca ditandai dan tidak bisa disimpan', async () => {
+  ;(api.simpanBackup as Mock).mockResolvedValue(undefined)
+  tampil(['pengawas'])
+  await userEvent.click(screen.getByRole('button', { name: `Tambah segmen ${item.uraian}` }))
+  await userEvent.type(screen.getByLabelText(`Panjang segmen 1 ${item.uraian}`), '1.234,5')
+  const baris = screen.getByRole('row', { name: new RegExp(`^${item.uraian}`) })
+  expect(within(baris).getByTestId('vol-realisasi')).toHaveTextContent('1.234,5')
+  const l = screen.getByLabelText(`Lebar segmen 1 ${item.uraian}`)
+  await userEvent.type(l, '2x')
+  expect(l).toHaveAttribute('aria-invalid', 'true')
+  await userEvent.click(screen.getByRole('button', { name: /Simpan perubahan/ }))
+  expect(api.simpanBackup).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert')).toHaveTextContent(/belum benar/)
+})
+
+test('isian yang diketik selama menyimpan tidak hilang; isian dikunci saat menyimpan', async () => {
+  let selesai!: () => void
+  ;(api.simpanBackup as Mock).mockImplementation(() => new Promise<void>((r) => { selesai = r }))
+  tampil(['pengawas'])
+  await userEvent.click(screen.getByRole('button', { name: `Tambah segmen ${item.uraian}` }))
+  await userEvent.type(screen.getByLabelText(`Panjang segmen 1 ${item.uraian}`), '4')
+  await userEvent.click(screen.getByRole('button', { name: /Simpan perubahan/ }))
+  expect(screen.getByLabelText(`Panjang segmen 1 ${item.uraian}`)).toBeDisabled()
+  selesai()
+  expect(await screen.findByText('1 item tersimpan.')).toBeInTheDocument()
+})

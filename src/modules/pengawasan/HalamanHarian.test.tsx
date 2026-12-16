@@ -8,7 +8,10 @@ import { HalamanHarian } from './HalamanHarian'
 vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u1', team_leader: false } }) }))
 vi.mock('../tim/useJabatan', () => ({ useJabatan: () => ['pengawas'] }))
 vi.mock('../proyek/api', () => ({ useProyek: () => ({ isLoading: false, data: { proyek: { id: 'p1', nama_sekolah: 'SDN 1', tanggal_mulai: '2026-08-03' }, pejabat: [] } }) }))
-vi.mock('../ahsp-rab/api-rab', () => ({ useRab: () => ({ data: { item: [] } }) }))
+const rabUji = vi.hoisted(() => ({ data: { item: [] } as unknown }))
+vi.mock('../ahsp-rab/api-rab', () => ({ useRab: () => ({ data: rabUji.data }) }))
+const ccoUji = vi.hoisted(() => ({ data: { cco: [] as unknown[], item: [] as unknown[] } }))
+vi.mock('../cco/api-cco', () => ({ useCco: () => ({ data: ccoUji.data }) }))
 const pg = vi.hoisted(() => ({ data: { harian: [] as unknown[], tenaga: [] as unknown[], alat: [] as unknown[], material: [], kegiatan: [] as unknown[], jadwal: [], mc0: null, mc0Item: [] } }))
 vi.mock('./api-pengawasan', async (asli) => ({ ...(await asli<object>()),
   usePengawasan: () => ({ isLoading: false, data: pg.data }) }))
@@ -21,7 +24,7 @@ const tampil = (url: string) => render(
   </QueryClientProvider>,
 )
 
-beforeEach(() => { localStorage.clear(); pg.data = { ...pg.data, harian: [], tenaga: [], alat: [], kegiatan: [] } })
+beforeEach(() => { localStorage.clear(); rabUji.data = { item: [] }; ccoUji.data = { cco: [], item: [] }; pg.data = { ...pg.data, harian: [], tenaga: [], alat: [], kegiatan: [] } })
 
 test('dibuka dari tombol + di dock (?isi=hari-ini): form laporan hari ini langsung terbuka', () => {
   tampil('/proyek/p1/harian?isi=hari-ini')
@@ -56,4 +59,16 @@ test('saklar Mingguan: daftar minggu dengan rencana, realisasi & deviasi; piliha
   const tabel = screen.getByRole('table', { name: 'Daftar minggu' })
   expect(within(tabel).getByRole('row', { name: /^Minggu ke-2/ })).toHaveTextContent('Berjalan')
   expect(localStorage.getItem('rs-harian-mode-p1')).toBe('mingguan')
+})
+
+test('mode Mingguan memakai volume kontrak setelah CCO disetujui (sama dengan dashboard)', async () => {
+  const { dataRabContoh } = await import('../ahsp-rab/rab-uji')
+  rabUji.data = dataRabContoh({ status: 'disahkan' })
+  pg.data = { ...pg.data,
+    harian: [{ id: 'h1', proyek_id: 'p1', tanggal: '2026-08-04', cuaca_pagi: 'cerah', cuaca_siang: 'cerah', cuaca_sore: 'cerah', catatan: '', kendala: '', dibuat_oleh: null }],
+    kegiatan: [{ id: 'k1', laporan_id: 'h1', rab_item_id: 'i1', volume: '10' }] }
+  ccoUji.data = { cco: [{ id: 'c1', tanggal: '2026-08-05', status: 'disetujui' }], item: [{ cco_id: 'c1', rab_item_id: 'i1', volume_menjadi: 10 }] }
+  localStorage.setItem('rs-harian-mode-p1', 'mingguan')
+  tampil('/proyek/p1/harian')
+  expect(screen.getByRole('row', { name: /^Minggu ke-1 / })).toHaveTextContent('100%')
 })

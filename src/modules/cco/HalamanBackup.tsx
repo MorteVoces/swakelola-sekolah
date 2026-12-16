@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { useSesi } from '../../auth/useSesi'
+import { bacaAngka } from '../../lib/angka-ketik'
 import { useRab } from '../ahsp-rab/api-rab'
 import { useFoto } from '../pengawasan/api-foto'
 import { volumeKontrak } from '../pengawasan/ringkas'
@@ -17,7 +18,8 @@ import { deviasiBackup, volumeBackup, volumeSegmen, type Segmen } from './backup
 
 interface Draf { label: string; qty: string; p: string; l: string; t: string; koef: string }
 const KOLOM: [keyof Omit<Draf, 'label'>, string][] = [['qty', 'Jumlah'], ['p', 'Panjang'], ['l', 'Lebar'], ['t', 'Tinggi'], ['koef', 'Koefisien']]
-const keAngka = (s: string): number | null => { const t = s.trim().replace(',', '.'); if (!t) return null; const n = Number(t); return Number.isFinite(n) ? n : null }
+const keAngka = (s: string): number | null => bacaAngka(s).nilai
+const salahIsi = (s: string) => bacaAngka(s).salah
 const keSegmen = (d: Draf): Segmen & { label: string } => ({ label: d.label.trim(), qty: keAngka(d.qty), p: keAngka(d.p), l: keAngka(d.l), t: keAngka(d.t), koef: keAngka(d.koef) })
 const teks = (n: number | null) => (n == null ? '' : String(n).replace('.', ','))
 const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 3 })
@@ -55,19 +57,27 @@ export function HalamanBackup() {
   const jumlahSegmen = qR.data.item.reduce((s, i) => s + segmenItem(i.id).length, 0)
 
   async function simpan() {
+    const salah = kotor.find((k) => draf[k].some((d) => KOLOM.some(([c]) => salahIsi(d[c]))))
+    if (salah) {
+      const it = qR.data!.item.find((i) => i.id === salah)
+      setPesan({ ok: false, teks: `Ukuran segmen "${it?.uraian ?? ''}" belum benar. Periksa isian yang ditandai.` })
+      return
+    }
     setProses(true); setPesan(null)
+    // Hanya draf yang benar-benar terkirim (objek yang sama) yang dibuang; isian baru selama menyimpan tetap.
+    const kirim = new Map(kotor.map((k) => [k, draf[k]]))
+    const buang = (keys: string[]) => setDraf((cur) => Object.fromEntries(Object.entries(cur).filter(([k, v]) => !(keys.includes(k) && kirim.get(k) === v))))
     let ok = 0
     try {
       for (const itemId of kotor) {
-        await simpanBackup(proyekId, itemId, 'realisasi', draf[itemId].map(keSegmen))
+        await simpanBackup(proyekId, itemId, 'realisasi', kirim.get(itemId)!.map(keSegmen))
         ok++
       }
-      setDraf({})
+      buang(kotor)
       await qc.invalidateQueries({ queryKey: ['backup', proyekId] })
       setPesan({ ok: true, teks: `${ok} item tersimpan.` })
     } catch (e) {
-      // item yang sudah tersimpan dibuang dari draf; sisanya tetap supaya isian tidak hilang
-      setDraf(Object.fromEntries(kotor.slice(ok).map((k) => [k, draf[k]])))
+      buang(kotor.slice(0, ok))
       await qc.invalidateQueries({ queryKey: ['backup', proyekId] })
       setPesan({ ok: false, teks: e instanceof Error ? e.message : 'Gagal menyimpan' })
     } finally { setProses(false) }
@@ -122,7 +132,7 @@ export function HalamanBackup() {
                         <span className="font-semibold mr-auto">{i.uraian}</span>
                         <Link to={`/proyek/${proyekId}/galeri`} className="btn btn-sm btn-ghost">Foto ({nFoto})</Link>
                         {boleh && (
-                          <button type="button" className="btn btn-sm" aria-label={`Tambah segmen ${i.uraian}`}
+                          <button type="button" className="btn btn-sm" aria-label={`Tambah segmen ${i.uraian}`} disabled={proses}
                             onClick={() => ubahItem(i.id, [...segs, { label: `Segmen ${segs.length + 1}`, qty: '1', p: '', l: '', t: '', koef: '' }])}>
                             <Plus size={14} strokeWidth={1.75} aria-hidden="true" /> Segmen
                           </button>
@@ -138,9 +148,9 @@ export function HalamanBackup() {
                       <td className="p-2 pl-6">
                         {boleh ? (
                           <div className="flex items-center gap-1.5">
-                            <input aria-label={`Nama segmen ${n + 1} ${i.uraian}`} className="input" value={s.label} placeholder="A1 / As 1-2"
+                            <input aria-label={`Nama segmen ${n + 1} ${i.uraian}`} className="input" value={s.label} placeholder="A1 / As 1-2" disabled={proses}
                               onChange={(e) => ubahItem(i.id, segs.map((x, j) => (j === n ? { ...x, label: e.target.value } : x)))} />
-                            <button type="button" className="btn btn-icon btn-ghost btn-danger" aria-label={`Hapus segmen ${n + 1} ${i.uraian}`}
+                            <button type="button" className="btn btn-icon btn-ghost btn-danger" aria-label={`Hapus segmen ${n + 1} ${i.uraian}`} disabled={proses}
                               onClick={() => ubahItem(i.id, segs.filter((_, j) => j !== n))}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" /></button>
                           </div>
                         ) : s.label}
@@ -149,7 +159,7 @@ export function HalamanBackup() {
                         <td key={k} className="p-1">
                           {boleh ? (
                             <input aria-label={`${l} segmen ${n + 1} ${i.uraian}`} className="input num" style={{ minWidth: '4.5rem' }} inputMode="decimal"
-                              list={k === 'koef' ? 'koef-besi-sni' : undefined} value={s[k]}
+                              list={k === 'koef' ? 'koef-besi-sni' : undefined} value={s[k]} aria-invalid={salahIsi(s[k]) || undefined} disabled={proses}
                               onChange={(e) => ubahItem(i.id, segs.map((x, j) => (j === n ? { ...x, [k]: e.target.value } : x)))} />
                           ) : <span className="num block text-right">{s[k]}</span>}
                         </td>

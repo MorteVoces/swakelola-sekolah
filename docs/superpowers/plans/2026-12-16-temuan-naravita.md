@@ -56,3 +56,16 @@ Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main
 - B4: tahap foto 'dua_lima' (25%) (migrasi 20261225000004), GridFotoMc (3 kolom) di kemajuan 50/akhir 100/MC0.
 - B5: HalamanHarian: saklar Harian/Mingguan (rs-harian-mode-<id>), dua kolom (form | riwayat + kelengkapan), salin ke hari ini, DaftarMinggu.
 - Migrasi backup_data + foto_25 BELUM diterapkan (apply_migration minta konfirmasi Haidar, timeout). Commit lokal, belum push.
+- Review Opus A+B (7be10d8): Critical 0, Important 5.
+- Final: fixed I1 angka keypad HP (src/lib/angka-ketik bacaAngka di CCO/Logistik/Backup/RPD + galat per field) — tes HalamanCco/Logistik/Backup/RPD RED→GREEN.
+- Final: fixed I2 bundel lanskap (data-orientasi + @page lanskap) — HalamanBundel.test RED→GREEN.
+- Final: fixed I3 Mingguan pakai volume kontrak CCO — HalamanHarian.test RED→GREEN.
+- Final: fixed I4 Backup: isian dikunci saat simpan + buang draf hanya yang terkirim.
+- Final: I5 migrasi 0003/0004/0005 menunggu persetujuan Haidar sebelum push.
+- Final: fixed minor CCO pembulatan per sisi (nilaiCco & nilaiAkhirPerMenu), 10% kumulatif vs kontrak awal, jaga_pencatat insert (migrasi 0005), advisory lock + batas 500 segmen di simpan_backup, RPD error fallback & panel disembunyikan di bundel, satu btn-primary di RPD, foto harian pakai tanggal lokal, grid foto status memuat, format angka Excel logistik, urutan mutasi material per hari (kolom dibuat_pada).
+- Final: minor (deferred): pola tab di panel Cetak belum lengkap (tabpanel/arrow keys).
+- Final: minor (deferred): saklar intip tak terjangkau saat sidebar dilipat; "lihat saja" di tab dock hanya lewat title.
+- Final: minor (deferred): No. BPB tidak bisa dikosongkan & tidak dicek unik; awalan teks mereset saran ke 1.
+- Final: minor (deferred): usulan CCO yang item RAB-nya terhapus muncul sebagai pekerjaan baru dengan semula 0.
+- Final: minor (deferred): saldoMaterial tak terpakai; posisi FAB dock tak persis tengah untuk 3–4 tab.
+- Final: Ruling: A8 "Pengaturan tim" tetap hanya untuk TL; mode demo Perencana/Pengawas/Admin memang bukan TL — biaya bila salah: tester mengira menu hilang.
