@@ -55,7 +55,7 @@ Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main
 - B3: rute-cetak.tsx (RUTE_DOKUMEN), HalamanBundel (/cetak/bundel?d=…, KonteksBundel di HalamanA4, reset UNSAFE_RouteContext), cetak-core (tab per peran), HalamanLaporan jadi panel cetak per peran + pratinjau langsung.
 - B4: tahap foto 'dua_lima' (25%) (migrasi 20261225000004), GridFotoMc (3 kolom) di kemajuan 50/akhir 100/MC0.
 - B5: HalamanHarian: saklar Harian/Mingguan (rs-harian-mode-<id>), dua kolom (form | riwayat + kelengkapan), salin ke hari ini, DaftarMinggu.
-- Migrasi backup_data + foto_25 BELUM diterapkan (apply_migration minta konfirmasi Haidar, timeout). Commit lokal, belum push.
+- Migrasi 0003 backup_data, 0004 foto_25, 0005 perbaikan_review_ab diterapkan 17 Des (Haidar "Gas"); demo Bantarjati diberi 6 segmen realisasi.
 - Review Opus A+B (7be10d8): Critical 0, Important 5.
 - Final: fixed I1 angka keypad HP (src/lib/angka-ketik bacaAngka di CCO/Logistik/Backup/RPD + galat per field) — tes HalamanCco/Logistik/Backup/RPD RED→GREEN.
 - Final: fixed I2 bundel lanskap (data-orientasi + @page lanskap) — HalamanBundel.test RED→GREEN.
