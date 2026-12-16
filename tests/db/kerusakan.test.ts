@@ -35,3 +35,9 @@ test('menu harus milik proyek yang sama; komponen wajib berupa daftar', async ()
   await expect(db.admin(`insert into kerusakan (proyek_id, menu_id, tanggal_survei, komponen) values ($1, $2, '2026-07-20', '[]')`, [p, mLain])).rejects.toThrow()
   await expect(db.admin(`insert into kerusakan (proyek_id, menu_id, tanggal_survei, komponen) values ($1, $2, '2026-07-20', '{}')`, [p, m])).rejects.toThrow()
 })
+
+test('identitas bangunan (NUP, luas, lantai, koordinat) tersimpan sebagai objek; selain objek ditolak', async () => {
+  await db.sebagai(perencana, `insert into kerusakan (proyek_id, menu_id, tanggal_survei, komponen, identitas) values ($1, $2, '2026-07-20', '[]', $3)`, [p, m, JSON.stringify({ luas: 84, jumlah_lantai: 1 })])
+  expect(await db.sebagai(pengawas, `select identitas->>'luas' luas from kerusakan`)).toEqual([{ luas: '84' }])
+  await expect(db.admin(`update kerusakan set identitas = '[]'`)).rejects.toThrow()
+})

@@ -30,7 +30,7 @@ Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main
 - [ ] C2 Sumber AHSP/HSPK (resmi daerah vs custom) + lencana, custom per daerah. (0726 BUG-02)
 - [ ] C3 RKS tertaut item RAB tanpa duplikat; volume RAB tertaut backup. (1635 BUG-01)
 - [ ] C4 Kurva S templat klasik (bobot per minggu, rencana & kumulatif, minggu otomatis dari tanggal kontrak). (1635 BUG-01)
-- [ ] C5 Penilaian kerusakan format PUPR (tahap 1 visual, tahap 2 volume, faktor 0/0,20/0,35/0,50/0,70/0,85/1,00, bobot komponen) + basis data penanda tangan + opsional (rehab saja) + saklar cetak. (1635 BUG-02, BUG-04)
+- [x] C5 Penilaian kerusakan format PUPR (tahap 1 visual, tahap 2 volume, faktor 0/0,20/0,35/0,50/0,70/0,85/1,00, bobot komponen) + basis data penanda tangan + opsional (rehab saja) + saklar cetak. (1635 BUG-02, BUG-04)
 - [ ] C6 Dokumen proyek jadi repositori berkas + form foto eksterior (depan/belakang/kanan/kiri). (1635 BUG-03)
 - [ ] C7 Galeri kategori Mingguan/Eksisting/Akhir, unggah banyak sekaligus, tampilan pulau + "Lihat semua". (0726 BUG-05)
 
@@ -74,3 +74,9 @@ Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main
 - Ruling: "custom AHSPK per daerah tersinkron antar perencana" = pustaka Custom satu per kantor (dipakai bersama semua perencana) + harga dasar per daerah/tahun yang sudah ada; tidak dibuat pustaka custom per daerah — biaya bila salah: perlu tabel/kolom daerah di pustaka custom.
 - C3: susunRks per kelompok RAB dengan lingkup = uraian RAB tanpa duplikat; backup rencana → volume RAB (simpan_backup migrasi 0007, hanya saat draf); HalamanBackup jenis="rencana" di /proyek/:id/rab/backup.
 - C4: jadwal-klasik.ts + JadwalKlasik (grid + kurva SVG), cetak kurva-s?templat=klasik, entri di tab Perencanaan.
+
+- C5: done (local). Ruling: Tahap 1 = teks pengamatan visual (ada/tidaknya kerusakan & dampak keselamatan) persis kolom formulir PUPR klien, bukan pilihan tingkat; tanpa volume tahap 2 dipakai % rusak manual — biaya kalau salah: perlu tambah pilihan tingkat di tahap 1.
+- C5: Ruling: tingkat 1–7 mengikuti formulir klien (Tidak rusak 0 · Sangat ringan 0,20 · Ringan 0,35 · Sedang 0,50 · Berat 0,70 · Sangat berat 0,85 · Tidak sesuai/tidak ada 1,00) — biaya kalau salah: label saja.
+- C5: Ruling: volume per tingkat melebihi volume total ditolak saat simpan (formulir Excel hanya menandai "Volume lebih") — biaya kalau salah: surveyor yang sengaja mencatat volume lebih harus menyesuaikan volume total.
+- C5: Ruling: kolom Sistem (Struktur/Arsitektur/Utilitas) diturunkan dari nama komponen, tidak diisi manual — biaya kalau salah: komponen bernama tak lazim masuk Arsitektur.
+- C5: Ruling: halaman kerusakan hanya menampilkan ruang rehabilitasi (+ ruang lain yang sudah terisi); identitas bangunan (NUP, luas, lantai, koordinat) disimpan di kolom baru `kerusakan.identitas`; basis data penanda tangan per kantor (`penanda_tangan`) + susunan per dokumen (`ttd_dokumen`, sementara hanya 'kerusakan') — biaya kalau salah: dokumen lain belum memakai susunan TTD ini.

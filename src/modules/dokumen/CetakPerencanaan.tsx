@@ -19,7 +19,9 @@ import { bacaAngka } from '../../lib/angka-ketik'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { useKerusakan } from '../perencanaan/api-kerusakan'
-import { klasifikasiKerusakan, tingkatKerusakan } from '../perencanaan/kerusakan-core'
+import { adaTahap2, KELAS_RUSAK, klasifikasiKerusakan, rusakKomponen, sistemKomponen, tingkatKerusakan, type KomponenRusak } from '../perencanaan/kerusakan-core'
+import { keKolomBlok, usePenandaTangan, useTtdDokumen, type KolomTtd } from './api-ttd'
+import { PanelTtd } from './PanelTtd'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { useAnggotaKantor, usePenugasan } from '../tim/api'
 import { useProyek } from '../proyek/api'
@@ -33,7 +35,7 @@ const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', '
 
 interface D { proyek: Proyek; pejabat: PejabatProyek[]; rab: DataRab }
 
-function Bingkai({ jenis, perluJadwal, children }: { jenis: string; perluJadwal?: boolean; children: (d: D, x: { pg?: ReturnType<typeof usePengawasan>['data'] }) => ReactNode }) {
+function Bingkai({ jenis, perluJadwal, orientasi, children }: { jenis: string; perluJadwal?: boolean; orientasi?: 'portrait' | 'landscape'; children: (d: D, x: { pg?: ReturnType<typeof usePengawasan>['data'] }) => ReactNode }) {
   const { id } = useParams()
   const qP = useProyek(id)
   const qR = useRab(id)
@@ -41,7 +43,7 @@ function Bingkai({ jenis, perluJadwal, children }: { jenis: string; perluJadwal?
   if (qP.isLoading || qR.isLoading || (perluJadwal && qG.isLoading)) return <div className="card animate-pulse h-40" aria-label="Memuat" />
   if (!qP.data || !qR.data) return <p className="list-row text-sm" role="alert">Data tidak bisa dimuat.</p>
   const d = { proyek: qP.data.proyek, pejabat: qP.data.pejabat, rab: qR.data }
-  return <HalamanA4 namaFile={namaFileDokumen(jenis, d.proyek.nama_sekolah)}>{children(d, { pg: qG.data })}</HalamanA4>
+  return <HalamanA4 namaFile={namaFileDokumen(jenis, d.proyek.nama_sekolah)} orientasi={orientasi}>{children(d, { pg: qG.data })}</HalamanA4>
 }
 
 function Judul({ d, judul }: { d: D; judul: string }) {
@@ -298,13 +300,35 @@ function FotoRuang0({ proyekId, menuId, nama }: { proyekId: string; menuId: stri
   )
 }
 
+const fk = (f: number) => f.toFixed(2).replace('.', ',')
+function kelompokSistem(k: KomponenRusak[]) {
+  const urut = ['Struktur', 'Arsitektur', 'Utilitas'] as const
+  return urut.map((sistem) => ({ sistem, komponen: k.filter((c) => sistemKomponen(c.nama) === sistem) })).filter((g) => g.komponen.length)
+}
+const p2 = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 2 })
+
+/** Susunan tanda tangan bawaan formulir kerusakan: petugas survei, kepala sekolah, dinas. */
+export const TTD_KERUSAKAN_BAWAAN = (kabupaten?: string | null): KolomTtd[] => [
+  { judul: 'Petugas Survei', sumber: 'perencana' },
+  { pengantar: 'Mengetahui,', judul: 'Kepala Sekolah', sumber: 'peran', peran: 'kepala_sekolah' },
+  { pengantar: 'Mengetahui,', judul: `Kepala Dinas Pendidikan ${kabupaten || 'Kabupaten/Kota'}`, sumber: 'tulis' },
+]
+
+/** Formulir Penilaian Kerusakan Bangunan (format PUPR): tahap 1 visual, tahap 2 volume per tingkat kerusakan. */
 export function HalamanCetakKerusakan() {
   const { id } = useParams()
   const qK = useKerusakan(id!)
   const qT = usePenugasan(id!)
   const qA = useAnggotaKantor()
+  const qD = usePenandaTangan()
+  const qS = useTtdDokumen(id!, 'kerusakan')
+  const { pengguna } = useSesi()
+  const jabatan = useJabatan(id!)
+  const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'kelola_rab') || !!pengguna?.team_leader
+  const bundel = useContext(KonteksBundel)
+  const [ubahan, setUbahan] = useState<KolomTtd[] | null>(null)
   return (
-    <Bingkai jenis="Analisis Kerusakan">
+    <Bingkai jenis="Penilaian Kerusakan" orientasi="landscape">
       {(d) => {
         const ada = [...d.rab.menu].sort((a, b) => a.urutan - b.urutan).flatMap((m) => {
           const k = qK.data?.find((x) => x.menu_id === m.id)
@@ -312,26 +336,62 @@ export function HalamanCetakKerusakan() {
         })
         const idPerencana = (qT.data ?? []).find((x) => x.jabatan === 'perencana')?.pengguna_id
         const perencana = (qA.data ?? []).find((x) => x.id === idPerencana)?.nama
+        const kolomTtd = ubahan ?? qS.data ?? TTD_KERUSAKAN_BAWAAN(d.proyek.kabupaten)
         if (!ada.length) return <p>Belum ada analisis kerusakan yang diisi.</p>
         return (
           <div>
-            <Judul d={d} judul="ANALISIS KERUSAKAN DAN KONDISI EKSISTING BANGUNAN" />
+            {boleh && !bundel && !qS.isLoading && (
+              <PanelTtd proyekId={d.proyek.id} dokumen="kerusakan" kolom={kolomTtd} setKolom={setUbahan} daftar={qD.data ?? []} />
+            )}
+            <Judul d={d} judul="REKAPITULASI PENILAIAN KERUSAKAN BANGUNAN" />
             <table className="dok-tabel">
               <thead><tr><th>No</th><th>Ruang</th><th>Tanggal survei</th><th>Tingkat kerusakan</th><th>Klasifikasi</th></tr></thead>
-              <tbody>{ada.map(({ m, k }, n) => { const p = tingkatKerusakan(k.komponen); return <tr key={m.id}><td className="dok-tengah">{n + 1}</td><td>{LABEL_KATEGORI[m.kategori]} · {m.nama}</td><td className="dok-tengah">{formatTanggal(k.tanggal_survei)}</td><td className="num">{p.toLocaleString('id-ID')}%</td><td className="dok-tengah">{klasifikasiKerusakan(p)}</td></tr> })}</tbody>
+              <tbody>{ada.map(({ m, k }, n) => { const p = tingkatKerusakan(k.komponen); return <tr key={m.id}><td className="dok-tengah">{n + 1}</td><td>{LABEL_KATEGORI[m.kategori]} · {m.nama}</td><td className="dok-tengah">{formatTanggal(k.tanggal_survei)}</td><td className="num">{p2(p)}%</td><td className="dok-tengah">{klasifikasiKerusakan(p)}</td></tr> })}</tbody>
             </table>
             <p className="text-xs">Klasifikasi: ≤30% rusak ringan, &gt;30–45% rusak sedang, &gt;45–65% rusak berat, &gt;65% rusak total.</p>
-            {ada.map(({ m, k }, n) => {
+            {ada.map(({ m, k }) => {
               const p = tingkatKerusakan(k.komponen)
+              const idn = k.identitas ?? {}
+              const pr = d.proyek
+              const grup = kelompokSistem(k.komponen)
               return (
                 <div key={m.id} className="dok-halaman-baru">
-                  <p className="dok-subjudul">{n + 1}. {LABEL_KATEGORI[m.kategori]} · {m.nama}</p>
-                  <p><strong>Kondisi eksisting:</strong> {k.kondisi_eksisting || '—'}</p>
-                  <table className="dok-tabel">
-                    <thead><tr><th>No</th><th>Komponen</th><th>Bobot (%)</th><th>Rusak (%)</th><th>Nilai kerusakan (%)</th><th>Keterangan</th></tr></thead>
+                  <p className="dok-judul" style={{ textAlign: 'left' }}>FORMULIR PENILAIAN KERUSAKAN BANGUNAN</p>
+                  <table className="dok-identitas" aria-label={`Identitas bangunan ${m.nama}`}>
                     <tbody>
-                      {k.komponen.map((c, i) => <tr key={i}><td className="dok-tengah">{i + 1}</td><td>{c.nama}</td><td className="num">{c.bobot.toLocaleString('id-ID')}</td><td className="num">{c.rusak.toLocaleString('id-ID')}</td><td className="num">{((c.bobot * c.rusak) / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })}</td><td>{c.keterangan}</td></tr>)}
-                      <tr className="dok-total"><td colSpan={4}>Tingkat kerusakan</td><td className="num">{p.toLocaleString('id-ID')}%</td><td>{klasifikasiKerusakan(p)}</td></tr>
+                      {([['Nama sekolah', pr.nama_sekolah], ['NPSN', pr.npsn], ['Nama bangunan', `${LABEL_KATEGORI[m.kategori]} · ${m.nama}`], ['NUP (no. urut perolehan)', idn.nup || '-'],
+                        ['Alamat', pr.alamat || '-'], ['Kabupaten/Kota', pr.kabupaten || '-'], ['Provinsi', pr.provinsi || '-'], ['Koordinat', idn.koordinat || '-'],
+                        ['Luas bangunan', idn.luas ? `${p2(idn.luas)} m²` : '-'], ['Jumlah lantai', idn.jumlah_lantai ? String(idn.jumlah_lantai) : '-'], ['Tanggal survei', formatTanggal(k.tanggal_survei)]] as const)
+                        .map(([l, v]) => <tr key={l}><td>{l}</td><td>: {v}</td></tr>)}
+                    </tbody>
+                  </table>
+                  <p><strong>Kondisi eksisting:</strong> {k.kondisi_eksisting || '—'}</p>
+                  <table className="dok-tabel dok-tabel-rapat" aria-label={`Penilaian kerusakan ${m.nama}`}>
+                    <thead>
+                      <tr><th rowSpan={3}>No</th><th rowSpan={3}>Sistem</th><th rowSpan={3}>Komponen</th><th rowSpan={3}>Satuan</th><th rowSpan={3}>Volume seluruh komponen</th>
+                        <th colSpan={KELAS_RUSAK.length + 1}>Tahap 2 – hitung volume kerusakan komponen berdasarkan klasifikasi kerusakan</th>
+                        <th rowSpan={3}>Tahap 1 – pengamatan visual ada/tidaknya kerusakan dan indikasi dampak terhadap keselamatan</th>
+                        <th colSpan={KELAS_RUSAK.length + 1}>Perhitungan tingkat kerusakan komponen</th><th rowSpan={3}>Bobot komponen</th><th rowSpan={3}>Tingkat kerusakan komponen thd massa bangunan</th></tr>
+                      <tr>{KELAS_RUSAK.map((x) => <th key={x.label}>{x.label}</th>)}<th rowSpan={2}>Keterangan</th>
+                        {KELAS_RUSAK.map((_, j) => <th key={j}>{j + 1}</th>)}<th rowSpan={2}>Total</th></tr>
+                      <tr>{KELAS_RUSAK.map((_, j) => <th key={j}>{j + 1}</th>)}{KELAS_RUSAK.map((x) => <th key={x.label}>{fk(x.faktor)}</th>)}</tr>
+                    </thead>
+                    <tbody>
+                      {grup.flatMap((g, gi) => g.komponen.map((c, i) => {
+                        const r = rusakKomponen(c)
+                        const t2 = adaTahap2(c)
+                        return (
+                          <tr key={`${g.sistem}${i}`}>
+                            {i === 0 && <><td className="dok-tengah" rowSpan={g.komponen.length}>{gi + 1}</td><td rowSpan={g.komponen.length}>{g.sistem}</td></>}
+                            <td>{c.nama}</td><td className="dok-tengah">{c.satuan ?? ''}</td><td className="num">{c.volume ? p2(c.volume) : ''}</td>
+                            {KELAS_RUSAK.map((x, j) => <td key={x.label} className="num">{c.kelas?.[j] ? p2(c.kelas[j]) : ''}</td>)}
+                            <td>{c.keterangan}</td><td>{c.tahap1 ?? ''}</td>
+                            {KELAS_RUSAK.map((x, j) => <td key={x.label} className="num">{t2 ? fk(((c.kelas?.[j] ?? 0) / c.volume!) * x.faktor) : ''}</td>)}
+                            <td className="num">{p2(r)}%</td><td className="num">{p2(c.bobot)}%</td><td className="num">{p2((c.bobot * r) / 100)}%</td>
+                          </tr>
+                        )
+                      }))}
+                      <tr className="dok-total"><td colSpan={5 + KELAS_RUSAK.length * 2 + 4}>Tingkat kerusakan bangunan · {klasifikasiKerusakan(p)}</td><td className="num">{p2(p)}%</td></tr>
                     </tbody>
                   </table>
                   <p className="dok-subjudul">Foto kondisi</p>
@@ -340,7 +400,7 @@ export function HalamanCetakKerusakan() {
               )
             })}
             <div className="dok-penutup"><BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined}
-              kolom={[{ judul: 'Perencana', nama: perencana }, { judul: 'Kepala Sekolah', peran: 'kepala_sekolah' }]} /></div>
+              kolom={keKolomBlok(kolomTtd, qD.data ?? [], perencana)} /></div>
           </div>
         )
       }}

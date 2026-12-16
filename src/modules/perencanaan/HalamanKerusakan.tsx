@@ -3,16 +3,18 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import { useSesi } from '../../auth/useSesi'
+import { bacaAngka } from '../../lib/angka-ketik'
 import type { RabMenu } from '../../lib/db-types'
 import { useRab } from '../ahsp-rab/api-rab'
 import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
 import { hariIniIso } from '../pengawasan/ringkas'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
-import { simpanKerusakan, useKerusakan, type Kerusakan } from './api-kerusakan'
-import { KOMPONEN_BAWAAN, klasifikasiKerusakan, tingkatKerusakan, validasiKomponen, type KomponenRusak } from './kerusakan-core'
+import { simpanKerusakan, useKerusakan, type IdentitasBangunan, type Kerusakan } from './api-kerusakan'
+import { adaTahap2, KELAS_RUSAK, KOMPONEN_BAWAAN, klasifikasiKerusakan, PENGAMATAN_TAHAP1, rusakKomponen, tingkatKerusakan, validasiKomponen, type KomponenRusak } from './kerusakan-core'
 
-const angka = (s: string) => { const n = Number(s.replace(',', '.')); return Number.isFinite(n) ? n : 0 }
+const angka = (s: string) => bacaAngka(s).nilai ?? 0
+const faktor = (f: number) => f.toFixed(2).replace('.', ',')
 
 export function HalamanKerusakan() {
   const { id } = useParams()
@@ -24,7 +26,8 @@ export function HalamanKerusakan() {
   const qK = useKerusakan(proyekId)
   if (qR.isLoading || qK.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
   if (!qR.data) return <p className="list-row text-sm" role="alert">RAB tidak bisa dimuat.</p>
-  const menu = [...qR.data.menu].sort((a, b) => a.urutan - b.urutan)
+  // Opsional: hanya ruang rehabilitasi (ruang lain yang terlanjur diisi tetap tampil supaya datanya tidak hilang dari pandangan).
+  const menu = [...qR.data.menu].sort((a, b) => a.urutan - b.urutan).filter((m) => m.kategori === 'rehabilitasi' || qK.data?.some((k) => k.menu_id === m.id))
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -33,9 +36,9 @@ export function HalamanKerusakan() {
         <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-        Isi kondisi eksisting dan persentase kerusakan tiap komponen per ruang. Tingkat kerusakan = Σ bobot × % rusak. Foto kondisi diambil dari galeri yang diberi tag ruang dan tahap 0%.
+        Formulir penilaian kerusakan bangunan (format PUPR) bersifat opsional, hanya untuk ruang rehabilitasi. Tahap 1 pengamatan visual, tahap 2 volume per tingkat kerusakan; tanpa tahap 2 isi % rusak langsung. Tingkat kerusakan = Σ bobot × % rusak. Foto kondisi diambil dari galeri bertag ruang dan tahap 0%.
       </p>
-      {menu.length === 0 && <p className="card text-sm">Tambahkan menu/ruang di RAB dulu.</p>}
+      {menu.length === 0 && <p className="card text-sm">Belum ada ruang rehabilitasi di RAB. Proyek bangun baru tidak memerlukan penilaian kerusakan.</p>}
       {menu.map((m) => <KartuRuang key={m.id} menu={m} proyekId={proyekId} awal={qK.data?.find((k) => k.menu_id === m.id)} boleh={boleh} />)}
     </section>
   )
@@ -47,6 +50,9 @@ function KartuRuang({ menu, proyekId, awal, boleh }: { menu: RabMenu; proyekId: 
   const [galat, setGalat] = useState<string[]>([])
   const [pesan, setPesan] = useState<string | null>(null)
   const [proses, setProses] = useState(false)
+  const [tahap2, setTahap2] = useState(() => (awal?.komponen ?? []).some((c) => (c.volume ?? 0) > 0))
+  const idn = k.identitas ?? {}
+  const ubahId = (x: Partial<IdentitasBangunan>) => setK((s) => ({ ...s, identitas: { ...s.identitas, ...x } }))
   const persen = tingkatKerusakan(k.komponen)
   const ubahK = (i: number, x: Partial<KomponenRusak>) => setK((s) => ({ ...s, komponen: s.komponen.map((c, n) => (n === i ? { ...c, ...x } : c)) }))
   const dis = !boleh
@@ -57,7 +63,8 @@ function KartuRuang({ menu, proyekId, awal, boleh }: { menu: RabMenu; proyekId: 
     if (g.length) return
     setProses(true)
     try {
-      await simpanKerusakan(k)
+      // % rusak tersimpan = hasil hitung (tahap 2 / manual) supaya dokumen lama tetap terbaca
+      await simpanKerusakan({ ...k, komponen: k.komponen.map((c) => ({ ...c, rusak: rusakKomponen(c) })) })
       await qc.invalidateQueries({ queryKey: ['kerusakan', proyekId] })
       setPesan('Tersimpan.')
     } catch (e) {
@@ -79,19 +86,59 @@ function KartuRuang({ menu, proyekId, awal, boleh }: { menu: RabMenu; proyekId: 
         <div className="sm:col-span-2"><label className="label" htmlFor={`${pid}-kondisi`}>Kondisi eksisting</label>
           <textarea id={`${pid}-kondisi`} className="input" rows={2} disabled={dis} value={k.kondisi_eksisting} onChange={(e) => setK({ ...k, kondisi_eksisting: e.target.value })} /></div>
       </div>
+      <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
+        <div><label className="label" htmlFor={`${pid}-nup`}>NUP (nomor urut perolehan)</label>
+          <input id={`${pid}-nup`} className="input" aria-label={`NUP ${menu.nama}`} disabled={dis} value={idn.nup ?? ''} onChange={(e) => ubahId({ nup: e.target.value })} /></div>
+        <div><label className="label" htmlFor={`${pid}-luas`}>Luas bangunan (m²)</label>
+          <input id={`${pid}-luas`} className="input num" inputMode="decimal" aria-label={`Luas bangunan (m²) ${menu.nama}`} disabled={dis}
+            defaultValue={idn.luas ? String(idn.luas).replace('.', ',') : ''} onChange={(e) => ubahId({ luas: bacaAngka(e.target.value).nilai ?? undefined })} /></div>
+        <div><label className="label" htmlFor={`${pid}-lantai`}>Jumlah lantai</label>
+          <input id={`${pid}-lantai`} className="input num" inputMode="numeric" aria-label={`Jumlah lantai ${menu.nama}`} disabled={dis}
+            defaultValue={idn.jumlah_lantai ? String(idn.jumlah_lantai) : ''} onChange={(e) => ubahId({ jumlah_lantai: bacaAngka(e.target.value).nilai ?? undefined })} /></div>
+        <div><label className="label" htmlFor={`${pid}-koord`}>Koordinat</label>
+          <input id={`${pid}-koord`} className="input" aria-label={`Koordinat ${menu.nama}`} disabled={dis} placeholder="-6.59, 106.79" value={idn.koordinat ?? ''} onChange={(e) => ubahId({ koordinat: e.target.value })} /></div>
+      </div>
+      <label className="inline-flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={tahap2} disabled={dis} onChange={(e) => setTahap2(e.target.checked)} /> Isi tahap 2 (volume per tingkat kerusakan)
+      </label>
+      <datalist id={`${pid}-t1`}>{PENGAMATAN_TAHAP1.map((x) => <option key={x} value={x} />)}</datalist>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr style={{ background: 'var(--bg-table-head)' }}><th className="p-2 text-left">Komponen</th><th className="p-2 text-right">Bobot (%)</th><th className="p-2 text-right">Rusak (%)</th><th className="p-2 text-right">Nilai</th><th className="p-2 text-left">Keterangan</th></tr></thead>
+          <thead>
+            <tr style={{ background: 'var(--bg-table-head)' }}>
+              <th className="p-2 text-left">Komponen</th><th className="p-2 text-right">Bobot (%)</th><th className="p-2 text-left">Tahap 1 (pengamatan visual)</th>
+              {tahap2 && <><th className="p-2">Sat</th><th className="p-2 text-right">Volume</th>{KELAS_RUSAK.map((x) => <th key={x.label} className="p-2 text-right" title={`faktor ${faktor(x.faktor)}`}>{x.label}<br /><span className="text-xs">{faktor(x.faktor)}</span></th>)}</>}
+              <th className="p-2 text-right">Rusak (%)</th><th className="p-2 text-right">Nilai</th><th className="p-2 text-left">Keterangan</th>
+            </tr>
+          </thead>
           <tbody>
-            {k.komponen.map((c, i) => (
-              <tr key={i} style={{ borderTop: '1px solid var(--border-subtle)' }}>
-                <td className="p-1"><input aria-label={`Komponen ${i + 1} ${menu.nama}`} className="input" disabled={dis} value={c.nama} onChange={(e) => ubahK(i, { nama: e.target.value })} /></td>
-                <td className="p-1"><input aria-label={`Bobot ${c.nama} ${menu.nama}`} className="input num w-20" inputMode="decimal" disabled={dis} defaultValue={String(c.bobot).replace('.', ',')} onBlur={(e) => ubahK(i, { bobot: angka(e.target.value) })} /></td>
-                <td className="p-1"><input aria-label={`Rusak ${c.nama} ${menu.nama}`} className="input num w-20" inputMode="decimal" disabled={dis} defaultValue={String(c.rusak).replace('.', ',')} onBlur={(e) => ubahK(i, { rusak: angka(e.target.value) })} /></td>
-                <td className="p-2 num">{((c.bobot * c.rusak) / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })}%</td>
-                <td className="p-1"><input aria-label={`Keterangan ${c.nama} ${menu.nama}`} className="input" disabled={dis} value={c.keterangan} onChange={(e) => ubahK(i, { keterangan: e.target.value })} /></td>
-              </tr>
-            ))}
+            {k.komponen.map((c, i) => {
+              const r = rusakKomponen(c)
+              const hitung = adaTahap2(c)
+              return (
+                <tr key={i} style={{ borderTop: '1px solid var(--border-subtle)' }}>
+                  <td className="p-1"><input aria-label={`Komponen ${i + 1} ${menu.nama}`} className="input" disabled={dis} value={c.nama} onChange={(e) => ubahK(i, { nama: e.target.value })} /></td>
+                  <td className="p-1"><input aria-label={`Bobot ${c.nama} ${menu.nama}`} className="input num w-20" inputMode="decimal" disabled={dis} defaultValue={String(c.bobot).replace('.', ',')} onBlur={(e) => ubahK(i, { bobot: angka(e.target.value) })} /></td>
+                  <td className="p-1"><input aria-label={`Tahap 1 ${c.nama} ${menu.nama}`} className="input" list={`${pid}-t1`} disabled={dis} value={c.tahap1 ?? ''} onChange={(e) => ubahK(i, { tahap1: e.target.value })} /></td>
+                  {tahap2 && <>
+                    <td className="p-1"><input aria-label={`Satuan ${c.nama} ${menu.nama}`} className="input w-16" disabled={dis} value={c.satuan ?? ''} onChange={(e) => ubahK(i, { satuan: e.target.value })} /></td>
+                    <td className="p-1"><input aria-label={`Volume total ${c.nama} ${menu.nama}`} className="input num w-20" inputMode="decimal" disabled={dis}
+                      defaultValue={c.volume ? String(c.volume).replace('.', ',') : ''} onChange={(e) => ubahK(i, { volume: angka(e.target.value) })} /></td>
+                    {KELAS_RUSAK.map((x, n) => (
+                      <td key={x.label} className="p-1"><input aria-label={`Volume ${x.label} ${c.nama} ${menu.nama}`} className="input num w-16" inputMode="decimal" disabled={dis}
+                        defaultValue={c.kelas?.[n] ? String(c.kelas[n]).replace('.', ',') : ''}
+                        onChange={(e) => { const kelas = Array.from({ length: KELAS_RUSAK.length }, (_, j) => c.kelas?.[j] ?? 0); kelas[n] = angka(e.target.value); ubahK(i, { kelas }) }} /></td>
+                    ))}
+                  </>}
+                  <td className="p-1 num" data-testid={`rusak-${c.nama}`}>
+                    {hitung ? r.toLocaleString('id-ID', { maximumFractionDigits: 2 })
+                      : <input aria-label={`Rusak ${c.nama} ${menu.nama}`} className="input num w-20" inputMode="decimal" disabled={dis} defaultValue={String(c.rusak).replace('.', ',')} onBlur={(e) => ubahK(i, { rusak: angka(e.target.value) })} />}
+                  </td>
+                  <td className="p-2 num">{((c.bobot * r) / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })}%</td>
+                  <td className="p-1"><input aria-label={`Keterangan ${c.nama} ${menu.nama}`} className="input" disabled={dis} value={c.keterangan} onChange={(e) => ubahK(i, { keterangan: e.target.value })} /></td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>

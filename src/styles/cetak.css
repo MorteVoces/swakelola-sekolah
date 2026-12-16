@@ -57,6 +57,8 @@
   .dok-tabel tr { break-inside: avoid; }
   .dok-tengah { text-align: center; }
   .dok-tabel .num { white-space: nowrap; }
+  .dok-tabel-rapat { font-size: 7.5pt; }
+  .dok-tabel-rapat th, .dok-tabel-rapat td { padding: 0.6mm 0.8mm; }
   .dok-grup td, .dok-sub td, .dok-total td { font-weight: 700; }
   .dok-subgrup td { font-weight: 600; font-style: italic; }
   .dok-terbilang { margin-top: 3mm; font-size: 10pt; }
