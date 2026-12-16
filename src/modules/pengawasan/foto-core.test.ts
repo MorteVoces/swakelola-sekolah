@@ -104,3 +104,12 @@ test('foto belum ditag = tanpa menu dan masih tahap progres bawaan; filter khusu
   expect(xs.filter(belumDitag).map((x) => x.id)).toEqual([1])
   expect(saringFoto(xs, { tahap: 'semua', menuId: 'semua', belumDitag: true }).map((x) => x.id)).toEqual([1])
 })
+
+test('kategori galeri: eksisting = 0%, mingguan = 25%/progres/50%, akhir = 100%; filter kategori', async () => {
+  const { kategoriFoto, KATEGORI_FOTO, saringFoto: saring } = await import('./foto-core')
+  expect(KATEGORI_FOTO.map((k) => [k.id, k.tahap])).toEqual([['eksisting', ['nol']], ['mingguan', ['dua_lima', 'progres', 'lima_puluh']], ['akhir', ['seratus']]])
+  expect((['nol', 'dua_lima', 'progres', 'lima_puluh', 'seratus'] as const).map(kategoriFoto)).toEqual(['eksisting', 'mingguan', 'mingguan', 'mingguan', 'akhir'])
+  const xs = [{ tahap: 'nol', menu_id: null }, { tahap: 'progres', menu_id: 'm1' }, { tahap: 'seratus', menu_id: 'm1' }] as const
+  expect(saring([...xs], { tahap: 'semua', menuId: 'semua', kategori: 'mingguan' })).toEqual([xs[1]])
+  expect(saring([...xs], { tahap: 'semua', menuId: 'm1', kategori: 'semua' })).toHaveLength(2)
+})

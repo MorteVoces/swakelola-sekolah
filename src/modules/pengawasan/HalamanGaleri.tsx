@@ -10,7 +10,8 @@ import { useJabatan } from '../tim/useJabatan'
 import { ambilBerkas, buangDariAntrean, cobaLagi, daftarAntrean, EVENT_BERUBAH, type ItemAntrean } from './antrean-foto'
 import { hapusFoto, ubahTag, useFoto, useUrlTanda } from './api-foto'
 import { DetailFoto } from './DetailFoto'
-import { belumDitag, LABEL_TAHAP, saringFoto, URUTAN_TAHAP, type FilterGaleri } from './foto-core'
+import { belumDitag, KATEGORI_FOTO, kategoriFoto, LABEL_TAHAP, saringFoto, URUTAN_TAHAP, type FilterGaleri } from './foto-core'
+import { Dialog } from '../../layout/Dialog'
 import { FormUnggah } from './FormUnggah'
 
 function useAntreanProyek(proyekId: string): ItemAntrean[] {
@@ -69,7 +70,8 @@ export function HalamanGaleri() {
   const qFoto = useFoto(proyekId)
   const anggota = useAnggotaKantor().data ?? []
   const antre = useAntreanProyek(proyekId)
-  const [filter, setFilter] = useState<FilterGaleri>({ tahap: 'semua', menuId: 'semua' })
+  const [filter, setFilter] = useState<FilterGaleri>({ kategori: 'semua', tahap: 'semua', menuId: 'semua' })
+  const [lihatSemua, setLihatSemua] = useState<(typeof KATEGORI_FOTO)[number] | null>(null)
   const [pilihan, setPilihan] = useState<{ files: File[]; sumber: SumberFoto } | null>(null)
   const [buka, setBuka] = useState<Foto | null>(null)
 
@@ -86,6 +88,46 @@ export function HalamanGaleri() {
   const label = (tahap: TahapFoto, menuId: string | null, ket: string) =>
     [LABEL_TAHAP[tahap], menuId ? namaMenu.get(menuId) : null, ket || null].filter(Boolean).join(' · ')
   const segarkan = () => qc.invalidateQueries({ queryKey: ['foto', proyekId] })
+  // Tanpa filter: foto dikelompokkan per pulau kategori, masing-masing dengan tombol "Lihat semua".
+  const modePulau = (filter.kategori ?? 'semua') === 'semua' && filter.tahap === 'semua' && filter.menuId === 'semua' && !filter.belumDitag
+  const PER_PULAU = 8
+
+  const ubinFoto = (f: Foto, saatBuka?: () => void) => {
+    const teks = label(f.tahap, f.menu_id, f.keterangan)
+    const src = url?.get(f.path_thumb)
+    return (
+      <li key={f.id}>
+        <button type="button" className="block w-full text-left" aria-label={`Buka foto ${teks}`} onClick={() => { saatBuka?.(); setBuka(f) }}>
+          {src
+            ? <img src={src} alt={teks} loading="lazy" className="aspect-square w-full rounded object-cover" />
+            : <div className="aspect-square w-full animate-pulse rounded" style={{ background: 'var(--bg-hover)' }} />}
+          <span className="mt-1 block truncate text-xs" style={{ color: 'var(--text-secondary)' }}>{teks}</span>
+          {belumDitag(f) && <span className="badge warn">Belum ditag</span>}
+        </button>
+      </li>
+    )
+  }
+  const ubinAntre = (a: ItemAntrean) => (
+    <li key={a.id} className="space-y-1">
+      <GambarLokal id={a.id} alt={label(a.tag.tahap, a.tag.menu_id, a.tag.keterangan)} />
+      {a.pengguna_id !== pengguna?.id ? (
+        <span className="badge">Milik akun lain</span>
+      ) : a.status === 'menunggu' ? (
+        <span className="badge info">Menunggu dikirim</span>
+      ) : (
+        <div className="space-y-1">
+          <span className="badge warn">Gagal</span>
+          <p className="field-error">{a.pesan}</p>
+          <div className="flex gap-1">
+            <button type="button" className="btn btn-sm" onClick={() => void cobaLagi(a.id)}>Coba lagi</button>
+            <button type="button" className="btn btn-sm btn-ghost"
+              onClick={() => { if (window.confirm('Buang foto ini dari antrean? Foto belum terkirim dan akan hilang.')) void buangDariAntrean(a.id) }}>Buang</button>
+          </div>
+        </div>
+      )}
+    </li>
+  )
+  const GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5'
 
   return (
     <section className="space-y-4">
@@ -118,6 +160,14 @@ export function HalamanGaleri() {
 
       <div className="flex flex-wrap items-end gap-3">
         <div>
+          <label className="label" htmlFor="filter-kategori">Filter kategori</label>
+          <select id="filter-kategori" className="input" value={filter.kategori ?? 'semua'}
+            onChange={(e) => setFilter({ ...filter, kategori: e.target.value as FilterGaleri['kategori'] })}>
+            <option value="semua">Semua kategori</option>
+            {KATEGORI_FOTO.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+          </select>
+        </div>
+        <div>
           <label className="label" htmlFor="filter-tahap">Filter tahap</label>
           <select id="filter-tahap" className="input" value={filter.tahap}
             onChange={(e) => setFilter({ ...filter, tahap: e.target.value as FilterGaleri['tahap'] })}>
@@ -138,48 +188,54 @@ export function HalamanGaleri() {
 
       {qFoto.isLoading ? (
         <div className="card h-40 animate-pulse" aria-label="Memuat foto" />
+      ) : modePulau ? (
+        semua.length === 0 && antre.length === 0 ? (
+          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada foto untuk proyek ini.</p>
+        ) : (
+          <div className="space-y-4">
+            {antre.length > 0 && (
+              <section className="card space-y-2" aria-label="Foto antrean">
+                <h2 className="font-semibold">Antrean kirim <span className="badge num">{antre.length}</span></h2>
+                <ul className={GRID}>{antre.map(ubinAntre)}</ul>
+              </section>
+            )}
+            {KATEGORI_FOTO.map((k) => {
+              const xs = semua.filter((f) => kategoriFoto(f.tahap) === k.id)
+              const nama = k.label.toLowerCase()
+              return (
+                <section key={k.id} className="card space-y-2" aria-label={`Foto ${nama}`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-semibold mr-auto">{k.label} <span className="badge num">{xs.length}</span></h2>
+                    {xs.length > 0 && (
+                      <button type="button" className="btn btn-sm btn-ghost" onClick={() => setLihatSemua(k)}>
+                        <span className="sr-only">Lihat semua foto {nama} ({xs.length})</span><span aria-hidden="true">Lihat semua ({xs.length})</span>
+                      </button>
+                    )}
+                  </div>
+                  {xs.length === 0 ? <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada foto {nama}.</p>
+                    : <ul className={GRID}>{xs.slice(0, PER_PULAU).map((f) => ubinFoto(f))}</ul>}
+                </section>
+              )
+            })}
+          </div>
+        )
       ) : tampil.length === 0 && antreTampil.length === 0 ? (
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
           {semua.length === 0 && antre.length === 0 ? 'Belum ada foto untuk proyek ini.' : 'Tidak ada foto yang cocok dengan filter.'}
         </p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {antreTampil.map((a) => (
-            <li key={a.id} className="space-y-1">
-              <GambarLokal id={a.id} alt={label(a.tag.tahap, a.tag.menu_id, a.tag.keterangan)} />
-              {a.pengguna_id !== pengguna?.id ? (
-                <span className="badge">Milik akun lain</span>
-              ) : a.status === 'menunggu' ? (
-                <span className="badge info">Menunggu dikirim</span>
-              ) : (
-                <div className="space-y-1">
-                  <span className="badge warn">Gagal</span>
-                  <p className="field-error">{a.pesan}</p>
-                  <div className="flex gap-1">
-                    <button type="button" className="btn btn-sm" onClick={() => void cobaLagi(a.id)}>Coba lagi</button>
-                    <button type="button" className="btn btn-sm btn-ghost"
-                      onClick={() => { if (window.confirm('Buang foto ini dari antrean? Foto belum terkirim dan akan hilang.')) void buangDariAntrean(a.id) }}>Buang</button>
-                  </div>
-                </div>
-              )}
-            </li>
-          ))}
-          {tampil.map((f) => {
-            const teks = label(f.tahap, f.menu_id, f.keterangan)
-            const src = url?.get(f.path_thumb)
-            return (
-              <li key={f.id}>
-                <button type="button" className="block w-full text-left" aria-label={`Buka foto ${teks}`} onClick={() => setBuka(f)}>
-                  {src
-                    ? <img src={src} alt={teks} loading="lazy" className="aspect-square w-full rounded object-cover" />
-                    : <div className="aspect-square w-full animate-pulse rounded" style={{ background: 'var(--bg-hover)' }} />}
-                  <span className="mt-1 block truncate text-xs" style={{ color: 'var(--text-secondary)' }}>{teks}</span>
-                  {belumDitag(f) && <span className="badge warn">Belum ditag</span>}
-                </button>
-              </li>
-            )
-          })}
+        <ul className={GRID}>
+          {antreTampil.map(ubinAntre)}
+          {tampil.map((f) => ubinFoto(f))}
         </ul>
+      )}
+
+      {lihatSemua && (
+        <Dialog judul={`Semua foto ${lihatSemua.label.toLowerCase()}`} lebar="max-w-5xl" onTutup={() => setLihatSemua(null)}>
+          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+            {semua.filter((f) => kategoriFoto(f.tahap) === lihatSemua.id).map((f) => ubinFoto(f, () => setLihatSemua(null)))}
+          </ul>
+        </Dialog>
       )}
 
       {buka && (

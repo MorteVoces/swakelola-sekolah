@@ -32,7 +32,7 @@ Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main
 - [ ] C4 Kurva S templat klasik (bobot per minggu, rencana & kumulatif, minggu otomatis dari tanggal kontrak). (1635 BUG-01)
 - [x] C5 Penilaian kerusakan format PUPR (tahap 1 visual, tahap 2 volume, faktor 0/0,20/0,35/0,50/0,70/0,85/1,00, bobot komponen) + basis data penanda tangan + opsional (rehab saja) + saklar cetak. (1635 BUG-02, BUG-04)
 - [x] C6 Dokumen proyek jadi repositori berkas + form foto eksterior (depan/belakang/kanan/kiri). (1635 BUG-03)
-- [ ] C7 Galeri kategori Mingguan/Eksisting/Akhir, unggah banyak sekaligus, tampilan pulau + "Lihat semua". (0726 BUG-05)
+- [x] C7 Galeri kategori Mingguan/Eksisting/Akhir, unggah banyak sekaligus, tampilan pulau + "Lihat semua". (0726 BUG-05)
 
 ## Paket D — platform
 - [ ] D1 Simpan otomatis + toast urungkan 2 dtk + penjaga beforeunload. (0726 BUG-08)
@@ -82,3 +82,4 @@ Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main
 - C5: Ruling: halaman kerusakan hanya menampilkan ruang rehabilitasi (+ ruang lain yang sudah terisi); identitas bangunan (NUP, luas, lantai, koordinat) disimpan di kolom baru `kerusakan.identitas`; basis data penanda tangan per kantor (`penanda_tangan`) + susunan per dokumen (`ttd_dokumen`, sementara hanya 'kerusakan') — biaya kalau salah: dokumen lain belum memakai susunan TTD ini.
 - C6: done (local). Ruling: "Dokumen proyek" di sidebar kini halaman repositori `/proyek/:id/dokumen` (tabel `berkas_proyek` + bucket privat `dokumen`, maks 20 MB/berkas, 6 folder); semua anggota proyek boleh unggah & lihat, ubah/hapus oleh pengunggah atau TL; panel Cetak tetap di dock "Cetak" — biaya kalau salah: pembatasan unggah per jabatan perlu policy baru.
 - C6: Ruling: foto eksterior (tampak depan/belakang/kanan/kiri) dipilih dari foto galeri (tabel `foto_eksterior`, satu per sisi, Pengawas/TL), bukan unggahan terpisah; dicetak ukuran penuh di Laporan pendahuluan bagian "Dokumentasi kondisi eksisting (0%)" — biaya kalau salah: perlu tombol unggah langsung di slot.
+- C7: done (local). Ruling: kategori diturunkan dari tahap (Eksisting = 0%, Mingguan = 25%/progres/50%, Akhir = 100%), tanpa kolom baru; pilihan kategori di form unggah mengisi tahap untuk semua foto dalam satu kiriman — biaya kalau salah: foto 25%/50% muncul di pulau Mingguan, bukan pulau sendiri.

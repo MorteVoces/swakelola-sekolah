@@ -223,3 +223,38 @@ test('URL bertanda dibuat dari semua foto, tidak berubah saat filter diganti', a
   const panggilan = (api.useUrlTanda as Mock).mock.calls.map((c) => [...(c[0] as string[])].sort().join(','))
   expect(new Set(panggilan.filter((x) => x.includes('-t.webp')))).toEqual(new Set(['p1/f1-t.webp,p1/f2-t.webp,p1/f3-t.webp']))
 })
+
+test('tanpa filter: foto tampil per pulau kategori (Eksisting, Mingguan, Akhir) dengan tombol Lihat semua', async () => {
+  siapkan({ antre: [] })
+  tampil()
+  const eks = screen.getByRole('region', { name: 'Foto eksisting' })
+  expect(within(eks).getAllByRole('img').map((g) => g.getAttribute('src'))).toEqual(['https://cdn/p1/f1-t.webp'])
+  const ming = screen.getByRole('region', { name: 'Foto mingguan' })
+  expect(within(ming).getAllByRole('img')).toHaveLength(2)
+  expect(within(screen.getByRole('region', { name: 'Foto akhir' })).getByText('Belum ada foto akhir.')).toBeInTheDocument()
+  await userEvent.click(within(ming).getByRole('button', { name: 'Lihat semua foto mingguan (2)' }))
+  const dlg = screen.getByRole('dialog', { name: 'Semua foto mingguan' })
+  expect(within(dlg).getAllByRole('button', { name: /^Buka foto/ })).toHaveLength(2)
+  await userEvent.click(within(dlg).getByRole('button', { name: 'Buka foto 50% · Ruang Kelas' }))
+  expect(screen.queryByRole('dialog', { name: 'Semua foto mingguan' })).toBeNull()
+  expect(screen.getByRole('dialog', { name: 'Detail foto' })).toBeInTheDocument()
+})
+
+test('filter kategori menampilkan daftar rata tanpa pulau', async () => {
+  siapkan({ antre: [] })
+  tampil()
+  await userEvent.selectOptions(screen.getByLabelText('Filter kategori'), 'eksisting')
+  expect(screen.queryByRole('region', { name: 'Foto mingguan' })).toBeNull()
+  expect(screen.getAllByRole('img').map((g) => g.getAttribute('src'))).toEqual(['https://cdn/p1/f1-t.webp'])
+})
+
+test('unggah sekaligus dengan pilihan kategori: Eksisting memberi tahap 0% ke semua foto', async () => {
+  siapkan({ antre: [] })
+  tampil()
+  await userEvent.upload(screen.getByLabelText('Pilih dari galeri'), [jpg('a.jpg'), jpg('b.jpg'), jpg('c.jpg')])
+  await userEvent.click(screen.getByRole('radio', { name: 'Eksisting' }))
+  expect(screen.getByLabelText('Tahap')).toHaveValue('nol')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan 3 foto' }))
+  await waitFor(() => expect(antrean.tambahKeAntrean).toHaveBeenCalledTimes(3))
+  expect((antrean.tambahKeAntrean as Mock).mock.calls.every((c) => c[2].tahap === 'nol')).toBe(true)
+})

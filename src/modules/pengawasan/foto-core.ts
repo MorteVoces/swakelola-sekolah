@@ -128,7 +128,17 @@ export function pathFoto(proyekId: string, fotoId: string, tipe = 'image/webp'):
   return { path: `${proyekId}/${fotoId}.${ext}`, path_thumb: `${proyekId}/${fotoId}-t.${ext}` }
 }
 
+export type KategoriFoto = 'eksisting' | 'mingguan' | 'akhir'
+/** Kategori galeri: kondisi eksisting (0%), dokumentasi mingguan (25%, progres, 50%), akhir (100%). */
+export const KATEGORI_FOTO: { id: KategoriFoto; label: string; tahap: TahapFoto[] }[] = [
+  { id: 'eksisting', label: 'Eksisting', tahap: ['nol'] },
+  { id: 'mingguan', label: 'Mingguan', tahap: ['dua_lima', 'progres', 'lima_puluh'] },
+  { id: 'akhir', label: 'Akhir', tahap: ['seratus'] },
+]
+export const kategoriFoto = (t: TahapFoto): KategoriFoto => KATEGORI_FOTO.find((k) => k.tahap.includes(t))?.id ?? 'mingguan'
+
 export interface FilterGaleri {
+  kategori?: KategoriFoto | 'semua'
   tahap: TahapFoto | 'semua'
   menuId: string | 'semua' | 'umum'
   /** Hanya foto yang belum diberi tag (perlu dirapikan). */
@@ -142,6 +152,7 @@ export function saringFoto<T extends Pick<Foto, 'tahap' | 'menu_id'>>(xs: T[], f
   return xs.filter(
     (x) =>
       (!f.belumDitag || belumDitag(x)) &&
+      (!f.kategori || f.kategori === 'semua' || kategoriFoto(x.tahap) === f.kategori) &&
       (f.tahap === 'semua' || x.tahap === f.tahap) &&
       (f.menuId === 'semua' || (f.menuId === 'umum' ? x.menu_id === null : x.menu_id === f.menuId)),
   )

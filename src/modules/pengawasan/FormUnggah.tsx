@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import type { RabItem, RabMenu, SumberFoto } from '../../lib/db-types'
 import { tambahKeAntrean, type TagFoto } from './antrean-foto'
-import { IsianTag } from './IsianTag'
+import { KATEGORI_FOTO, kategoriFoto, type KategoriFoto } from './foto-core'
+import { IsianTag, PAKAI_ARAH } from './IsianTag'
 import { siapkanFoto } from './kompres'
 
 const TAG_AWAL: TagFoto = { menu_id: null, rab_item_id: null, tahap: 'progres', arah: null, keterangan: '' }
+const TAHAP_KATEGORI: Record<KategoriFoto, TagFoto['tahap']> = { eksisting: 'nol', mingguan: 'progres', akhir: 'seratus' }
 
 export function FormUnggah({ proyekId, penggunaId, files, sumber, menu, item, onSelesai, onBatal }: {
   proyekId: string
@@ -42,7 +44,17 @@ export function FormUnggah({ proyekId, penggunaId, files, sumber, menu, item, on
 
   return (
     <div className="card space-y-3">
-      <p className="text-sm">{files.length} foto dipilih. Tag berlaku untuk semuanya.</p>
+      <p className="text-sm">{files.length} foto dipilih. Kategori dan tag berlaku untuk semuanya.</p>
+      <fieldset className="flex flex-wrap items-center gap-3">
+        <legend className="label">Kategori</legend>
+        {KATEGORI_FOTO.map((k) => (
+          <label key={k.id} className="inline-flex items-center gap-2 text-sm">
+            <input type="radio" name="unggah-kategori" value={k.id} checked={kategoriFoto(tag.tahap) === k.id} disabled={proses}
+              onChange={() => { const tahap = TAHAP_KATEGORI[k.id]; setTag({ ...tag, tahap, arah: PAKAI_ARAH[tahap] ? tag.arah : null }) }} />
+            {k.label}
+          </label>
+        ))}
+      </fieldset>
       <IsianTag awalan="unggah" nilai={tag} ubah={setTag} menu={menu} item={item} />
       {galat.length > 0 && (
         <ul className="space-y-1" role="alert">
