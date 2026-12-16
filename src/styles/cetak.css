@@ -58,6 +58,7 @@
   .dok-tengah { text-align: center; }
   .dok-tabel .num { white-space: nowrap; }
   .dok-grup td, .dok-sub td, .dok-total td { font-weight: 700; }
+  .dok-subgrup td { font-weight: 600; font-style: italic; }
   .dok-terbilang { margin-top: 3mm; font-size: 10pt; }
 
   .papan-nama { border: 2px solid var(--ink-line); min-height: 170mm; display: flex; flex-direction: column; }

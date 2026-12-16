@@ -43,3 +43,13 @@ test('impor_rab dengan kode AHSP tak dikenal tidak menyimpan apa pun', async () 
   await expect(db.sebagai(perencana, 'select impor_rab($1, $2)', [p, JSON.stringify(salah)])).rejects.toThrow(/Z\.9/)
   expect(await db.admin('select id from rab_menu')).toHaveLength(0)
 })
+
+test('impor_rab membawa kelompok (sub-judul); tanpa kelompok tersimpan kosong; perencana bisa mengubah kelompok selama draf', async () => {
+  const data = { ...DATA, item: [{ ...DATA.item[0], kelompok: 'Pekerjaan persiapan' }, DATA.item[1]] }
+  await db.sebagai(perencana, 'select impor_rab($1, $2)', [p, JSON.stringify(data)])
+  expect(await db.admin('select uraian, kelompok from rab_item order by uraian')).toEqual([
+    { uraian: 'Papan informasi', kelompok: 'Pekerjaan persiapan' },
+    { uraian: 'Pasangan bata', kelompok: '' },
+  ])
+  expect(await db.sebagai(perencana, `update rab_item set kelompok = 'Pekerjaan dinding' where uraian = 'Pasangan bata' returning kelompok`)).toEqual([{ kelompok: 'Pekerjaan dinding' }])
+})

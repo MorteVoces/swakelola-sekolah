@@ -153,6 +153,8 @@ export interface RabItem {
   satuan: string
   volume: Numerik
   harga_manual: number | null
+  /** Sub-judul (kelompok pekerjaan); kosong = ditebak dari uraian. */
+  kelompok?: string
   dibuat_oleh: string | null
 }
 

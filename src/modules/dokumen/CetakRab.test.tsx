@@ -19,7 +19,7 @@ test('CetakRab memuat kop, menu, baris, total, terbilang, dan tanda tangan', () 
   render(<CetakRabIsi proyek={proyek} pejabat={pejabat} data={dataRabContoh({ status: 'disahkan' }) as unknown as DataRab} />)
   expect(screen.getByText('RENCANA ANGGARAN BIAYA')).toBeInTheDocument()
   expect(screen.getByText('PROGRAM REVITALISASI SATUAN PENDIDIKAN SEKOLAH DASAR TAHUN 2026')).toBeInTheDocument()
-  expect(screen.getByText('Rehabilitasi · Ruang Kelas (2 Ruang)')).toBeInTheDocument()
+  expect(screen.getAllByText('Rehabilitasi · Ruang Kelas (2 Ruang)')).toHaveLength(2)
   expect(screen.getByText('Pasangan bata')).toBeInTheDocument()
   expect(screen.getByTestId('cetak-total')).toHaveTextContent('Rp 1.573.563')
   expect(screen.getByText(/Satu Juta Lima Ratus Tujuh Puluh Tiga Ribu Lima Ratus Enam Puluh Tiga Rupiah/)).toBeInTheDocument()
@@ -36,4 +36,18 @@ test('CetakRab berstatus draf memuat tanda DRAF', () => {
 test('cetak kebutuhan menandai harga yang belum lengkap', () => {
   render(<CetakKebutuhanIsi proyek={proyek} pejabat={pejabat} data={dataRabContoh({ tanpaHarga: 'M.PASIR' }) as unknown as DataRab} />)
   expect(screen.getByText('Catatan: sebagian harga dasar belum ada, biaya belum lengkap.')).toBeInTheDocument()
+})
+
+test('CetakRab perencana: rekap per menu, RAB berjenjang, analisa yang terpakai saja, backup volume rencana', () => {
+  const data = dataRabContoh({ status: 'disahkan', lumpsum: true }) as unknown as DataRab
+  render(<CetakRabIsi proyek={proyek} pejabat={pejabat} data={data} kodeAhsp={new Map([['a1', 'A.4.4.1.10']])}
+    backup={[{ id: 's1', rab_item_id: 'i1', jenis: 'rencana', urutan: 1, label: 'Dinding depan', qty: 1, p: 5, l: 2.5, t: null, koef: null }]} />)
+  expect(screen.getByText('REKAPITULASI RENCANA ANGGARAN BIAYA')).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: /^I Pekerjaan dinding/ })).toBeInTheDocument()
+  expect(screen.getByText('ANALISA HARGA SATUAN PEKERJAAN')).toBeInTheDocument()
+  expect(screen.getByText(/\[A\.4\.4\.1\.10\] - Pasangan bata \(m2\)/)).toBeInTheDocument()
+  expect(screen.queryByText(/Papan informasi \(set\)/)).toBeNull()
+  expect(screen.getByRole('row', { name: /M\.BATA/ })).toHaveTextContent('52.500')
+  expect(screen.getByText('BACKUP PERHITUNGAN VOLUME')).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: /Dinding depan/ })).toHaveTextContent('12,5')
 })

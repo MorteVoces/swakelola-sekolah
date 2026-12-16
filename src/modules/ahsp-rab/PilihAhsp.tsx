@@ -1,7 +1,12 @@
 import { useState } from 'react'
 import type { AhspLengkap } from './api-pustaka'
 
-export function PilihAhsp({ ahsp, onPilih, onBatal }: { ahsp: AhspLengkap[]; onPilih: (a: AhspLengkap) => void; onBatal: () => void }) {
+/** Label pilihan analisa: "[Kode] - Nama pekerjaan"; sumber = resmi (pustaka acuan daerah) atau custom. */
+export const labelAhsp = (a: Pick<AhspLengkap, 'kode' | 'uraian'>) => `[${a.kode}] - ${a.uraian}`
+
+export function PilihAhsp({ ahsp, onPilih, onBatal, sumber }: {
+  ahsp: AhspLengkap[]; onPilih: (a: AhspLengkap) => void; onBatal: () => void; sumber?: (a: AhspLengkap) => 'resmi' | 'custom'
+}) {
   const [cari, setCari] = useState('')
   const q = cari.trim().toLowerCase()
   const hasil = q ? ahsp.filter((a) => a.kode.toLowerCase().includes(q) || a.uraian.toLowerCase().includes(q)).slice(0, 30) : []
@@ -19,7 +24,8 @@ export function PilihAhsp({ ahsp, onPilih, onBatal }: { ahsp: AhspLengkap[]; onP
         {hasil.map((a) => (
           <button key={a.id} type="button" className="btn btn-ghost justify-start text-left" style={{ height: 'auto', padding: '6px 10px', whiteSpace: 'normal' }}
             onClick={() => onPilih(a)}>
-            <span className="font-semibold">{a.kode}</span> {a.uraian} <span style={{ color: 'var(--text-secondary)' }}>({a.satuan})</span>
+            <span>{labelAhsp(a)}</span> <span style={{ color: 'var(--text-secondary)' }}>({a.satuan})</span>
+            {sumber && <span className={`badge ${sumber(a) === 'custom' ? 'warn' : 'ok'} ml-1`}>{sumber(a) === 'custom' ? 'Custom' : 'Resmi'}</span>}
           </button>
         ))}
       </div>

@@ -5,6 +5,9 @@ import type { DataRab } from './api-rab'
 import { hitungRab } from './ahsp-core'
 import { keTeksDb } from './desimal'
 import { keBarisRab } from './rab-data'
+import { susunHierarki } from './kelompok-core'
+import { analisaTerpakai, LABEL_JENIS_ANALISA } from './analisa-core'
+import { jumlahMinggu, kurvaRencana } from '../pengawasan/progres-core'
 
 // ExcelJS besar (±1 MB): dimuat hanya saat dibutuhkan agar aplikasi cepat terbuka di HP
 const muatExcel = async () => (await import('exceljs')).default
@@ -18,6 +21,22 @@ function nilaiSel(v: ExcelJS.CellValue): unknown {
     if ('text' in v) return (v as ExcelJS.CellHyperlinkValue).text
   }
   return v
+}
+
+function barisSheet(ws: ExcelJS.Worksheet): unknown[][] {
+  const rows: unknown[][] = []
+  ws.eachRow({ includeEmpty: true }, (row, no) => { rows[no - 1] = (row.values as ExcelJS.CellValue[]).slice(1).map(nilaiSel) })
+  return Array.from(rows, (r) => r ?? [])
+}
+
+/** Impor pintar: sheet pertama yang punya kepala tabel RAB (menurut `cocok`); bila tak ada, sheet pertama. */
+export async function bacaSheetPintar(file: File | Blob, cocok: (rows: unknown[][]) => boolean): Promise<unknown[][]> {
+  const Excel = await muatExcel()
+  const wb = new Excel.Workbook()
+  await wb.xlsx.load(await file.arrayBuffer())
+  if (!wb.worksheets.length) throw new Error('File tidak berisi sheet')
+  for (const ws of wb.worksheets) { const r = barisSheet(ws); if (cocok(r)) return r }
+  return barisSheet(wb.worksheets[0])
 }
 
 /** Baris sheet sebagai array nilai (baris 1 = judul). */
@@ -66,51 +85,175 @@ export async function unduhTemplate(jenis: keyof typeof KOLOM_TEMPLATE): Promise
 }
 
 const LABEL_KAT: Record<string, string> = { persiapan: 'Persiapan', bangun_baru: 'Bangun baru', rehabilitasi: 'Rehabilitasi', perabot: 'Perabot' }
-const ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX']
+const JENIS_TEMPLATE: Record<string, string> = { bahan: 'Bahan', upah: 'Upah', alat: 'Alat' }
 
-/** RAB ke .xlsx: Jumlah = ROUND(Volume×Harga,0), subtotal & total memakai SUM; nilai hasil ikut ditulis. A4 landscape. */
-export async function tulisRabXlsx(data: DataRab): Promise<ArrayBuffer> {
+export interface EksporRabTambahan {
+  /** ahsp_id → kode AHSP (judul analisa & Database AHSP) */
+  kodeAhsp?: Map<string, string>
+  jadwal?: { rab_item_id: string; minggu_mulai: number; minggu_selesai: number }[]
+  tanggalMulai?: string | null
+  durasiHari?: number | null
+}
+
+const huruf = (i: number) => String.fromCharCode(65 + (i % 26))
+const des = (d: bigint) => Number(d) / 1e6
+
+/**
+ * Ekspor RAB lengkap untuk perencana: Rekap, RAB berjenjang (harga satuan AHSP tertaut ke lembar Analisa),
+ * Analisa (yang terpakai saja), Kurva S rencana, HSPK & Database AHSP (format template impor pustaka).
+ * Jumlah = ROUND(Volume×Harga,0), subtotal & total memakai SUM; nilai hasil ikut ditulis. A4 landscape.
+ */
+export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Promise<ArrayBuffer> {
   const Excel = await muatExcel()
   const baris = keBarisRab(data.item, data.komponen)
   const hasil = hitungRab(baris)
   const hasilPer = new Map(hasil.baris.map((h) => [h.id, h]))
+  const barisPer = new Map(baris.map((b) => [b.id, b]))
+  const hierarki = susunHierarki(data.menu, data.item)
+  const analisa = analisaTerpakai(data.item, data.komponen)
   const wb = new Excel.Workbook()
-  const ws = wb.addWorksheet('RAB')
+  const halaman = { paperSize: 9, orientation: 'landscape' as const, fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+  const wsRekap = wb.addWorksheet('Rekap', { pageSetup: { ...halaman, orientation: 'portrait' } })
+  const ws = wb.addWorksheet('RAB', { pageSetup: halaman })
+  const wsAn = wb.addWorksheet('Analisa', { pageSetup: { ...halaman, orientation: 'portrait' } })
+  const wsKs = wb.addWorksheet('Kurva S', { pageSetup: halaman })
+  const wsHs = wb.addWorksheet('HSPK')
+  const wsDb = wb.addWorksheet('Database AHSP')
+  const judul = (w: ExcelJS.Worksheet, t: string) => {
+    w.addRow([t]).font = { bold: true, size: 13 }
+    w.addRow([data.proyek.nama_sekolah])
+    if (data.proyek.status_rab === 'draf') w.addRow(['DRAF']).font = { bold: true }
+    w.addRow([])
+  }
+
+  // ---------- Analisa (diisi dulu supaya RAB bisa menaut ke sel harga satuannya) ----------
+  wsAn.columns = [{ width: 5 }, { width: 40 }, { width: 14 }, { width: 8 }, { width: 11 }, { width: 15 }, { width: 16 }]
+  judul(wsAn, 'ANALISA HARGA SATUAN PEKERJAAN')
+  const selHarga = new Map<string, { alamat: string; nilai: number }>()
+  for (const a of analisa) {
+    const kode = x.kodeAhsp?.get(a.ahsp_id)
+    wsAn.addRow(['', `${kode ? `[${kode}] - ` : ''}${a.uraian} (${a.satuan})`]).font = { bold: true }
+    wsAn.addRow(['No', 'Uraian', 'Kode', 'Sat', 'Koefisien', 'Harga Satuan', 'Jumlah']).font = { bold: true }
+    let awal = 0
+    for (const k of a.kelompok) {
+      wsAn.addRow(['', LABEL_JENIS_ANALISA[k.jenis]]).font = { italic: true, bold: true }
+      const mulai = wsAn.rowCount + 1
+      k.baris.forEach((b, i) => {
+        const r = wsAn.addRow([i + 1, b.nama, b.kode, b.satuan, des(b.koefisien), b.harga === null ? null : Number(b.harga), null])
+        if (!awal) awal = r.number
+        r.getCell(5).numFmt = '0.0000'
+        r.getCell(7).value = b.jumlah === null ? null : { formula: `ROUND(E${r.number}*F${r.number},0)`, result: Number(b.jumlah) }
+      })
+      const sub = wsAn.addRow(['', `Jumlah ${LABEL_JENIS_ANALISA[k.jenis].toLowerCase()}`, null, null, null, null, { formula: `SUM(G${mulai}:G${wsAn.rowCount})`, result: Number(k.subtotal) }])
+      sub.font = { bold: true }
+    }
+    const akhir = wsAn.rowCount
+    const hs = wsAn.addRow(['', 'Harga satuan pekerjaan', null, null, null, null,
+      a.hargaSatuan === null ? 'Harga belum ada' : { formula: `ROUND(SUMPRODUCT(E${awal}:E${akhir},F${awal}:F${akhir}),0)`, result: Number(a.hargaSatuan) }])
+    hs.font = { bold: true }
+    if (a.hargaSatuan !== null) for (const id of a.itemIds) selHarga.set(id, { alamat: `Analisa!G${hs.number}`, nilai: Number(a.hargaSatuan) })
+    wsAn.addRow([])
+  }
+  wsAn.getColumn(6).numFmt = '#,##0'
+  wsAn.getColumn(7).numFmt = '#,##0'
+
+  // ---------- RAB berjenjang ----------
   ws.columns = [{ width: 6 }, { width: 50 }, { width: 12 }, { width: 10 }, { width: 18 }, { width: 20 }]
-  ws.addRow(['RENCANA ANGGARAN BIAYA']).font = { bold: true, size: 13 }
-  ws.addRow([data.proyek.nama_sekolah])
-  if (data.proyek.status_rab === 'draf') ws.addRow(['DRAF']).font = { bold: true }
-  ws.addRow([])
-  const kepala = ws.addRow(['No', 'Uraian', 'Volume', 'Satuan', 'Harga Satuan', 'Jumlah'])
-  kepala.font = { bold: true }
-  const subtotalSel: string[] = []
-  ;[...data.menu].sort((a, b) => a.urutan - b.urutan).forEach((m, mi) => {
-    ws.addRow([ROMAWI[mi] ?? String(mi + 1), `${LABEL_KAT[m.kategori]} · ${m.nama} (${m.jumlah} ${m.satuan})`]).font = { bold: true }
-    const isi = baris.filter((b) => b.menu_id === m.id)
+  judul(ws, 'RENCANA ANGGARAN BIAYA')
+  ws.addRow(['No', 'Uraian', 'Volume', 'Satuan', 'Harga Satuan', 'Jumlah']).font = { bold: true }
+  const subtotalSel: { menuId: string; sel: string }[] = []
+  hierarki.forEach((h, mi) => {
+    ws.addRow([huruf(mi), `${LABEL_KAT[h.menu.kategori]} · ${h.menu.nama} (${h.menu.jumlah} ${h.menu.satuan})`]).font = { bold: true }
     const awal = ws.rowCount + 1
-    isi.forEach((b, n) => {
-      const h = hasilPer.get(b.id)!
-      const vol = Number(keTeksDb(b.volume))
-      const r = ws.addRow([n + 1, b.uraian, vol, b.satuan, h.hargaSatuan === null ? 'Harga belum ada' : Number(h.hargaSatuan), null])
-      r.getCell(3).numFmt = Number.isInteger(vol) ? '#,##0' : '#,##0.####'
-      r.getCell(6).value = h.hargaSatuan === null
-        ? null
-        : { formula: `ROUND(C${r.number}*E${r.number},0)`, result: Number(h.jumlah ?? 0n) }
-    })
+    for (const k of h.kelompok) {
+      ws.addRow([k.nomor, k.nama]).font = { bold: true, italic: true }
+      k.baris.forEach((it, n) => {
+        const b = barisPer.get(it.id)!
+        const hh = hasilPer.get(it.id)!
+        const vol = Number(keTeksDb(b.volume))
+        const tautan = selHarga.get(it.id)
+        const r = ws.addRow([n + 1, b.uraian, vol, b.satuan, null, null])
+        r.getCell(3).numFmt = Number.isInteger(vol) ? '#,##0' : '#,##0.####'
+        r.getCell(5).value = hh.hargaSatuan === null ? 'Harga belum ada'
+          : tautan && it.harga_manual === null ? { formula: tautan.alamat, result: tautan.nilai } : Number(hh.hargaSatuan)
+        r.getCell(6).value = hh.hargaSatuan === null ? null : { formula: `ROUND(C${r.number}*E${r.number},0)`, result: Number(hh.jumlah ?? 0n) }
+      })
+    }
     const akhir = ws.rowCount
-    const sub = ws.addRow(['', `Subtotal ${m.nama}`, null, null, null, null])
-    sub.getCell(6).value = isi.length
-      ? { formula: `SUM(F${awal}:F${akhir})`, result: Number(hasil.perMenu[m.id] ?? 0n) }
+    const sub = ws.addRow(['', `Subtotal ${h.menu.nama}`, null, null, null, null])
+    sub.getCell(6).value = akhir >= awal
+      ? { formula: `SUM(F${awal}:F${akhir})`, result: Number(hasil.perMenu[h.menu.id] ?? 0n) }
       : { formula: '0', result: 0 }
     sub.font = { bold: true }
-    subtotalSel.push(`F${sub.number}`)
+    subtotalSel.push({ menuId: h.menu.id, sel: `F${sub.number}` })
   })
   const tot = ws.addRow(['', 'TOTAL', null, null, null, null])
-  tot.getCell(6).value = { formula: subtotalSel.length ? `SUM(${subtotalSel.join(',')})` : '0', result: Number(hasil.total) }
+  tot.getCell(6).value = { formula: subtotalSel.length ? `SUM(${subtotalSel.map((s) => s.sel).join(',')})` : '0', result: Number(hasil.total) }
   tot.font = { bold: true }
   if (!hasil.lengkap) ws.addRow(['', 'Catatan: sebagian harga dasar belum ada, total belum lengkap.']).font = { italic: true }
   ws.getColumn(5).numFmt = '#,##0'
   ws.getColumn(6).numFmt = '#,##0'
-  ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+
+  // ---------- Rekap ----------
+  wsRekap.columns = [{ width: 6 }, { width: 55 }, { width: 20 }]
+  judul(wsRekap, 'REKAPITULASI RENCANA ANGGARAN BIAYA')
+  wsRekap.addRow(['No', 'Uraian Pekerjaan', 'Jumlah']).font = { bold: true }
+  const awalRekap = wsRekap.rowCount + 1
+  hierarki.forEach((h, mi) => {
+    const sel = subtotalSel.find((s) => s.menuId === h.menu.id)!.sel
+    wsRekap.addRow([huruf(mi), `${LABEL_KAT[h.menu.kategori]} · ${h.menu.nama} (${h.menu.jumlah} ${h.menu.satuan})`,
+      { formula: `RAB!${sel}`, result: Number(hasil.perMenu[h.menu.id] ?? 0n) }])
+  })
+  const totRekap = wsRekap.addRow(['', 'TOTAL', { formula: hierarki.length ? `SUM(C${awalRekap}:C${wsRekap.rowCount})` : '0', result: Number(hasil.total) }])
+  totRekap.font = { bold: true }
+  wsRekap.getColumn(3).numFmt = '#,##0'
+
+  // ---------- Kurva S rencana ----------
+  const jadwal = x.jadwal ?? []
+  const nMinggu = Math.max(jumlahMinggu(x.durasiHari ?? 120), ...jadwal.map((j) => j.minggu_selesai))
+  wsKs.addRow(['KURVA S RENCANA']).font = { bold: true, size: 13 }
+  wsKs.addRow([data.proyek.nama_sekolah + (x.tanggalMulai ? ` · mulai ${x.tanggalMulai}` : '')])
+  wsKs.addRow([])
+  if (!jadwal.length) wsKs.addRow(['', 'Isi jadwal pekerjaan (menu Kurva S & jadwal) supaya kurva S rencana terbentuk.']).font = { italic: true }
+  const kepalaKs = wsKs.addRow(['No', 'Uraian', 'Jumlah', 'Bobot (%)', ...Array.from({ length: nMinggu }, (_, i) => `M${i + 1}`)])
+  kepalaKs.font = { bold: true }
+  wsKs.columns = [{ width: 5 }, { width: 44 }, { width: 15 }, { width: 10 }, ...Array.from({ length: nMinggu }, () => ({ width: 7 }))]
+  const awalKs = wsKs.rowCount + 1
+  const jadwalPer = new Map(jadwal.map((j) => [j.rab_item_id, j]))
+  let no = 0
+  for (const h of hierarki) for (const k of h.kelompok) for (const it of k.baris) {
+    const hh = hasilPer.get(it.id)!
+    const bobot = des(hasil.bobot[it.id] ?? 0n)
+    const j = jadwalPer.get(it.id)
+    const lama = j ? j.minggu_selesai - j.minggu_mulai + 1 : 0
+    const r = wsKs.addRow([++no, it.uraian, Number(hh.jumlah ?? 0n), Math.round(bobot * 10000) / 10000,
+      ...Array.from({ length: nMinggu }, (_, m) => (j && m + 1 >= j.minggu_mulai && m + 1 <= j.minggu_selesai ? Math.round((bobot / lama) * 10000) / 10000 : null))])
+    r.getCell(3).numFmt = '#,##0'
+  }
+  const akhirKs = wsKs.rowCount
+  const kolom = (i: number) => { let s = ''; let n = i; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26) } return s }
+  const rencana = kurvaRencana(data.item.map((i) => ({ id: i.id, bobot: des(hasil.bobot[i.id] ?? 0n) })), jadwal, nMinggu)
+  const mingguan = wsKs.addRow(['', 'Rencana mingguan (%)', null, null])
+  const kumulatif = wsKs.addRow(['', 'Rencana kumulatif (%)', null, null])
+  for (let m = 0; m < nMinggu; m++) {
+    const c = kolom(5 + m)
+    mingguan.getCell(5 + m).value = { formula: akhirKs >= awalKs ? `SUM(${c}${awalKs}:${c}${akhirKs})` : '0', result: Math.round((rencana[m] - (m ? rencana[m - 1] : 0)) * 100) / 100 }
+    kumulatif.getCell(5 + m).value = { formula: m ? `${kolom(4 + m)}${kumulatif.number}+${c}${mingguan.number}` : `${c}${mingguan.number}`, result: rencana[m] }
+  }
+  for (const r of [mingguan, kumulatif]) { r.font = { bold: true }; for (let m = 0; m < nMinggu; m++) r.getCell(5 + m).numFmt = '0.00' }
+
+  // ---------- HSPK & Database AHSP (format template impor pustaka) ----------
+  wsHs.columns = [{ width: 14 }, { width: 40 }, { width: 10 }, { width: 10 }, { width: 16 }]
+  wsHs.addRow([...KOLOM_TEMPLATE.SUMBER_DAYA]).font = { bold: true }
+  const sd = new Map<string, { nama: string; jenis: string; satuan: string; harga: number | null }>()
+  for (const k of data.komponen) if (!sd.has(k.kode)) sd.set(k.kode, { nama: k.nama, jenis: k.jenis, satuan: k.satuan, harga: k.harga === null ? null : Number(k.harga) })
+  for (const [kode, v] of [...sd].sort((a, b) => a[0].localeCompare(b[0]))) wsHs.addRow([kode, v.nama, JENIS_TEMPLATE[v.jenis] ?? v.jenis, v.satuan, v.harga])
+  wsHs.getColumn(5).numFmt = '#,##0'
+  wsDb.columns = [{ width: 16 }, { width: 44 }, { width: 8 }, { width: 16 }, { width: 11 }]
+  wsDb.addRow([...KOLOM_TEMPLATE.AHSP]).font = { bold: true }
+  for (const a of analisa) {
+    const kode = x.kodeAhsp?.get(a.ahsp_id) ?? a.ahsp_id.slice(0, 8)
+    for (const k of a.kelompok) for (const b of k.baris) wsDb.addRow([kode, a.uraian, a.satuan, b.kode, des(b.koefisien)])
+  }
   return (await wb.xlsx.writeBuffer()) as ArrayBuffer
 }

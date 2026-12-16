@@ -69,3 +69,4 @@ Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main
 - Final: minor (deferred): usulan CCO yang item RAB-nya terhapus muncul sebagai pekerjaan baru dengan semula 0.
 - Final: minor (deferred): saldoMaterial tak terpakai; posisi FAB dock tak persis tengah untuk 3–4 tab.
 - Final: Ruling: A8 "Pengaturan tim" tetap hanya untuk TL; mode demo Perencana/Pengawas/Admin memang bukan TL — biaya bila salah: tester mengira menu hilang.
+- C1: rab_item.kelompok (migrasi 0006 + impor_rab bawa kelompok), kelompok-core (tebak kelompok dari uraian, susunHierarki), RAB berjenjang di HalamanRab & cetak, edit di tempat (ganti analisa, harga lumpsum, atur kelompok), label "[Kode] - Nama" + lencana Resmi/Custom, cetak RAB = rekap + RAB + analisa terpakai + backup volume rencana, Excel lengkap (Rekap/RAB/Analisa tertaut/Kurva S/HSPK/Database AHSP), impor pintar (impor-pintar.ts).

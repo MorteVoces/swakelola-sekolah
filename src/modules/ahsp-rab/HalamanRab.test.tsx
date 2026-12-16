@@ -29,6 +29,8 @@ vi.mock('./api-pustaka', () => ({
   ] }),
 }))
 vi.mock('../tim/useJabatan', () => ({ useJabatan: vi.fn() }))
+vi.mock('../pengawasan/api-pengawasan', () => ({ usePengawasan: () => ({ data: { jadwal: [] } }) }))
+vi.mock('../proyek/api', () => ({ useProyek: () => ({ data: { proyek: { tanggal_mulai: null, durasi_hari: 120 } } }) }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: vi.fn() }))
 
 const BATA: [string, string, string, number | null][] = [
@@ -37,12 +39,13 @@ const BATA: [string, string, string, number | null][] = [
   ['L.KEPALA', 'upah', '0.01', 130000], ['L.MANDOR', 'upah', '0.015', 135000],
 ]
 
-function dataRab(o: { volume?: string; tanpaHarga?: string; pengaturan?: boolean; status?: 'draf' | 'disahkan' } = {}) {
+function dataRab(o: { volume?: string; tanpaHarga?: string; pengaturan?: boolean; status?: 'draf' | 'disahkan'; lumpsum?: boolean } = {}) {
   return {
     proyek: { id: 'p1', nama_sekolah: 'SDN 1 Merdeka', status_rab: o.status ?? 'draf' },
     pengaturan: o.pengaturan === false ? null : { proyek_id: 'p1', daerah: 'Wonogiri', tahun: 2026, pustaka_id: 'pJabar' },
     menu: [{ id: 'm1', proyek_id: 'p1', urutan: 1, kategori: 'rehabilitasi', nama: 'Ruang Kelas', jumlah: 2, satuan: 'Ruang', dibuat_oleh: null }],
-    item: [{ id: 'i1', proyek_id: 'p1', menu_id: 'm1', urutan: 1, ahsp_id: 'a1', uraian: 'Pasangan bata', satuan: 'm2', volume: o.volume ?? '12.5', harga_manual: null, dibuat_oleh: null }],
+    item: [{ id: 'i1', proyek_id: 'p1', menu_id: 'm1', urutan: 1, ahsp_id: 'a1', uraian: 'Pasangan bata', satuan: 'm2', volume: o.volume ?? '12.5', harga_manual: null, kelompok: '', dibuat_oleh: null },
+      ...(o.lumpsum ? [{ id: 'i2', proyek_id: 'p1', menu_id: 'm1', urutan: 2, ahsp_id: null, uraian: 'Papan informasi', satuan: 'set', volume: '1', harga_manual: 1_200_000, kelompok: '', dibuat_oleh: null }] : [])],
     komponen: BATA.map(([kode, jenis, koef, harga]) => ({
       proyek_id: 'p1', rab_item_id: 'i1', sumber_daya_id: kode, kode, nama: kode, jenis, satuan: 'u', koefisien: koef,
       harga: kode === o.tanpaHarga ? null : harga, sumber: 'pustaka',
@@ -107,7 +110,7 @@ test('memilih AHSP mengisi uraian dan satuan dari AHSP', async () => {
   tampil()
   await userEvent.click(screen.getByRole('button', { name: 'Tambah baris AHSP di Ruang Kelas' }))
   await userEvent.type(screen.getByLabelText('Cari AHSP'), 'bata')
-  await userEvent.click(screen.getByRole('button', { name: /A\.1 Pasangan bata/ }))
+  await userEvent.click(screen.getByRole('button', { name: /\[A\.1\] - Pasangan bata/ }))
   await waitFor(() =>
     expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ ahsp_id: 'a1', uraian: 'Pasangan bata', satuan: 'm2', menu_id: 'm1', harga_manual: null })),
   )
@@ -231,9 +234,9 @@ test('pencarian AHSP hanya dari pustaka acuan proyek dan pustaka Custom', async 
   tampil()
   await userEvent.click(screen.getByRole('button', { name: 'Tambah baris AHSP di Ruang Kelas' }))
   await userEvent.type(screen.getByLabelText('Cari AHSP'), 'bata')
-  expect(screen.getByRole('button', { name: /A\.1 Pasangan bata/ })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: /C\.1 Pasangan bata ekspos/ })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /A\.2/ })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /\[A\.1\] - Pasangan bata/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /\[C\.1\] - Pasangan bata ekspos/ })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /\[A\.2\]/ })).not.toBeInTheDocument()
 })
 
 test('pengaturan RAB baru memilih pustaka acuan', async () => {
@@ -249,4 +252,51 @@ test('nama pustaka acuan tampil di kepala RAB', () => {
   siapkan()
   tampil()
   expect(screen.getByText(/Pustaka SE Jawa Barat/)).toBeInTheDocument()
+})
+
+test('RAB berjenjang: kelompok pekerjaan bernomor romawi di dalam menu, ditebak dari uraian', () => {
+  siapkan({ lumpsum: true })
+  tampil()
+  expect(screen.getByRole('row', { name: /^I Pekerjaan dinding/ })).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: /^II Pekerjaan persiapan/ })).toBeInTheDocument()
+})
+
+test('edit di tempat: ganti analisa baris, label pilihan "[Kode] - Nama"', async () => {
+  siapkan()
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Ganti analisa Pasangan bata' }))
+  await userEvent.type(screen.getByLabelText('Cari AHSP'), 'ekspos')
+  await userEvent.click(screen.getByRole('button', { name: /\[C\.1\] - Pasangan bata ekspos/ }))
+  await waitFor(() => expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1', ahsp_id: 'a3', uraian: 'Pasangan bata ekspos', satuan: 'm2', harga_manual: null })))
+})
+
+test('edit di tempat: harga satuan baris lumpsum', async () => {
+  siapkan({ lumpsum: true })
+  tampil()
+  const h = screen.getByLabelText('Harga satuan Papan informasi')
+  await userEvent.clear(h)
+  await userEvent.type(h, '1.350.000')
+  await userEvent.tab()
+  await waitFor(() => expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'i2', harga_manual: 1_350_000 })))
+})
+
+test('atur kelompok: sub-judul baris bisa diubah', async () => {
+  siapkan()
+  tampil()
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Atur kelompok pekerjaan' }))
+  const k = screen.getByLabelText('Kelompok Pasangan bata')
+  expect(k).toHaveValue('Pekerjaan dinding')
+  await userEvent.clear(k)
+  await userEvent.type(k, 'Pekerjaan dinding & plester')
+  await userEvent.tab()
+  await waitFor(() => expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1', kelompok: 'Pekerjaan dinding & plester' })))
+})
+
+test('RAB kosong: tersedia impor pintar dari file RAB perencana (tanpa template)', () => {
+  ;(api.useRab as Mock).mockReturnValue({ data: { ...dataRab(), menu: [], item: [], komponen: [] }, isLoading: false, refetch: vi.fn() })
+  ;(useJabatan as Mock).mockReturnValue(['perencana'])
+  ;(useSesi as Mock).mockReturnValue({ pengguna: { id: 'u1', team_leader: false }, status: 'masuk' })
+  tampil()
+  expect(screen.getByLabelText('Pilih file Excel RAB perencana (impor pintar)')).toBeInTheDocument()
+  expect(screen.getByLabelText('Pilih file Excel RAB')).toBeInTheDocument()
 })

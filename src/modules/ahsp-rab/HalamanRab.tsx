@@ -13,9 +13,13 @@ import { bukaKembaliRab, imporRab, hapusItem, hapusMenu, pindahUrutan, sahkanRab
 import { PilihAhsp } from './PilihAhsp'
 import { PanelImpor } from './PanelImpor'
 import { parseRab } from './excel-core'
-import { tulisRabXlsx, unduhBuffer } from './excel-io'
+import { bacaSheetPintar, tulisRabXlsx, unduhBuffer } from './excel-io'
+import { adaKepalaRab, parseRabPintar } from './impor-pintar'
 import { namaFileDokumen } from '../dokumen/nama-file'
 import { keBarisRab } from './rab-data'
+import { usePengawasan } from '../pengawasan/api-pengawasan'
+import { useProyek } from '../proyek/api'
+import { JENIS_PEKERJAAN, kelompokItem, susunHierarki } from './kelompok-core'
 
 export const LABEL_KATEGORI: Record<KategoriMenu, string> = {
   persiapan: 'Persiapan',
@@ -46,6 +50,8 @@ export function HalamanRab() {
   const jabatan = useJabatan(proyekId)
   const qAhsp = useAhsp()
   const daftarPustaka = usePustaka().data ?? []
+  const qG = usePengawasan(proyekId)
+  const qP = useProyek(proyekId)
   const [galat, setGalat] = useState<string | null>(null)
   const [ubahHarga, setUbahHarga] = useState(false)
 
@@ -88,20 +94,30 @@ export function HalamanRab() {
         <Link to={`/proyek/${proyekId}/kebutuhan`} className="btn btn-sm btn-ghost">Kebutuhan material</Link>
         <Link to={`/proyek/${proyekId}/cetak/rab`} className="btn btn-sm btn-ghost">Cetak RAB</Link>
         <button type="button" className="btn btn-sm btn-ghost"
-          onClick={() => void jalankan(async () => unduhBuffer(await tulisRabXlsx(data), namaFileDokumen('RAB', data.proyek.nama_sekolah).replace(/\.pdf$/, '.xlsx')))}>
-          Ekspor Excel
+          onClick={() => void jalankan(async () => unduhBuffer(await tulisRabXlsx(data, {
+            kodeAhsp: new Map((qAhsp.data ?? []).map((a) => [a.id, a.kode])), jadwal: qG.data?.jadwal ?? [],
+            tanggalMulai: qP.data?.proyek.tanggal_mulai ?? null, durasiHari: qP.data?.proyek.durasi_hari ?? null,
+          }), namaFileDokumen('RAB', data.proyek.nama_sekolah).replace(/\.pdf$/, '.xlsx')))}>
+          Ekspor Excel lengkap
         </button>
         <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
       {galat && <p className="field-error" role="alert">{galat}</p>}
       {bolehUbah && data.pengaturan && data.menu.length === 0 && (
         <div className="card space-y-2">
-          <p className="text-sm">RAB masih kosong. Isi manual di bawah, atau impor dari template Excel.</p>
+          <p className="text-sm">RAB masih kosong. Isi manual di bawah, impor dari template Excel, atau impor pintar dari file RAB perencana (judul A/B, sub-judul I/II, kolom Uraian–Volume–Satuan–Harga).</p>
           {qAhsp.isLoading || !qAhsp.data ? (
             <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Memuat pustaka AHSP…</p>
           ) : (
             <PanelImpor label="RAB" sheet="RAB" parse={(rows) => parseRab(rows, new Set(ahsp.map((a) => a.kode)))}
               ringkasan={(d) => `${d.menu.length} menu, ${d.item.length} baris`}
+              simpan={async (d) => { await imporRab(proyekId, d); await segarkan() }} />
+          )}
+          {qAhsp.data && (
+            <PanelImpor label="RAB perencana (impor pintar)" labelTombol="Impor pintar" tanpaTemplate sheet="RAB"
+              baca={(f) => bacaSheetPintar(f, adaKepalaRab)}
+              parse={(rows) => { const r = parseRabPintar(rows, ahsp); return { data: r.data, galat: r.galat } }}
+              ringkasan={(d) => `${d.menu.length} menu, ${d.item.length} baris (${d.item.filter((i) => i.kode_ahsp).length} cocok AHSP, ${d.item.filter((i) => !i.kode_ahsp).length} lumpsum)`}
               simpan={async (d) => { await imporRab(proyekId, d); await segarkan() }} />
           )}
         </div>
@@ -113,7 +129,7 @@ export function HalamanRab() {
       {!data.pengaturan ? (
         <Pengaturan proyekId={proyekId} boleh={bolehUbah} onSimpan={(d, t, pk) => jalankan(() => simpanPengaturan(proyekId, d, t, pk))} />
       ) : (
-        <IsiRab data={data} ahsp={ahsp} bolehUbah={bolehUbah} bolehSahkan={hak && draf} bolehBuka={!draf && !!pengguna?.team_leader} jalankan={jalankan}
+        <IsiRab data={data} ahsp={ahsp} sumber={(a) => (custom.has(a.pustaka_id) ? 'custom' : 'resmi')} bolehUbah={bolehUbah} bolehSahkan={hak && draf} bolehBuka={!draf && !!pengguna?.team_leader} jalankan={jalankan}
           ambilTerbaru={async () => {
             const r = await q.refetch()
             if (r.error || !r.data) throw new Error('Tidak bisa memuat RAB terbaru. Periksa sinyal lalu coba lagi.')
@@ -191,9 +207,10 @@ function Pengaturan({ boleh, awal, onSimpan, onBatal }: {
   )
 }
 
-function IsiRab({ data, ahsp, bolehUbah, bolehSahkan, bolehBuka, jalankan, ambilTerbaru }: {
+function IsiRab({ data, ahsp, sumber, bolehUbah, bolehSahkan, bolehBuka, jalankan, ambilTerbaru }: {
   data: DataRab
   ahsp: AhspLengkap[]
+  sumber: (a: AhspLengkap) => 'resmi' | 'custom'
   bolehUbah: boolean
   bolehSahkan: boolean
   bolehBuka: boolean
@@ -205,6 +222,10 @@ function IsiRab({ data, ahsp, bolehUbah, bolehSahkan, bolehBuka, jalankan, ambil
   const [galatVol, setGalatVol] = useState<Record<string, string>>({})
   const [tambah, setTambah] = useState<{ menu: string; jenis: 'ahsp' | 'lumpsum' } | null>(null)
   const [menuBaru, setMenuBaru] = useState(false)
+  const [ganti, setGanti] = useState<string | null>(null)
+  const [draftHarga, setDraftHarga] = useState<Record<string, string>>({})
+  const [draftKelompok, setDraftKelompok] = useState<Record<string, string>>({})
+  const [aturKelompok, setAturKelompok] = useState(false)
 
   const baris = useMemo(() => {
     const b = keBarisRab(data.item, data.komponen)
@@ -216,7 +237,7 @@ function IsiRab({ data, ahsp, bolehUbah, bolehSahkan, bolehBuka, jalankan, ambil
   }, [data, draft])
   const hasil = useMemo(() => hitungRab(baris), [baris])
   const hasilPer = new Map(hasil.baris.map((h) => [h.id, h]))
-  const itemPer = new Map(data.item.map((i) => [i.id, i]))
+  const hierarki = useMemo(() => susunHierarki(data.menu, data.item), [data.menu, data.item])
 
   function kirimVolume(i: RabItem) {
     const teks = draft[i.id]
@@ -232,6 +253,22 @@ function IsiRab({ data, ahsp, bolehUbah, bolehSahkan, bolehBuka, jalankan, ambil
     void jalankan(() => simpanItem({ ...i, volume: keTeksDb(d) }))
   }
 
+  function kirimHarga(i: RabItem) {
+    const teks = draftHarga[i.id]
+    if (teks === undefined) return
+    const n = parseRupiah(teks)
+    if (n === null || n < 0) return setGalatVol((s) => ({ ...s, [`h-${i.id}`]: 'Harga tidak terbaca' }))
+    setGalatVol((s) => { const { [`h-${i.id}`]: _, ...lain } = s; return lain })
+    if (n !== i.harga_manual) void jalankan(() => simpanItem({ ...i, volume: String(i.volume), harga_manual: n }))
+  }
+  function kirimKelompok(i: RabItem) {
+    const teks = draftKelompok[i.id]
+    if (teks === undefined) return
+    const k = teks.trim().slice(0, 80)
+    if (k !== kelompokItem(i)) void jalankan(() => simpanItem({ ...i, volume: String(i.volume), kelompok: k }))
+  }
+  const namaKelompok = [...new Set([...JENIS_PEKERJAAN.map(([n]) => n), ...data.item.map((i) => i.kelompok ?? '').filter(Boolean)])]
+
   const urutanBerikut = (menuId: string) => Math.max(0, ...data.item.filter((i) => i.menu_id === menuId).map((i) => i.urutan)) + 1
 
   return (
@@ -240,6 +277,12 @@ function IsiRab({ data, ahsp, bolehUbah, bolehSahkan, bolehBuka, jalankan, ambil
         <span className="font-semibold">Total RAB</span>
         <span className="num text-lg font-semibold ml-auto" data-testid="total-rab">{formatRupiah(Number(hasil.total))}</span>
         {!hasil.lengkap && <span className="badge warn">Belum lengkap</span>}
+        {bolehUbah && (
+          <label className="w-full inline-flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={aturKelompok} onChange={(e) => setAturKelompok(e.target.checked)} /> Atur kelompok pekerjaan
+          </label>
+        )}
+        <datalist id="rab-kelompok">{namaKelompok.map((n) => <option key={n} value={n} />)}</datalist>
         {bolehSahkan && (
           <div className="w-full flex flex-wrap items-center gap-2 justify-end">
             {!hasil.lengkap && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum bisa disahkan: masih ada harga dasar yang belum ada.</p>}
@@ -296,16 +339,34 @@ function IsiRab({ data, ahsp, bolehUbah, bolehSahkan, bolehBuka, jalankan, ambil
                   </tr>
                 </thead>
                 <tbody>
-                  {isi.map((b, n) => {
+                  {(hierarki.find((h) => h.menu.id === m.id)?.kelompok ?? []).flatMap((k) => [
+                    <tr key={`k-${k.nama}`} style={{ borderTop: '1px solid var(--border-subtle)', background: 'var(--bg-table-head)' }}>
+                      <td className="p-2 font-semibold">{k.nomor}</td>
+                      <td className="p-2 font-semibold" colSpan={4}>{k.nama}</td>
+                      <td className="p-2 num font-semibold">{rp(k.baris.reduce((s2, x) => s2 + (hasilPer.get(x.id)?.jumlah ?? 0n), 0n))}</td>
+                      <td colSpan={bolehUbah ? 2 : 1} />
+                    </tr>,
+                    ...k.baris.flatMap((it, n) => {
+                    const b = isi.find((x) => x.id === it.id)!
                     const h = hasilPer.get(b.id)!
-                    const it = itemPer.get(b.id)!
                     const g = galatVol[b.id]
-                    return (
+                    const gh = galatVol[`h-${b.id}`]
+                    const lumpsum = it.harga_manual !== null
+                    return [
                       <tr key={b.id} aria-label={b.uraian} style={{ borderTop: '1px solid var(--border-subtle)' }}>
                         <td className="p-2">{n + 1}</td>
                         <td className="p-2" style={{ overflowWrap: 'anywhere' }}>
                           {b.uraian}
                           {h.kurang.length > 0 && <div><span className="badge warn">Harga belum ada: {h.kurang.join(', ')}</span></div>}
+                          {bolehUbah && !lumpsum && (
+                            <div><button type="button" className="btn btn-sm btn-ghost" aria-label={`Ganti analisa ${b.uraian}`} onClick={() => setGanti(ganti === b.id ? null : b.id)}>Ganti analisa</button></div>
+                          )}
+                          {bolehUbah && aturKelompok && (
+                            <div className="mt-1">
+                              <input aria-label={`Kelompok ${b.uraian}`} className="input" list="rab-kelompok" value={draftKelompok[b.id] ?? kelompokItem(it)}
+                                onChange={(e) => setDraftKelompok((s2) => ({ ...s2, [b.id]: e.target.value }))} onBlur={() => kirimKelompok(it)} />
+                            </div>
+                          )}
                         </td>
                         <td className="p-2 num">
                           {bolehUbah ? (
@@ -313,14 +374,25 @@ function IsiRab({ data, ahsp, bolehUbah, bolehSahkan, bolehBuka, jalankan, ambil
                               <input aria-label={`Volume ${b.uraian}`} className={`input num w-24${g ? ' input-error' : ''}`} inputMode="decimal"
                                 aria-describedby={g ? `vol-galat-${b.id}` : undefined}
                                 value={draft[b.id] ?? formatDes(b.volume)}
-                                onChange={(e) => setDraft((s) => ({ ...s, [b.id]: e.target.value }))}
+                                onChange={(e) => setDraft((s2) => ({ ...s2, [b.id]: e.target.value }))}
                                 onBlur={() => kirimVolume(it)} />
                               {g && <p id={`vol-galat-${b.id}`} className="field-error">{g}</p>}
                             </>
                           ) : formatDes(b.volume)}
                         </td>
                         <td className="p-2 text-center">{b.satuan}</td>
-                        <td className="p-2 num">{rp(h.hargaSatuan)}</td>
+                        <td className="p-2 num">
+                          {bolehUbah && lumpsum ? (
+                            <>
+                              <input aria-label={`Harga satuan ${b.uraian}`} className={`input num w-32${gh ? ' input-error' : ''}`} inputMode="numeric"
+                                aria-describedby={gh ? `harga-galat-${b.id}` : undefined}
+                                value={draftHarga[b.id] ?? formatRupiah(it.harga_manual ?? 0).replace(/^Rp\s?/, '')}
+                                onChange={(e) => setDraftHarga((s2) => ({ ...s2, [b.id]: e.target.value }))}
+                                onBlur={() => kirimHarga(it)} />
+                              {gh && <p id={`harga-galat-${b.id}`} className="field-error">{gh}</p>}
+                            </>
+                          ) : rp(h.hargaSatuan)}
+                        </td>
                         <td className="p-2 num">{rp(h.jumlah)}</td>
                         <td className="p-2 num">{formatDes(hasil.bobot[b.id], 2)}%</td>
                         {bolehUbah && (
@@ -331,9 +403,16 @@ function IsiRab({ data, ahsp, bolehUbah, bolehSahkan, bolehBuka, jalankan, ambil
                               onClick={() => { if (window.confirm(`Hapus baris ${b.uraian}?`)) void jalankan(() => hapusItem(b.id)) }}><IkonHapus /></button>
                           </td>
                         )}
-                      </tr>
-                    )
-                  })}
+                      </tr>,
+                      ...(ganti === b.id ? [
+                        <tr key={`${b.id}-ganti`}><td colSpan={bolehUbah ? 8 : 7} className="p-2">
+                          <PilihAhsp ahsp={ahsp} sumber={sumber} onBatal={() => setGanti(null)}
+                            onPilih={(a) => { setGanti(null); void jalankan(() => simpanItem({ ...it, volume: String(it.volume), ahsp_id: a.id, uraian: a.uraian, satuan: a.satuan, harga_manual: null })) }} />
+                        </td></tr>,
+                      ] : []),
+                    ]
+                  }),
+                  ])}
                   <tr style={{ borderTop: '1px solid var(--border-subtle)' }}>
                     <td className="p-2 font-semibold" colSpan={5}>Subtotal {m.nama}</td>
                     <td className="p-2 num font-semibold" data-testid={`subtotal-${m.id}`}>{formatRupiah(Number(hasil.perMenu[m.id] ?? 0n))}</td>
@@ -344,7 +423,7 @@ function IsiRab({ data, ahsp, bolehUbah, bolehSahkan, bolehBuka, jalankan, ambil
             </div>
             {bolehUbah && (tambah?.menu === m.id ? (
               tambah.jenis === 'ahsp' ? (
-                <PilihAhsp ahsp={ahsp} onBatal={() => setTambah(null)}
+                <PilihAhsp ahsp={ahsp} sumber={sumber} onBatal={() => setTambah(null)}
                   onPilih={(a) => { setTambah(null); void jalankan(() => simpanItem({ proyek_id: m.proyek_id, menu_id: m.id, urutan: urutanBerikut(m.id), ahsp_id: a.id, uraian: a.uraian, satuan: a.satuan, volume: '0', harga_manual: null })) }} />
               ) : (
                 <FormLumpsum onBatal={() => setTambah(null)}

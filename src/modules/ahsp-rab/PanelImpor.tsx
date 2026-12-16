@@ -9,9 +9,14 @@ interface Props<T> {
   parse: (rows: unknown[][]) => Hasil<T>
   ringkasan: (data: T) => string
   simpan: (data: T) => Promise<void>
+  /** Cara membaca file; bawaan: sheet bernama `sheet`. */
+  baca?: (f: File) => Promise<unknown[][]>
+  /** Impor pintar tidak memakai template. */
+  tanpaTemplate?: boolean
+  labelTombol?: string
 }
 
-export function PanelImpor<T>({ label, sheet, parse, ringkasan, simpan }: Props<T>) {
+export function PanelImpor<T>({ label, sheet, parse, ringkasan, simpan, baca, tanpaTemplate, labelTombol = 'Impor Excel' }: Props<T>) {
   const input = useRef<HTMLInputElement>(null)
   const [hasil, setHasil] = useState<Hasil<T> | null>(null)
   const [galatBaca, setGalatBaca] = useState<string | null>(null)
@@ -24,7 +29,7 @@ export function PanelImpor<T>({ label, sheet, parse, ringkasan, simpan }: Props<
     setGalatBaca(null)
     setSelesai(null)
     try {
-      setHasil(parse(await bacaSheet(f, sheet)))
+      setHasil(parse(await (baca ? baca(f) : bacaSheet(f, sheet))))
     } catch (e) {
       setGalatBaca(e instanceof Error ? e.message : 'File tidak bisa dibaca')
     } finally {
@@ -51,11 +56,11 @@ export function PanelImpor<T>({ label, sheet, parse, ringkasan, simpan }: Props<
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
         <label className="btn btn-sm cursor-pointer">
-          Impor Excel
+          {labelTombol}
           <input ref={input} type="file" accept=".xlsx" className="sr-only" aria-label={`Pilih file Excel ${label}`}
             onChange={(e) => void pilih(e.target.files?.[0])} />
         </label>
-        <button type="button" className="btn btn-sm btn-ghost" onClick={() => void unduhTemplate(sheet)}>Unduh template</button>
+        {!tanpaTemplate && <button type="button" className="btn btn-sm btn-ghost" onClick={() => void unduhTemplate(sheet)}>Unduh template</button>}
       </div>
       {galatBaca && <p className="field-error" role="alert">{galatBaca}</p>}
       {selesai && <p className="badge ok" role="status">{selesai}</p>}

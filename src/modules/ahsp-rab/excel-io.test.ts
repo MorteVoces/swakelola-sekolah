@@ -63,3 +63,33 @@ test('format volume: bilangan bulat tanpa titik, pecahan sampai 4 desimal', asyn
   expect(fmt['12.5']).toBe('#,##0.####')
   expect(fmt['1']).toBe('#,##0')
 })
+
+test('ekspor Excel lengkap: Rekap, RAB berjenjang, Analisa tertaut, Kurva S, HSPK, Database AHSP', async () => {
+  const data = dataRabContoh({ lumpsum: true, status: 'disahkan' }) as unknown as DataRab
+  const wb = await buka(await tulisRabXlsx(data, {
+    kodeAhsp: new Map([['a1', 'A.4.4.1.10']]), tanggalMulai: '2026-08-03', durasiHari: 14,
+    jadwal: [{ rab_item_id: 'i1', minggu_mulai: 1, minggu_selesai: 2 }, { rab_item_id: 'i2', minggu_mulai: 1, minggu_selesai: 1 }],
+  }))
+  expect(wb.worksheets.map((w) => w.name)).toEqual(['Rekap', 'RAB', 'Analisa', 'Kurva S', 'HSPK', 'Database AHSP'])
+  const rab = wb.getWorksheet('RAB')!
+  expect(teksSemua(rab)).toEqual(expect.arrayContaining(['Pekerjaan dinding', 'Pekerjaan persiapan']))
+  // harga satuan baris AHSP tertaut ke lembar Analisa
+  const tautan: string[] = []
+  rab.eachRow((r) => { const v = r.getCell(5).value as ExcelJS.CellFormulaValue; if (v && typeof v === 'object' && 'formula' in v) tautan.push(`${v.formula}=${v.result}`) })
+  expect(tautan.some((t) => /^Analisa!G\d+=125885$/.test(t))).toBe(true)
+  const an = wb.getWorksheet('Analisa')!
+  expect(teksSemua(an)).toEqual(expect.arrayContaining(['[A.4.4.1.10] - Pasangan bata (m2)', 'Tenaga kerja', 'Bahan', 'M.BATA']))
+  const ks = wb.getWorksheet('Kurva S')!
+  expect(teksSemua(ks)).toEqual(expect.arrayContaining(['Rencana mingguan (%)', 'Rencana kumulatif (%)', 'M1', 'M2']))
+  let kumAkhir: unknown
+  ks.eachRow((r) => { if (r.getCell(2).value === 'Rencana kumulatif (%)') kumAkhir = (r.getCell(r.cellCount).value as ExcelJS.CellFormulaValue).result })
+  expect(kumAkhir).toBeCloseTo(100, 1)
+  const hspk = wb.getWorksheet('HSPK')!
+  expect((hspk.getRow(1).values as unknown[]).slice(1)).toEqual([...KOLOM_TEMPLATE.SUMBER_DAYA])
+  expect(teksSemua(hspk)).toContain('M.BATA')
+  const db = wb.getWorksheet('Database AHSP')!
+  expect((db.getRow(1).values as unknown[]).slice(1)).toEqual([...KOLOM_TEMPLATE.AHSP])
+  expect(db.rowCount).toBe(1 + 7)
+  const rk = wb.getWorksheet('Rekap')!
+  expect(teksSemua(rk)).toContain('REKAPITULASI RENCANA ANGGARAN BIAYA')
+})

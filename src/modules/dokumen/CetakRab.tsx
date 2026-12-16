@@ -9,6 +9,11 @@ import { formatDes } from '../ahsp-rab/desimal'
 import { JUDUL_JENIS, kelompokKebutuhan } from '../ahsp-rab/HalamanKebutuhan'
 import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
 import { keBarisRab } from '../ahsp-rab/rab-data'
+import { susunHierarki } from '../ahsp-rab/kelompok-core'
+import { analisaTerpakai, LABEL_JENIS_ANALISA } from '../ahsp-rab/analisa-core'
+import { segmenPerItem, useBackup, type SegmenDb } from '../cco/api-backup'
+import { volumeBackup, volumeSegmen } from '../cco/backup-core'
+import { useAhsp } from '../ahsp-rab/api-pustaka'
 import { useProyek } from '../proyek/api'
 import { BlokTandaTangan } from './BlokTandaTangan'
 import { HalamanA4 } from './HalamanA4'
@@ -16,6 +21,7 @@ import { KopSekolah } from './KopSekolah'
 import { namaFileDokumen } from './nama-file'
 
 const rp = (n: bigint | null) => (n === null ? '—' : formatRupiah(Number(n)))
+const formatAngka = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 4 })
 const TTD = [
   { judul: 'Ketua P2SP', peran: 'ketua_p2sp' as const },
   { judul: 'Kepala Sekolah', peran: 'kepala_sekolah' as const },
@@ -31,39 +37,117 @@ function Kepala({ proyek, judul }: { proyek: Proyek; judul: string }) {
   )
 }
 
-export function CetakRabIsi({ proyek, pejabat, data }: { proyek: Proyek; pejabat: PejabatProyek[]; data: DataRab }) {
+export function CetakRabIsi({ proyek, pejabat, data, kodeAhsp, backup }: {
+  proyek: Proyek; pejabat: PejabatProyek[]; data: DataRab
+  /** ahsp_id → kode untuk judul analisa */
+  kodeAhsp?: Map<string, string>
+  /** segmen backup volume (yang jenis rencana dicetak) */
+  backup?: SegmenDb[]
+}) {
   const baris = keBarisRab(data.item, data.komponen)
   const hasil = hitungRab(baris)
   const hasilPer = new Map(hasil.baris.map((h) => [h.id, h]))
+  const barisPer = new Map(baris.map((b) => [b.id, b]))
+  const hierarki = susunHierarki(data.menu, data.item)
+  const analisa = analisaTerpakai(data.item, data.komponen)
+  const rencana = segmenPerItem(backup ?? [], 'rencana')
+  const itemBackup = [...data.item].sort((a, b) => a.urutan - b.urutan).filter((i) => (rencana.get(i.id) ?? []).length)
+  const huruf = (i: number) => String.fromCharCode(65 + (i % 26))
   return (
     <div>
-      <Kepala proyek={proyek} judul="RENCANA ANGGARAN BIAYA" />
+      <Kepala proyek={proyek} judul="REKAPITULASI RENCANA ANGGARAN BIAYA" />
       <table className="dok-tabel">
-        <thead>
-          <tr><th>No</th><th>Uraian Pekerjaan</th><th>Volume</th><th>Sat</th><th>Harga Satuan (Rp)</th><th>Jumlah (Rp)</th></tr>
-        </thead>
+        <thead><tr><th>No</th><th>Uraian Pekerjaan</th><th>Jumlah (Rp)</th></tr></thead>
         <tbody>
-          {[...data.menu].sort((a, b) => a.urutan - b.urutan).map((m) => [
-            <tr key={m.id} className="dok-grup"><td colSpan={6}>{LABEL_KATEGORI[m.kategori]} · {m.nama} ({m.jumlah} {m.satuan})</td></tr>,
-            ...baris.filter((b) => b.menu_id === m.id).map((b, n) => {
-              const h = hasilPer.get(b.id)!
-              return (
-                <tr key={b.id}>
-                  <td className="dok-tengah">{n + 1}</td><td>{b.uraian}</td><td className="num">{formatDes(b.volume)}</td>
-                  <td className="dok-tengah">{b.satuan}</td><td className="num">{rp(h.hargaSatuan)}</td><td className="num">{rp(h.jumlah)}</td>
-                </tr>
-              )
-            }),
-            <tr key={`${m.id}-sub`} className="dok-sub"><td colSpan={5}>Subtotal {m.nama}</td><td className="num">{rp(hasil.perMenu[m.id] ?? 0n)}</td></tr>,
-          ])}
-          <tr className="dok-total"><td colSpan={5}>TOTAL</td><td className="num" data-testid="cetak-total">{rp(hasil.total)}</td></tr>
+          {hierarki.map((h, i) => (
+            <tr key={h.menu.id}><td className="dok-tengah">{huruf(i)}</td><td>{LABEL_KATEGORI[h.menu.kategori]} · {h.menu.nama} ({h.menu.jumlah} {h.menu.satuan})</td><td className="num">{rp(hasil.perMenu[h.menu.id] ?? 0n)}</td></tr>
+          ))}
+          <tr className="dok-total"><td colSpan={2}>TOTAL</td><td className="num">{rp(hasil.total)}</td></tr>
         </tbody>
       </table>
-      <div className="dok-penutup">
-        <p className="dok-terbilang">Terbilang: <em>{terbilang(Number(hasil.total))}</em></p>
-        {!hasil.lengkap && <p className="dok-terbilang">Catatan: sebagian harga dasar belum ada, total belum lengkap.</p>}
-        <BlokTandaTangan kolom={TTD} pejabat={pejabat} lokasi={proyek.kabupaten ?? undefined} />
+
+      <div style={{ breakBefore: 'page' }}>
+        <p className="dok-judul">RENCANA ANGGARAN BIAYA</p>
+        <table className="dok-tabel">
+          <thead>
+            <tr><th>No</th><th>Uraian Pekerjaan</th><th>Volume</th><th>Sat</th><th>Harga Satuan (Rp)</th><th>Jumlah (Rp)</th></tr>
+          </thead>
+          <tbody>
+            {hierarki.map((h, i) => [
+              <tr key={h.menu.id} className="dok-grup"><td className="dok-tengah">{huruf(i)}</td><td colSpan={5}>{LABEL_KATEGORI[h.menu.kategori]} · {h.menu.nama} ({h.menu.jumlah} {h.menu.satuan})</td></tr>,
+              ...h.kelompok.flatMap((k) => [
+                <tr key={`${h.menu.id}-${k.nama}`} className="dok-subgrup"><td className="dok-tengah">{k.nomor}</td><td colSpan={4}>{k.nama}</td>
+                  <td className="num">{rp(k.baris.reduce((s, x) => s + (hasilPer.get(x.id)?.jumlah ?? 0n), 0n))}</td></tr>,
+                ...k.baris.map((it, n) => {
+                  const b = barisPer.get(it.id)!
+                  const hh = hasilPer.get(it.id)!
+                  return (
+                    <tr key={it.id}>
+                      <td className="dok-tengah">{n + 1}</td><td>{b.uraian}</td><td className="num">{formatDes(b.volume)}</td>
+                      <td className="dok-tengah">{b.satuan}</td><td className="num">{rp(hh.hargaSatuan)}</td><td className="num">{rp(hh.jumlah)}</td>
+                    </tr>
+                  )
+                }),
+              ]),
+              <tr key={`${h.menu.id}-sub`} className="dok-sub"><td colSpan={5}>Subtotal {h.menu.nama}</td><td className="num">{rp(hasil.perMenu[h.menu.id] ?? 0n)}</td></tr>,
+            ])}
+            <tr className="dok-total"><td colSpan={5}>TOTAL</td><td className="num" data-testid="cetak-total">{rp(hasil.total)}</td></tr>
+          </tbody>
+        </table>
+        <div className="dok-penutup">
+          <p className="dok-terbilang">Terbilang: <em>{terbilang(Number(hasil.total))}</em></p>
+          {!hasil.lengkap && <p className="dok-terbilang">Catatan: sebagian harga dasar belum ada, total belum lengkap.</p>}
+          <BlokTandaTangan kolom={TTD} pejabat={pejabat} lokasi={proyek.kabupaten ?? undefined} />
+        </div>
       </div>
+
+      {analisa.length > 0 && (
+        <div style={{ breakBefore: 'page' }}>
+          <p className="dok-judul">ANALISA HARGA SATUAN PEKERJAAN</p>
+          {analisa.map((a, n) => (
+            <div key={a.ahsp_id} style={{ breakInside: 'avoid', marginBottom: '5mm' }}>
+              <p className="dok-subjudul">{n + 1}. {kodeAhsp?.get(a.ahsp_id) ? `[${kodeAhsp.get(a.ahsp_id)}] - ` : ''}{a.uraian} ({a.satuan})</p>
+              <table className="dok-tabel">
+                <thead><tr><th>No</th><th>Uraian</th><th>Kode</th><th>Sat</th><th>Koefisien</th><th>Harga Satuan (Rp)</th><th>Jumlah (Rp)</th></tr></thead>
+                <tbody>
+                  {a.kelompok.flatMap((k) => [
+                    <tr key={k.jenis} className="dok-grup"><td colSpan={7}>{LABEL_JENIS_ANALISA[k.jenis]}</td></tr>,
+                    ...k.baris.map((x, i) => (
+                      <tr key={x.kode}><td className="dok-tengah">{i + 1}</td><td>{x.nama}</td><td>{x.kode}</td><td className="dok-tengah">{x.satuan}</td>
+                        <td className="num">{formatDes(x.koefisien, 4)}</td><td className="num">{rp(x.harga)}</td><td className="num">{rp(x.jumlah)}</td></tr>
+                    )),
+                    <tr key={`${k.jenis}-s`} className="dok-sub"><td colSpan={6}>Jumlah {LABEL_JENIS_ANALISA[k.jenis].toLowerCase()}</td><td className="num">{rp(k.subtotal)}</td></tr>,
+                  ])}
+                  <tr className="dok-total"><td colSpan={6}>Harga satuan pekerjaan</td><td className="num">{rp(a.hargaSatuan)}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {itemBackup.length > 0 && (
+        <div style={{ breakBefore: 'page' }}>
+          <p className="dok-judul">BACKUP PERHITUNGAN VOLUME</p>
+          <table className="dok-tabel">
+            <thead><tr><th>Uraian / segmen</th><th>Jml</th><th>P</th><th>L</th><th>T</th><th>Koef</th><th>Volume</th></tr></thead>
+            <tbody>
+              {itemBackup.flatMap((i) => {
+                const segs = rencana.get(i.id)!
+                const v = volumeBackup(Number(i.volume), segs)
+                return [
+                  <tr key={i.id} className="dok-grup"><td colSpan={6}>{i.uraian}</td><td className="num">{formatAngka(v.volume)} {i.satuan}</td></tr>,
+                  ...segs.map((x) => (
+                    <tr key={x.id}><td>{x.label}</td>
+                      {[x.qty, x.p, x.l, x.t, x.koef].map((n, k) => <td key={k} className="num">{n == null ? '' : formatAngka(n)}</td>)}
+                      <td className="num">{formatAngka(volumeSegmen(x))}</td></tr>
+                  )),
+                ]
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }
@@ -109,11 +193,15 @@ function useDataCetak() {
 
 export function HalamanCetakRab() {
   const { p, r } = useDataCetak()
-  if (p.isLoading || r.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
+  const { id } = useParams()
+  const b = useBackup(id!)
+  const a = useAhsp()
+  if (p.isLoading || r.isLoading || b.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
   if (!p.data || !r.data) return <p className="list-row text-sm" role="alert">Data tidak bisa dimuat.</p>
+  const kode = new Map((a.data ?? []).map((x) => [x.id, x.kode]))
   return (
     <HalamanA4 namaFile={namaFileDokumen('RAB', p.data.proyek.nama_sekolah)}>
-      <CetakRabIsi proyek={p.data.proyek} pejabat={p.data.pejabat} data={r.data} />
+      <CetakRabIsi proyek={p.data.proyek} pejabat={p.data.pejabat} data={r.data} backup={b.data} kodeAhsp={kode} />
     </HalamanA4>
   )
 }

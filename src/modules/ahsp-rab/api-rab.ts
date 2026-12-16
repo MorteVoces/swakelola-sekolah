@@ -4,6 +4,7 @@ import type { KategoriMenu, RabItem, RabKomponen, RabMenu, RabPengaturan, Status
 import { ambilSemua } from '../../lib/ambil-semua'
 import { keTeksDb } from './desimal'
 import type { RabImpor } from './excel-core'
+import type { RabImporPintar } from './impor-pintar'
 
 const cek = <T>(r: { data: T | null; error: { message: string } | null }): T => {
   if (r.error) throw new Error(r.error.message)
@@ -66,6 +67,7 @@ export interface ItemSimpan {
   /** teks baku untuk numeric, mis. "12.5" */
   volume: string
   harga_manual: number | null
+  kelompok?: string
 }
 
 export async function simpanItem(i: ItemSimpan) {
@@ -100,7 +102,7 @@ export const useRab = (proyekId: string | undefined) =>
   useQuery({ queryKey: ['rab', proyekId], queryFn: () => ambilRab(proyekId!), enabled: !!proyekId })
 
 /** Impor RAB dari Excel (satu transaksi lewat impor_rab; RAB harus kosong). */
-export async function imporRab(proyekId: string, data: RabImpor) {
+export async function imporRab(proyekId: string, data: RabImpor | RabImporPintar) {
   cek(await supabase.rpc('impor_rab', {
     p: proyekId,
     data: {
