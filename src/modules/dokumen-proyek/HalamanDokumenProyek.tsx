@@ -122,7 +122,15 @@ export function HalamanDokumenProyek() {
     await segarkan()
   }
   async function unduh(b: BerkasProyek) {
-    try { window.open(await urlUnduh(b), '_blank', 'noopener') } catch (e) { setPesan([{ ok: false, teks: e instanceof Error ? e.message : 'Gagal mengunduh' }]) }
+    // Tautan bertanda membawa header unduhan (attachment), jadi membukanya di tab yang sama langsung mengunduh tanpa
+    // meninggalkan halaman. window.open setelah await diblokir Safari iPhone sebagai pop-up.
+    try {
+      const a = document.createElement('a')
+      a.href = await urlUnduh(b)
+      a.rel = 'noopener'
+      a.download = b.nama
+      a.click()
+    } catch (e) { setPesan([{ ok: false, teks: e instanceof Error ? e.message : 'Gagal mengunduh' }]) }
   }
   async function hapus(b: BerkasProyek) {
     if (!window.confirm(`Hapus ${b.nama}? Berkas tidak bisa dikembalikan.`)) return

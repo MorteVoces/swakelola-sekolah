@@ -149,7 +149,9 @@ export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Pr
     }
     const akhir = wsAn.rowCount
     const hs = wsAn.addRow(['', 'Harga satuan pekerjaan', null, null, null, null,
-      a.hargaSatuan === null ? 'Harga belum ada' : { formula: `ROUND(SUMPRODUCT(E${awal}:E${akhir},F${awal}:F${akhir}),0)`, result: Number(a.hargaSatuan) }])
+      a.hargaSatuan === null ? 'Harga belum ada'
+        // tanpa baris komponen tidak ada rentang yang sah untuk dijumlah
+        : awal ? { formula: `ROUND(SUMPRODUCT(E${awal}:E${akhir},F${awal}:F${akhir}),0)`, result: Number(a.hargaSatuan) } : Number(a.hargaSatuan)])
     hs.font = { bold: true }
     if (a.hargaSatuan !== null) for (const id of a.itemIds) selHarga.set(id, { alamat: `Analisa!G${hs.number}`, nilai: Number(a.hargaSatuan) })
     wsAn.addRow([])

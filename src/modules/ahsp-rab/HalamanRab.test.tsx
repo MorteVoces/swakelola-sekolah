@@ -32,6 +32,8 @@ vi.mock('../tim/useJabatan', () => ({ useJabatan: vi.fn() }))
 vi.mock('../pengawasan/api-pengawasan', () => ({ usePengawasan: () => ({ data: { jadwal: [] } }) }))
 vi.mock('../proyek/api', () => ({ useProyek: () => ({ data: { proyek: { tanggal_mulai: null, durasi_hari: 120 } } }) }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: vi.fn() }))
+const backup = vi.hoisted(() => ({ data: [] as unknown[] }))
+vi.mock('../cco/api-backup', async (asli) => ({ ...(await asli<object>()), useBackup: () => ({ data: backup.data }) }))
 
 const BATA: [string, string, string, number | null][] = [
   ['M.BATA', 'bahan', '70', 750], ['M.SEMEN', 'bahan', '11.5', 1300], ['M.PASIR', 'bahan', '0.043', 270000],
@@ -72,6 +74,7 @@ function tampil() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  backup.data = []
   pustakaDt.q = { data: [{ daerah: 'Wonogiri', tahun: 2026 }] }
   pustakaAhsp.q = { data: AHSP_UJI, isLoading: false }
 })
@@ -315,4 +318,15 @@ test('sumber analisa: saring Resmi/Custom saat memilih; baris RAB berlencana sum
   await userEvent.click(screen.getByRole('radio', { name: /Custom/ }))
   expect(screen.queryByRole('button', { name: /\[A\.1\]/ })).toBeNull()
   expect(screen.getByRole('button', { name: /\[C\.1\] - Pasangan bata ekspos/ })).toBeInTheDocument()
+})
+
+test('review: volume item yang punya backup rencana mengikuti backup (tidak bisa diketik), dengan tautan ke backup', () => {
+  backup.data = [{ id: 's1', proyek_id: 'p1', rab_item_id: 'i1', jenis: 'rencana', urutan: 1, label: 'Dinding A', qty: 1, p: 5, l: 2.5, t: null, koef: null }]
+  siapkan({ volume: '12.5', lumpsum: true })
+  tampil()
+  expect(screen.queryByLabelText('Volume Pasangan bata')).toBeNull()
+  const link = screen.getByRole('link', { name: 'Volume Pasangan bata dari backup volume' })
+  expect(link).toHaveAttribute('href', '/proyek/p1/rab/backup')
+  expect(link).toHaveTextContent('12,5')
+  expect(screen.getByLabelText('Volume Papan informasi')).toBeInTheDocument()
 })

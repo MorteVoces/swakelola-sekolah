@@ -86,3 +86,15 @@ test('foto eksterior: perencana hanya melihat, tanpa tombol pilih', () => {
   const sek = screen.getByRole('region', { name: 'Foto eksterior bangunan' })
   expect(within(sek).queryByRole('button', { name: /Pilih foto/ })).toBeNull()
 })
+
+test('review: Unduh tidak memakai jendela baru (diblokir Safari iPhone setelah menunggu), tetapi tautan unduhan', async () => {
+  ;(api.urlUnduh as Mock).mockResolvedValue('https://contoh.test/signed?download=Denah.dwg')
+  const buka = vi.spyOn(window, 'open').mockImplementation(() => null)
+  const klik = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+  tampil({ jabatan: ['admin'] })
+  await userEvent.click(screen.getByRole('button', { name: 'Unduh Denah.dwg' }))
+  await waitFor(() => expect(klik).toHaveBeenCalledTimes(1))
+  expect((klik.mock.contexts[0] as HTMLAnchorElement).href).toBe('https://contoh.test/signed?download=Denah.dwg')
+  expect(buka).not.toHaveBeenCalled()
+  klik.mockRestore(); buka.mockRestore()
+})

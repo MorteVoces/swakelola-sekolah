@@ -1,4 +1,4 @@
-import { parseRabPintar } from './impor-pintar'
+import { parseRabPintar, ringkasImporPintar } from './impor-pintar'
 
 const AHSP = [{ kode: 'A.4.4.1.10', uraian: 'Pemasangan 1 m2 dinding bata merah', satuan: 'm2' }]
 
@@ -57,4 +57,33 @@ test('judul C (huruf ketiga) tidak dikira romawi 100; penanda di depan uraian ju
   const { data } = parseRabPintar(rows, AHSP)
   expect(data.menu.map((m) => m.nama)).toEqual(['Persiapan', 'Ruang Kelas 1', 'Toilet'])
   expect(data.item.map((i) => [i.menuIndex, i.kelompok])).toEqual([[0, ''], [1, ''], [2, 'Pekerjaan sanitasi'], [2, 'Pekerjaan lantai']])
+})
+
+test('review: baris bernomor bervolume kosong tetapi bersatuan/berharga dilaporkan, tidak dijadikan sub-judul', () => {
+  const rows: unknown[][] = [
+    ['No', 'Uraian', 'Volume', 'Sat', 'Harga Satuan'],
+    ['A', 'REHABILITASI BANGUNAN RUANG KELAS (3 ruang)'],
+    [1, 'Mobilisasi', null, 'ls', 500000],
+    [2, 'Bongkar plafon', 10, 'm2', 20000],
+  ]
+  const { data, galat } = parseRabPintar(rows, AHSP)
+  expect(galat).toEqual([{ baris: 3, pesan: 'Mobilisasi: volume kosong' }])
+  expect(data.item.map((i) => [i.uraian, i.kelompok])).toEqual([['Bongkar plafon', '']])
+})
+
+test('review: kategori menu — "Rehabilitasi bangunan" tetap rehabilitasi; pembangunan / ruang baru = bangun baru', () => {
+  const rows: unknown[][] = [
+    ['No', 'Uraian', 'Volume', 'Sat', 'Harga Satuan'],
+    ['A', 'REHABILITASI BANGUNAN RUANG KELAS (3 ruang)'], [1, 'Cat', 1, 'ls', 1],
+    ['B', 'PEMBANGUNAN RUANG KELAS'], [1, 'Cat', 1, 'ls', 1],
+    ['C', 'RUANG GURU BARU'], [1, 'Cat', 1, 'ls', 1],
+    ['D', 'BANGUNAN TOILET'], [1, 'Cat', 1, 'ls', 1],
+  ]
+  expect(parseRabPintar(rows, AHSP).data.menu.map((m) => m.kategori)).toEqual(['rehabilitasi', 'bangun_baru', 'bangun_baru', 'rehabilitasi'])
+})
+
+test('review: ringkasan impor menyebut kategori tiap menu supaya salah tebak terlihat sebelum disimpan', () => {
+  const { data } = parseRabPintar(FILE, AHSP)
+  expect(ringkasImporPintar(data, { persiapan: 'Persiapan', bangun_baru: 'Bangun baru', rehabilitasi: 'Rehabilitasi', perabot: 'Perabot' }))
+    .toBe('2 menu (Persiapan: Pekerjaan Persiapan; Rehabilitasi: Rehabilitasi Ruang Kelas), 5 baris (2 cocok AHSP, 3 lumpsum)')
 })

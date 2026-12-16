@@ -67,3 +67,20 @@ test('foto eksterior: pengawas memilih satu foto per sisi dari foto proyek ini; 
   await db.admin(`delete from foto where id = $1`, [f2])
   expect(await db.admin(`select count(*)::int n from foto_eksterior`)).toEqual([{ n: 0 }])
 })
+
+test('review: proyek dihapus — TL kantor itu masih bisa melihat & menghapus berkas dokumennya; penyapu dokumen_yatim menemukannya', async () => {
+  await db.admin(`insert into storage.objects (bucket_id, name, owner_id, created_at, updated_at) values ('dokumen', $1, $2, now() - interval '2 days', now() - interval '2 days')`, [`${q}/a/SK.pdf`, tl])
+  await db.admin('delete from proyek where id = $1', [q])
+  expect(await db.sebagai(tl, `select name from storage.objects where bucket_id = 'dokumen'`)).toEqual([{ name: `${q}/a/SK.pdf` }])
+  expect(await db.sebagai(tl, 'select name from dokumen_yatim()')).toEqual([{ name: `${q}/a/SK.pdf` }])
+  expect(await db.sebagai(tl, `delete from storage.objects where bucket_id = 'dokumen' returning name`)).toHaveLength(1)
+})
+
+test('review: dokumen_yatim hanya objek tanpa baris berkas_proyek, berumur > 1 hari; bukan TL ditolak', async () => {
+  await db.admin(`insert into storage.objects (bucket_id, name, created_at, updated_at) values
+    ('dokumen', $1, now() - interval '2 days', now() - interval '2 days'), ('dokumen', $2, now() - interval '2 days', now() - interval '2 days'), ('dokumen', $3, now(), now())`,
+    [`${p}/a/SK.pdf`, `${p}/b/yatim.pdf`, `${p}/c/baru.pdf`])
+  await berkas(pengawas, p, `${p}/a/SK.pdf`)
+  expect(await db.sebagai(tl, 'select name from dokumen_yatim()')).toEqual([{ name: `${p}/b/yatim.pdf` }])
+  await expect(db.sebagai(pengawas, 'select * from dokumen_yatim()')).rejects.toThrow(/Hanya Team Leader/)
+})

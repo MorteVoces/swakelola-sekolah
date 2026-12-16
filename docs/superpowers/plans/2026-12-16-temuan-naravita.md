@@ -83,3 +83,17 @@ Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main
 - C6: done (local). Ruling: "Dokumen proyek" di sidebar kini halaman repositori `/proyek/:id/dokumen` (tabel `berkas_proyek` + bucket privat `dokumen`, maks 20 MB/berkas, 6 folder); semua anggota proyek boleh unggah & lihat, ubah/hapus oleh pengunggah atau TL; panel Cetak tetap di dock "Cetak" — biaya kalau salah: pembatasan unggah per jabatan perlu policy baru.
 - C6: Ruling: foto eksterior (tampak depan/belakang/kanan/kiri) dipilih dari foto galeri (tabel `foto_eksterior`, satu per sisi, Pengawas/TL), bukan unggahan terpisah; dicetak ukuran penuh di Laporan pendahuluan bagian "Dokumentasi kondisi eksisting (0%)" — biaya kalau salah: perlu tombol unggah langsung di slot.
 - C7: done (local). Ruling: kategori diturunkan dari tahap (Eksisting = 0%, Mingguan = 25%/progres/50%, Akhir = 100%), tanpa kolom baru; pilihan kategori di form unggah mengisi tahap untuk semua foto dalam satu kiriman — biaya kalau salah: foto 25%/50% muncul di pulau Mingguan, bukan pulau sendiri.
+
+## Review Opus paket C (76e04e8..f2335c7): 0 Critical
+- Final C: fixed impor pintar kehilangan data diam-diam (baris bervolume kosong tapi bersatuan/berharga jadi sub-judul; "Rehabilitasi bangunan" dikira bangun baru) — impor-pintar.test "review: baris bernomor…", "review: kategori menu…", "review: ringkasan impor…" RED→GREEN, suite 474/474
+- Final C: fixed volume RAB tidak terikat backup rencana (bisa diketik beda dari backup) — HalamanRab.test "review: volume item yang punya backup rencana…" RED→GREEN, suite 474/474
+- Final C: fixed berkas bucket dokumen proyek terhapus tak terlihat/terhapus & tak tersapu — tests/db/dokumen-proyek "review: proyek dihapus…", "review: dokumen_yatim…" + KartuStorage.test "review: penyapu harian…" RED→GREEN, DB 157/157
+- Final C: fixed (re-grade Minor→Important: berkas Excel minta diperbaiki saat dibuka) rumus Analisa E0:E… untuk AHSP tanpa komponen — excel-io.test "review: AHSP tanpa komponen…" RED→GREEN
+- Final C: fixed (re-grade Minor→Important: pengguna lapangan pakai iPhone) Unduh dokumen diblokir Safari — HalamanDokumenProyek.test "review: Unduh tidak memakai jendela baru…" RED→GREEN
+- Final C: Ruling: urutan deploy = migrasi 0007–0009 dulu, baru push frontend — kerusakan & dokumen proyek gagal bila terbalik — biaya kalau salah: simpan kerusakan gagal sampai migrasi masuk.
+- Final: minor (deferred): RKS bab "Pekerjaan sanitasi dan air bersih" tidak cocok JENIS_PEKERJAAN "Pekerjaan sanitasi" → hanya poin umum.
+- Final: minor (deferred): mematikan "Isi tahap 2" menyembunyikan isian tetapi volume tahap 2 tetap dihitung (tidak bisa kembali ke % manual tanpa mengosongkan).
+- Final: minor (deferred): penanda_tangan bisa diubah/dihapus anggota kantor mana pun (UI belum menyediakan ubah/hapus); batasi ke pembuat/TL.
+- Final: minor (deferred): galat atur foto eksterior tampil di belakang dialog; "Lepas" yang ditolak RLS diam.
+- Final: minor (deferred): urutan analisa (analisaTerpakai) mengurut urutan item lintas menu, bukan menu lalu item.
+- Final: minor (deferred): Ekspor Excel lengkap bisa jalan sebelum jadwal termuat (lembar Kurva S kosong); cetak RAB tidak menunggu useAhsp (kode analisa bisa kosong).

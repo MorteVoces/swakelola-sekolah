@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSesi } from '../../auth/useSesi'
 import { berkasYatim, hapusBerkas, pemakaianStorage } from './api-foto'
+import { dokumenYatim, hapusDokumenStorage } from '../dokumen-proyek/api-berkas'
 import { statusStorage } from './foto-core'
 
 /** Batas storage paket Supabase (MB). Default paket Free: 1 GB. */
@@ -13,7 +14,7 @@ const usePemakaianStorage = (aktif: boolean) =>
 const KUNCI_SAPU = 'rs-sapu-berkas'
 const SEHARI = 24 * 60 * 60 * 1000
 
-/** Hapus berkas foto tanpa baris (sisa unggahan yang dibuang, hapus yang gagal, proyek terhapus); maks sekali sehari per HP. */
+/** Hapus berkas foto & dokumen tanpa baris (sisa unggahan yang dibuang, hapus yang gagal, proyek terhapus); maks sekali sehari per HP. */
 function useSapuBerkasYatim(aktif: boolean) {
   const qc = useQueryClient()
   useEffect(() => {
@@ -30,13 +31,15 @@ function useSapuBerkasYatim(aktif: boolean) {
     } catch {
       return
     }
-    void berkasYatim()
+    const sapu = (ambil: () => Promise<string[]>, hapus: (p: string[]) => Promise<void>) => ambil()
       .then(async (paths) => {
         if (paths.length === 0) return
-        await hapusBerkas(paths)
+        await hapus(paths)
         await qc.invalidateQueries({ queryKey: ['pemakaian-storage'] })
       })
       .catch((e) => console.warn('Pembersihan berkas gagal:', e))
+    void sapu(berkasYatim, hapusBerkas)
+    void sapu(dokumenYatim, hapusDokumenStorage)
   }, [aktif, qc])
 }
 

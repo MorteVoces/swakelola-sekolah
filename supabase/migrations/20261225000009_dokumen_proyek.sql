@@ -34,15 +34,45 @@ do $$ begin
     execute $q$update storage.buckets set file_size_limit = 20971520 where id = 'dokumen'$q$;
   end if;
 end $$;
+-- Seperti bucket foto: TL kantor tetap bisa melihat & menghapus berkas proyek yang sudah dihapus (dan berkas tanpa folder proyek).
 create policy dokumen_obj_lihat on storage.objects for select to authenticated
-  using (bucket_id = 'dokumen' and app.proyek_dari_path(name) in (select app.proyek_terlihat()));
+  using (bucket_id = 'dokumen' and (
+    app.proyek_dari_path(name) in (select app.proyek_terlihat())
+    or ((select app.is_team_leader()) and app.proyek_terhapus_di_kantor_saya(app.proyek_dari_path(name)))
+    or ((select app.is_team_leader()) and app.proyek_dari_path(name) is null)
+  ));
 create policy dokumen_obj_tambah on storage.objects for insert to authenticated
   with check (bucket_id = 'dokumen' and app.proyek_dari_path(name) in (select app.proyek_terlihat()));
 create policy dokumen_obj_hapus on storage.objects for delete to authenticated
   using (bucket_id = 'dokumen' and (
     app.proyek_dari_path(name) in (select app.proyek_tl())
     or (owner_id = (select auth.uid())::text and app.proyek_dari_path(name) in (select app.proyek_terlihat()))
+    or ((select app.is_team_leader()) and app.proyek_terhapus_di_kantor_saya(app.proyek_dari_path(name)))
+    or ((select app.is_team_leader()) and app.proyek_dari_path(name) is null)
   ));
+
+-- Penyapu berkas dokumen tanpa baris berkas_proyek (unggahan yang pencatatannya gagal, hapus yang setengah jalan, proyek terhapus).
+create function public.dokumen_yatim(batas int default 200) returns table (name text)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not app.is_team_leader() then
+    raise exception 'Hanya Team Leader yang bisa membersihkan berkas' using errcode = '42501';
+  end if;
+  return query
+    select o.name from storage.objects o
+    where o.bucket_id = 'dokumen'
+      and greatest(o.created_at, coalesce(o.updated_at, o.created_at)) < now() - interval '1 day'
+      and not exists (select 1 from berkas_proyek b where b.path = o.name)
+      and (
+        app.proyek_dari_path(o.name) in (select app.proyek_tl())
+        or app.proyek_terhapus_di_kantor_saya(app.proyek_dari_path(o.name))
+        or app.proyek_dari_path(o.name) is null
+      )
+    order by o.created_at
+    limit greatest(1, least(batas, 1000));
+end $$;
+revoke all on function public.dokumen_yatim(int) from public, anon;
+grant execute on function public.dokumen_yatim(int) to authenticated;
 
 -- Foto eksterior bangunan: satu foto galeri per sisi (tampak depan/belakang/kanan/kiri), dicetak di laporan pendahuluan.
 alter table public.foto add constraint foto_id_proyek_unik unique (id, proyek_id);

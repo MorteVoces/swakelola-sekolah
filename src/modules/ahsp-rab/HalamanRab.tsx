@@ -14,13 +14,14 @@ import { PilihAhsp } from './PilihAhsp'
 import { PanelImpor } from './PanelImpor'
 import { parseRab } from './excel-core'
 import { bacaSheetPintar, tulisRabXlsx, unduhBuffer } from './excel-io'
-import { adaKepalaRab, parseRabPintar } from './impor-pintar'
+import { adaKepalaRab, parseRabPintar, ringkasImporPintar } from './impor-pintar'
 import { namaFileDokumen } from '../dokumen/nama-file'
 import { keBarisRab } from './rab-data'
 import { usePengawasan } from '../pengawasan/api-pengawasan'
 import { useProyek } from '../proyek/api'
 import { JENIS_PEKERJAAN, kelompokItem, susunHierarki } from './kelompok-core'
 import { analisaTerpakai, LABEL_JENIS_ANALISA } from './analisa-core'
+import { useBackup } from '../cco/api-backup'
 
 export const LABEL_KATEGORI: Record<KategoriMenu, string> = {
   persiapan: 'Persiapan',
@@ -47,6 +48,7 @@ export function HalamanRab() {
   const proyekId = id!
   const qc = useQueryClient()
   const q = useRab(proyekId)
+  const qBackup = useBackup(proyekId)
   const { pengguna } = useSesi()
   const jabatan = useJabatan(proyekId)
   const qAhsp = useAhsp()
@@ -119,7 +121,7 @@ export function HalamanRab() {
             <PanelImpor label="RAB perencana (impor pintar)" labelTombol="Impor pintar" tanpaTemplate sheet="RAB"
               baca={(f) => bacaSheetPintar(f, adaKepalaRab)}
               parse={(rows) => { const r = parseRabPintar(rows, ahsp); return { data: r.data, galat: r.galat } }}
-              ringkasan={(d) => `${d.menu.length} menu, ${d.item.length} baris (${d.item.filter((i) => i.kode_ahsp).length} cocok AHSP, ${d.item.filter((i) => !i.kode_ahsp).length} lumpsum)`}
+              ringkasan={(d) => ringkasImporPintar(d, LABEL_KATEGORI)}
               simpan={async (d) => { await imporRab(proyekId, d); await segarkan() }} />
           )}
         </div>
@@ -131,7 +133,8 @@ export function HalamanRab() {
       {!data.pengaturan ? (
         <Pengaturan proyekId={proyekId} boleh={bolehUbah} onSimpan={(d, t, pk) => jalankan(() => simpanPengaturan(proyekId, d, t, pk))} />
       ) : (
-        <IsiRab data={data} ahsp={ahsp} sumber={(a) => (custom.has(a.pustaka_id) ? 'custom' : 'resmi')} bolehUbah={bolehUbah} bolehSahkan={hak && draf} bolehBuka={!draf && !!pengguna?.team_leader} jalankan={jalankan}
+        <IsiRab data={data} ahsp={ahsp} sumber={(a) => (custom.has(a.pustaka_id) ? 'custom' : 'resmi')} bolehUbah={bolehUbah}
+          dariBackup={new Set((qBackup.data ?? []).filter((x) => x.jenis === 'rencana').map((x) => x.rab_item_id))} bolehSahkan={hak && draf} bolehBuka={!draf && !!pengguna?.team_leader} jalankan={jalankan}
           ambilTerbaru={async () => {
             const r = await q.refetch()
             if (r.error || !r.data) throw new Error('Tidak bisa memuat RAB terbaru. Periksa sinyal lalu coba lagi.')
@@ -209,8 +212,10 @@ function Pengaturan({ boleh, awal, onSimpan, onBatal }: {
   )
 }
 
-function IsiRab({ data, ahsp, sumber, bolehUbah, bolehSahkan, bolehBuka, jalankan, ambilTerbaru }: {
+function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, bolehBuka, jalankan, ambilTerbaru }: {
   data: DataRab
+  /** Item yang volumenya dihitung dari backup volume rencana (tidak diketik langsung). */
+  dariBackup: Set<string>
   ahsp: AhspLengkap[]
   sumber: (a: AhspLengkap) => 'resmi' | 'custom'
   bolehUbah: boolean
@@ -381,7 +386,11 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, bolehSahkan, bolehBuka, jalanka
                           )}
                         </td>
                         <td className="p-2 num">
-                          {bolehUbah ? (
+                          {dariBackup.has(b.id) ? (
+                            <Link to={`/proyek/${data.proyek.id}/rab/backup`} aria-label={`Volume ${b.uraian} dari backup volume`} title="Volume dihitung dari backup volume; ubah di sana">
+                              {formatDes(b.volume)} <span className="badge">backup</span>
+                            </Link>
+                          ) : bolehUbah ? (
                             <>
                               <input aria-label={`Volume ${b.uraian}`} className={`input num w-24${g ? ' input-error' : ''}`} inputMode="decimal"
                                 aria-describedby={g ? `vol-galat-${b.id}` : undefined}

@@ -73,3 +73,19 @@ export async function pasangFotoEksterior(proyekId: string, sisi: SisiEksterior,
   if (r.error) throw new Error(r.error.message)
   if (fotoId && !r.data?.length) throw new Error('Hanya Pengawas atau Team Leader yang bisa mengatur foto eksterior.')
 }
+
+// ---- Pembersihan (Team Leader) ----
+
+/** Berkas di bucket dokumen yang tidak dirujuk baris berkas_proyek mana pun. */
+export async function dokumenYatim(): Promise<string[]> {
+  const { data, error } = await supabase.rpc('dokumen_yatim', { batas: 200 })
+  if (error) throw new Error(error.message)
+  return ((data ?? []) as { name: string }[]).map((x) => x.name)
+}
+
+export async function hapusDokumenStorage(paths: string[]): Promise<void> {
+  for (let i = 0; i < paths.length; i += 100) {
+    const r = await supabase.storage.from('dokumen').remove(paths.slice(i, i + 100))
+    if (r.error) throw new Error(r.error.message)
+  }
+}

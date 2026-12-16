@@ -7,6 +7,8 @@ import { useSesi } from '../../auth/useSesi'
 
 vi.mock('./api-foto', () => ({ pemakaianStorage: vi.fn(), berkasYatim: vi.fn(), hapusBerkas: vi.fn() }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: vi.fn() }))
+vi.mock('../dokumen-proyek/api-berkas', () => ({ dokumenYatim: vi.fn(), hapusDokumenStorage: vi.fn() }))
+import { dokumenYatim, hapusDokumenStorage } from '../dokumen-proyek/api-berkas'
 
 const tampil = () => render(<QueryClientProvider client={new QueryClient()}><KartuStorage /></QueryClientProvider>)
 const sebagai = (tl: boolean) => (useSesi as Mock).mockReturnValue({ pengguna: { id: 'u1', team_leader: tl }, status: 'masuk' })
@@ -16,6 +18,8 @@ beforeEach(() => {
   localStorage.clear()
   ;(berkasYatim as Mock).mockResolvedValue([])
   ;(hapusBerkas as Mock).mockResolvedValue(undefined)
+  ;(dokumenYatim as Mock).mockResolvedValue([])
+  ;(hapusDokumenStorage as Mock).mockResolvedValue(undefined)
 })
 
 test('TL melihat pemakaian 70% dengan tanda hampir penuh', async () => {
@@ -52,4 +56,13 @@ test('TL membersihkan berkas yatim paling banyak sekali sehari per HP', async ()
   tampil()
   await screen.findByText(/MB dari/)
   expect(berkasYatim).toHaveBeenCalledTimes(1)
+})
+
+test('review: penyapu harian juga membersihkan berkas dokumen proyek tanpa baris', async () => {
+  sebagai(true)
+  ;(pemakaianStorage as Mock).mockResolvedValue(1000)
+  ;(dokumenYatim as Mock).mockResolvedValue(['p1/x/SK.pdf'])
+  tampil()
+  await waitFor(() => expect(hapusDokumenStorage).toHaveBeenCalledWith(['p1/x/SK.pdf']))
+  expect(hapusBerkas).not.toHaveBeenCalled()
 })

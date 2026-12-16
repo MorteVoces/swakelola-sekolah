@@ -93,3 +93,12 @@ test('ekspor Excel lengkap: Rekap, RAB berjenjang, Analisa tertaut, Kurva S, HSP
   const rk = wb.getWorksheet('Rekap')!
   expect(teksSemua(rk)).toContain('REKAPITULASI RENCANA ANGGARAN BIAYA')
 })
+
+test('review: AHSP tanpa komponen tidak menghasilkan rumus rusak (E0:E…) di lembar Analisa', async () => {
+  const data = { ...dataRabContoh({ status: 'disahkan' }), komponen: [] } as unknown as DataRab
+  const an = (await buka(await tulisRabXlsx(data, { kodeAhsp: new Map([['a1', 'A.1']]) }))).getWorksheet('Analisa')!
+  const rumus: string[] = []
+  an.eachRow((r) => r.eachCell((c) => { const v = c.value as ExcelJS.CellFormulaValue; if (v && typeof v === 'object' && 'formula' in v) rumus.push(v.formula) }))
+  expect(teksSemua(an)).toContain('[A.1] - Pasangan bata (m2)')
+  expect(rumus.filter((f) => /[A-Z]0\b|[A-Z]0:/.test(f))).toEqual([])
+})

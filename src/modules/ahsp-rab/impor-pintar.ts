@@ -38,9 +38,11 @@ function cariKepala(rows: readonly (readonly unknown[])[]) {
 }
 
 function kategoriMenu(nama: string): KategoriMenu {
+  if (/rehab/i.test(nama)) return 'rehabilitasi'
   if (/persiapan/i.test(nama)) return 'persiapan'
   if (/perabot|mebel|meubel/i.test(nama)) return 'perabot'
-  if (/baru|pembangunan|bangun/i.test(nama)) return 'bangun_baru'
+  // "Bangunan" saja bukan penanda bangun baru.
+  if (/\bbaru\b|pembangunan|\bbangun baru\b/i.test(nama)) return 'bangun_baru'
   return 'rehabilitasi'
 }
 
@@ -71,6 +73,11 @@ export function parseRabPintar(rows: readonly (readonly unknown[])[], ahsp: { ko
     if (!uraian || RINGKASAN.test(uraian) || RINGKASAN.test(no)) continue
     const adaVolume = teks(r[k.volume]) !== ''
     if (!adaVolume) {
+      // Bersatuan atau berharga tetapi volume kosong = item yang lupa diisi volumenya, bukan judul: laporkan supaya uangnya tidak hilang.
+      if ((k.satuan >= 0 && teks(r[k.satuan]) !== '') || (k.harga >= 0 && teks(r[k.harga]) !== '')) {
+        galat.push({ baris: i + 1, pesan: `${uraian}: volume kosong` })
+        continue
+      }
       // Penanda bisa di kolom No atau di depan uraian ("A. PEKERJAAN ..."). C, D, I, V, X bisa huruf judul atau romawi:
       // huruf judul berikutnya (A, B, C, ...) diutamakan sebagai judul.
       const tanda = (no || (/^([A-Z]|[IVXLC]+)[.)]\s+/i.exec(uraian)?.[1] ?? '')).replace(/[.)]$/, '').toUpperCase()
@@ -93,4 +100,10 @@ export function parseRabPintar(rows: readonly (readonly unknown[])[], ahsp: { ko
   }
   const ahspN = data.item.filter((x) => x.kode_ahsp).length
   return { data, galat, ringkas: { menu: data.menu.length, item: data.item.length, ahsp: ahspN, lumpsum: data.item.length - ahspN } }
+}
+
+/** Ringkasan sebelum impor: kategori tiap menu ikut disebut (kategori tidak bisa diubah setelah impor). */
+export function ringkasImporPintar(d: RabImporPintar, label: Record<KategoriMenu, string>): string {
+  const ahsp = d.item.filter((i) => i.kode_ahsp).length
+  return `${d.menu.length} menu (${d.menu.map((m) => `${label[m.kategori]}: ${m.nama}`).join('; ')}), ${d.item.length} baris (${ahsp} cocok AHSP, ${d.item.length - ahsp} lumpsum)`
 }
