@@ -128,6 +128,21 @@ test('cetak BKU Agustus: saldo akhir dan terbilang', () => {
   expect(screen.getAllByText('Rp 207.400.000').length).toBeGreaterThan(0)
 })
 
+test('cetak buku bank format klien: judul BUKU BANK, kolom bernomor, saldo awal, tanpa baris pajak, TTD tiga pihak', () => {
+  tampil(['admin'], '/proyek/p1/keuangan/cetak/buku/bank/2026-08', '/proyek/:id/keuangan/cetak/buku/:jenis/:bulan', <HalamanCetakBuku />)
+  expect(screen.getByText('BUKU BANK')).toBeInTheDocument()
+  expect(screen.getByText('Bulan Agustus 2026')).toBeInTheDocument()
+  const tabel = screen.getByText('Saldo awal').closest('table')!
+  expect(within(tabel).getByRole('columnheader', { name: 'Debet/ Penerimaan (Rp.)' })).toBeInTheDocument()
+  expect(within(tabel).getByText('Saldo awal')).toBeInTheDocument()
+  expect(within(tabel).queryByText(/PPh 22/)).toBeNull()
+  expect(within(tabel).getByText('Semen 40 zak')).toBeInTheDocument()
+  expect(screen.getByText('Mengetahui,')).toBeInTheDocument()
+  expect(screen.getByText('Kepala SDN 1,')).toBeInTheDocument()
+  expect(screen.getByText('Ketua P2SP,')).toBeInTheDocument()
+  expect(screen.getByText('Bendahara P2SP,')).toBeInTheDocument()
+})
+
 test('I10: simpan gagal tidak mengosongkan form; kirim ulang memakai id yang sama (tidak dobel)', async () => {
   ;(api.simpanTransaksi as Mock).mockRejectedValueOnce(new Error('Sinyal putus')).mockResolvedValue(undefined)
   tampil(['admin'])

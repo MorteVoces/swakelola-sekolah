@@ -10,7 +10,8 @@ import { HalamanInfoProyek } from './modules/proyek/HalamanInfoProyek'
 import { HalamanPbj } from './modules/pbj/HalamanPbj'
 import { HalamanCetakPbj } from './modules/dokumen/CetakPbj'
 import { HalamanCetakLpj } from './modules/dokumen/CetakLpj'
-import { HalamanCetakBoq, HalamanCetakKerusakan, HalamanCetakRks, HalamanCetakRpd } from './modules/dokumen/CetakPerencanaan'
+import { HalamanLogistik } from './modules/logistik/HalamanLogistik'
+import { HalamanCetakBoq, HalamanCetakKerusakan, HalamanCetakRks, HalamanCetakRpd, HalamanCetakRpdMingguan } from './modules/dokumen/CetakPerencanaan'
 import { HalamanKerusakan } from './modules/perencanaan/HalamanKerusakan'
 
 const HalamanPetaFoto = lazy(() => import('./modules/pengawasan/HalamanPetaFoto'))
@@ -56,11 +57,13 @@ export default function App() {
                 <Route path="/proyek/:id" element={<HalamanMenuProyek />} />
                 <Route path="/proyek/:id/info" element={<HalamanInfoProyek />} />
                 <Route path="/proyek/:id/pbj" element={<HalamanPbj />} />
+                <Route path="/proyek/:id/logistik" element={<HalamanLogistik />} />
                 <Route path="/proyek/:id/pbj/:pbjId" element={<HalamanPbj />} />
                 <Route path="/proyek/:id/pbj/:pbjId/cetak/:dok" element={<HalamanCetakPbj />} />
                 <Route path="/proyek/:id/keuangan/cetak/lpj" element={<HalamanCetakLpj />} />
                 <Route path="/proyek/:id/cetak/boq" element={<HalamanCetakBoq />} />
                 <Route path="/proyek/:id/cetak/rpd" element={<HalamanCetakRpd />} />
+                <Route path="/proyek/:id/cetak/rpd-mingguan" element={<HalamanCetakRpdMingguan />} />
                 <Route path="/proyek/:id/cetak/rks" element={<HalamanCetakRks />} />
                 <Route path="/proyek/:id/cetak/kerusakan" element={<HalamanCetakKerusakan />} />
                 <Route path="/proyek/:id/kerusakan" element={<HalamanKerusakan />} />

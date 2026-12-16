@@ -3,7 +3,7 @@ import { formatTanggal } from '../../lib/format'
 
 interface Props {
   /** peran = pejabat sekolah dari pejabat_proyek; nama = penanda tangan lain (mis. pengawas dari daftar anggota). */
-  kolom: { judul: string; peran?: PeranPejabat; nama?: string }[]
+  kolom: { judul: string; peran?: PeranPejabat; nama?: string; pengantar?: string }[]
   pejabat: PejabatProyek[]
   lokasi?: string
   tanggal?: string
@@ -21,6 +21,7 @@ export function BlokTandaTangan({ kolom, pejabat, lokasi, tanggal }: Props) {
             k.peran ? pejabat.find((x) => x.peran === k.peran) : k.nama ? { nama: k.nama, nip: null } : undefined
           return (
             <div key={k.peran ?? k.judul}>
+              {kolom.some((x) => x.pengantar) && <p>{k.pengantar ?? '\u00a0'}</p>}
               <p>{k.judul},</p>
               {/* Ruang tanda tangan basah */}
               <div className="ttd-ruang" data-sig-spacer />

@@ -59,7 +59,8 @@ export function HalamanLaporan() {
             <Link to={`${dasar}/rab`} className="btn btn-sm">RAB</Link>
             <Link to={`${dasar}/boq`} className="btn btn-sm">BOQ</Link>
             <Link to={`${dasar}/rks`} className="btn btn-sm">RKS</Link>
-            <Link to={`${dasar}/rpd`} className="btn btn-sm">RPD</Link>
+            <Link to={`${dasar}/rpd`} className="btn btn-sm">RPD (penggunaan dana)</Link>
+            <Link to={`${dasar}/rpd-mingguan`} className="btn btn-sm">Penarikan dana per minggu</Link>
             <Link to={`${dasar}/kerusakan`} className="btn btn-sm">Analisis kerusakan</Link>
             <Link to={`${dasar}/kebutuhan`} className="btn btn-sm">Kebutuhan material &amp; HOK</Link>
             <Link to={`${dasar}/papan-nama`} className="btn btn-sm">Papan nama</Link>

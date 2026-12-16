@@ -2,13 +2,14 @@
 // Di laptop bisa dilipat jadi ikon; di HP jadi laci yang dibuka dari tombol menu.
 import { useState, type Ref } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { BookOpen, ChevronLeft, ChevronRight, FolderKanban, FolderOpen, FolderPlus, Images, LogOut, Moon, Settings, Sun, Users, X } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, Eye, FolderKanban, FolderOpen, FolderPlus, Images, LogOut, Moon, Settings, Sun, Users, X } from 'lucide-react'
 import { useSesi } from '../auth/useSesi'
 import { ChipAntrean } from '../modules/pengawasan/ChipAntrean'
 import { useAntreanHarian } from '../modules/pengawasan/HalamanHarian'
 import { useDaftarProyek } from '../modules/proyek/api'
 import { labelPeran } from '../modules/tim/akses-core'
 import { gantiModeDemo, useJabatanSaya, type ModeDemo } from '../modules/tim/api'
+import { useIntip } from './intip'
 import { pindahProyek, proyekDariPath } from './nav-core'
 import { bacaTema, pasangTema, type Tema } from './tema'
 
@@ -49,6 +50,7 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
   const proyek = q.data?.find((p) => p.id === proyekId)
   const [tema, setTema] = useState<Tema>(bacaTema)
   const [ganti, setGanti] = useState(false)
+  const [intip, setIntip] = useIntip()
   const tl = !!pengguna?.team_leader
   const modeSekarang: ModeDemo = tl ? 'team_leader' : (jabatan[0] ?? 'perencana')
   const lawan: Tema = tema === 'dark' ? 'light' : 'dark'
@@ -101,7 +103,7 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
         </>}
         <p className="sidebar-title pt-2">Master</p>
         <Item ke="/pustaka" label="Pustaka AHSP" Ikon={BookOpen} onPilih={onTutup} />
-        {tl && <Item ke="/anggota" label="Anggota tim" Ikon={Users} onPilih={onTutup} />}
+        {tl && <Item ke="/anggota" label="Pengaturan tim" Ikon={Users} onPilih={onTutup} />}
         <div className="sidebar-hide-collapsed pt-2 px-2.5 flex flex-wrap gap-1.5">
           <ChipAntrean />
           {antreHarian > 0 && <span className="badge warn" role="status">{antreHarian} laporan harian menunggu sinyal</span>}
@@ -117,6 +119,13 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
             <option value="pengawas">Mode: Pengawas</option>
             <option value="admin">Mode: Admin</option>
           </select>
+        )}
+        {pengguna && !tl && (
+          <label className="sidebar-item cursor-pointer" title="Tampilkan menu peran lain (lihat saja)">
+            <Eye {...ikon} />
+            <span className="sidebar-label flex-1">Intip pekerjaan peran lain</span>
+            <input type="checkbox" className="sidebar-hide-collapsed" checked={intip} onChange={(e) => setIntip(e.target.checked)} />
+          </label>
         )}
         {pengguna && (
           <div className="sidebar-hide-collapsed px-2.5 leading-tight">

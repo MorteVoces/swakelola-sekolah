@@ -1,8 +1,11 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { vi } from 'vitest'
 import { dataRabContoh } from '../ahsp-rab/rab-uji'
-import { HalamanCetakBoq, HalamanCetakRks, HalamanCetakRpd } from './CetakPerencanaan'
+import userEvent from '@testing-library/user-event'
+import { HalamanCetakBoq, HalamanCetakRks, HalamanCetakRpd, HalamanCetakRpdMingguan } from './CetakPerencanaan'
+import * as apiRpd from '../perencanaan/api-rpd'
 import { HalamanCetakLpj } from './CetakLpj'
 
 const proyek = {
@@ -25,10 +28,17 @@ vi.mock('../keuangan/api-keuangan', () => ({ useKeuangan: () => ({ isLoading: fa
   pajak: [{ id: 'x', transaksi_id: 'b', jenis: 'pph22', nominal: 225_000, disetor_pada: '2026-08-10' }],
   pekerja: [], hariKerja: [], material: [], transport: [], penerima: [], pelaksana: [], aktual: [],
 } }) }))
+const peran = vi.hoisted(() => ({ jabatan: ['perencana'] as string[] }))
+vi.mock('../tim/useJabatan', () => ({ useJabatan: () => peran.jabatan }))
+vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u', team_leader: false } }) }))
+vi.mock('../perencanaan/api-rpd', () => ({
+  useRpd: () => ({ isLoading: false, data: { pengaturan: null, menu: [{ menu_id: 'm1', volume: 112, satuan: 'm²', mebelair: 500_000 }] } }),
+  simpanRpd: vi.fn(),
+}))
 vi.mock('../pbj/api-pbj', () => ({ usePbj: () => ({ data: [] }) }))
 
 const tampil = (path: string, pola: string, el: React.ReactElement) =>
-  render(<MemoryRouter initialEntries={[path]}><Routes><Route path={pola} element={el} /></Routes></MemoryRouter>)
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><Routes><Route path={pola} element={el} /></Routes></MemoryRouter></QueryClientProvider>)
 
 test('BOQ: volume per baris tanpa kolom harga', () => {
   tampil('/proyek/p1/cetak/boq', '/proyek/:id/cetak/boq', <HalamanCetakBoq />)
@@ -37,9 +47,41 @@ test('BOQ: volume per baris tanpa kolom harga', () => {
   expect(screen.queryByText(/Harga Satuan/)).toBeNull()
 })
 
-test('RPD: dana per minggu mengikuti bobot jadwal dan totalnya sama dengan RAB', () => {
+test('RPD penggunaan dana format klien: A fisik dari RAB, B administrasi %, C mebelair, total dibulatkan; tanpa istilah Mobiler', () => {
+  peran.jabatan = ['admin']
   tampil('/proyek/p1/cetak/rpd', '/proyek/:id/cetak/rpd', <HalamanCetakRpd />)
-  expect(screen.getByText('RENCANA PENARIKAN DANA (RPD)')).toBeInTheDocument()
+  expect(screen.getByText('RENCANA PENGGUNAAN DANA')).toBeInTheDocument()
+  expect(screen.getByText('PROGRAM REVITALISASI SEKOLAH DASAR')).toBeInTheDocument()
+  expect(screen.getByText('A. BIAYA PEMBANGUNAN FISIK')).toBeInTheDocument()
+  const kelas = screen.getByRole('row', { name: /^I Ruang Kelas/ })
+  expect(kelas).toHaveTextContent('112')
+  expect(kelas).toHaveTextContent('1.573.563')
+  expect(screen.getByRole('row', { name: /SUB TOTAL A/ })).toHaveTextContent('1.573.563')
+  expect(screen.getByRole('row', { name: /BIAYA PERENCANAAN \(2,28%\)/ })).toHaveTextContent('35.877')
+  expect(screen.getByText('C. BIAYA MEBELAIR')).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: /Mebelair - Ruang Kelas/ })).toHaveTextContent('500.000')
+  expect(screen.queryByText(/Mobiler/i)).toBeNull()
+  expect(screen.getByRole('row', { name: /TOTAL KESELURUHAN DIBULATKAN/ })).toHaveTextContent(/000$/)
+  expect(screen.queryByLabelText('Biaya perencanaan (%)')).toBeNull()
+})
+
+test('RPD: perencana mengisi persen & mebelair dengan pratinjau langsung lalu menyimpan', async () => {
+  peran.jabatan = ['perencana']
+  tampil('/proyek/p1/cetak/rpd', '/proyek/:id/cetak/rpd', <HalamanCetakRpd />)
+  const persen = screen.getByLabelText('Biaya perencanaan (%)')
+  await userEvent.clear(persen)
+  await userEvent.type(persen, '3')
+  expect(screen.getByRole('row', { name: /BIAYA PERENCANAAN \(3,00%\)/ })).toHaveTextContent('47.207')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan pengaturan RPD' }))
+  expect(apiRpd.simpanRpd).toHaveBeenCalledWith('p1', expect.objectContaining({
+    pengaturan: { persen_perencanaan: 3, persen_pengawasan: 2.75, persen_pengelolaan: 3.1 },
+    menu: [expect.objectContaining({ menu_id: 'm1', volume: 112, satuan: 'm²', mebelair: 500_000 })],
+  }))
+})
+
+test('RPD per minggu: dana per minggu mengikuti bobot jadwal dan totalnya sama dengan RAB', () => {
+  tampil('/proyek/p1/cetak/rpd-mingguan', '/proyek/:id/cetak/rpd-mingguan', <HalamanCetakRpdMingguan />)
+  expect(screen.getByText('RENCANA PENARIKAN DANA PER MINGGU')).toBeInTheDocument()
   const jumlah = screen.getAllByRole('row').find((r) => r.textContent?.startsWith('Jumlah'))!
   expect(jumlah).toHaveTextContent('Rp 1.573.563')
   expect(screen.getByRole('row', { name: /^2 / })).toHaveTextContent('100%')

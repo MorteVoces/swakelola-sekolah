@@ -1,4 +1,4 @@
-import { bukuKas, bukuPajak, jenisBukti, rekapLpj, rekapUpah, saldoMaterial, sisaPlafon, type Trx } from './keuangan-core'
+import { bukuBank, bukuKas, bukuPajak, jenisBukti, rekapLpj, rekapUpah, saldoMaterial, sisaPlafon, type Trx } from './keuangan-core'
 
 const t = (o: Partial<Trx>): Trx => ({ id: 'x', tanggal: '2026-08-01', uraian: '', jenis: 'keluar', kas: 'tunai', ke_kas: null, kategori: 'bahan', nominal: 0, penerima: '', nomor_bukti: '', ...o })
 
@@ -98,4 +98,14 @@ test('rekap LPJ: dana masuk, pengeluaran per kategori, posisi saldo bank & tunai
     { bulan: '2026-08', masuk: 210_100_000, keluar: 2_600_000, saldo: 207_500_000 },
     { bulan: '2026-09', masuk: 225_000, keluar: 15_225_000, saldo: 192_500_000 },
   ])
+})
+
+test('buku bank format klien: hanya mutasi rekening, tanpa baris diterima/disetor pajak', () => {
+  const pajak = [{ id: 'pj', transaksi_id: 'd', jenis: 'pph22' as const, nominal: 225_000, disetor_pada: '2026-09-02' }]
+  const kas = bukuKas(TRX, 'bank', '2026-09-01', '2026-09-30', pajak)
+  expect(kas.baris.some((b) => /PPh/.test(b.uraian))).toBe(true)
+  const bank = bukuBank(TRX, '2026-09-01', '2026-09-30')
+  expect(bank.baris.map((b) => b.uraian)).toEqual(['Besi'])
+  expect(bank.saldoAwal).toBe(190_000_000)
+  expect(bank.saldoAkhir).toBe(175_000_000)
 })

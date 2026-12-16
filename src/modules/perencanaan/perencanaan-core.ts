@@ -1,4 +1,4 @@
-// Logika murni dokumen perencanaan: RPD (rencana penarikan dana) dan RKS (rencana kerja dan syarat).
+// Logika murni dokumen perencanaan: RPD (rencana penggunaan dana & penarikan dana per minggu) dan RKS (rencana kerja dan syarat).
 import { terbilangAngka } from '../../lib/terbilang'
 import { rentangMinggu } from '../pengawasan/progres-core'
 
@@ -15,6 +15,63 @@ export function rencanaDana(rencanaKum: number[], total: number, tanggalMulai: s
     const r = tanggalMulai ? rentangMinggu(tanggalMulai, i + 1) : { mulai: '', selesai: '' }
     return { minggu: i + 1, mulai: r.mulai, selesai: r.selesai, bobot, nilai, kumulatif: kum, kumulatifPersen: p }
   })
+}
+
+/** Angka romawi (I, II, ... ) untuk nomor baris dokumen. */
+export function romawi(n: number): string {
+  const daftar: [number, string][] = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]
+  let sisa = Math.max(0, Math.floor(n))
+  let h = ''
+  for (const [v, r] of daftar) while (sisa >= v) { h += r; sisa -= v }
+  return h
+}
+
+/** "3 BULAN (84 HARI KALENDER)" dari durasi kontrak. */
+export function masaPelaksanaan(hari: number | null): string {
+  if (!hari) return ''
+  return `${Math.max(1, Math.round(hari / 30))} BULAN (${hari} HARI KALENDER)`
+}
+
+export interface PengaturanRpd { persen_perencanaan: number; persen_pengawasan: number; persen_pengelolaan: number }
+export interface RpdMenu { menu_id: string; volume: number | null; satuan: string | null; mebelair: number }
+export const RPD_BAWAAN: PengaturanRpd = { persen_perencanaan: 2.28, persen_pengawasan: 2.75, persen_pengelolaan: 3.1 }
+export interface BarisRpdGuna { no: string; uraian: string; volume: number | null; satuan: string; hargaSatuan: number | null; jumlah: number; persen?: number }
+
+const persenTeks = (n: number) => `${n.toFixed(2).replace('.', ',')}%`
+
+/**
+ * RPD (Rencana Penggunaan Dana) format klien: A biaya fisik per menu RAB (tanpa PPN), B biaya administrasi = % × sub total A,
+ * C mebelair (menu perabot dari RAB + mebelair per menu yang diisi perencana). Total dibulatkan ke bawah ke ribuan.
+ */
+export function susunRpd(o: {
+  menu: { id: string; urutan: number; kategori: string; nama: string; jumlah: number; satuan: string }[]
+  nilai: Map<string, number>
+  pengaturan: PengaturanRpd | null
+  rpdMenu: RpdMenu[]
+}) {
+  const atur = o.pengaturan ?? RPD_BAWAAN
+  const per = new Map(o.rpdMenu.map((r) => [r.menu_id, r]))
+  const urut = [...o.menu].sort((a, b) => a.urutan - b.urutan)
+  const vol = (m: (typeof urut)[number]) => {
+    const r = per.get(m.id)
+    return { volume: Number(r?.volume ?? m.jumlah) || null, satuan: r?.satuan || m.satuan }
+  }
+  const baris = (no: number, uraian: string, v: { volume: number | null; satuan: string }, jumlah: number): BarisRpdGuna => ({
+    no: romawi(no), uraian, volume: v.volume, satuan: v.satuan, hargaSatuan: v.volume ? jumlah / v.volume : null, jumlah,
+  })
+  const a = urut.filter((m) => m.kategori !== 'perabot').map((m, i) => baris(i + 1, m.nama, vol(m), o.nilai.get(m.id) ?? 0))
+  const subA = a.reduce((s, x) => s + x.jumlah, 0)
+  const b: BarisRpdGuna[] = ([['BIAYA PERENCANAAN', atur.persen_perencanaan], ['BIAYA PENGAWASAN', atur.persen_pengawasan], ['BIAYA PENGELOLAAN', atur.persen_pengelolaan]] as const)
+    .map(([u, p], i) => ({ no: romawi(i + 1), uraian: `${u} (${persenTeks(Number(p))})`, volume: null, satuan: '', hargaSatuan: null, jumlah: Math.round((subA * Number(p)) / 100), persen: Number(p) }))
+  const subB = b.reduce((s, x) => s + x.jumlah, 0)
+  const isiC = [
+    ...urut.filter((m) => (per.get(m.id)?.mebelair ?? 0) > 0).map((m) => ({ uraian: `Mebelair - ${m.nama}`, v: vol(m), jumlah: Number(per.get(m.id)!.mebelair) })),
+    ...urut.filter((m) => m.kategori === 'perabot').map((m) => ({ uraian: m.nama, v: vol(m), jumlah: o.nilai.get(m.id) ?? 0 })),
+  ]
+  const c = isiC.map((x, i) => baris(i + 1, x.uraian, x.v, x.jumlah))
+  const subC = c.reduce((s, x) => s + x.jumlah, 0)
+  const total = subA + subB + subC
+  return { a, subA, b, subB, c, subC, total, dibulatkan: Math.floor(total / 1000) * 1000, pengaturan: atur }
 }
 
 export interface BabRks { judul: string; poin: string[] }

@@ -1,0 +1,50 @@
+# Temuan Naravita (Handover 15–16 Des 2026) — rencana & ledger
+
+Sumber: `/tmp/handover_naravita/BUG_REPORT_swakelola_naravita_2026121{5_0726,5_1547,6_1635}/BUG_REPORT.md` (+ images).
+Templat klien: `/home/claude/dok/Dok-Revitalisasi/CONTOH ADMINISTRASI PELAPORAN REVIT/` (BUKU BANK.xlsx, BUKU MATERIAL.xlsx, ...).
+Acuan UI Rumpaka: `/home/claude/rumpaka-supervisor` (GEMINI.md §3).
+
+Keputusan Haidar (16 Des): kerjakan semua berurutan A→B→C→D, "lu atur". Logistik = pilihan gua:
+buku material masuk/keluar format BUKU MATERIAL klien + ringkasan sisa stok, jadi menu "Logistik" sendiri.
+Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main (auto-deploy Netlify) → review Opus di akhir paket besar.
+
+## Paket A — cepat
+- [ ] A1 Menu per peran (dock + sidebar). Perencana: RAB/analisa/kurva S/kerusakan/RKS/RPD; Pengawas: harian, kontrak (MC0, CCO, backup); Admin: keuangan, PBJ, logistik, kebutuhan material, dokumen sekolah; TL: semua. (0726 BUG-03, BUG-06)
+- [ ] A2 "Intip pekerjaan peran lain": saklar di sidebar, tampilkan menu lain dengan label "lihat saja". (0726 BUG-07 sebagian)
+- [ ] A3 Kebutuhan material & HOK hanya Admin (+TL). (1635 BUG-01)
+- [ ] A4 Galeri keluar dari submenu dock Harian; tetap di sidebar. (0726 BUG-05)
+- [ ] A5 Buku Bank format klien: judul "BUKU BANK", "Bulan …", kolom No/Tanggal/Uraian/No. Bukti/Debet-Penerimaan/Kredit-Pengeluaran/Saldo + baris nomor kolom 1–7, baris 1 "Saldo awal", tanpa baris pajak, TTD KS (Mengetahui) / Ketua P2SP / Bendahara P2SP; Excel satu lembar per bulan. (1547 BUG-02)
+- [ ] A6 RPD format gambar: A biaya fisik per menu, B biaya administrasi (perencanaan 2,28% / pengawasan 2,75% / pengelolaan 3,10% — perencana isi %), C Mebelair; total & dibulatkan. (1635 BUG-01)
+- [ ] A7 Logistik: menu sendiri, format BUKU MATERIAL (NO, TANGGAL, NOMOR URUT BPB, MASUK/Sat, KELUAR/Sat, KETERANGAN per jenis material) + sisa stok. (1547 BUG-01)
+- [ ] A8 Pengaturan tim (Anggota tim) selalu tampil untuk TL apa pun modenya. (0726 BUG-08)
+
+## Paket B — port Rumpaka
+- [ ] B1 Backup data volume (segmen Jml/P/L/T/Koef, foto, volume kontrak vs realisasi, deviasi), default volume RAB. (1635 BUG-07)
+- [ ] B2 Tab CCO ala Rumpaka: tertaut RAB/analisa/harga, volume dari backup, item baru, saklar "Aktifkan volume & bobot CCO", "Samakan semua volume CCO = kontrak awal". (1635 BUG-08)
+- [ ] B3 Panel cetak per peran (tab Harian/Mingguan/Bulanan/Akhir/Surat & BA, centang isi bundel). (1635 BUG-05)
+- [ ] B4 MC dokumentasi foto 0/25/50/100% (grid 3 per baris, label % per pekerjaan). (1635 BUG-06)
+- [ ] B5 Laporan harian ala Rumpaka. (0726 BUG-04)
+
+## Paket C — Perencana
+- [ ] C1 RAB berjenjang (judul/sub-judul/item), edit di tempat, analisa "[Kode] - Nama", impor Excel pintar, ekspor Excel lengkap. (0726 BUG-01)
+- [ ] C2 Sumber AHSP/HSPK (resmi daerah vs custom) + lencana, custom per daerah. (0726 BUG-02)
+- [ ] C3 RKS tertaut item RAB tanpa duplikat; volume RAB tertaut backup. (1635 BUG-01)
+- [ ] C4 Kurva S templat klasik (bobot per minggu, rencana & kumulatif, minggu otomatis dari tanggal kontrak). (1635 BUG-01)
+- [ ] C5 Penilaian kerusakan format PUPR (tahap 1 visual, tahap 2 volume, faktor 0/0,20/0,35/0,50/0,70/0,85/1,00, bobot komponen) + basis data penanda tangan + opsional (rehab saja) + saklar cetak. (1635 BUG-02, BUG-04)
+- [ ] C6 Dokumen proyek jadi repositori berkas + form foto eksterior (depan/belakang/kanan/kiri). (1635 BUG-03)
+- [ ] C7 Galeri kategori Mingguan/Eksisting/Akhir, unggah banyak sekaligus, tampilan pulau + "Lihat semua". (0726 BUG-05)
+
+## Paket D — platform
+- [ ] D1 Simpan otomatis + toast urungkan 2 dtk + penjaga beforeunload. (0726 BUG-08)
+- [ ] D2 Riwayat perubahan (tampilan) + urungkan. (0726 BUG-07)
+- [ ] D3 Grafik dashboard interaktif. (0726 BUG-08)
+- [ ] D4 Popup panduan. (0726 BUG-08)
+- [ ] D5 Dashboard admin fokus jobdesk admin. (0726 BUG-06)
+
+## Ledger
+- A1–A4, A8: menuDock(id, {teamLeader, jabatan, intip}) di nav-core; Kebutuhan & Logistik pindah ke tab Keuangan (admin); Galeri hanya di sidebar; saklar intip (src/layout/intip.ts, localStorage rs-intip); "Anggota tim" → "Pengaturan tim".
+- A5: bukuBank (tanpa baris pajak) + TabelBukuBank + bukuBankKeExcel (lembar per bulan) + tombol "Buku bank semua bulan (Excel)".
+- A6: susunRpd (perencanaan-core), tabel rpd_pengaturan & rpd_menu (migrasi 20261225000001, sudah diterapkan), HalamanCetakRpd baru + PanelRpd; versi lama → /cetak/rpd-mingguan.
+- A7: modul src/modules/logistik (HalamanLogistik, logistik-core, excel-logistik), kolom material_mutasi.nomor_bpb (migrasi 20261225000002, diterapkan; demo diberi nomor), tab Material di Keuangan dihapus.
+- Ruling: Buku bank tanpa baris pungutan/setoran pajak (templat klien tidak memuatnya; pajak tetap di BKU & buku pajak) — biaya bila salah: saldo bank antara pungut dan setor terlihat lebih rendah.
+- Ruling: RPD mebelair = isian nominal per menu + menu kategori perabot otomatis masuk C — biaya bila salah: perabot RAB tercatat di C bukan A.

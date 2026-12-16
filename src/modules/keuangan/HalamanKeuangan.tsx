@@ -11,15 +11,15 @@ import { useJabatan } from '../tim/useJabatan'
 import { JENIS_TENAGA, LABEL_TENAGA, type JenisTenaga } from '../pengawasan/progres-core'
 import { hariIniIso } from '../pengawasan/ringkas'
 import {
-  hapusAktual, hapusMaterial, hapusPekerja, hapusTransaksi, hapusTransport, setHariKerja, simpanTransaksi, tambahAktual,
-  tambahMaterial, tambahPekerja, tambahPelaksana, tambahTransport, useKeuangan, type DataKeuangan,
+  hapusAktual, hapusPekerja, hapusTransaksi, hapusTransport, setHariKerja, simpanTransaksi, tambahAktual,
+  tambahPekerja, tambahPelaksana, tambahTransport, useKeuangan, type DataKeuangan,
 } from './api-keuangan'
 import {
-  bukuKas, bukuPajak, jenisBukti, LABEL_KATEGORI_TRX, LABEL_PAJAK, saldoMaterial, sisaPlafon,
+  bukuKas, bukuPajak, jenisBukti, LABEL_KATEGORI_TRX, LABEL_PAJAK, sisaPlafon,
   type JenisPajak, type JenisTrx, type Kas, type KategoriTrx,
 } from './keuangan-core'
 
-type Tab = 'transaksi' | 'upah' | 'material' | 'transport' | 'aktual'
+type Tab = 'transaksi' | 'upah' | 'transport' | 'aktual'
 const rp = (n: number) => formatRupiah(n)
 const BUKTI = { nota: 'Nota', kwitansi: 'Kwitansi', spk: 'SPK' }
 
@@ -57,13 +57,14 @@ export function HalamanKeuangan() {
       return false
     }
   }
-  const tabs: [Tab, string][] = [['transaksi', 'Transaksi'], ['upah', 'Upah & HOK'], ['material', 'Material'], ['transport', 'Transport'],
+  const tabs: [Tab, string][] = [['transaksi', 'Transaksi'], ['upah', 'Upah & HOK'], ['transport', 'Transport'],
     ...(boleh ? [['aktual', 'Aktual & plafon'] as [Tab, string]] : [])]
 
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold mr-auto">Keuangan · {proyek.nama_sekolah}</h1>
+        <Link to={`/proyek/${proyekId}/logistik`} className="btn btn-sm btn-ghost">Logistik (material)</Link>
         <Link to={`/proyek/${proyekId}/keuangan/cetak`} className="btn btn-sm btn-ghost">Cetak buku &amp; laporan</Link>
         <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
@@ -79,7 +80,6 @@ export function HalamanKeuangan() {
       {galat && <p className="field-error" role="alert">{galat}</p>}
       {tab === 'transaksi' && <TabTransaksi proyekId={proyekId} d={d} boleh={boleh} jalankan={jalankan} />}
       {tab === 'upah' && <TabUpah proyekId={proyekId} d={d} boleh={boleh} jalankan={jalankan} />}
-      {tab === 'material' && <TabMaterial proyekId={proyekId} d={d} boleh={boleh} jalankan={jalankan} />}
       {tab === 'transport' && <TabTransport proyekId={proyekId} d={d} boleh={boleh} jalankan={jalankan} />}
       {tab === 'aktual' && boleh && <TabAktual proyekId={proyekId} d={d} jalankan={jalankan} />}
     </section>
@@ -333,55 +333,6 @@ function TabUpah({ proyekId, d, boleh, jalankan }: { proyekId: string; d: DataKe
         </table>
         {d.pekerja.length === 0 && <p className="text-sm p-2" style={{ color: 'var(--text-secondary)' }}>Belum ada pekerja.</p>}
       </div>
-    </div>
-  )
-}
-
-// ---------- Material ----------
-function TabMaterial({ proyekId, d, boleh, jalankan }: { proyekId: string; d: DataKeuangan; boleh: boolean; jalankan: Jalankan }) {
-  const [f, setF] = useState({ tanggal: hariIniIso(), nama: '', satuan: '', jenis: 'masuk' as 'masuk' | 'keluar', volume: '', keterangan: '' })
-  const saldo = saldoMaterial(d.material)
-  return (
-    <div className="space-y-3">
-      {boleh && (
-        <div className="card grid gap-3 sm:grid-cols-6 items-end">
-          <Bidang id="mt-tanggal" label="Tanggal"><input id="mt-tanggal" type="date" className="input" value={f.tanggal} onChange={(e) => setF({ ...f, tanggal: e.target.value })} /></Bidang>
-          <Bidang id="mt-jenis" label="Mutasi">
-            <select id="mt-jenis" className="input" value={f.jenis} onChange={(e) => setF({ ...f, jenis: e.target.value as 'masuk' | 'keluar' })}><option value="masuk">Masuk</option><option value="keluar">Keluar/terpakai</option></select>
-          </Bidang>
-          <div className="sm:col-span-2"><Bidang id="mt-nama" label="Material"><input id="mt-nama" className="input" list="mt-daftar" value={f.nama} onChange={(e) => setF({ ...f, nama: e.target.value })} /></Bidang>
-            <datalist id="mt-daftar">{saldo.map((s) => <option key={s.nama + s.satuan} value={s.nama} />)}</datalist></div>
-          <Bidang id="mt-satuan" label="Satuan"><input id="mt-satuan" className="input" value={f.satuan} onChange={(e) => setF({ ...f, satuan: e.target.value })} /></Bidang>
-          <Bidang id="mt-volume" label="Volume"><input id="mt-volume" className="input num" inputMode="decimal" value={f.volume} onChange={(e) => setF({ ...f, volume: e.target.value })} /></Bidang>
-          <div className="sm:col-span-6 flex justify-end">
-            <button type="button" className="btn" onClick={() => {
-              const v = Number(f.volume.replace(',', '.'))
-              if (!f.nama.trim() || !f.satuan.trim() || !(v > 0)) return
-              void jalankan(() => tambahMaterial({ proyek_id: proyekId, tanggal: f.tanggal, nama: f.nama.trim(), satuan: f.satuan.trim(), jenis: f.jenis, volume: v, keterangan: f.keterangan }))
-                .then((ok) => { if (ok) setF({ ...f, nama: '', volume: '' }) })
-            }}>Catat mutasi</button>
-          </div>
-        </div>
-      )}
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr style={{ background: 'var(--bg-table-head)' }}><th className="p-2 text-left">Material</th><th className="p-2">Sat</th><th className="p-2 text-right">Masuk</th><th className="p-2 text-right">Keluar</th><th className="p-2 text-right">Saldo</th></tr></thead>
-          <tbody>{saldo.map((s) => (
-            <tr key={s.nama + s.satuan} style={{ borderTop: '1px solid var(--border-subtle)' }}>
-              <td className="p-2">{s.nama}</td><td className="p-2 text-center">{s.satuan}</td>
-              <td className="p-2 num">{s.masuk.toLocaleString('id-ID')}</td><td className="p-2 num">{s.keluar.toLocaleString('id-ID')}</td>
-              <td className="p-2 num">{s.saldo < 0 ? <span className="badge bad">{s.saldo.toLocaleString('id-ID')}</span> : s.saldo.toLocaleString('id-ID')}</td>
-            </tr>
-          ))}</tbody>
-        </table>
-      </div>
-      {[...d.material].sort((a, b) => b.tanggal.localeCompare(a.tanggal)).slice(0, 50).map((m) => (
-        <div key={m.id} className="list-row flex items-center gap-2 text-sm">
-          <span className={`badge ${m.jenis === 'masuk' ? 'ok' : 'warn'}`}>{m.jenis === 'masuk' ? 'Masuk' : 'Keluar'}</span>
-          <span className="mr-auto">{formatTanggal(m.tanggal)} · {m.nama}</span><span className="num">{m.volume.toLocaleString('id-ID')} {m.satuan}</span>
-          {boleh && <TombolHapus label={`Hapus mutasi ${m.nama}`} onClick={() => void jalankan(() => hapusMaterial(m.id))} />}
-        </div>
-      ))}
     </div>
   )
 }

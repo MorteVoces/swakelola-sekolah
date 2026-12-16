@@ -27,7 +27,7 @@ const garis = { top: { style: 'thin' as const }, left: { style: 'thin' as const 
 const buffer = (wb: Workbook) => wb.xlsx.writeBuffer() as Promise<ArrayBuffer>
 const namaLembar = (s: string) => s.replace(/[\\/?*[\]:]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^'+|'+$/g, '').trim() || 'Lembar'
 /** Nama lembar unik (Excel membandingkan tanpa beda huruf besar-kecil, maks 31 karakter, "History" dilarang). */
-function lembarUnik(dasar: string, dipakai: Set<string>): string {
+export function lembarUnik(dasar: string, dipakai: Set<string>): string {
   const b = namaLembar(dasar)
   for (let i = 1; ; i++) {
     const suf = i === 1 ? '' : ` (${i})`

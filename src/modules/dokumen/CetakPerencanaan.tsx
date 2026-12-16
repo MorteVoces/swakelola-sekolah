@@ -1,5 +1,6 @@
-// Dokumen perencanaan dari RAB: BOQ (daftar kuantitas tanpa harga), RPD (rencana penarikan dana per minggu), RKS.
-import type { ReactNode } from 'react'
+// Dokumen perencanaan dari RAB: BOQ (daftar kuantitas tanpa harga), RPD (rencana penggunaan dana; penarikan dana per minggu), RKS.
+import { useEffect, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
 import { formatRupiah, formatTanggal } from '../../lib/format'
@@ -7,11 +8,15 @@ import { terbilang } from '../../lib/terbilang'
 import { useRab, type DataRab } from '../ahsp-rab/api-rab'
 import { formatDes } from '../ahsp-rab/desimal'
 import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
-import { keBarisRab } from '../ahsp-rab/rab-data'
+import { keBarisRab, nilaiPerMenu } from '../ahsp-rab/rab-data'
 import { usePengawasan } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
 import { ringkasProgres } from '../pengawasan/ringkas'
-import { rencanaDana, susunRks } from '../perencanaan/perencanaan-core'
+import { masaPelaksanaan, rencanaDana, RPD_BAWAAN, susunRpd, susunRks, type PengaturanRpd, type RpdMenu } from '../perencanaan/perencanaan-core'
+import { simpanRpd, useRpd } from '../perencanaan/api-rpd'
+import { useSesi } from '../../auth/useSesi'
+import { bisa } from '../tim/akses-core'
+import { useJabatan } from '../tim/useJabatan'
 import { useKerusakan } from '../perencanaan/api-kerusakan'
 import { klasifikasiKerusakan, tingkatKerusakan } from '../perencanaan/kerusakan-core'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
@@ -76,11 +81,132 @@ export function HalamanCetakBoq() {
   )
 }
 
-export function HalamanCetakRpd() {
+const PROGRAM: Record<string, string> = { SD: 'SEKOLAH DASAR', SLB: 'SEKOLAH LUAR BIASA', 'TK-PAUD': 'PENDIDIKAN ANAK USIA DINI' }
+const des2 = (n: number | null) => (n == null ? '' : n.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+const angka = (s: string) => { const n = Number(s.replace(',', '.')); return Number.isFinite(n) ? n : 0 }
+
+/** Isian perencana untuk RPD: persen biaya administrasi dan per menu volume/satuan tampilan + mebelair. Pratinjau langsung di bawahnya. */
+function PanelRpd({ proyekId, menu, atur, setAtur, isi, setIsi }: {
+  proyekId: string; menu: D['rab']['menu']
+  atur: Record<keyof PengaturanRpd, string>; setAtur: (a: Record<keyof PengaturanRpd, string>) => void
+  isi: Record<string, { volume: string; satuan: string; mebelair: string }>; setIsi: (x: Record<string, { volume: string; satuan: string; mebelair: string }>) => void
+}) {
+  const qc = useQueryClient()
+  const [proses, setProses] = useState(false)
+  const [pesan, setPesan] = useState<{ ok: boolean; teks: string } | null>(null)
+  const ubahMenu = (id: string, k: 'volume' | 'satuan' | 'mebelair', v: string) => setIsi({ ...isi, [id]: { ...isi[id], [k]: v } })
+  async function simpan() {
+    setProses(true); setPesan(null)
+    try {
+      await simpanRpd(proyekId, {
+        pengaturan: { persen_perencanaan: angka(atur.persen_perencanaan), persen_pengawasan: angka(atur.persen_pengawasan), persen_pengelolaan: angka(atur.persen_pengelolaan) },
+        menu: menu.map((m) => ({ menu_id: m.id, volume: isi[m.id]?.volume ? angka(isi[m.id].volume) || null : null, satuan: isi[m.id]?.satuan || null, mebelair: angka(isi[m.id]?.mebelair ?? '0') })),
+      })
+      await qc.invalidateQueries({ queryKey: ['rpd', proyekId] })
+      setPesan({ ok: true, teks: 'Pengaturan RPD tersimpan.' })
+    } catch (e) { setPesan({ ok: false, teks: e instanceof Error ? e.message : 'Gagal menyimpan' }) } finally { setProses(false) }
+  }
+  const PERSEN: [keyof PengaturanRpd, string][] = [['persen_perencanaan', 'Biaya perencanaan (%)'], ['persen_pengawasan', 'Biaya pengawasan (%)'], ['persen_pengelolaan', 'Biaya pengelolaan (%)']]
   return (
-    <Bingkai jenis="RPD" perluJadwal>
+    <div className="no-print card space-y-3 mb-4">
+      <p className="text-sm font-semibold">Isian RPD</p>
+      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Biaya fisik diambil otomatis dari total RAB (tanpa PPN). Isi persen biaya administrasi dan mebelair per menu; pratinjau di bawah ikut berubah.</p>
+      <div className="grid sm:grid-cols-3 gap-3">
+        {PERSEN.map(([k, l]) => (
+          <div key={k}><label className="label" htmlFor={`rpd-${k}`}>{l}</label>
+            <input id={`rpd-${k}`} className="input num" inputMode="decimal" value={atur[k]} onChange={(e) => setAtur({ ...atur, [k]: e.target.value })} /></div>
+        ))}
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead><tr><th className="text-left">Menu</th><th>Volume</th><th>Satuan</th><th>Mebelair (Rp)</th></tr></thead>
+          <tbody>
+            {menu.map((m) => (
+              <tr key={m.id}>
+                <td>{m.nama}</td>
+                <td><input aria-label={`Volume ${m.nama}`} className="input num" inputMode="decimal" placeholder={String(m.jumlah)} value={isi[m.id]?.volume ?? ''} onChange={(e) => ubahMenu(m.id, 'volume', e.target.value)} /></td>
+                <td><input aria-label={`Satuan ${m.nama}`} className="input" placeholder={m.satuan} value={isi[m.id]?.satuan ?? ''} onChange={(e) => ubahMenu(m.id, 'satuan', e.target.value)} /></td>
+                <td><input aria-label={`Mebelair ${m.nama}`} className="input num" inputMode="numeric" value={isi[m.id]?.mebelair ?? ''} onChange={(e) => ubahMenu(m.id, 'mebelair', e.target.value.replace(/\D/g, ''))} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex items-center gap-3">
+        <button type="button" className="btn btn-primary btn-sm" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan pengaturan RPD'}</button>
+        {pesan && <p className={pesan.ok ? 'text-sm' : 'field-error'} role={pesan.ok ? 'status' : 'alert'}>{pesan.teks}</p>}
+      </div>
+    </div>
+  )
+}
+
+/** Rencana Penggunaan Dana format klien (A fisik, B administrasi, C mebelair). */
+export function HalamanCetakRpd() {
+  const { id } = useParams()
+  const q = useRpd(id!)
+  const { pengguna } = useSesi()
+  const jabatan = useJabatan(id!)
+  const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'kelola_rab') || !!pengguna?.team_leader
+  const [atur, setAtur] = useState<Record<keyof PengaturanRpd, string> | null>(null)
+  const [isi, setIsi] = useState<Record<string, { volume: string; satuan: string; mebelair: string }>>({})
+  useEffect(() => {
+    if (!q.data || atur) return
+    const a = q.data.pengaturan ?? RPD_BAWAAN
+    setAtur({ persen_perencanaan: String(a.persen_perencanaan), persen_pengawasan: String(a.persen_pengawasan), persen_pengelolaan: String(a.persen_pengelolaan) })
+    setIsi(Object.fromEntries(q.data.menu.map((r) => [r.menu_id, { volume: r.volume == null ? '' : String(r.volume), satuan: r.satuan ?? '', mebelair: r.mebelair ? String(r.mebelair) : '' }])))
+  }, [q.data, atur])
+  return (
+    <Bingkai jenis="RPD">
+      {(d) => {
+        if (q.isLoading || !atur) return <div className="card animate-pulse h-40" aria-label="Memuat" />
+        const pengaturan: PengaturanRpd = { persen_perencanaan: angka(atur.persen_perencanaan), persen_pengawasan: angka(atur.persen_pengawasan), persen_pengelolaan: angka(atur.persen_pengelolaan) }
+        const rpdMenu: RpdMenu[] = Object.entries(isi).map(([menu_id, x]) => ({ menu_id, volume: x.volume ? angka(x.volume) || null : null, satuan: x.satuan || null, mebelair: angka(x.mebelair || '0') }))
+        const r = susunRpd({ menu: d.rab.menu, nilai: nilaiPerMenu(d.rab.item, d.rab.komponen), pengaturan, rpdMenu })
+        const pr = d.proyek
+        const bagian = (judul: string, baris: typeof r.a, sub: string, nilai: number) => [
+          <tr key={judul} className="dok-grup"><td colSpan={6}>{judul}</td></tr>,
+          ...baris.map((b) => (
+            <tr key={judul + b.no}><td className="dok-tengah">{b.no}</td><td>{b.uraian}</td><td className="num">{b.volume == null ? '' : des2(b.volume)}</td>
+              <td className="dok-tengah">{b.satuan}</td><td className="num">{b.hargaSatuan == null ? '' : `Rp ${des2(b.hargaSatuan)}`}</td><td className="num">{formatRupiah(b.jumlah)}</td></tr>
+          )),
+          <tr key={sub} className="dok-total"><td colSpan={5} style={{ textAlign: 'right' }}>{sub}</td><td className="num">{formatRupiah(nilai)}</td></tr>,
+        ]
+        return (
+          <div>
+            {boleh && <PanelRpd proyekId={id!} menu={[...d.rab.menu].sort((a, b) => a.urutan - b.urutan)} atur={atur} setAtur={setAtur} isi={isi} setIsi={setIsi} />}
+            <p className="dok-judul">RENCANA PENGGUNAAN DANA</p>
+            <p className="dok-judul" style={{ marginTop: 0 }}>PROGRAM REVITALISASI {PROGRAM[pr.jenjang] ?? 'SATUAN PENDIDIKAN'}</p>
+            {pr.status_rab === 'draf' && <p className="dok-draf">DRAF</p>}
+            <table className="dok-identitas"><tbody>
+              <tr><td>NAMA SATUAN PENDIDIKAN</td><td>:</td><td>{pr.nama_sekolah}</td></tr>
+              <tr><td>ALAMAT</td><td>:</td><td>{[pr.provinsi && `Prov ${pr.provinsi}`, pr.kabupaten].filter(Boolean).join(' - ')}</td></tr>
+              <tr><td>MASA PELAKSANAAN</td><td>:</td><td>{masaPelaksanaan(pr.durasi_hari)}</td></tr>
+            </tbody></table>
+            <table className="dok-tabel">
+              <thead><tr><th>NO.</th><th>URAIAN PEKERJAAN</th><th>VOLUME</th><th>SATUAN</th><th>HARGA SATUAN</th><th>JUMLAH HARGA</th></tr></thead>
+              <tbody>
+                <tr><td /><td><strong>REKAPITULASI TOTAL:</strong></td><td /><td /><td /><td /></tr>
+                {bagian('A. BIAYA PEMBANGUNAN FISIK', r.a, 'SUB TOTAL A', r.subA)}
+                {bagian('B. BIAYA ADMINISTRASI', r.b, 'SUB TOTAL B', r.subB)}
+                {bagian('C. BIAYA MEBELAIR', r.c, 'SUB TOTAL C', r.subC)}
+                <tr className="dok-total"><td colSpan={5} style={{ textAlign: 'right' }}>TOTAL KESELURUHAN</td><td className="num">{formatRupiah(r.total)}</td></tr>
+                <tr className="dok-total"><td colSpan={5} style={{ textAlign: 'right' }}>TOTAL KESELURUHAN DIBULATKAN</td><td className="num">{formatRupiah(r.dibulatkan)}</td></tr>
+              </tbody>
+            </table>
+            <p><em>Terbilang: {terbilang(r.dibulatkan)}</em></p>
+            <div className="dok-penutup"><BlokTandaTangan kolom={[{ judul: 'Kepala Sekolah', peran: 'kepala_sekolah' }]} pejabat={d.pejabat} lokasi={pr.kabupaten ?? undefined} tanggal={pr.tanggal_mulai ?? undefined} /></div>
+          </div>
+        )
+      }}
+    </Bingkai>
+  )
+}
+
+export function HalamanCetakRpdMingguan() {
+  return (
+    <Bingkai jenis="Rencana Penarikan Dana" perluJadwal>
       {(d, { pg }) => {
-        if (!pg || !pg.jadwal.length) return <p>Isi jadwal pekerjaan per item dulu (menu Kurva S &amp; jadwal) untuk menyusun RPD.</p>
+        if (!pg || !pg.jadwal.length) return <p>Isi jadwal pekerjaan per item dulu (menu Kurva S &amp; jadwal) untuk menyusun rencana penarikan dana.</p>
         const ring = ringkasProgres(d.rab, { harian: [], kegiatan: [], jadwal: pg.jadwal }, d.proyek, '1900-01-01')
         const total = Number(ring.total)
         const baris = rencanaDana(ring.rencana, total, d.proyek.tanggal_mulai)
@@ -88,7 +214,7 @@ export function HalamanCetakRpd() {
         for (const b of baris) if (b.mulai) perBulan.set(b.mulai.slice(0, 7), (perBulan.get(b.mulai.slice(0, 7)) ?? 0) + b.nilai)
         return (
           <div>
-            <Judul d={d} judul="RENCANA PENARIKAN DANA (RPD)" />
+            <Judul d={d} judul="RENCANA PENARIKAN DANA PER MINGGU" />
             <p>Nilai RAB {formatRupiah(total)} (<em>{terbilang(total)}</em>), dibagi per minggu mengikuti bobot rencana jadwal pelaksanaan.</p>
             <table className="dok-tabel">
               <thead><tr><th>Minggu</th><th>Periode</th><th>Bobot rencana</th><th>Rencana dana (Rp)</th><th>Kumulatif (Rp)</th><th>Kumulatif</th></tr></thead>

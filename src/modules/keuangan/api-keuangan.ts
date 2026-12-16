@@ -9,7 +9,7 @@ const cek = <T>(r: { data: T | null; error: { message: string } | null }): T => 
   return r.data as T
 }
 
-export interface MaterialMutasi { id: string; proyek_id: string; tanggal: string; nama: string; satuan: string; jenis: 'masuk' | 'keluar'; volume: number; keterangan: string }
+export interface MaterialMutasi { id: string; proyek_id: string; tanggal: string; nama: string; satuan: string; jenis: 'masuk' | 'keluar'; volume: number; keterangan: string; nomor_bpb: string }
 export interface Transport { id: string; proyek_id: string; tanggal: string; kegiatan: string; nominal_per_orang: number }
 export interface TransportPenerima { id: string; transport_id: string; nama: string; jabatan: string }
 export interface Pelaksana { id: string; proyek_id: string; nama: string; plafon: number }

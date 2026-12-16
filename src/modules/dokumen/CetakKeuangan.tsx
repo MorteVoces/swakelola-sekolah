@@ -9,7 +9,7 @@ import { useRab } from '../ahsp-rab/api-rab'
 import { kelompokKebutuhan } from '../ahsp-rab/HalamanKebutuhan'
 import { keBarisRab } from '../ahsp-rab/rab-data'
 import { useKeuangan, type DataKeuangan } from '../keuangan/api-keuangan'
-import { bukuKas, bukuPajak, jenisBukti, LABEL_KATEGORI_TRX, LABEL_PAJAK, rekapUpah, saldoMaterial, sisaPlafon, type Buku, type KategoriTrx } from '../keuangan/keuangan-core'
+import { bukuBank, bukuKas, bukuPajak, jenisBukti, LABEL_KATEGORI_TRX, LABEL_PAJAK, rekapUpah, sisaPlafon, type Buku, type KategoriTrx } from '../keuangan/keuangan-core'
 import { daftarBulan } from '../pengawasan/HalamanLaporan'
 import { JENIS_TENAGA, LABEL_TENAGA } from '../pengawasan/progres-core'
 import { useProyek } from '../proyek/api'
@@ -18,9 +18,11 @@ import { BlokTandaTangan } from './BlokTandaTangan'
 import { HalamanA4 } from './HalamanA4'
 import { KopSekolah, KopSurat } from './KopSekolah'
 import { namaFileDokumen } from './nama-file'
-import { bukuKeExcel } from '../keuangan/excel-buku'
+import { bukuBankKeExcel, bukuKeExcel } from '../keuangan/excel-buku'
 import { unduhBuffer } from '../ahsp-rab/excel-io'
 import { semuaKuitansiKeExcel } from '../dokumen-sekolah/kuitansi-semua'
+import { bukuMaterialKeExcel } from '../logistik/excel-logistik'
+import { bukuMaterial } from '../logistik/logistik-core'
 
 const rp = (n: number) => formatRupiah(n)
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -56,7 +58,42 @@ function TabelBuku({ buku, judulSaldo = 'Saldo' }: { buku: Buku; judulSaldo?: st
   )
 }
 
-const JUDUL_BUKU: Record<string, string> = { bku: 'BUKU KAS UMUM', tunai: 'BUKU PEMBANTU KAS TUNAI', bank: 'BUKU PEMBANTU BANK', pajak: 'BUKU PEMBANTU PAJAK' }
+/** Buku bank format klien (BUKU BANK.xlsx): kolom bernomor 1-7, baris pertama saldo awal di kolom debet. */
+function TabelBukuBank({ buku }: { buku: Buku }) {
+  return (
+    <table className="dok-tabel">
+      <thead>
+        <tr><th>No</th><th>Tanggal</th><th>Uraian</th><th>No. Bukti</th><th>Debet/ Penerimaan (Rp.)</th><th>Kredit/ Pengeluaran (Rp)</th><th>Saldo</th></tr>
+        <tr>{[1, 2, 3, 4, 5, 6, 7].map((n) => <th key={n} className="dok-tengah">{n}</th>)}</tr>
+      </thead>
+      <tbody>
+        <tr><td className="dok-tengah">1</td><td /><td>Saldo awal</td><td /><td className="num">{rp(buku.saldoAwal)}</td><td /><td className="num">{rp(buku.saldoAwal)}</td></tr>
+        {buku.baris.map((b, i) => (
+          <tr key={b.id}><td className="dok-tengah">{i + 2}</td><td className="dok-tengah">{formatTanggal(b.tanggal)}</td><td>{b.uraian}</td><td>{b.nomor_bukti}</td>
+            <td className="num">{b.debet ? rp(b.debet) : ''}</td><td className="num">{b.kredit ? rp(b.kredit) : ''}</td><td className="num">{rp(b.saldo)}</td></tr>
+        ))}
+        <tr className="dok-total"><td colSpan={4}>Jumlah</td><td className="num">{rp(buku.saldoAwal + buku.totalDebet)}</td><td className="num">{rp(buku.totalKredit)}</td><td className="num">{rp(buku.saldoAkhir)}</td></tr>
+      </tbody>
+    </table>
+  )
+}
+
+const ttdBank = (sekolah: string) => [
+  { judul: `Kepala ${sekolah}`, peran: 'kepala_sekolah' as const, pengantar: 'Mengetahui,' },
+  { judul: 'Ketua P2SP', peran: 'ketua_p2sp' as const },
+  { judul: 'Bendahara P2SP', peran: 'bendahara' as const },
+]
+
+/** Nama & NIP pejabat untuk lembar Excel buku bank. */
+export function pejabatBank(pejabat: PejabatProyek[]) {
+  const cari = (p: string) => pejabat.find((x) => x.peran === p)
+  return {
+    kepala_sekolah: cari('kepala_sekolah')?.nama, ketua_p2sp: cari('ketua_p2sp')?.nama, bendahara: cari('bendahara')?.nama,
+    nip_kepala: cari('kepala_sekolah')?.nip, nip_bendahara: cari('bendahara')?.nip,
+  }
+}
+
+const JUDUL_BUKU: Record<string, string> = { bku: 'BUKU KAS UMUM', tunai: 'BUKU PEMBANTU KAS TUNAI', bank: 'BUKU BANK', pajak: 'BUKU PEMBANTU PAJAK' }
 
 export function HalamanCetakBuku() {
   const { jenis, bulan } = useParams()
@@ -65,8 +102,26 @@ export function HalamanCetakBuku() {
   return (
     <Bingkai jenis={JUDUL_BUKU[jenis!] ?? 'Buku'} akhiran={bulan} orientasi="landscape">
       {(d) => {
+        if (jenis === 'bank') {
+          const buku = bukuBank(d.k.transaksi, dari, sampai)
+          return (
+            <div>
+              <div className="no-print flex justify-end mb-2">
+                <button type="button" className="btn btn-sm" onClick={async () => {
+                  const buf = await bukuBankKeExcel({ bulan: [{ bulan: bulan!, buku }], pejabat: pejabatBank(d.pejabat), jabatanKepala: `Kepala ${d.proyek.nama_sekolah}` })
+                  unduhBuffer(buf, namaFileDokumen('Buku Bank', d.proyek.nama_sekolah, bulan).replace(/\.pdf$/, '.xlsx'))
+                }}>Unduh Excel</button>
+              </div>
+              <KopSekolah proyek={d.proyek} />
+              <p className="dok-judul">BUKU BANK</p>
+              <p className="dok-tengah">Bulan {namaBulan(bulan!)}</p>
+              <TabelBukuBank buku={buku} />
+              <div className="dok-penutup"><BlokTandaTangan kolom={ttdBank(d.proyek.nama_sekolah)} pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} tanggal={sampai} /></div>
+            </div>
+          )
+        }
         const buku = jenis === 'pajak' ? bukuPajak(d.k.transaksi, d.k.pajak, dari, sampai)
-          : bukuKas(d.k.transaksi, jenis === 'bku' ? 'semua' : (jenis as 'tunai' | 'bank'), dari, sampai, d.k.pajak)
+          : bukuKas(d.k.transaksi, jenis === 'bku' ? 'semua' : (jenis as 'tunai'), dari, sampai, d.k.pajak)
         return (
           <div>
             <div className="no-print flex justify-end mb-2">
@@ -217,23 +272,57 @@ export function HalamanCetakUpah() {
   )
 }
 
+/** Buku material format klien (BUKU MATERIAL.xlsx): satu halaman per jenis material, TTD KS / Pelaksana / Sekretaris-Logistik. */
 export function HalamanCetakMaterial() {
   return (
     <Bingkai jenis="Buku Material">
-      {(d) => (
-        <div>
-          <KopSekolah proyek={d.proyek} />
-          <p className="dok-judul">BUKU MATERIAL</p>
-          <table className="dok-tabel">
-            <thead><tr><th>No</th><th>Material</th><th>Sat</th><th>Masuk</th><th>Keluar</th><th>Saldo</th></tr></thead>
-            <tbody>{saldoMaterial(d.k.material).map((s, n) => (
-              <tr key={s.nama + s.satuan}><td className="dok-tengah">{n + 1}</td><td>{s.nama}</td><td className="dok-tengah">{s.satuan}</td>
-                <td className="num">{s.masuk.toLocaleString('id-ID')}</td><td className="num">{s.keluar.toLocaleString('id-ID')}</td><td className="num">{s.saldo.toLocaleString('id-ID')}</td></tr>
-            ))}</tbody>
-          </table>
-          <div className="dok-penutup"><BlokTandaTangan kolom={[{ judul: 'Sekretaris/Logistik', peran: 'sekretaris' }, { judul: 'Ketua P2SP', peran: 'ketua_p2sp' }]} pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} /></div>
-        </div>
-      )}
+      {(d) => {
+        const buku = bukuMaterial(d.k.material)
+        const cari = (p: string) => d.pejabat.find((x) => x.peran === p)
+        const angka = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 4 })
+        return (
+          <div>
+            <div className="no-print flex justify-end mb-2">
+              <button type="button" className="btn btn-sm" disabled={!buku.length} onClick={async () => {
+                const buf = await bukuMaterialKeExcel({ buku, lokasi: d.proyek.kabupaten ?? '', jabatanKepala: `Kepala ${d.proyek.nama_sekolah}`,
+                  pejabat: { kepala_sekolah: cari('kepala_sekolah')?.nama, nip_kepala: cari('kepala_sekolah')?.nip, pelaksana: cari('pelaksana')?.nama, sekretaris: cari('sekretaris')?.nama } })
+                unduhBuffer(buf, namaFileDokumen('Buku Material', d.proyek.nama_sekolah).replace(/\.pdf$/, '.xlsx'))
+              }}>Unduh Excel</button>
+            </div>
+            {!buku.length && <p>Belum ada mutasi material.</p>}
+            {buku.map((b, i) => (
+              <div key={b.kunci} style={i ? { breakBefore: 'page' } : undefined}>
+                <KopSekolah proyek={d.proyek} />
+                <p className="dok-judul">BUKU MATERIAL</p>
+                <p>Jenis Material: <strong>{b.nama}</strong></p>
+                <table className="dok-tabel">
+                  <thead>
+                    <tr><th rowSpan={2}>NO</th><th rowSpan={2}>TANGGAL</th><th rowSpan={2}>NOMOR URUT BPB*)</th><th colSpan={4}>MATERIAL</th><th rowSpan={2}>KETERANGAN</th></tr>
+                    <tr><th>MASUK</th><th>Sat</th><th>KELUAR</th><th>Sat</th></tr>
+                  </thead>
+                  <tbody>
+                    {b.baris.map((r) => (
+                      <tr key={r.id}><td className="dok-tengah">{r.no}</td><td className="dok-tengah">{formatTanggal(r.tanggal)}</td><td className="dok-tengah">{r.nomor_bpb}</td>
+                        <td className="num">{r.masuk == null ? '' : angka(r.masuk)}</td><td className="dok-tengah">{r.masuk == null ? '' : b.satuan}</td>
+                        <td className="num">{r.keluar == null ? '' : angka(r.keluar)}</td><td className="dok-tengah">{r.keluar == null ? '' : b.satuan}</td><td>{r.keterangan}</td></tr>
+                    ))}
+                    <tr className="dok-total"><td colSpan={3}>Jumlah</td><td className="num">{angka(b.masuk)}</td><td className="dok-tengah">{b.satuan}</td><td className="num">{angka(b.keluar)}</td><td className="dok-tengah">{b.satuan}</td><td /></tr>
+                    <tr className="dok-total"><td colSpan={3}>Sisa</td><td className="num">{angka(b.sisa)}</td><td className="dok-tengah">{b.satuan}</td><td colSpan={3} /></tr>
+                  </tbody>
+                </table>
+                <p style={{ fontSize: '9pt' }}>*) BPB : Buku Penerimaan Barang</p>
+                <div className="dok-penutup">
+                  <BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} kolom={[
+                    { judul: `Kepala ${d.proyek.nama_sekolah}`, peran: 'kepala_sekolah', pengantar: 'Mengetahui,' },
+                    { judul: 'Pelaksana', peran: 'pelaksana' },
+                    { judul: 'Sekretaris/Logistik', peran: 'sekretaris' },
+                  ]} />
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      }}
     </Bingkai>
   )
 }
@@ -341,6 +430,13 @@ export function HalamanCetakKeuanganHub() {
             <Link className="btn btn-sm" to={`${dasar}/buku/tunai/${b}`}>Buku kas tunai</Link>
             <Link className="btn btn-sm" to={`${dasar}/buku/bank/${b}`}>Buku bank</Link>
             <Link className="btn btn-sm" to={`${dasar}/buku/pajak/${b}`}>Buku pajak</Link>
+            <button type="button" className="btn btn-sm" onClick={async () => {
+              const buf = await bukuBankKeExcel({
+                bulan: daftar.map((x) => ({ bulan: x, buku: bukuBank(k.data!.transaksi, `${x}-01`, akhirBulan(x)) })),
+                pejabat: pejabatBank(p.data!.pejabat), jabatanKepala: `Kepala ${pr.nama_sekolah}`,
+              })
+              unduhBuffer(buf, namaFileDokumen('Buku Bank', pr.nama_sekolah).replace(/\.pdf$/, '.xlsx'))
+            }}>Buku bank semua bulan (Excel)</button>
             <Link className="btn btn-sm" to={`${dasar}/upah/${b}`}>Upah &amp; HOK</Link>
           </div>
         )}

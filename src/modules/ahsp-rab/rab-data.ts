@@ -1,6 +1,6 @@
 // Ubah baris database RAB menjadi masukan mesin hitung (murni).
 import type { RabItem, RabKomponen } from '../../lib/db-types'
-import type { BarisRab, Komponen } from './ahsp-core'
+import { hitungRab, type BarisRab, type Komponen } from './ahsp-core'
 import { parseDes } from './desimal'
 
 export function keBarisRab(item: RabItem[], komponen: RabKomponen[]): BarisRab[] {
@@ -25,4 +25,13 @@ export function keBarisRab(item: RabItem[], komponen: RabKomponen[]): BarisRab[]
       harga_manual: i.harga_manual === null ? null : BigInt(i.harga_manual),
       komponen: per.get(i.id) ?? [],
     }))
+}
+
+/** Nilai RAB per menu (rupiah bulat, sebelum CCO). */
+export function nilaiPerMenu(item: RabItem[], komponen: RabKomponen[]): Map<string, number> {
+  const baris = keBarisRab(item, komponen)
+  const jumlah = new Map(hitungRab(baris).baris.map((h) => [h.id, h.jumlah]))
+  const per = new Map<string, number>()
+  for (const b of baris) per.set(b.menu_id, (per.get(b.menu_id) ?? 0) + Number(jumlah.get(b.id) ?? 0n))
+  return per
 }

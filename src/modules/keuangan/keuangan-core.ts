@@ -99,6 +99,11 @@ export function bukuKas(trx: Trx[], buku: Kas | 'semua', dari: string, sampai: s
   return { saldoAwal, baris, totalDebet, totalKredit, saldoAkhir: saldo }
 }
 
+/** Buku bank format klien (BUKU BANK.xlsx): hanya mutasi rekening; pungutan/setoran pajak dicatat di BKU & buku pajak. */
+export function bukuBank(trx: Trx[], dari: string, sampai: string): Buku {
+  return bukuKas(trx, 'bank', dari, sampai)
+}
+
 /** Buku pembantu pajak: pungutan (debet) pada tanggal transaksi, setoran (kredit) pada tanggal setor. */
 export function bukuPajak(trx: Trx[], pajak: Pajak[], dari: string, sampai: string): Buku & { belumDisetor: number } {
   const tgl = new Map(trx.map((t) => [t.id, t]))

@@ -4,6 +4,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { ChevronDown, ChevronUp, ClipboardPen, Layers, LayoutDashboard, ListChecks, Plus, Printer, Wallet } from 'lucide-react'
 import { useSesi } from '../auth/useSesi'
 import { useJabatan } from '../modules/tim/useJabatan'
+import { useIntip } from './intip'
 import { aksiCepat, menuDock, tabAktif, type TabDock } from './nav-core'
 
 const IKON: Record<TabDock, typeof Plus> = { rab: ListChecks, harian: ClipboardPen, kontrak: Layers, keuangan: Wallet, dashboard: LayoutDashboard, cetak: Printer }
@@ -17,8 +18,11 @@ export function Dock({ proyekId }: { proyekId: string }) {
   const [kecil, setKecil] = useState(() => localStorage.getItem(KUNCI_KECIL) === '1')
   const ref = useRef<HTMLElement>(null)
   const aktif = tabAktif(pathname)
-  const menu = menuDock(proyekId)
-  const cepat = aksiCepat({ teamLeader: !!pengguna?.team_leader, jabatan }, proyekId)
+  const [intip] = useIntip()
+  const peran = { teamLeader: !!pengguna?.team_leader, jabatan }
+  const menu = menuDock(proyekId, { ...peran, intip })
+  const cepat = aksiCepat(peran, proyekId)
+  const posisiFab = Math.floor((menu.length - 1) / 2)
 
   const pemicu = useRef(new Map<TabDock, HTMLButtonElement>())
   useEffect(() => setBuka(null), [pathname, search])
@@ -52,7 +56,7 @@ export function Dock({ proyekId }: { proyekId: string }) {
     const isi = <><Ikon aria-hidden="true" /><span>{t.label}</span></>
     const idPanel = `dock-sub-${t.tab}`
     return [
-      i === 2 && (
+      i === posisiFab && (
         <Link key="cepat" to={cepat.ke} className="dock-fab" aria-label={cepat.label} title={cepat.label}><Plus aria-hidden="true" /></Link>
       ),
       <span key={t.tab} className="contents">
@@ -65,14 +69,14 @@ export function Dock({ proyekId }: { proyekId: string }) {
               <div id={idPanel} className="dock-sub" aria-label={t.label}>
                 {t.sub.map((s) => (
                   <NavLink key={s.ke} to={s.ke} end className={({ isActive }) => `dock-sub-item${isActive ? ' is-active' : ''}`}>
-                    <span>{s.label}</span>{s.ket && <span className="ket">{s.ket}</span>}
+                    <span>{s.label}</span>{(s.lihatSaja || s.ket) && <span className="ket">{s.lihatSaja ? 'lihat saja' : s.ket}</span>}
                   </NavLink>
                 ))}
               </div>
             )}
           </>
         ) : (
-          <Link to={t.ke} className={kelas} aria-current={aktifIni ? 'page' : undefined}>{isi}</Link>
+          <Link to={t.ke} className={kelas} aria-current={aktifIni ? 'page' : undefined} title={t.lihatSaja ? `${t.label} (lihat saja)` : undefined}>{isi}</Link>
         )}
       </span>,
     ]

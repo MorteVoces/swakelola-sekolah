@@ -55,7 +55,8 @@ test('sidebar menampilkan nama & peran, menu master, dan tanpa dock di luar proy
   expect(within(nav).getByText('Admin Demo')).toBeInTheDocument()
   expect(within(nav).getByText('Team Leader · Perencana')).toBeInTheDocument()
   expect(within(nav).getByRole('link', { name: 'Pustaka AHSP' })).toHaveClass('is-active')
-  expect(within(nav).getByRole('link', { name: 'Anggota tim' })).toBeInTheDocument()
+  expect(within(nav).getByRole('link', { name: 'Pengaturan tim' })).toBeInTheDocument()
+  expect(within(nav).queryByLabelText('Intip pekerjaan peran lain')).toBeNull()
   expect(screen.queryByRole('navigation', { name: 'Menu proyek' })).toBeNull()
 })
 
@@ -83,17 +84,36 @@ test('di dalam proyek: dock ala Rumpaka dengan tab aktif dan submenu (pola buka-
 test('Esc menutup submenu dock dan fokus kembali ke tombolnya', async () => {
   tampil('/proyek/p1')
   const dock = screen.getByRole('navigation', { name: 'Menu proyek' })
-  const harian = within(dock).getByRole('button', { name: 'Harian' })
-  await userEvent.click(harian)
+  const rab = within(dock).getByRole('button', { name: 'RAB' })
+  await userEvent.click(rab)
   await userEvent.tab()
   await userEvent.keyboard('{Escape}')
-  expect(harian).toHaveAttribute('aria-expanded', 'false')
-  expect(document.activeElement).toBe(harian)
+  expect(rab).toHaveAttribute('aria-expanded', 'false')
+  expect(document.activeElement).toBe(rab)
 })
 
 test('tab dock yang aktif diumumkan ke pembaca layar (aria-current), juga di Kop & info', () => {
   tampil('/proyek/p1/info')
   expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+})
+
+test('pengawas hanya melihat menunya; intip menampilkan menu peran lain bertanda lihat saja', async () => {
+  sesi.tl = false
+  tampil('/proyek/p1')
+  const dock = screen.getByRole('navigation', { name: 'Menu proyek' })
+  expect(within(dock).getByRole('link', { name: 'Harian' })).toHaveAttribute('href', '/proyek/p1/harian')
+  expect(within(dock).getByRole('button', { name: 'Kontrak' })).toBeInTheDocument()
+  expect(within(dock).queryByRole('button', { name: 'Keuangan' })).toBeNull()
+  expect(within(dock).queryByRole('button', { name: 'RAB' })).toBeNull()
+  expect(within(dock).queryByText('Galeri foto')).toBeNull()
+  const nav = screen.getByRole('complementary', { name: 'Navigasi' })
+  expect(within(nav).getByRole('link', { name: 'Galeri foto' })).toBeInTheDocument()
+  await userEvent.click(within(nav).getByLabelText('Intip pekerjaan peran lain'))
+  const keu = within(dock).getByRole('button', { name: 'Keuangan' })
+  await userEvent.click(keu)
+  const panel = document.getElementById(keu.getAttribute('aria-controls')!)!
+  expect(within(panel).getByRole('link', { name: /Transaksi & buku/ })).toHaveTextContent('lihat saja')
+  expect(localStorage.getItem('rs-intip')).toBe('1')
 })
 
 test('tombol + pengawas membuka form harian hari ini', async () => {
