@@ -7,6 +7,7 @@ import type { Foto } from '../../lib/db-types'
 import { formatTanggal } from '../../lib/format'
 import { Dialog } from '../../layout/Dialog'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
+import { tanggalLokal } from '../pengawasan/FotoTanggal'
 import { LABEL_TAHAP } from '../pengawasan/foto-core'
 import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
@@ -187,7 +188,7 @@ export function HalamanDokumenProyek() {
                   <div className="mr-auto min-w-0">
                     <p className="truncate text-sm font-medium">{b.nama}</p>
                     <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                      <span className="badge">{FOLDER_BERKAS[b.folder]}</span> <span className="num">{formatUkuran(b.ukuran_byte)}</span> · {anggota.find((a) => a.id === b.dibuat_oleh)?.nama ?? 'Anggota'} · {formatTanggal(b.dibuat_pada.slice(0, 10))}
+                      <span className="badge">{FOLDER_BERKAS[b.folder]}</span> <span className="num">{formatUkuran(b.ukuran_byte)}</span> · {anggota.find((a) => a.id === b.dibuat_oleh)?.nama ?? 'Anggota'} · {formatTanggal(tanggalLokal(b.dibuat_pada))}
                     </p>
                   </div>
                   <button type="button" className="btn btn-sm" aria-label={`Unduh ${b.nama}`} onClick={() => void unduh(b)}>Unduh</button>

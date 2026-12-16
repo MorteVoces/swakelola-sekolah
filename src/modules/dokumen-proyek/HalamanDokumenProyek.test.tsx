@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -97,4 +97,16 @@ test('review: Unduh tidak memakai jendela baru (diblokir Safari iPhone setelah m
   expect((klik.mock.contexts[0] as HTMLAnchorElement).href).toBe('https://contoh.test/signed?download=Denah.dwg')
   expect(buka).not.toHaveBeenCalled()
   klik.mockRestore(); buka.mockRestore()
+})
+
+test('tanggal unggah memakai zona waktu perangkat, bukan UTC (02.30 WIB = 17 Desember)', () => {
+  const tz = process.env.TZ
+  process.env.TZ = 'Asia/Jakarta'
+  try {
+    tampil({ jabatan: ['admin'] })
+    ;(api.useBerkas as Mock).mockReturnValue({ isLoading: false, data: [{ ...B('b9', 'Malam.pdf', 'lainnya', 'u1'), dibuat_pada: '2026-12-16T19:30:00Z' }] })
+    cleanup()
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/proyek/p1/dokumen']}><Routes><Route path="/proyek/:id/dokumen" element={<HalamanDokumenProyek />} /></Routes></MemoryRouter></QueryClientProvider>)
+    expect(screen.getByText('Malam.pdf').closest('li')).toHaveTextContent('17 Desember 2026')
+  } finally { process.env.TZ = tz }
 })

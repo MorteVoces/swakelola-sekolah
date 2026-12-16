@@ -97,3 +97,4 @@ Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main
 - Final: minor (deferred): galat atur foto eksterior tampil di belakang dialog; "Lepas" yang ditolak RLS diam.
 - Final: minor (deferred): urutan analisa (analisaTerpakai) mengurut urutan item lintas menu, bukan menu lalu item.
 - Final: minor (deferred): Ekspor Excel lengkap bisa jalan sebelum jadwal termuat (lembar Kurva S kosong); cetak RAB tidak menunggu useAhsp (kode analisa bisa kosong).
+- Final C (cek live): fixed tanggal unggah dokumen memakai tanggal UTC (unggahan 02.30 WIB tercatat kemarin) — HalamanDokumenProyek.test "tanggal unggah memakai zona waktu perangkat…" RED→GREEN, suite 475/475
