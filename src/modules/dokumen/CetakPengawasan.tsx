@@ -9,6 +9,7 @@ import { useRab, type DataRab } from '../ahsp-rab/api-rab'
 import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
 import { LABEL_CUACA, usePengawasan, type DataPengawasan } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
+import { SISI_EKSTERIOR, useFotoEksterior } from '../dokumen-proyek/api-berkas'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { useFotoTanggal } from '../pengawasan/FotoTanggal'
 import { JENIS_TENAGA, LABEL_TENAGA, mingguKe, rekapTenaga, rentangMinggu } from '../pengawasan/progres-core'
@@ -548,7 +549,8 @@ export function HalamanCetakPendahuluan() {
             <KurvaS rencana={ring.rencana} realisasi={[]} mingguSekarang={0} cetak />
             <p className="dok-subjudul">4. Hasil MC 0%</p>
             <p>{d.pg.mc0 ? `Mutual check dilaksanakan ${formatTanggal(d.pg.mc0.tanggal)}${d.pg.mc0.nomor ? ` (BA nomor ${d.pg.mc0.nomor})` : ''}.` : 'MC 0% belum dilaksanakan.'}</p>
-            <p className="dok-subjudul">5. Dokumentasi 0%</p>
+            <p className="dok-subjudul">5. Dokumentasi kondisi eksisting (0%)</p>
+            <FotoEksteriorCetak proyekId={d.proyek.id} />
             <LampiranFoto0 proyekId={d.proyek.id} rab={d.rab} />
             <div className="dok-penutup">
               <BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined}
@@ -558,6 +560,31 @@ export function HalamanCetakPendahuluan() {
         )
       }}
     </Bingkai>
+  )
+}
+
+/** Foto eksterior bangunan (tampak depan, belakang, kanan, kiri) yang dipilih di Dokumen proyek; foto ukuran penuh supaya tajam dicetak. */
+function FotoEksteriorCetak({ proyekId }: { proyekId: string }) {
+  const f = useFoto(proyekId).data ?? []
+  const pasang = useFotoEksterior(proyekId).data ?? []
+  const per = SISI_EKSTERIOR.map(([sisi, label]) => ({ label, foto: f.find((x) => x.id === pasang.find((p) => p.sisi === sisi)?.foto_id) }))
+  const url = useUrlTanda(per.flatMap((x) => (x.foto ? [x.foto.path] : [])))
+  return (
+    <section aria-label="Foto eksterior bangunan" style={{ breakInside: 'avoid', marginBottom: '3mm' }}>
+      <p><strong>Foto eksterior bangunan</strong></p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '2mm' }}>
+        {per.map((x) => {
+          const src = x.foto ? url.data?.get(x.foto.path) : undefined
+          return (
+            <figure key={x.label} style={{ margin: 0 }}>
+              {src ? <img src={src} alt={x.label} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover' }} />
+                : <div style={{ aspectRatio: '4 / 3', border: '1px dashed var(--ink-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '8pt' }}>{x.foto ? '' : 'Foto belum dipilih'}</div>}
+              <figcaption style={{ fontSize: '8.5pt', textAlign: 'center' }}>{x.label}</figcaption>
+            </figure>
+          )
+        })}
+      </div>
+    </section>
   )
 }
 

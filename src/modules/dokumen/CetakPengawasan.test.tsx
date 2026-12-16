@@ -27,12 +27,13 @@ vi.mock('../pengawasan/api-pengawasan', async (asli) => ({ ...(await asli<object
   jadwal: [{ proyek_id: 'p1', rab_item_id: 'i1', minggu_mulai: 1, minggu_selesai: 2 }],
   mc0: { proyek_id: 'p1', tanggal: '2026-08-03', nomor: 'BA/MC0/01', notulen: 'Rapat MC' }, mc0Item: [{ proyek_id: 'p1', rab_item_id: 'i1', volume: '104', keterangan: '' }],
 } }) }))
-const FOTO = [1, 2, 3, 4, 5, 6, 7].map((arah) => ({ id: `f${arah}`, proyek_id: 'p1', menu_id: 'm1', tahap: 'nol', arah: arah > 6 ? 6 : arah, path_thumb: `p1/f${arah}-t.webp`, diambil_pada: '2026-08-04T09:00:00Z' }))
-  .concat([{ id: 'f9', proyek_id: 'p1', menu_id: 'm1', tahap: 'seratus', arah: 1, path_thumb: 'p1/f9-t.webp', diambil_pada: '2026-11-30T09:00:00Z' }])
+const FOTO = [1, 2, 3, 4, 5, 6, 7].map((arah) => ({ id: `f${arah}`, proyek_id: 'p1', menu_id: 'm1', tahap: 'nol', arah: arah > 6 ? 6 : arah, path: `p1/f${arah}.webp`, path_thumb: `p1/f${arah}-t.webp`, diambil_pada: '2026-08-04T09:00:00Z' }))
+  .concat([{ id: 'f9', proyek_id: 'p1', menu_id: 'm1', tahap: 'seratus', arah: 1, path: 'p1/f9.webp', path_thumb: 'p1/f9-t.webp', diambil_pada: '2026-11-30T09:00:00Z' }])
 vi.mock('../pengawasan/api-foto', () => ({
   useFoto: () => ({ data: FOTO }),
   useUrlTanda: (ps: string[]) => ({ data: new Map(ps.map((x) => [x, `https://foto.test/${x}`])) }),
 }))
+vi.mock('../dokumen-proyek/api-berkas', async (asli) => ({ ...(await asli<object>()), useFotoEksterior: () => ({ data: [{ sisi: 'depan', foto_id: 'f1' }] }) }))
 vi.mock('../cco/api-cco', () => ({ useCco: () => ({ isLoading: false, data: { cco: [], item: [] } }) }))
 vi.mock('../tim/api', () => ({
   usePenugasan: () => ({ data: [{ proyek_id: 'p1', pengguna_id: 'u2', jabatan: 'pengawas' }] }),
@@ -114,4 +115,11 @@ test('kurva S templat klasik: jadwal pelaksanaan dengan bobot per minggu, kelomp
   const kum = within(t).getAllByRole('row').find((r) => r.textContent?.startsWith('Rencana kumulatif'))!
   expect(kum).toHaveTextContent('100')
   expect(screen.getByRole('link', { name: 'Templat standar' })).toBeInTheDocument()
+})
+
+test('laporan pendahuluan memuat foto eksterior bangunan: tampak depan, belakang, kanan, kiri', () => {
+  tampil('/proyek/p1/cetak/pendahuluan', '/proyek/:id/cetak/pendahuluan', <HalamanCetakPendahuluan />)
+  const sek = screen.getByRole('region', { name: 'Foto eksterior bangunan' })
+  expect(within(sek).getByRole('img', { name: 'Tampak depan' })).toHaveAttribute('src', 'https://foto.test/p1/f1.webp')
+  for (const s of ['Tampak belakang', 'Tampak kanan', 'Tampak kiri']) expect(within(sek).getByText(s)).toBeInTheDocument()
 })

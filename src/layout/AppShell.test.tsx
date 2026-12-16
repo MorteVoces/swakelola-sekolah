@@ -108,6 +108,7 @@ test('pengawas hanya melihat menunya; intip menampilkan menu peran lain bertanda
   expect(within(dock).queryByText('Galeri foto')).toBeNull()
   const nav = screen.getByRole('complementary', { name: 'Navigasi' })
   expect(within(nav).getByRole('link', { name: 'Galeri foto' })).toBeInTheDocument()
+  expect(within(nav).getByRole('link', { name: 'Dokumen proyek' })).toHaveAttribute('href', '/proyek/p1/dokumen')
   await userEvent.click(within(nav).getByLabelText('Intip pekerjaan peran lain'))
   const keu = within(dock).getByRole('button', { name: 'Keuangan' })
   await userEvent.click(keu)
