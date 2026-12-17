@@ -63,3 +63,36 @@ export function progresPerMenu(menu: { id: string; nama: string; urutan: number 
     return { id: m.id, nama: m.nama, progres: bobot > 0 ? Math.round((xs.reduce((s, i) => s + i.bobot * i.progres, 0) / bobot) * 100) / 100 : 0 }
   })
 }
+
+type TrxRingkas = { tanggal: string; jenis: 'masuk' | 'keluar' | 'pindah'; nominal: number; kategori: string; nomor_bukti: string }
+
+/** Dana masuk & keluar per bulan (YYYY-MM); pindah buku antar-kas tidak dihitung. */
+export function arusKasBulanan(trx: TrxRingkas[]) {
+  const per = new Map<string, { bulan: string; masuk: number; keluar: number }>()
+  for (const t of trx) {
+    if (t.jenis === 'pindah') continue
+    const b = t.tanggal.slice(0, 7)
+    const x = per.get(b) ?? { bulan: b, masuk: 0, keluar: 0 }
+    x[t.jenis] += t.nominal
+    per.set(b, x)
+  }
+  return [...per.values()].sort((a, b) => a.bulan.localeCompare(b.bulan))
+}
+
+export function pengeluaranPerKategori(trx: TrxRingkas[]) {
+  const per = new Map<string, number>()
+  for (const t of trx) if (t.jenis === 'keluar') per.set(t.kategori, (per.get(t.kategori) ?? 0) + t.nominal)
+  return [...per].map(([kategori, nominal]) => ({ kategori, nominal })).sort((a, b) => b.nominal - a.nominal)
+}
+
+/** Tanda untuk Admin: hal administrasi keuangan yang belum beres. */
+export function perhatianAdmin(o: { transaksi: TrxRingkas[]; pajak: { disetor_pada: string | null }[] }): string[] {
+  const p: string[] = []
+  if (!o.transaksi.some((t) => t.jenis === 'masuk')) p.push('Dana masuk belum tercatat')
+  if (arusKas(o.transaksi).saldo < 0) p.push('Saldo kas minus')
+  const pajak = o.pajak.filter((x) => !x.disetor_pada).length
+  if (pajak) p.push(`${pajak} pajak belum disetor`)
+  const tanpa = o.transaksi.filter((t) => t.jenis === 'keluar' && !t.nomor_bukti.trim()).length
+  if (tanpa) p.push(`${tanpa} pengeluaran tanpa nomor bukti`)
+  return p
+}

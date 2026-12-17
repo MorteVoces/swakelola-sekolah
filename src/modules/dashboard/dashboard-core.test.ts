@@ -34,3 +34,24 @@ test('progres per menu = Σ bobot × progres ÷ Σ bobot item menu itu (urut men
   ]
   expect(progresPerMenu(menu, item)).toEqual([{ id: 'm1', nama: 'Ruang Kelas', progres: 75 }, { id: 'm2', nama: 'Toilet', progres: 0 }])
 })
+
+const T = (tanggal: string, jenis: 'masuk' | 'keluar' | 'pindah', nominal: number, kategori = 'bahan', nomor_bukti = 'BNU-1') => ({ tanggal, jenis, nominal, kategori, nomor_bukti })
+
+test('arus kas per bulan (pindah buku tidak dihitung), urut bulan', async () => {
+  const { arusKasBulanan } = await import('./dashboard-core')
+  expect(arusKasBulanan([T('2026-09-02', 'keluar', 50), T('2026-08-20', 'masuk', 300), T('2026-08-25', 'keluar', 120), T('2026-08-26', 'pindah', 99)]))
+    .toEqual([{ bulan: '2026-08', masuk: 300, keluar: 120 }, { bulan: '2026-09', masuk: 0, keluar: 50 }])
+})
+
+test('pengeluaran per kategori, terbesar dulu', async () => {
+  const { pengeluaranPerKategori } = await import('./dashboard-core')
+  expect(pengeluaranPerKategori([T('2026-08-01', 'keluar', 50, 'upah'), T('2026-08-02', 'keluar', 120, 'bahan'), T('2026-08-03', 'keluar', 30, 'upah'), T('2026-08-04', 'masuk', 999, 'dana_masuk')]))
+    .toEqual([{ kategori: 'bahan', nominal: 120 }, { kategori: 'upah', nominal: 80 }])
+})
+
+test('perlu perhatian admin: dana masuk belum ada, pajak belum disetor, pengeluaran tanpa nomor bukti, saldo minus', async () => {
+  const { perhatianAdmin } = await import('./dashboard-core')
+  expect(perhatianAdmin({ transaksi: [T('2026-08-01', 'keluar', 50, 'bahan', '')], pajak: [{ disetor_pada: null }, { disetor_pada: '2026-08-10' }] }))
+    .toEqual(['Dana masuk belum tercatat', 'Saldo kas minus', '1 pajak belum disetor', '1 pengeluaran tanpa nomor bukti'])
+  expect(perhatianAdmin({ transaksi: [T('2026-08-01', 'masuk', 100)], pajak: [] })).toEqual([])
+})

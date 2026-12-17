@@ -39,7 +39,7 @@ Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main
 - [x] D2 Riwayat perubahan (tampilan) + urungkan. (0726 BUG-07)
 - [x] D3 Grafik dashboard interaktif. (0726 BUG-08)
 - [x] D4 Popup panduan. (0726 BUG-08)
-- [ ] D5 Dashboard admin fokus jobdesk admin. (0726 BUG-06)
+- [x] D5 Dashboard admin fokus jobdesk admin. (0726 BUG-06)
 
 ### Paket D — rincian (17 Des 2026)
 Global: tanpa pustaka grafik baru (SVG sendiri, warna token); semua teks Indonesia, tanpa emoji; tes RED→GREEN per tugas.
@@ -114,3 +114,4 @@ Global: tanpa pustaka grafik baru (SVG sendiri, warna token); semua teks Indones
 - D2: done. Ruling: Urungkan di riwayat hanya untuk aksi "ubah" di 15 tabel ber-kunci jelas dan hanya bila nilai sekarang masih sama dengan hasil perubahan itu (mencegah menimpa perubahan lebih baru); "tambah"/"hapus" tidak bisa diurungkan dari riwayat (riwayat tambah tidak menyimpan isi baris) — biaya kalau salah: baris terhapus harus diisi ulang manual.
 - D2: Ruling: cloud backup tetap ditunda (jawaban Haidar "Tunda dulu").
 - D3: done. Ruling: grafik interaktif dibuat sendiri (SVG + token, tanpa pustaka) — Kurva S (sorot/panah per minggu, legenda), GrafikBatang (rincian saat sorot/fokus, panah, legenda, kolom bisa tautan) di daftar proyek (rencana vs realisasi per proyek → buka proyek) dan dashboard proyek (progres per menu) — biaya kalau salah: jenis grafik lain (pai, area) perlu dibuat sendiri.
+- D5: done. Ruling: dashboard admin dipakai bila di proyek itu pengguna hanya Admin (bukan TL/pengawas/perencana); isi: dana masuk/keluar/saldo, dokumen administrasi (4 nomor dokumen sekolah), arus kas per bulan, pengeluaran per kategori, perlu perhatian (dana masuk belum ada, saldo minus, pajak belum disetor, pengeluaran tanpa nomor bukti), transaksi terakhir; Kurva S & riwayat harian hanya lewat Intip (saklar Ringkasan admin/proyek) — biaya kalau salah: daftar proyek (portofolio) masih sama untuk semua peran.

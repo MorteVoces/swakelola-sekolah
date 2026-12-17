@@ -1,6 +1,6 @@
 // Halaman pertama saat proyek dibuka: "Dashboard & Kurva-S" ala RumpakaSupervisor.
 // Navigasi ke modul lain lewat dock bawah dan sidebar.
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Activity, CalendarClock, TrendingUp, Users, type LucideIcon } from 'lucide-react'
 import { useSesi } from '../../auth/useSesi'
@@ -10,6 +10,8 @@ import { useRingkasanProyek } from '../dashboard/RingkasanProyek'
 import { LABEL_CUACA, usePengawasan } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
 import { GrafikBatang } from '../../lib/GrafikBatang'
+import { DashboardAdmin } from '../dashboard/DashboardAdmin'
+import { useIntip } from '../../layout/intip'
 import { formatPersen } from '../pengawasan/ringkas'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
@@ -169,6 +171,29 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
   )
 }
 
+/** Admin murni (bukan TL/pengawas/perencana) mendapat dashboard admin; dengan Intip bisa beralih ke ringkasan proyek. */
+function PilihDashboard({ proyek }: { proyek: Proyek }) {
+  const { pengguna } = useSesi()
+  const jabatan = useJabatan(proyek.id)
+  const [intip] = useIntip()
+  const [tampil, setTampil] = useState<'admin' | 'proyek'>('admin')
+  const adminSaja = !pengguna?.team_leader && jabatan.includes('admin') && !jabatan.includes('pengawas') && !jabatan.includes('perencana')
+  if (!adminSaja) return <Dashboard proyek={proyek} />
+  const tampilan = intip ? tampil : 'admin'
+  return (
+    <div className="space-y-4">
+      {intip && (
+        <div className="flex gap-2" role="group" aria-label="Pilih tampilan dashboard">
+          <button type="button" className={`btn btn-sm ${tampilan === 'admin' ? '' : 'btn-ghost'}`} aria-pressed={tampilan === 'admin'} onClick={() => setTampil('admin')}>Ringkasan admin</button>
+          <button type="button" className={`btn btn-sm ${tampilan === 'proyek' ? '' : 'btn-ghost'}`} aria-pressed={tampilan === 'proyek'} onClick={() => setTampil('proyek')}>Ringkasan proyek</button>
+          {tampilan === 'proyek' && <span className="badge info self-center">lihat saja</span>}
+        </div>
+      )}
+      {tampilan === 'admin' ? <DashboardAdmin proyek={proyek} /> : <Dashboard proyek={proyek} />}
+    </div>
+  )
+}
+
 export function HalamanMenuProyek() {
   const { id } = useParams()
   const q = useProyek(id)
@@ -176,5 +201,5 @@ export function HalamanMenuProyek() {
   if (q.isError || !q.data) {
     return <p className="list-row text-sm" role="alert">{(q.error as Error | null)?.message ?? 'Proyek tidak ditemukan.'}</p>
   }
-  return <Dashboard proyek={q.data.proyek} />
+  return <PilihDashboard proyek={q.data.proyek} />
 }

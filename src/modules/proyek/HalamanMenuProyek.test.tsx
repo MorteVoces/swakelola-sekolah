@@ -23,7 +23,17 @@ vi.mock('../pengawasan/api-pengawasan', async (asli) => ({ ...(await asli<object
   ...Array.from({ length: 7 }, (_, i) => ({ id: `h${i}`, tanggal: `2026-09-0${i + 1}`, cuaca_pagi: 'cerah', catatan: `Catatan ${i + 1}` })),
 ], tenaga: [{ laporan_id: 'h6', jenis: 'tukang', jumlah: 4 }, { laporan_id: 'h6', jenis: 'pekerja', jumlah: 6 }], kegiatan: [] } }) }))
 vi.mock('../tim/PanelPenugasan', () => ({ PanelPenugasan: () => <div>Tim proyek</div> }))
-vi.mock('../tim/useJabatan', () => ({ useJabatan: () => [] }))
+const peran = vi.hoisted(() => ({ jabatan: [] as string[] }))
+vi.mock('../tim/useJabatan', () => ({ useJabatan: () => peran.jabatan }))
+vi.mock('../keuangan/api-keuangan', async (asli) => ({ ...(await asli<object>()), useKeuangan: () => ({ data: {
+  transaksi: [
+    { id: 't1', tanggal: '2026-08-20', jenis: 'masuk', kas: 'bank', ke_kas: null, kategori: 'dana_masuk', nominal: 210_000_000, uraian: 'Dana tahap 1', penerima: '', nomor_bukti: 'BKM-1' },
+    { id: 't2', tanggal: '2026-09-02', jenis: 'keluar', kas: 'tunai', ke_kas: null, kategori: 'bahan', nominal: 15_000_000, uraian: 'Semen 40 sak', penerima: 'TB Maju', nomor_bukti: '' },
+  ],
+  pajak: [{ id: 'x', transaksi_id: 't2', jenis: 'pph22', nominal: 225_000, disetor_pada: null }],
+  pekerja: [], hariKerja: [], material: [], transport: [], penerima: [], pelaksana: [], aktual: [],
+} }) }))
+vi.mock('../dokumen-sekolah/api-dokumen-sekolah', async (asli) => ({ ...(await asli<object>()), useDokumenSekolah: () => ({ data: new Map([['pendahuluan', { jenis: 'pendahuluan', nomor: '01/P2SP', tanggal: '2026-08-01' }]]) }) }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: vi.fn() }))
 vi.mock('./api-berkas', () => ({ useUrlBerkas: () => ({ data: undefined }), gantiLogo: vi.fn(), simpanKop: vi.fn() }))
 
@@ -32,7 +42,7 @@ function tampil(el: React.ReactElement, path: string, pola: string, tl = true) {
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><Routes><Route path={pola} element={el} /></Routes></MemoryRouter></QueryClientProvider>)
 }
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => { vi.clearAllMocks(); peran.jabatan = []; localStorage.clear() })
 
 test('membuka proyek menampilkan Dashboard & Kurva-S ala Rumpaka, bukan formulir', () => {
   ringkasan.data = {
@@ -100,4 +110,33 @@ test('grafik interaktif progres per menu di dashboard', () => {
   tampil(<HalamanMenuProyek />, '/proyek/p1', '/proyek/:id')
   const g = screen.getByRole('figure', { name: 'Progres per menu' })
   expect(within(g).getByRole('button', { name: 'Ruang Kelas: Realisasi 75%' })).toBeInTheDocument()
+})
+
+test('Admin (bukan TL/pengawas/perencana) melihat dashboard admin: keuangan, dokumen administrasi, perlu perhatian, transaksi terakhir; tanpa Kurva S', () => {
+  peran.jabatan = ['admin']
+  ringkasan.data = { ring: { rencana: [10], realisasi: [8], mingguSekarang: 1, rencanaSekarang: 10, progresFisik: 8, deviasi: -2, nMinggu: 1 }, dok: { persen: 60 }, kas: { masuk: 0, keluar: 0, saldo: 0 }, peringatan: [], perMenu: [] }
+  tampil(<HalamanMenuProyek />, '/proyek/p1', '/proyek/:id', false)
+  expect(screen.getByRole('heading', { name: 'Dashboard admin' })).toBeInTheDocument()
+  expect(screen.queryByRole('figure', { name: 'Kurva S rencana dan realisasi' })).toBeNull()
+  const kartu = (judul: string) => screen.getByRole('heading', { name: judul }).closest('.card') as HTMLElement
+  expect(kartu('Dana masuk')).toHaveTextContent('Rp 210.000.000')
+  expect(kartu('Saldo kas')).toHaveTextContent('Rp 195.000.000')
+  expect(kartu('Dokumen administrasi')).toHaveTextContent('1 dari 4')
+  expect(screen.getByRole('figure', { name: 'Arus kas per bulan' })).toBeInTheDocument()
+  expect(screen.getByRole('figure', { name: 'Pengeluaran per kategori' })).toBeInTheDocument()
+  const perhatian = screen.getByRole('list', { name: 'Perlu perhatian admin' })
+  expect(perhatian).toHaveTextContent('1 pajak belum disetor')
+  expect(perhatian).toHaveTextContent('1 pengeluaran tanpa nomor bukti')
+  expect(screen.getByRole('table', { name: 'Transaksi terakhir' })).toHaveTextContent('Semen 40 sak')
+  expect(screen.getByRole('link', { name: 'Catat transaksi' })).toHaveAttribute('href', '/proyek/p1/keuangan')
+})
+
+test('Admin dengan Intip menyala bisa beralih ke ringkasan proyek (lihat saja)', async () => {
+  peran.jabatan = ['admin']
+  localStorage.setItem('rs-intip', '1')
+  ringkasan.data = { ring: { rencana: [10], realisasi: [8], mingguSekarang: 1, rencanaSekarang: 10, progresFisik: 8, deviasi: -2, nMinggu: 1 }, dok: { persen: 60 }, kas: { masuk: 0, keluar: 0, saldo: 0 }, peringatan: [], perMenu: [] }
+  tampil(<HalamanMenuProyek />, '/proyek/p1', '/proyek/:id', false)
+  await userEvent.click(screen.getByRole('button', { name: 'Ringkasan proyek' }))
+  expect(screen.getByRole('heading', { name: 'Dashboard & Kurva-S' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Ringkasan admin' })).toHaveAttribute('aria-pressed', 'false')
 })
