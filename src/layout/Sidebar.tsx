@@ -101,9 +101,8 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
         {proyekId && <>
           <p className="sidebar-title pt-2">Proyek ini</p>
           <Item ke={`/proyek/${proyekId}/dokumen`} label="Dokumen proyek" Ikon={FolderOpen} onPilih={onTutup} />
-
-          <Item ke={`/proyek/${proyekId}/riwayat`} label="Riwayat perubahan" Ikon={History} onPilih={onTutup} />
           <Item ke={`/proyek/${proyekId}/galeri`} label="Galeri foto" Ikon={Images} onPilih={onTutup} />
+          <Item ke={`/proyek/${proyekId}/riwayat`} label="Riwayat perubahan" Ikon={History} onPilih={onTutup} />
         </>}
         <p className="sidebar-title pt-2">Master</p>
         <Item ke="/pustaka" label="Pustaka AHSP" Ikon={BookOpen} onPilih={onTutup} />
