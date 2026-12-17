@@ -65,10 +65,13 @@ export function ringkasPerubahan(r: Riwayat): { kolom: string; lama: string; bar
 /** Tabel yang perubahannya bisa diurungkan, dengan kolom kuncinya (urutan sama dengan baris_id "a|b"). */
 export const KUNCI_URUNGKAN: Record<string, string[]> = {
   proyek: ['id'], pejabat_proyek: ['id'], rab_pengaturan: ['proyek_id'], rab_menu: ['id'], rab_item: ['id'], jadwal_item: ['rab_item_id'],
-  laporan_harian: ['id'], kerusakan: ['id'], transaksi: ['id'], material_mutasi: ['id'], rpd_pengaturan: ['proyek_id'], rpd_menu: ['menu_id'],
+  // transaksi sengaja tidak ada: pajaknya disimpan di baris lain (transaksi_pajak), urungkan sebagian membuat buku tidak cocok
+  laporan_harian: ['id'], kerusakan: ['id'], material_mutasi: ['id'], rpd_pengaturan: ['proyek_id'], rpd_menu: ['menu_id'],
   ttd_dokumen: ['proyek_id', 'dokumen'], berkas_proyek: ['id'], foto: ['id'],
 }
-const isian = (d: Record<string, unknown> | null) => Object.fromEntries(Object.entries(d ?? {}).filter(([k]) => !SISTEM.has(k)))
+/** Kolom *_path menunjuk berkas storage yang mungkin sudah dihapus: tidak pernah dipulihkan. */
+const kolomSistem = (k: string) => SISTEM.has(k) || k.endsWith('_path')
+const isian = (d: Record<string, unknown> | null) => Object.fromEntries(Object.entries(d ?? {}).filter(([k]) => !kolomSistem(k)))
 
 export const bolehUrungkan = (r: Riwayat) =>
   r.aksi === 'ubah' && !!KUNCI_URUNGKAN[r.tabel] && Object.keys(isian(r.data_lama)).length > 0

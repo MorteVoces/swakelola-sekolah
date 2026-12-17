@@ -1,6 +1,6 @@
 // Simpan otomatis: perubahan yang sah disimpan setelah jeda singkat, lalu toast "Urungkan" (2 detik) mengembalikan
 // nilai sebelumnya (dan menyimpannya). Perubahan yang belum tersimpan dijaga dari muat ulang/tutup tab dan
-// disimpan saat komponen ditinggalkan (pindah halaman).
+// disimpan saat komponen ditinggalkan (pindah halaman), berurutan setelah penyimpanan yang sedang berjalan.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useToast } from '../layout/Toast'
 import { usePenjagaKeluar } from './penjaga-keluar'
@@ -19,55 +19,84 @@ export function useSimpanOtomatis<T>({ nilai, valid, simpan, pulihkan, label, je
 }) {
   const toast = useToast()
   const json = JSON.stringify(nilai)
-  const tersimpan = useRef(json)
-  const terbaru = useRef({ nilai, json, valid, simpan })
-  terbaru.current = { nilai, json, valid, simpan }
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const antre = useRef<Promise<void>>(Promise.resolve())
-  const modeUrung = useRef(false)
   const [status, setStatus] = useState<StatusSimpan>('tersimpan')
   const [pesan, setPesan] = useState<string | null>(null)
+  // Semua yang dipakai penyimpanan dibaca lewat ref: fungsi di bawah dibuat sekali dan selalu memakai nilai terbaru.
+  const terbaru = useRef({ nilai, json, valid, simpan, pulihkan, label, toast })
+  terbaru.current = { nilai, json, valid, simpan, pulihkan, label, toast }
+  const tersimpan = useRef(json)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const antre = useRef<Promise<void>>(Promise.resolve())
+  const urungKe = useRef<string | null>(null)
+  const terpasang = useRef(true)
 
-  const jalankan = useCallback((v: T, j: string, senyap = false) => {
-    antre.current = antre.current.then(async () => {
-      if (j === tersimpan.current) return
-      setStatus('menyimpan')
-      try {
-        await terbaru.current.simpan(v)
-        const sebelumnya = JSON.parse(tersimpan.current) as T
-        tersimpan.current = j
-        setPesan(null)
-        setStatus(terbaru.current.json === j ? 'tersimpan' : 'menunggu')
-        if (senyap) return
-        if (modeUrung.current) {
-          modeUrung.current = false
-          toast.tampilkan({ teks: 'Perubahan dibatalkan' })
-        } else {
-          toast.tampilkan({ teks: `${label} tersimpan`, aksi: { label: 'Urungkan', jalankan: () => { modeUrung.current = true; pulihkan(sebelumnya) } } })
+  const fn = useRef<{ kirim: (v: T, j: string, senyap?: boolean) => Promise<void>; urungkan: (j: string) => void } | null>(null)
+  if (!fn.current) {
+    const setelahSimpan = () => {
+      if (!terpasang.current) return
+      const t = terbaru.current
+      if (t.json === tersimpan.current) return setStatus('tersimpan')
+      if (!t.valid) return setStatus('tidak-valid')
+      // Isian berubah selagi menyimpan (mis. dikembalikan ke nilai lama) dan tidak ada jeda tertunda: simpan lagi.
+      if (!timer.current) void kirim(t.nilai, t.json)
+      else setStatus('menunggu')
+    }
+    const urungkan = (j: string) => {
+      urungKe.current = j
+      const v = JSON.parse(j) as T
+      if (terpasang.current) terbaru.current.pulihkan(v)
+      else void kirim(v, j)
+    }
+    const kirim = (v: T, j: string, senyap = false) => {
+      antre.current = antre.current.then(async () => {
+        if (j === tersimpan.current) return setelahSimpan()
+        if (terpasang.current) setStatus('menyimpan')
+        try {
+          await terbaru.current.simpan(v)
+        } catch (e) {
+          const m = e instanceof Error ? e.message : 'Gagal menyimpan'
+          if (urungKe.current === j) urungKe.current = null
+          if (terpasang.current) { setPesan(m); setStatus('galat') }
+          else terbaru.current.toast.tampilkan({ teks: `${terbaru.current.label} belum tersimpan: ${m}`, durasi: 6000 })
+          return
         }
-      } catch (e) {
-        modeUrung.current = false
-        setPesan(e instanceof Error ? e.message : 'Gagal menyimpan')
-        setStatus('galat')
-      }
-    })
-    return antre.current
-  }, [label, pulihkan, toast])
+        const sebelumnya = tersimpan.current
+        tersimpan.current = j
+        if (terpasang.current) setPesan(null)
+        if (urungKe.current === j) {
+          urungKe.current = null
+          terbaru.current.toast.tampilkan({ teks: 'Perubahan dibatalkan' })
+        } else if (!senyap) {
+          terbaru.current.toast.tampilkan({ teks: `${terbaru.current.label} tersimpan`, aksi: { label: 'Urungkan', jalankan: () => urungkan(sebelumnya) } })
+        }
+        setelahSimpan()
+      })
+      return antre.current
+    }
+    fn.current = { kirim, urungkan }
+  }
 
   useEffect(() => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null }
     if (json === tersimpan.current) { setStatus((s) => (s === 'menyimpan' ? s : 'tersimpan')); return }
     if (!valid) { setStatus('tidak-valid'); return }
-    setStatus((s) => (s === 'galat' ? s : 'menunggu'))
-    timer.current = setTimeout(() => { timer.current = null; void jalankan(terbaru.current.nilai, terbaru.current.json) }, jeda)
-  }, [json, valid, jeda, jalankan])
+    setStatus((s) => (s === 'galat' || s === 'menyimpan' ? s : 'menunggu'))
+    timer.current = setTimeout(() => {
+      timer.current = null
+      const t = terbaru.current
+      void fn.current!.kirim(t.nilai, t.json)
+    }, jeda)
+  }, [json, valid, jeda])
 
-  // Ditinggalkan sebelum jeda habis: simpan sekarang (tanpa toast).
-  useEffect(() => () => {
-    if (!timer.current) return
-    clearTimeout(timer.current)
-    const t = terbaru.current
-    if (t.valid && t.json !== tersimpan.current) void t.simpan(t.nilai).catch(() => undefined)
+  // Ditinggalkan: simpan perubahan terakhir (juga setelah galat), berurutan setelah penyimpanan yang berjalan.
+  useEffect(() => {
+    terpasang.current = true
+    return () => {
+      terpasang.current = false
+      if (timer.current) { clearTimeout(timer.current); timer.current = null }
+      const t = terbaru.current
+      if (t.valid && t.json !== tersimpan.current) void fn.current!.kirim(t.nilai, t.json, true)
+    }
   }, [])
 
   usePenjagaKeluar(status !== 'tersimpan')
@@ -76,9 +105,8 @@ export function useSimpanOtomatis<T>({ nilai, valid, simpan, pulihkan, label, je
     if (timer.current) { clearTimeout(timer.current); timer.current = null }
     const t = terbaru.current
     if (!t.valid) return Promise.resolve()
-    if (t.json === tersimpan.current && status !== 'galat') return antre.current
-    return jalankan(t.nilai, t.json)
-  }, [jalankan, status])
+    return fn.current!.kirim(t.nilai, t.json)
+  }, [])
 
   return { status, pesan, simpanSekarang }
 }

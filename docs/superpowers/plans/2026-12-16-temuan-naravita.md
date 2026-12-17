@@ -116,3 +116,17 @@ Global: tanpa pustaka grafik baru (SVG sendiri, warna token); semua teks Indones
 - D3: done. Ruling: grafik interaktif dibuat sendiri (SVG + token, tanpa pustaka) — Kurva S (sorot/panah per minggu, legenda), GrafikBatang (rincian saat sorot/fokus, panah, legenda, kolom bisa tautan) di daftar proyek (rencana vs realisasi per proyek → buka proyek) dan dashboard proyek (progres per menu) — biaya kalau salah: jenis grafik lain (pai, area) perlu dibuat sendiri.
 - D5: done. Ruling: dashboard admin dipakai bila di proyek itu pengguna hanya Admin (bukan TL/pengawas/perencana); isi: dana masuk/keluar/saldo, dokumen administrasi (4 nomor dokumen sekolah), arus kas per bulan, pengeluaran per kategori, perlu perhatian (dana masuk belum ada, saldo minus, pajak belum disetor, pengeluaran tanpa nomor bukti), transaksi terakhir; Kurva S & riwayat harian hanya lewat Intip (saklar Ringkasan admin/proyek) — biaya kalau salah: daftar proyek (portofolio) masih sama untuk semua peran.
 - Final D (cek live): fixed riwayat menampilkan "diubah → diubah" untuk isian objek dan baris ubah kosong (hanya kolom sistem) — riwayat-core.test "isi objek ditampilkan ringkas…", "perubahan yang hanya menyentuh kolom sistem…" RED→GREEN
+
+## Review Opus paket D (37744bd..78483f9): 0 Critical, 6 Important
+- Final D: fixed I1 isian dikembalikan ke nilai tersimpan selagi menyimpan → layar ≠ database (useSimpanOtomatis menyimpan ulang setelah selesai) — useSimpanOtomatis.test "review: mengetik kembali…" RED→GREEN
+- Final D: fixed I2 Urungkan Analisis kerusakan tidak mengubah angka yang tampil (isian defaultValue dipasang ulang) — HalamanKerusakan.test "review: Urungkan mengembalikan angka…" RED→GREEN
+- Final D: fixed I3 laporan harian hilang bila ditinggalkan lewat menu aplikasi (draf di HP + "Buang draf") — HalamanHarian.test "review: form laporan yang ditinggalkan…" RED→GREEN
+- Final D: fixed I4 urungkan transaksi dari riwayat membuat buku pajak tidak cocok (transaksi dikeluarkan dari daftar urungkan) — riwayat-core.test "review: transaksi tidak bisa diurungkan…" RED→GREEN
+- Final D: fixed I5 Urungkan setelah form ditinggalkan, simpan-saat-ditinggalkan berbarengan, galat saat ditinggalkan diam — useSimpanOtomatis.test 3 tes "review:" RED→GREEN
+- Final D: fixed I6 urungkan logo_path ke berkas terhapus (kolom *_path tidak pernah dipulihkan) — riwayat-core.test (sama dengan I4) RED→GREEN; suite 527/527
+- Final: minor (deferred): galat lama di kartu kerusakan/panel RPD tetap tampil setelah simpan otomatis berhasil.
+- Final: minor (deferred): Urungkan sebaris RAB menulis ulang seluruh baris lama, bukan hanya kolom yang berubah.
+- Final: minor (deferred): riwayat — "001" dianggap sama dengan "1"; urungkan sebagian tukar urutan; cek & tulis tidak atomik; tombol Urungkan tampil untuk yang tak berhak; invalidateQueries() tanpa saringan; urungkanRiwayat belum dites.
+- Final: minor (deferred): toast — Urungkan sulit dicapai keyboard dalam 2 dtk, fokus kembali ke body, setiap jeda ketik mengumumkan toast.
+- Final: minor (deferred): saldo kas dashboard admin = masuk − keluar (berbeda dari saldo BKU sebesar pajak belum disetor); dashboard proyek sempat tampil sebelum jabatan termuat.
+- Final: minor (deferred): teks panduan "terunggah/tersimpan" juga saat masih antre di HP; KurvaS role="img" padahal interaktif, status & legenda ikut tercetak bila dashboard dicetak langsung.

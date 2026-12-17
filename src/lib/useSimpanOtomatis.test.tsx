@@ -72,5 +72,63 @@ test('pindah halaman sebelum jeda habis tetap menyimpan perubahan terakhir', asy
   const r = tampil(simpan)
   ketik('AB'); await maju(100)
   r.unmount()
+  await act(async () => { await Promise.resolve() })
   expect(simpan).toHaveBeenCalledWith({ nama: 'AB' })
+})
+
+function janji() { let selesai!: () => void; let gagal!: (e: Error) => void; const p = new Promise<void>((a, b) => { selesai = a; gagal = b }); return { p, selesai, gagal } }
+
+test('review: mengetik kembali ke nilai tersimpan selagi menyimpan → layar & database tetap sama (disimpan ulang)', async () => {
+  const j1 = janji()
+  const simpan = vi.fn().mockReturnValueOnce(j1.p).mockResolvedValue(undefined)
+  tampil(simpan)
+  ketik('AB'); await maju(800)
+  expect(simpan).toHaveBeenCalledWith({ nama: 'AB' })
+  ketik('A'); await maju(100)
+  await act(async () => { j1.selesai() })
+  await maju(900)
+  expect(simpan).toHaveBeenLastCalledWith({ nama: 'A' })
+  expect(screen.getByTestId('status')).toHaveTextContent('tersimpan')
+  expect(tutupHalaman()).toBe(false)
+})
+
+function Bungkus({ ada, simpan }: { ada: boolean; simpan: Mock }) {
+  return <MemoryRouter><ToastProvider>{ada && <Isian simpan={simpan} />}</ToastProvider></MemoryRouter>
+}
+
+test('review: Urungkan setelah form ditinggalkan tetap mengembalikan nilai di server', async () => {
+  const simpan = vi.fn().mockResolvedValue(undefined)
+  const r = render(<Bungkus ada simpan={simpan} />)
+  ketik('AB'); await maju(800)
+  r.rerender(<Bungkus ada={false} simpan={simpan} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Urungkan' }))
+  await maju(0)
+  expect(simpan).toHaveBeenLastCalledWith({ nama: 'A' })
+  expect(screen.getByRole('status')).toHaveTextContent('Perubahan dibatalkan')
+})
+
+test('review: simpan saat ditinggalkan menunggu simpan yang sedang berjalan (urutan terjaga)', async () => {
+  const j1 = janji()
+  const simpan = vi.fn().mockReturnValueOnce(j1.p).mockResolvedValue(undefined)
+  const r = render(<Bungkus ada simpan={simpan} />)
+  ketik('AB'); await maju(800)
+  ketik('ABC'); await maju(100)
+  r.rerender(<Bungkus ada={false} simpan={simpan} />)
+  await maju(0)
+  expect(simpan).toHaveBeenCalledTimes(1)
+  await act(async () => { j1.selesai() })
+  await maju(0)
+  expect(simpan).toHaveBeenCalledTimes(2)
+  expect(simpan).toHaveBeenLastCalledWith({ nama: 'ABC' })
+})
+
+test('review: ditinggalkan saat galat tetap dicoba simpan; gagal lagi → toast belum tersimpan', async () => {
+  const simpan = vi.fn().mockRejectedValue(new Error('Sinyal putus'))
+  const r = render(<Bungkus ada simpan={simpan} />)
+  ketik('X'); await maju(800)
+  expect(screen.getByTestId('status')).toHaveTextContent('galat')
+  r.rerender(<Bungkus ada={false} simpan={simpan} />)
+  await maju(0)
+  expect(simpan).toHaveBeenCalledTimes(2)
+  expect(screen.getByRole('status')).toHaveTextContent('Catatan belum tersimpan: Sinyal putus')
 })

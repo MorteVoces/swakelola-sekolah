@@ -92,3 +92,18 @@ test('simpan otomatis: perubahan tersimpan tanpa klik Simpan, dengan toast Urung
   expect(within(kartu).getByText('Tersimpan otomatis')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Urungkan' })).toBeInTheDocument()
 })
+
+test('review: Urungkan mengembalikan angka yang tampil di kolom isian, bukan hanya data tersimpan', async () => {
+  ;(api.useKerusakan as Mock).mockReturnValue({ isLoading: false, data: [] })
+  ;(api.simpanKerusakan as Mock).mockResolvedValue(undefined)
+  tampil()
+  const kartu = screen.getByRole('article', { name: 'Analisis Ruang Kelas 1' })
+  const rusak = within(kartu).getByLabelText('Rusak Dinding Ruang Kelas 1')
+  const awal = (rusak as HTMLInputElement).value
+  await userEvent.clear(rusak)
+  await userEvent.type(rusak, '100')
+  await userEvent.tab()
+  await waitFor(() => expect(api.simpanKerusakan).toHaveBeenCalledTimes(1), { timeout: 3000 })
+  await userEvent.click(screen.getByRole('button', { name: 'Urungkan' }))
+  expect(within(kartu).getByLabelText('Rusak Dinding Ruang Kelas 1')).toHaveValue(awal)
+})

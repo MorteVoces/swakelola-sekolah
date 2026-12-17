@@ -50,6 +50,7 @@ function KartuRuang({ menu, proyekId, awal, boleh }: { menu: RabMenu; proyekId: 
   const qc = useQueryClient()
   const [k, setK] = useState<Kerusakan>(() => awal ?? { proyek_id: proyekId, menu_id: menu.id, tanggal_survei: hariIniIso(), kondisi_eksisting: '', komponen: KOMPONEN_BAWAAN })
   const [galat, setGalat] = useState<string[]>([])
+  const [versi, setVersi] = useState(0)
   const [tahap2, setTahap2] = useState(() => (awal?.komponen ?? []).some((c) => (c.volume ?? 0) > 0))
   const idn = k.identitas ?? {}
   const ubahId = (x: Partial<IdentitasBangunan>) => setK((s) => ({ ...s, identitas: { ...s.identitas, ...x } }))
@@ -62,7 +63,8 @@ function KartuRuang({ menu, proyekId, awal, boleh }: { menu: RabMenu; proyekId: 
     nilai: k,
     valid: validasiKomponen(k.komponen).length === 0,
     label: `Analisis ${menu.nama}`,
-    pulihkan: setK,
+    // Isian angka memakai defaultValue: versi baru memasang ulang isian supaya angka yang tampil ikut kembali.
+    pulihkan: (v) => { setK(v); setVersi((x) => x + 1) },
     simpan: async (v) => {
       await simpanKerusakan({ ...v, komponen: v.komponen.map((c) => ({ ...c, rusak: rusakKomponen(c) })) })
       await qc.invalidateQueries({ queryKey: ['kerusakan', proyekId] })
@@ -88,7 +90,7 @@ function KartuRuang({ menu, proyekId, awal, boleh }: { menu: RabMenu; proyekId: 
         <div className="sm:col-span-2"><label className="label" htmlFor={`${pid}-kondisi`}>Kondisi eksisting</label>
           <textarea id={`${pid}-kondisi`} className="input" rows={2} disabled={dis} value={k.kondisi_eksisting} onChange={(e) => setK({ ...k, kondisi_eksisting: e.target.value })} /></div>
       </div>
-      <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
+      <div key={`id-${versi}`} className="grid gap-3 grid-cols-2 sm:grid-cols-4">
         <div><label className="label" htmlFor={`${pid}-nup`}>NUP (nomor urut perolehan)</label>
           <input id={`${pid}-nup`} className="input" aria-label={`NUP ${menu.nama}`} disabled={dis} value={idn.nup ?? ''} onChange={(e) => ubahId({ nup: e.target.value })} /></div>
         <div><label className="label" htmlFor={`${pid}-luas`}>Luas bangunan (m²)</label>
@@ -104,7 +106,7 @@ function KartuRuang({ menu, proyekId, awal, boleh }: { menu: RabMenu; proyekId: 
         <input type="checkbox" checked={tahap2} disabled={dis} onChange={(e) => setTahap2(e.target.checked)} /> Isi tahap 2 (volume per tingkat kerusakan)
       </label>
       <datalist id={`${pid}-t1`}>{PENGAMATAN_TAHAP1.map((x) => <option key={x} value={x} />)}</datalist>
-      <div className="overflow-x-auto">
+      <div key={`tb-${versi}`} className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr style={{ background: 'var(--bg-table-head)' }}>

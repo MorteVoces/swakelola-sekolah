@@ -59,3 +59,10 @@ test('perubahan yang hanya menyentuh kolom sistem tidak ditampilkan', async () =
   expect(tampilkanRiwayat(R({}))).toBe(true)
   expect(tampilkanRiwayat(R({ aksi: 'tambah', data_lama: null, data_baru: null }))).toBe(true)
 })
+
+test('review: transaksi tidak bisa diurungkan dari riwayat (pajak ikut baris lain); kolom *_path (logo) tidak pernah dipulihkan', () => {
+  expect(bolehUrungkan(R({ tabel: 'transaksi', data_lama: { nominal: 2_000_000 }, data_baru: { nominal: 1_000_000 } }))).toBe(false)
+  expect(bolehUrungkan(R({ tabel: 'proyek', baris_id: 'p1', data_lama: { logo_path: 'p1/lama.png' }, data_baru: { logo_path: 'p1/baru.png' } }))).toBe(false)
+  expect(rencanaUrungkan(R({ tabel: 'proyek', baris_id: 'p1', data_lama: { logo_path: 'a', telepon: '1' }, data_baru: { logo_path: 'b', telepon: '2' } }), { telepon: '2' }))
+    .toEqual({ tabel: 'proyek', kunci: { id: 'p1' }, isi: { telepon: '1' } })
+})

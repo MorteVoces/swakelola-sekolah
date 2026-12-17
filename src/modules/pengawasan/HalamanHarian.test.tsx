@@ -89,3 +89,14 @@ test('panduan: setelah laporan harian terkirim muncul tautan untuk mengunggah fo
   await userEvent.click(screen.getByRole('button', { name: 'Simpan laporan' }))
   expect(await screen.findByRole('link', { name: 'Buka galeri' })).toHaveAttribute('href', '/proyek/p1/galeri')
 })
+
+test('review: form laporan yang ditinggalkan lewat menu aplikasi tidak hilang — draf dipulihkan saat dibuka lagi', async () => {
+  const r = tampil('/proyek/p1/harian?isi=hari-ini')
+  await userEvent.type(screen.getByLabelText('Catatan pekerjaan'), 'Pasang bata')
+  r.unmount()
+  tampil('/proyek/p1/harian?isi=hari-ini')
+  expect(screen.getByLabelText('Catatan pekerjaan')).toHaveValue('Pasang bata')
+  expect(screen.getByText('Draf yang belum terkirim dipulihkan.')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Buang draf' }))
+  expect(screen.getByLabelText('Catatan pekerjaan')).toHaveValue('')
+})

@@ -252,6 +252,25 @@ const angka = (t: string) => {
   return /^\d+(\.\d+)?$/.test(s) ? s : null
 }
 
+type IsiHarian = {
+  f: HarianKirim
+  kegiatan: { rab_item_id: string; volume: string }[]
+  material: { nama: string; satuan: string; volume: string; keterangan: string }[]
+  alat: { nama: string; jumlah: string }[]
+}
+const kunciDrafHarian = (proyekId: string, tanggal: string) => `rs-draf-harian:${proyekId}:${tanggal}`
+function bacaDrafHarian(proyekId: string, tanggal: string): IsiHarian | null {
+  try {
+    const s = localStorage.getItem(kunciDrafHarian(proyekId, tanggal))
+    const d = s ? (JSON.parse(s) as IsiHarian) : null
+    return d && d.f && Array.isArray(d.kegiatan) && Array.isArray(d.material) && Array.isArray(d.alat) ? d : null
+  } catch { return null }
+}
+const isiDariLaporan = (x: HarianKirim): IsiHarian => ({
+  f: x, kegiatan: x.kegiatan.map((k) => ({ ...k })), material: x.material.map((m) => ({ ...m })),
+  alat: x.alat.map((a) => ({ nama: a.nama, jumlah: String(a.jumlah) })),
+})
+
 export function FormHarian({ proyekId, tanggal, salinDari, data, item, onBatal, onSelesai }: {
   proyekId: string
   tanggal: string
@@ -262,28 +281,48 @@ export function FormHarian({ proyekId, tanggal, salinDari, data, item, onBatal, 
   onSelesai: (hasil: 'terkirim' | 'antre') => void
 }) {
   const awal = useMemo(() => awalForm(proyekId, tanggal, data, salinDari), [proyekId, tanggal, data, salinDari])
-  const [f, setF] = useState(awal)
-  const [kegiatan, setKegiatan] = useState<Baris<{ rab_item_id: string; volume: string }>[]>(awal.kegiatan.map((k) => ({ ...k, kunci: kunci() })))
-  const [material, setMaterial] = useState<Baris<{ nama: string; satuan: string; volume: string; keterangan: string }>[]>(awal.material.map((m) => ({ ...m, kunci: kunci() })))
-  const [alat, setAlat] = useState<Baris<{ nama: string; jumlah: string }>[]>(awal.alat.map((a) => ({ nama: a.nama, jumlah: String(a.jumlah), kunci: kunci() })))
+  // Laporan dikirim dengan tombol (ada antrean luring). Selama isian berubah dan belum terkirim: muat ulang/tutup tab dijaga,
+  // dan draf disimpan di HP supaya tidak hilang bila form ditinggalkan lewat menu aplikasi atau aplikasi ditutup sistem.
+  const [draf] = useState(() => bacaDrafHarian(proyekId, tanggal))
+  const isiAwal = draf ?? isiDariLaporan(awal)
+  const [f, setF] = useState(isiAwal.f)
+  const [kegiatan, setKegiatan] = useState<Baris<{ rab_item_id: string; volume: string }>[]>(isiAwal.kegiatan.map((k) => ({ ...k, kunci: kunci() })))
+  const [material, setMaterial] = useState<Baris<{ nama: string; satuan: string; volume: string; keterangan: string }>[]>(isiAwal.material.map((m) => ({ ...m, kunci: kunci() })))
+  const [alat, setAlat] = useState<Baris<{ nama: string; jumlah: string }>[]>(isiAwal.alat.map((a) => ({ ...a, kunci: kunci() })))
+  const [dipulihkan, setDipulihkan] = useState(!!draf)
   const [galat, setGalat] = useState<string | null>(null)
   const [proses, setProses] = useState(false)
-  // Laporan dikirim dengan tombol (ada antrean luring); selama isian berubah dan belum terkirim, muat ulang/tutup tab dijaga.
-  const potret = (x: HarianKirim, kg: typeof kegiatan, mt: typeof material, al: typeof alat) =>
-    JSON.stringify([x, kg.map(({ kunci: _, ...k }) => k), mt.map(({ kunci: _, ...m }) => m), al.map(({ kunci: _, ...a }) => a)])
-  const [dasar, setDasar] = useState(() => potret(awal, kegiatan, material, alat))
-  usePenjagaKeluar(!proses && potret(f, kegiatan, material, alat) !== dasar)
+  const lepas = <T extends { kunci: number }>(xs: T[]) => xs.map(({ kunci: _, ...x }) => x)
+  const potret = (x: IsiHarian) => JSON.stringify([x.f, x.kegiatan, x.material, x.alat])
+  const [dasar, setDasar] = useState(() => potret(isiDariLaporan(awal)))
+  const kini: IsiHarian = { f, kegiatan: lepas(kegiatan), material: lepas(material), alat: lepas(alat) }
+  const kotor = potret(kini) !== dasar
+  usePenjagaKeluar(!proses && kotor)
+  const kiniJson = JSON.stringify(kini)
+  useEffect(() => {
+    try {
+      if (kotor) localStorage.setItem(kunciDrafHarian(proyekId, f.tanggal), kiniJson)
+      else localStorage.removeItem(kunciDrafHarian(proyekId, f.tanggal))
+    } catch { /* penyimpanan HP penuh/tidak tersedia: tetap dijaga dari tutup tab */ }
+  }, [kotor, kiniJson, proyekId, f.tanggal])
+  const hapusDraf = () => { try { localStorage.removeItem(kunciDrafHarian(proyekId, f.tanggal)) } catch { /* abaikan */ } }
+  function buangDraf() {
+    const isi = isiDariLaporan(awal)
+    hapusDraf()
+    setF(isi.f); setKegiatan(isi.kegiatan.map((k) => ({ ...k, kunci: kunci() })))
+    setMaterial(isi.material.map((m) => ({ ...m, kunci: kunci() }))); setAlat(isi.alat.map((a) => ({ ...a, kunci: kunci() })))
+    setDipulihkan(false)
+  }
 
   /** Tanggal yang sudah punya laporan lain: muat laporan itu supaya tidak tertimpa form kosong. */
   function gantiTanggal(t: string) {
     const ada = data.harian.find((h) => h.tanggal === t)
-    if (!ada || ada.id === f.id) return setF({ ...f, tanggal: t })
-    const isi = awalForm(proyekId, t, data)
-    const kg = isi.kegiatan.map((k) => ({ ...k, kunci: kunci() }))
-    const mt = isi.material.map((m) => ({ ...m, kunci: kunci() }))
-    const al = isi.alat.map((a) => ({ nama: a.nama, jumlah: String(a.jumlah), kunci: kunci() }))
-    setF(isi); setKegiatan(kg); setMaterial(mt); setAlat(al)
-    setDasar(potret(isi, kg, mt, al))
+    if (!ada || ada.id === f.id) { hapusDraf(); return setF({ ...f, tanggal: t }) }
+    hapusDraf()
+    const isi = isiDariLaporan(awalForm(proyekId, t, data))
+    setF(isi.f); setKegiatan(isi.kegiatan.map((k) => ({ ...k, kunci: kunci() })))
+    setMaterial(isi.material.map((m) => ({ ...m, kunci: kunci() }))); setAlat(isi.alat.map((a) => ({ ...a, kunci: kunci() })))
+    setDasar(potret(isi))
   }
 
   async function simpan() {
@@ -298,12 +337,14 @@ export function FormHarian({ proyekId, tanggal, salinDari, data, item, onBatal, 
     if (al.some((a) => !a.nama.trim() || !/^\d+$/.test(a.jumlah) || Number(a.jumlah) <= 0)) return setGalat('Setiap alat perlu nama dan jumlah')
     setProses(true)
     try {
-      onSelesai(await simpanHarian({
+      const hasil = await simpanHarian({
         ...f,
         kegiatan: kg.map((k) => ({ rab_item_id: k.rab_item_id, volume: angka(k.volume)! })),
         material: mt.map((m) => ({ nama: m.nama.trim(), satuan: m.satuan.trim(), volume: angka(m.volume)!, keterangan: m.keterangan.trim() })),
         alat: al.map((a) => ({ nama: a.nama.trim(), jumlah: Number(a.jumlah) })),
-      }))
+      })
+      hapusDraf()
+      onSelesai(hasil)
     } catch (e) {
       setGalat(e instanceof Error ? e.message : 'Gagal menyimpan laporan')
     } finally {
@@ -317,6 +358,12 @@ export function FormHarian({ proyekId, tanggal, salinDari, data, item, onBatal, 
   return (
     <div className="card space-y-4">
       <h2 className="font-semibold">Laporan harian</h2>
+      {dipulihkan && (
+        <div className="flex flex-wrap items-center gap-2 text-sm" role="status">
+          <span className="badge info">Draf yang belum terkirim dipulihkan.</span>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={buangDraf}>Buang draf</button>
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-4">
         <div>
           <label className="label" htmlFor="hr-tanggal">Tanggal</label>
@@ -421,7 +468,7 @@ export function FormHarian({ proyekId, tanggal, salinDari, data, item, onBatal, 
       <FotoTanggal proyekId={proyekId} tanggal={f.tanggal} />
       {galat && <p className="field-error" role="alert">{galat}</p>}
       <div className="flex justify-end gap-2">
-        <button type="button" className="btn" onClick={onBatal}>Batal</button>
+        <button type="button" className="btn" onClick={() => { hapusDraf(); onBatal() }}>Batal</button>
         <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan laporan'}</button>
       </div>
     </div>

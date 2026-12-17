@@ -18,6 +18,8 @@ vi.mock('react-router-dom', async (asli) => ({ ...(await asli<object>()), Link: 
 const KOSONG: api.DataPengawasan = { harian: [], tenaga: [], alat: [], material: [], kegiatan: [], jadwal: [], mc0: null, mc0Item: [] }
 const ITEM = [{ id: 'i1', uraian: 'Pasangan bata', satuan: 'm2' }]
 
+beforeEach(() => localStorage.clear())
+
 test('mengisi tenaga, kegiatan, material lalu menyimpan satu laporan', async () => {
   ;(api.simpanHarian as Mock).mockResolvedValue('terkirim')
   const onSelesai = vi.fn()
