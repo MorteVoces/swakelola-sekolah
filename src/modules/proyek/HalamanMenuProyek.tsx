@@ -9,6 +9,7 @@ import { formatRupiah, formatTanggal } from '../../lib/format'
 import { useRingkasanProyek } from '../dashboard/RingkasanProyek'
 import { LABEL_CUACA, usePengawasan } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
+import { GrafikBatang } from '../../lib/GrafikBatang'
 import { formatPersen } from '../pengawasan/ringkas'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
@@ -154,6 +155,14 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
           </>}
         </div>
       </div>
+
+      {(q.data?.perMenu?.length ?? 0) > 1 && (
+        <div className="card space-y-2">
+          <h2 className="font-semibold text-lg">Progres per menu</h2>
+          <GrafikBatang judul="Progres per menu" maks={100} kategori={q.data!.perMenu.map((m) => m.nama)} format={formatPersen}
+            seri={[{ nama: 'Realisasi', nilai: q.data!.perMenu.map((m) => m.progres), warna: 'utama' }]} />
+        </div>
+      )}
 
       <Riwayat proyekId={proyek.id} boleh={boleh} />
     </section>

@@ -24,3 +24,13 @@ test('peringatan proyek: terlambat dari kurva S, beberapa hari tanpa laporan ata
   expect(peringatanProyek({ ...dasar, hariIni: '2026-12-05', progres: 100, harianTerakhir: '2026-11-30', fotoTerakhir: '2026-11-01' })).toEqual([])
   expect(peringatanProyek({ ...dasar, hariIni: '2026-07-01', harianTerakhir: null, fotoTerakhir: null })).toEqual([])
 })
+
+test('progres per menu = Σ bobot × progres ÷ Σ bobot item menu itu (urut menu)', async () => {
+  const { progresPerMenu } = await import('./dashboard-core')
+  const menu = [{ id: 'm2', nama: 'Toilet', urutan: 2 }, { id: 'm1', nama: 'Ruang Kelas', urutan: 1 }]
+  const item = [
+    { menu_id: 'm1', bobot: 30, progres: 100 }, { menu_id: 'm1', bobot: 10, progres: 0 },
+    { menu_id: 'm2', bobot: 0, progres: 50 },
+  ]
+  expect(progresPerMenu(menu, item)).toEqual([{ id: 'm1', nama: 'Ruang Kelas', progres: 75 }, { id: 'm2', nama: 'Toilet', progres: 0 }])
+})

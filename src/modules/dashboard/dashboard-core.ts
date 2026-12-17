@@ -54,3 +54,12 @@ export function peringatanProyek(o: {
   }
   return p
 }
+
+/** Progres fisik per menu RAB: rata-rata progres item tertimbang bobot (0 bila menu tanpa bobot). */
+export function progresPerMenu(menu: { id: string; nama: string; urutan: number }[], item: { menu_id: string; bobot: number; progres: number }[]) {
+  return [...menu].sort((a, b) => a.urutan - b.urutan).map((m) => {
+    const xs = item.filter((i) => i.menu_id === m.id)
+    const bobot = xs.reduce((s, i) => s + i.bobot, 0)
+    return { id: m.id, nama: m.nama, progres: bobot > 0 ? Math.round((xs.reduce((s, i) => s + i.bobot * i.progres, 0) / bobot) * 100) / 100 : 0 }
+  })
+}

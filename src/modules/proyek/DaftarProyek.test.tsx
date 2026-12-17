@@ -11,7 +11,7 @@ const P = (id: string, nama: string, npsn: string, jenjang = 'SD', nilai = 300_0
 vi.mock('./api', () => ({ useDaftarProyek: () => ({ isLoading: false, data: [
   P('a', 'SD Negeri Bantarjati 5', '20219105'), P('b', 'SD Negeri Cibuluh 1', '20219106'), P('c', 'SLB Negeri Bogor', '20219999', 'SLB', 400_000_000),
 ] }) }))
-const R = (progres: number, deviasi: number, peringatan: string[] = []) => ({ ring: { progresFisik: progres, deviasi, mingguSekarang: 3 }, dok: { persen: 50 }, kas: { masuk: 0, keluar: 0, saldo: 0 }, peringatan })
+const R = (progres: number, deviasi: number, peringatan: string[] = []) => ({ ring: { progresFisik: progres, deviasi, mingguSekarang: 3, rencanaSekarang: progres - deviasi }, dok: { persen: 50 }, kas: { masuk: 0, keluar: 0, saldo: 0 }, peringatan })
 const ringkasSemua = vi.hoisted(() => ({ lengkap: true }))
 vi.mock('../dashboard/RingkasanProyek', () => ({
   useRingkasanSemua: () => new Map([['a', R(100, 0)], ...(ringkasSemua.lengkap ? [['b', R(40, -10.13, ['Terlambat 10,13%'])], ['c', R(10, 0)]] as const : [])]),
@@ -56,4 +56,12 @@ test('saringan perlu perhatian menunggu ringkasan selesai dimuat, bukan langsung
   } finally {
     ringkasSemua.lengkap = true
   }
+})
+
+test('grafik interaktif realisasi per proyek (rencana vs realisasi); batang membuka proyeknya', () => {
+  ringkasSemua.lengkap = true
+  tampil()
+  const g = screen.getByRole('figure', { name: 'Realisasi pekerjaan per proyek' })
+  expect(within(g).getByRole('link', { name: 'SD Negeri Cibuluh 1: Rencana 50,13%, Realisasi 40%' })).toHaveAttribute('href', '/proyek/b')
+  expect(within(g).getAllByRole('link')).toHaveLength(3)
 })

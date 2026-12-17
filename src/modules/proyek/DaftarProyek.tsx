@@ -7,6 +7,7 @@ import { useSesi } from '../../auth/useSesi'
 import { formatRupiah } from '../../lib/format'
 import { KartuRingkasanProyek, useRingkasanSemua } from '../dashboard/RingkasanProyek'
 import { KartuStorage } from '../pengawasan/KartuStorage'
+import { GrafikBatang } from '../../lib/GrafikBatang'
 import { formatPersen } from '../pengawasan/ringkas'
 import { useDaftarProyek } from './api'
 
@@ -60,6 +61,20 @@ export function DaftarProyek() {
           </Angka>
         </div>
       )}
+      {siap.length > 0 && (() => {
+        const ada = semua.filter((p) => ringkas.has(p.id))
+        return (
+          <div className="card space-y-2">
+            <h2 className="font-semibold">Realisasi pekerjaan per proyek</h2>
+            <GrafikBatang judul="Realisasi pekerjaan per proyek" maks={100} kategori={ada.map((p) => p.nama_sekolah)} format={formatPersen}
+              ke={(i) => `/proyek/${ada[i].id}`}
+              seri={[
+                { nama: 'Rencana', nilai: ada.map((p) => ringkas.get(p.id)!.ring.rencanaSekarang ?? 0), warna: 'kedua' },
+                { nama: 'Realisasi', nilai: ada.map((p) => ringkas.get(p.id)!.ring.progresFisik), warna: 'utama' },
+              ]} />
+          </div>
+        )
+      })()}
       <KartuStorage />
 
       {semua.length > 0 && (

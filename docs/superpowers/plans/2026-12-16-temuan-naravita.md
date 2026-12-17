@@ -37,7 +37,7 @@ Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main
 ## Paket D — platform
 - [x] D1 Simpan otomatis + toast urungkan 2 dtk + penjaga beforeunload. (0726 BUG-08)
 - [x] D2 Riwayat perubahan (tampilan) + urungkan. (0726 BUG-07)
-- [ ] D3 Grafik dashboard interaktif. (0726 BUG-08)
+- [x] D3 Grafik dashboard interaktif. (0726 BUG-08)
 - [x] D4 Popup panduan. (0726 BUG-08)
 - [ ] D5 Dashboard admin fokus jobdesk admin. (0726 BUG-06)
 
@@ -113,3 +113,4 @@ Global: tanpa pustaka grafik baru (SVG sendiri, warna token); semua teks Indones
 - D4: done. Ruling: "popup panduan" = toast bertautan 6 dtk setelah 5 aksi kunci (RAB disahkan → jadwal; laporan harian → galeri; foto eksisting → foto eksterior; pengeluaran baru → cetak kuitansi; backup realisasi → CCO), bisa dimatikan di sidebar — biaya kalau salah: aksi lain belum punya panduan.
 - D2: done. Ruling: Urungkan di riwayat hanya untuk aksi "ubah" di 15 tabel ber-kunci jelas dan hanya bila nilai sekarang masih sama dengan hasil perubahan itu (mencegah menimpa perubahan lebih baru); "tambah"/"hapus" tidak bisa diurungkan dari riwayat (riwayat tambah tidak menyimpan isi baris) — biaya kalau salah: baris terhapus harus diisi ulang manual.
 - D2: Ruling: cloud backup tetap ditunda (jawaban Haidar "Tunda dulu").
+- D3: done. Ruling: grafik interaktif dibuat sendiri (SVG + token, tanpa pustaka) — Kurva S (sorot/panah per minggu, legenda), GrafikBatang (rincian saat sorot/fokus, panah, legenda, kolom bisa tautan) di daftar proyek (rencana vs realisasi per proyek → buka proyek) dan dashboard proyek (progres per menu) — biaya kalau salah: jenis grafik lain (pai, area) perlu dibuat sendiri.

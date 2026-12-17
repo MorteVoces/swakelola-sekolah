@@ -9,7 +9,7 @@ import { ambilCco } from '../cco/api-cco'
 import { ambilKeuangan } from '../keuangan/api-keuangan'
 import { ambilPengawasan } from '../pengawasan/api-pengawasan'
 import { formatPersen, hariIniIso, ringkasProgres, volumeKontrak } from '../pengawasan/ringkas'
-import { arusKas, peringatanProyek, statusDokumen } from './dashboard-core'
+import { arusKas, peringatanProyek, progresPerMenu, statusDokumen } from './dashboard-core'
 import { tanggalSelesai } from '../proyek/proyek-core'
 
 async function ambilRingkasan(p: Proyek) {
@@ -30,7 +30,7 @@ async function ambilRingkasan(p: Proyek) {
     harianTerakhir: pg.harian.map((h) => h.tanggal).filter((t) => t <= hariIni).sort().pop() ?? null,
     fotoTerakhir: foto.map((f) => String(f.diambil_pada ?? '').slice(0, 10)).filter((t) => t && t <= hariIni).sort().pop() ?? null,
   })
-  return { ring, dok, kas: arusKas(keu.transaksi), peringatan }
+  return { ring, dok, kas: arusKas(keu.transaksi), peringatan, perMenu: progresPerMenu(rab.menu, ring.item) }
 }
 
 const opsiRingkasan = (p: Proyek) => ({ queryKey: ['ringkasan', p.id], queryFn: () => ambilRingkasan(p), staleTime: 60_000 })

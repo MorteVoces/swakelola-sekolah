@@ -90,3 +90,14 @@ test('info proyek: anggota bukan TL hanya melihat, tanpa kontrol unggah', () => 
   expect(screen.queryByRole('button', { name: 'Simpan kop' })).toBeNull()
   expect(screen.queryByLabelText('Tanda tangan Kepala Sekolah')).toBeNull()
 })
+
+test('grafik interaktif progres per menu di dashboard', () => {
+  ringkasan.data = {
+    ring: { rencana: [10, 20], realisasi: [8, 18], mingguSekarang: 2, rencanaSekarang: 20, progresFisik: 18, deviasi: -2, nMinggu: 2 },
+    dok: { persen: 60 }, kas: { masuk: 0, keluar: 0, saldo: 0 }, peringatan: [],
+    perMenu: [{ id: 'm1', nama: 'Ruang Kelas', progres: 75 }, { id: 'm2', nama: 'Toilet', progres: 0 }],
+  }
+  tampil(<HalamanMenuProyek />, '/proyek/p1', '/proyek/:id')
+  const g = screen.getByRole('figure', { name: 'Progres per menu' })
+  expect(within(g).getByRole('button', { name: 'Ruang Kelas: Realisasi 75%' })).toBeInTheDocument()
+})
