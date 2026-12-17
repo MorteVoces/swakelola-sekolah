@@ -10,7 +10,7 @@ import { useProyek } from '../proyek/api'
 import { LABEL_JABATAN } from '../tim/akses-core'
 import { useAnggotaKantor } from '../tim/api'
 import { urungkanRiwayat, useRiwayat } from './api-riwayat'
-import { bolehUrungkan, labelTabel, MODUL_RIWAYAT, ringkasPerubahan, type Riwayat } from './riwayat-core'
+import { bolehUrungkan, labelTabel, MODUL_RIWAYAT, ringkasPerubahan, tampilkanRiwayat, type Riwayat } from './riwayat-core'
 
 const LABEL_AKSI = { tambah: 'Tambah', ubah: 'Ubah', hapus: 'Hapus' } as const
 const KELAS_AKSI = { tambah: 'ok', ubah: 'info', hapus: 'warn' } as const
@@ -27,7 +27,7 @@ export function HalamanRiwayat() {
   const rab = useRab(proyekId).data
   const anggota = useAnggotaKantor().data ?? []
   const q = useRiwayat(proyekId, modul)
-  const semua = q.data?.pages.flat() ?? []
+  const semua = (q.data?.pages.flat() ?? []).filter(tampilkanRiwayat)
 
   // Nama baris yang mudah dikenali (perubahan "ubah" hanya menyimpan kolom yang berubah).
   const namaBaris = (r: Riwayat) => {

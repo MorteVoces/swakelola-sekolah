@@ -43,8 +43,13 @@ function teks(v: unknown): string {
   if (v === null || v === undefined || v === '') return '—'
   if (typeof v === 'number') return v.toLocaleString('id-ID', { maximumFractionDigits: 4 })
   if (typeof v === 'boolean') return v ? 'ya' : 'tidak'
-  if (typeof v === 'object') return 'diubah'
-  const s = String(v)
+  if (Array.isArray(v)) return v.length ? `${v.length} baris` : '—'
+  let s: string
+  if (typeof v === 'object') {
+    const isi = Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== null && x !== undefined && x !== '')
+    if (!isi.length) return '—'
+    s = isi.map(([k, x]) => `${k.replace(/_/g, ' ')} ${typeof x === 'object' ? '…' : teks(x)}`).join(', ')
+  } else s = String(v)
   return s.length > 80 ? `${s.slice(0, 77)}…` : s
 }
 
@@ -101,3 +106,6 @@ export const MODUL_RIWAYAT: { id: string; label: string; tabel: string[] }[] = [
 
 /** Kolom isian yang diubah (dipakai untuk membaca nilai sekarang sebelum urungkan). */
 export const kolomIsian = (r: Riwayat) => Object.keys(isian(r.data_lama))
+
+/** Entri "ubah" yang hanya menyentuh kolom sistem (mis. perapian data) tidak ditampilkan. */
+export const tampilkanRiwayat = (r: Riwayat) => r.aksi !== 'ubah' || ringkasPerubahan(r).length > 0

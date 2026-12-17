@@ -11,10 +11,10 @@ test('label modul dari nama tabel; tabel tak dikenal dirapikan', () => {
   expect(labelTabel('tabel_baru_x')).toBe('Tabel baru x')
 })
 
-test('ringkasan perubahan: kolom berlabel, angka gaya Indonesia, kosong = —, objek = "diubah"; kolom sistem disembunyikan', () => {
+test('ringkasan perubahan: kolom berlabel, angka gaya Indonesia, kosong = —; kolom sistem disembunyikan', () => {
   expect(ringkasPerubahan(R({}))).toEqual([{ kolom: 'Volume', lama: '10', baru: '12,5' }])
   expect(ringkasPerubahan(R({ tabel: 'kerusakan', data_lama: { identitas: {}, diubah_oleh: 'u0' }, data_baru: { identitas: { luas: 63 }, diubah_oleh: 'u1' } })))
-    .toEqual([{ kolom: 'Identitas', lama: 'diubah', baru: 'diubah' }])
+    .toEqual([{ kolom: 'Identitas', lama: '—', baru: 'luas 63' }])
   expect(ringkasPerubahan(R({ data_lama: { harga_manual: null }, data_baru: { harga_manual: 1200000 } })))
     .toEqual([{ kolom: 'Harga', lama: '—', baru: '1.200.000' }])
   expect(ringkasPerubahan(R({ aksi: 'hapus', data_lama: { id: 'i1', uraian: 'Pasangan bata', volume: 10 }, data_baru: null })))
@@ -44,4 +44,18 @@ test('modul saringan mengelompokkan tabel; setiap tabel ber-urungkan masuk salah
   expect(MODUL_RIWAYAT.map((m) => m.label)).toEqual(['RAB & jadwal', 'Laporan lapangan', 'Keuangan & PBJ', 'Dokumen, foto & CCO', 'Proyek & tim'])
   const semua = MODUL_RIWAYAT.flatMap((m) => m.tabel)
   for (const t of Object.keys(KUNCI_URUNGKAN)) expect(semua).toContain(t)
+})
+
+test('isi objek ditampilkan ringkas: {} = —, objek berisi = "kunci nilai", daftar = "n baris"', () => {
+  expect(ringkasPerubahan(R({ tabel: 'kerusakan', data_lama: { identitas: {} }, data_baru: { identitas: { luas: 63, jumlah_lantai: 1 } } })))
+    .toEqual([{ kolom: 'Identitas', lama: '—', baru: 'luas 63, jumlah lantai 1' }])
+  expect(ringkasPerubahan(R({ tabel: 'ttd_dokumen', data_lama: { kolom: [] }, data_baru: { kolom: [{ judul: 'A' }, { judul: 'B' }] } })))
+    .toEqual([{ kolom: 'Kolom', lama: '—', baru: '2 baris' }])
+})
+
+test('perubahan yang hanya menyentuh kolom sistem tidak ditampilkan', async () => {
+  const { tampilkanRiwayat } = await import('./riwayat-core')
+  expect(tampilkanRiwayat(R({ data_lama: { dibuat_pada: 'a' }, data_baru: { dibuat_pada: 'b' } }))).toBe(false)
+  expect(tampilkanRiwayat(R({}))).toBe(true)
+  expect(tampilkanRiwayat(R({ aksi: 'tambah', data_lama: null, data_baru: null }))).toBe(true)
 })
