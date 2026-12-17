@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi, type Mock } from 'vitest'
+import { ToastProvider } from '../../layout/Toast'
 import { HalamanRab } from './HalamanRab'
 import * as api from './api-rab'
 import { useJabatan } from '../tim/useJabatan'
@@ -66,7 +67,7 @@ function tampil() {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/proyek/p1/rab']}>
-        <Routes><Route path="/proyek/:id/rab" element={<HalamanRab />} /></Routes>
+        <ToastProvider><Routes><Route path="/proyek/:id/rab" element={<HalamanRab />} /></Routes></ToastProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -329,4 +330,18 @@ test('review: volume item yang punya backup rencana mengikuti backup (tidak bisa
   expect(link).toHaveAttribute('href', '/proyek/p1/rab/backup')
   expect(link).toHaveTextContent('12,5')
   expect(screen.getByLabelText('Volume Papan informasi')).toBeInTheDocument()
+})
+
+test('ubah volume sebaris: toast "tersimpan" dengan Urungkan mengembalikan volume lama', async () => {
+  siapkan({ volume: '10' })
+  tampil()
+  const vol = screen.getByLabelText('Volume Pasangan bata')
+  await userEvent.clear(vol)
+  await userEvent.type(vol, '12,5')
+  await userEvent.tab()
+  await waitFor(() => expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1', volume: '12.5' })))
+  expect(await screen.findByText('Volume Pasangan bata tersimpan')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Urungkan' }))
+  await waitFor(() => expect(api.simpanItem).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'i1', volume: '10' })))
+  expect(screen.getByLabelText('Volume Pasangan bata')).toHaveValue('10')
 })

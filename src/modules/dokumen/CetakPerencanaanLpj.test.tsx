@@ -1,7 +1,7 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { vi } from 'vitest'
+import { vi, type Mock } from 'vitest'
 import { dataRabContoh } from '../ahsp-rab/rab-uji'
 import userEvent from '@testing-library/user-event'
 import { HalamanCetakBoq, HalamanCetakRks, HalamanCetakRpd, HalamanCetakRpdMingguan } from './CetakPerencanaan'
@@ -117,4 +117,17 @@ test('LPJ: penerimaan, penggunaan per komponen, posisi kas, sisa dana, daftar bu
   expect(within(bukti).getByText('Kwitansi')).toBeInTheDocument()
   expect(screen.getByText(/LAMPIRAN · BUKU KAS UMUM/)).toBeInTheDocument()
   expect(screen.getByText('Rina')).toBeInTheDocument()
+})
+
+test('RPD: perubahan sah tersimpan otomatis tanpa klik tombol', async () => {
+  peran.jabatan = ['perencana']
+  ;(apiRpd.simpanRpd as Mock).mockResolvedValue(undefined)
+  tampil('/proyek/p1/cetak/rpd', '/proyek/:id/cetak/rpd', <HalamanCetakRpd />)
+  const persen = screen.getByLabelText('Biaya pengelolaan (%)')
+  await userEvent.clear(persen)
+  await userEvent.type(persen, '3')
+  await waitFor(() => expect(apiRpd.simpanRpd).toHaveBeenCalledWith('p1', expect.objectContaining({
+    pengaturan: { persen_perencanaan: 2.28, persen_pengawasan: 2.75, persen_pengelolaan: 3 },
+  })), { timeout: 3000 })
+  expect(screen.getByText('Tersimpan otomatis')).toBeInTheDocument()
 })

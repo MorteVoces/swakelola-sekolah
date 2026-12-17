@@ -72,3 +72,13 @@ test('mode Mingguan memakai volume kontrak setelah CCO disetujui (sama dengan da
   tampil('/proyek/p1/harian')
   expect(screen.getByRole('row', { name: /^Minggu ke-1 / })).toHaveTextContent('100%')
 })
+
+test('form laporan yang sudah diubah dijaga dari muat ulang / tutup tab sampai disimpan atau ditutup', async () => {
+  const tutupHalaman = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented }
+  const r = tampil('/proyek/p1/harian?isi=hari-ini')
+  expect(tutupHalaman()).toBe(false)
+  await userEvent.type(screen.getByLabelText('Catatan pekerjaan'), 'Pasang bata')
+  expect(tutupHalaman()).toBe(true)
+  r.unmount()
+  expect(tutupHalaman()).toBe(false)
+})

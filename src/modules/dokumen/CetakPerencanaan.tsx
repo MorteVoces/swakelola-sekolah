@@ -22,6 +22,8 @@ import { useKerusakan } from '../perencanaan/api-kerusakan'
 import { adaTahap2, KELAS_RUSAK, klasifikasiKerusakan, rusakKomponen, sistemKomponen, tingkatKerusakan, type KomponenRusak } from '../perencanaan/kerusakan-core'
 import { keKolomBlok, usePenandaTangan, useTtdDokumen, type KolomTtd } from './api-ttd'
 import { PanelTtd } from './PanelTtd'
+import { useSimpanOtomatis } from '../../lib/useSimpanOtomatis'
+import { StatusSimpanOtomatis } from '../../layout/StatusSimpan'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { useAnggotaKantor, usePenugasan } from '../tim/api'
 import { useProyek } from '../proyek/api'
@@ -91,31 +93,42 @@ const angka = (s: string) => bacaAngka(s).nilai ?? 0
 const salahPersen = (s: string) => { const r = bacaAngka(s); return r.salah || r.nilai === null || r.nilai < 0 || r.nilai > 100 }
 
 /** Isian perencana untuk RPD: persen biaya administrasi dan per menu volume/satuan tampilan + mebelair. Pratinjau langsung di bawahnya. */
+const PERSEN: [keyof PengaturanRpd, string][] = [['persen_perencanaan', 'Biaya perencanaan (%)'], ['persen_pengawasan', 'Biaya pengawasan (%)'], ['persen_pengelolaan', 'Biaya pengelolaan (%)']]
+
 function PanelRpd({ proyekId, menu, atur, setAtur, isi, setIsi }: {
   proyekId: string; menu: D['rab']['menu']
   atur: Record<keyof PengaturanRpd, string>; setAtur: (a: Record<keyof PengaturanRpd, string>) => void
   isi: Record<string, { volume: string; satuan: string; mebelair: string }>; setIsi: (x: Record<string, { volume: string; satuan: string; mebelair: string }>) => void
 }) {
   const qc = useQueryClient()
-  const [proses, setProses] = useState(false)
   const [pesan, setPesan] = useState<{ ok: boolean; teks: string } | null>(null)
   const ubahMenu = (id: string, k: 'volume' | 'satuan' | 'mebelair', v: string) => setIsi({ ...isi, [id]: { ...isi[id], [k]: v } })
-  async function simpan() {
-    const salah = PERSEN.find(([k]) => salahPersen(atur[k]))
-    if (salah) { setPesan({ ok: false, teks: `${salah[1]} belum benar (isi 0–100).` }); return }
-    const salahMenu = menu.find((m) => bacaAngka(isi[m.id]?.volume ?? '').salah)
-    if (salahMenu) { setPesan({ ok: false, teks: `Volume ${salahMenu.nama} belum benar.` }); return }
-    setProses(true); setPesan(null)
-    try {
+  const cekGalat = (a: typeof atur, x: typeof isi) => {
+    const salah = PERSEN.find(([k]) => salahPersen(a[k]))
+    if (salah) return `${salah[1]} belum benar (isi 0–100).`
+    const salahMenu = menu.find((m) => bacaAngka(x[m.id]?.volume ?? '').salah)
+    return salahMenu ? `Volume ${salahMenu.nama} belum benar.` : null
+  }
+  // Simpan otomatis bila isian sah; tombol tetap ada untuk menyimpan seketika & menampilkan galat.
+  const otomatis = useSimpanOtomatis({
+    nilai: { atur, isi },
+    valid: cekGalat(atur, isi) === null,
+    label: 'Pengaturan RPD',
+    pulihkan: (v) => { setAtur(v.atur); setIsi(v.isi) },
+    simpan: async ({ atur: a, isi: x }) => {
       await simpanRpd(proyekId, {
-        pengaturan: { persen_perencanaan: angka(atur.persen_perencanaan), persen_pengawasan: angka(atur.persen_pengawasan), persen_pengelolaan: angka(atur.persen_pengelolaan) },
-        menu: menu.map((m) => ({ menu_id: m.id, volume: isi[m.id]?.volume ? angka(isi[m.id].volume) || null : null, satuan: isi[m.id]?.satuan || null, mebelair: angka(isi[m.id]?.mebelair ?? '0') })),
+        pengaturan: { persen_perencanaan: angka(a.persen_perencanaan), persen_pengawasan: angka(a.persen_pengawasan), persen_pengelolaan: angka(a.persen_pengelolaan) },
+        menu: menu.map((m) => ({ menu_id: m.id, volume: x[m.id]?.volume ? angka(x[m.id].volume) || null : null, satuan: x[m.id]?.satuan || null, mebelair: angka(x[m.id]?.mebelair ?? '0') })),
       })
       await qc.invalidateQueries({ queryKey: ['rpd', proyekId] })
-      setPesan({ ok: true, teks: 'Pengaturan RPD tersimpan.' })
-    } catch (e) { setPesan({ ok: false, teks: e instanceof Error ? e.message : 'Gagal menyimpan' }) } finally { setProses(false) }
+    },
+  })
+  const proses = otomatis.status === 'menyimpan'
+  async function simpan() {
+    const g = cekGalat(atur, isi)
+    setPesan(g ? { ok: false, teks: g } : null)
+    if (!g) await otomatis.simpanSekarang()
   }
-  const PERSEN: [keyof PengaturanRpd, string][] = [['persen_perencanaan', 'Biaya perencanaan (%)'], ['persen_pengawasan', 'Biaya pengawasan (%)'], ['persen_pengelolaan', 'Biaya pengelolaan (%)']]
   return (
     <div className="no-print card space-y-3 mb-4">
       <p className="text-sm font-semibold">Isian RPD</p>
@@ -145,7 +158,7 @@ function PanelRpd({ proyekId, menu, atur, setAtur, isi, setIsi }: {
       </div>
       <div className="flex items-center gap-3">
         <button type="button" className="btn btn-sm" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan pengaturan RPD'}</button>
-        {pesan && <p className={pesan.ok ? 'text-sm' : 'field-error'} role={pesan.ok ? 'status' : 'alert'}>{pesan.teks}</p>}
+        {pesan ? <p className="field-error" role="alert">{pesan.teks}</p> : <StatusSimpanOtomatis status={otomatis.status} pesan={otomatis.pesan} />}
       </div>
     </div>
   )

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi, type Mock } from 'vitest'
+import { ToastProvider } from '../../layout/Toast'
 import { HalamanKerusakan } from './HalamanKerusakan'
 import * as api from './api-kerusakan'
 import { useSesi } from '../../auth/useSesi'
@@ -18,7 +19,7 @@ vi.mock('../../auth/useSesi', () => ({ useSesi: vi.fn() }))
 
 function tampil() {
   ;(useSesi as Mock).mockReturnValue({ pengguna: { id: 'u', team_leader: false } })
-  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/proyek/p1/kerusakan']}><Routes><Route path="/proyek/:id/kerusakan" element={<HalamanKerusakan />} /></Routes></MemoryRouter></QueryClientProvider>)
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/proyek/p1/kerusakan']}><ToastProvider><Routes><Route path="/proyek/:id/kerusakan" element={<HalamanKerusakan />} /></Routes></ToastProvider></MemoryRouter></QueryClientProvider>)
 }
 beforeEach(() => vi.clearAllMocks())
 
@@ -78,4 +79,16 @@ test('penilaian kerusakan opsional dan hanya untuk ruang rehabilitasi; ruang ban
   expect(screen.getByRole('article', { name: 'Analisis Ruang Kelas 1' })).toBeInTheDocument()
   expect(screen.queryByRole('article', { name: 'Analisis Ruang Kelas Baru' })).toBeNull()
   expect(screen.getByText(/opsional, hanya untuk ruang rehabilitasi/)).toBeInTheDocument()
+})
+
+test('simpan otomatis: perubahan tersimpan tanpa klik Simpan, dengan toast Urungkan; status terlihat di kartu', async () => {
+  ;(api.useKerusakan as Mock).mockReturnValue({ isLoading: false, data: [] })
+  ;(api.simpanKerusakan as Mock).mockResolvedValue(undefined)
+  tampil()
+  const kartu = screen.getByRole('article', { name: 'Analisis Ruang Kelas 1' })
+  await userEvent.type(within(kartu).getByLabelText('Keterangan Plafon Ruang Kelas 1'), 'Jebol')
+  await waitFor(() => expect(api.simpanKerusakan).toHaveBeenCalledTimes(1), { timeout: 3000 })
+  expect((api.simpanKerusakan as Mock).mock.calls[0][0].komponen.find((c: { nama: string }) => c.nama === 'Plafon').keterangan).toBe('Jebol')
+  expect(within(kartu).getByText('Tersimpan otomatis')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Urungkan' })).toBeInTheDocument()
 })

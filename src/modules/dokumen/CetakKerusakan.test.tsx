@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -66,4 +66,11 @@ test('tanda tangan bawaan: Petugas Survei (perencana), Kepala Sekolah, Dinas; di
   expect(screen.getByText('Tim Survei,')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Simpan susunan tanda tangan' }))
   expect(apiTtd.simpanTtdDokumen).toHaveBeenCalledWith('p1', 'kerusakan', expect.arrayContaining([expect.objectContaining({ judul: 'Tim Survei' }), expect.objectContaining({ sumber: 'daftar', penanda_tangan_id: 't1' })]))
+})
+
+test('susunan tanda tangan tersimpan otomatis setelah diubah', async () => {
+  ;(apiTtd.simpanTtdDokumen as Mock).mockResolvedValue(undefined)
+  tampil(['perencana'])
+  await userEvent.type(screen.getByLabelText('Nama kolom 3'), 'Drs. Tulis')
+  await waitFor(() => expect(apiTtd.simpanTtdDokumen).toHaveBeenCalledWith('p1', 'kerusakan', expect.arrayContaining([expect.objectContaining({ nama: 'Drs. Tulis' })])), { timeout: 3000 })
 })

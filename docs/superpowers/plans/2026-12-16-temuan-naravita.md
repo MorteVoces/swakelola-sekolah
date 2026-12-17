@@ -35,11 +35,21 @@ Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main
 - [x] C7 Galeri kategori Mingguan/Eksisting/Akhir, unggah banyak sekaligus, tampilan pulau + "Lihat semua". (0726 BUG-05)
 
 ## Paket D — platform
-- [ ] D1 Simpan otomatis + toast urungkan 2 dtk + penjaga beforeunload. (0726 BUG-08)
+- [x] D1 Simpan otomatis + toast urungkan 2 dtk + penjaga beforeunload. (0726 BUG-08)
 - [ ] D2 Riwayat perubahan (tampilan) + urungkan. (0726 BUG-07)
 - [ ] D3 Grafik dashboard interaktif. (0726 BUG-08)
 - [ ] D4 Popup panduan. (0726 BUG-08)
 - [ ] D5 Dashboard admin fokus jobdesk admin. (0726 BUG-06)
+
+### Paket D — rincian (17 Des 2026)
+Global: tanpa pustaka grafik baru (SVG sendiri, warna token); semua teks Indonesia, tanpa emoji; tes RED→GREEN per tugas.
+- D1a `src/layout/Toast.tsx`: `ToastProvider`, `useToast()` → `tampilkan({ teks, aksi?: { label, jalankan } | { label, ke }, durasi? })`; bawaan 2000 ms untuk "Urungkan", jeda saat disorot/difokus, Escape menutup, `role="status"`, maks 3 tumpuk, di atas dock.
+- D1b `src/lib/penjaga-keluar.ts`: `usePenjagaKeluar(aktif)`; satu pendengar `beforeunload` aktif selama ada form kotor/penyimpanan tertunda.
+- D1c `src/lib/useSimpanOtomatis.ts`: `useSimpanOtomatis({ nilai, valid, simpan, pulihkan, label, jeda=800 })` → `{ status, simpanSekarang }`; simpan otomatis setelah jeda, toast "<label> tersimpan · Urungkan" (2 dtk) yang memulihkan nilai sebelumnya lalu menyimpannya; flush saat unmount; penjaga keluar selama tertunda/galat. Dipasang di Analisis kerusakan, panel RPD, panel tanda tangan; edit sebaris RAB (volume/harga/kelompok) dapat toast Urungkan. Laporan harian tetap tombol kirim (antrean luring) + penjaga keluar selama form berubah.
+- D2 `src/modules/riwayat/`: halaman `/proyek/:id/riwayat` (sidebar "Riwayat perubahan"): daftar per hari, saring modul, muat lagi; "Urungkan" hanya untuk aksi ubah di tabel ber-kunci dikenal, cek nilai sekarang = data_baru sebelum menulis data_lama (bila sudah berubah lagi → pesan).
+- D3 `src/lib/GrafikBatang.tsx` (batang ber-tooltip, fokus keyboard, batang bisa jadi tautan) + KurvaS interaktif (tooltip minggu, panah kiri/kanan, legenda saklar). Dipakai di dashboard proyek, dashboard admin, daftar proyek (realisasi per proyek → buka proyek).
+- D4 `src/layout/panduan.ts`: `LANGKAH_BERIKUT` (rab-disahkan, harian-tersimpan, foto-eksisting, transaksi-tersimpan, backup-realisasi) + `usePanduan()` → toast bertautan 6 dtk; saklar "Tampilkan panduan" di sidebar (localStorage `rs-panduan`, bawaan nyala).
+- D5 `src/modules/dashboard/DashboardAdmin.tsx`: untuk pengguna yang di proyek itu hanya Admin (bukan TL/pengawas/perencana): kartu dana masuk/keluar/saldo/kelengkapan, grafik arus kas per bulan & pengeluaran per kategori, transaksi terakhir, "Perlu perhatian" admin (pajak belum disetor, transaksi keluar tanpa nomor bukti); Kurva S & riwayat harian disembunyikan (muncul lewat "Intip").
 
 ## Ledger
 - A1–A4, A8: menuDock(id, {teamLeader, jabatan, intip}) di nav-core; Kebutuhan & Logistik pindah ke tab Keuangan (admin); Galeri hanya di sidebar; saklar intip (src/layout/intip.ts, localStorage rs-intip); "Anggota tim" → "Pengaturan tim".
@@ -98,3 +108,5 @@ Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main
 - Final: minor (deferred): urutan analisa (analisaTerpakai) mengurut urutan item lintas menu, bukan menu lalu item.
 - Final: minor (deferred): Ekspor Excel lengkap bisa jalan sebelum jadwal termuat (lembar Kurva S kosong); cetak RAB tidak menunggu useAhsp (kode analisa bisa kosong).
 - Final C (cek live): fixed tanggal unggah dokumen memakai tanggal UTC (unggahan 02.30 WIB tercatat kemarin) — HalamanDokumenProyek.test "tanggal unggah memakai zona waktu perangkat…" RED→GREEN, suite 475/475
+- D1: done. Ruling: simpan otomatis + Urungkan dipasang di form yang simpannya berupa upsert utuh (Analisis kerusakan, panel RPD, panel tanda tangan) dan edit sebaris RAB (volume/harga/kelompok); Laporan harian tetap tombol "Simpan laporan" (pengiriman dengan antrean luring) tetapi dijaga dari muat ulang/tutup tab selama berubah — biaya kalau salah: form lain (transaksi, CCO, PBJ) masih tombol simpan biasa.
+- D1: Ruling: navigasi di dalam aplikasi tidak dicegat (BrowserRouter tidak mendukung useBlocker); sebagai gantinya perubahan tertunda disimpan saat komponen ditinggalkan — biaya kalau salah: isian tidak sah yang belum tersimpan hilang saat pindah halaman tanpa peringatan.

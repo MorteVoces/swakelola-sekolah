@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import { usePenjagaKeluar } from '../../lib/penjaga-keluar'
 import { useSesi } from '../../auth/useSesi'
 import { formatTanggal } from '../../lib/format'
 import { useRab } from '../ahsp-rab/api-rab'
@@ -264,16 +265,22 @@ export function FormHarian({ proyekId, tanggal, salinDari, data, item, onBatal, 
   const [alat, setAlat] = useState<Baris<{ nama: string; jumlah: string }>[]>(awal.alat.map((a) => ({ nama: a.nama, jumlah: String(a.jumlah), kunci: kunci() })))
   const [galat, setGalat] = useState<string | null>(null)
   const [proses, setProses] = useState(false)
+  // Laporan dikirim dengan tombol (ada antrean luring); selama isian berubah dan belum terkirim, muat ulang/tutup tab dijaga.
+  const potret = (x: HarianKirim, kg: typeof kegiatan, mt: typeof material, al: typeof alat) =>
+    JSON.stringify([x, kg.map(({ kunci: _, ...k }) => k), mt.map(({ kunci: _, ...m }) => m), al.map(({ kunci: _, ...a }) => a)])
+  const [dasar, setDasar] = useState(() => potret(awal, kegiatan, material, alat))
+  usePenjagaKeluar(!proses && potret(f, kegiatan, material, alat) !== dasar)
 
   /** Tanggal yang sudah punya laporan lain: muat laporan itu supaya tidak tertimpa form kosong. */
   function gantiTanggal(t: string) {
     const ada = data.harian.find((h) => h.tanggal === t)
     if (!ada || ada.id === f.id) return setF({ ...f, tanggal: t })
     const isi = awalForm(proyekId, t, data)
-    setF(isi)
-    setKegiatan(isi.kegiatan.map((k) => ({ ...k, kunci: kunci() })))
-    setMaterial(isi.material.map((m) => ({ ...m, kunci: kunci() })))
-    setAlat(isi.alat.map((a) => ({ nama: a.nama, jumlah: String(a.jumlah), kunci: kunci() })))
+    const kg = isi.kegiatan.map((k) => ({ ...k, kunci: kunci() }))
+    const mt = isi.material.map((m) => ({ ...m, kunci: kunci() }))
+    const al = isi.alat.map((a) => ({ nama: a.nama, jumlah: String(a.jumlah), kunci: kunci() }))
+    setF(isi); setKegiatan(kg); setMaterial(mt); setAlat(al)
+    setDasar(potret(isi, kg, mt, al))
   }
 
   async function simpan() {

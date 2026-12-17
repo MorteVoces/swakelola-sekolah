@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { PeranPejabat } from '../../lib/db-types'
 import { LABEL_PERAN } from '../proyek/proyek-core'
+import { useSimpanOtomatis } from '../../lib/useSimpanOtomatis'
+import { StatusSimpanOtomatis } from '../../layout/StatusSimpan'
 import { simpanTtdDokumen, tambahPenandaTangan, type DokumenTtd, type KolomTtd, type PenandaTangan } from './api-ttd'
 
 const SUMBER: [KolomTtd['sumber'], string][] = [['perencana', 'Perencana proyek'], ['peran', 'Pejabat proyek'], ['daftar', 'Daftar penanda tangan'], ['tulis', 'Tulis manual']]
@@ -16,16 +18,22 @@ export function PanelTtd({ proyekId, dokumen, kolom, setKolom, daftar }: {
   const [pesan, setPesan] = useState<{ ok: boolean; teks: string } | null>(null)
   const [baru, setBaru] = useState({ jabatan: '', nama: '', nip: '', instansi: '' })
   const ubah = (i: number, x: Partial<KolomTtd>) => setKolom(kolom.map((k, j) => (j === i ? { ...k, ...x } : k)))
+  const otomatis = useSimpanOtomatis({
+    nilai: kolom,
+    valid: kolom.every((k) => k.judul.trim()),
+    label: 'Susunan tanda tangan',
+    pulihkan: setKolom,
+    simpan: async (v) => {
+      await simpanTtdDokumen(proyekId, dokumen, v)
+      await qc.invalidateQueries({ queryKey: ['ttd-dokumen', proyekId, dokumen] })
+    },
+  })
 
   async function simpan() {
     const kosong = kolom.findIndex((k) => !k.judul.trim())
     if (kosong >= 0) { setPesan({ ok: false, teks: `Jabatan kolom ${kosong + 1} belum diisi.` }); return }
-    setProses(true); setPesan(null)
-    try {
-      await simpanTtdDokumen(proyekId, dokumen, kolom)
-      await qc.invalidateQueries({ queryKey: ['ttd-dokumen', proyekId, dokumen] })
-      setPesan({ ok: true, teks: 'Susunan tanda tangan tersimpan.' })
-    } catch (e) { setPesan({ ok: false, teks: e instanceof Error ? e.message : 'Gagal menyimpan' }) } finally { setProses(false) }
+    setPesan(null)
+    await otomatis.simpanSekarang()
   }
   async function tambah() {
     if (!baru.jabatan.trim() || !baru.nama.trim()) { setPesan({ ok: false, teks: 'Jabatan dan nama penanda tangan baru wajib diisi.' }); return }
@@ -86,7 +94,8 @@ export function PanelTtd({ proyekId, dokumen, kolom, setKolom, daftar }: {
       ))}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" disabled={proses || kolom.length >= MAKS} onClick={() => setKolom([...kolom, { judul: '', sumber: 'tulis' }])}>Tambah kolom</button>
-        <button type="button" className="btn" disabled={proses} onClick={simpan}>Simpan susunan tanda tangan</button>
+        <button type="button" className="btn" disabled={proses} onClick={() => void simpan()}>Simpan susunan tanda tangan</button>
+        <StatusSimpanOtomatis status={otomatis.status} pesan={otomatis.pesan} />
       </div>
       <details>
         <summary className="text-sm cursor-pointer">Tambah ke daftar penanda tangan kantor</summary>

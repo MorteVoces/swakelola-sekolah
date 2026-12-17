@@ -22,6 +22,7 @@ import { useProyek } from '../proyek/api'
 import { JENIS_PEKERJAAN, kelompokItem, susunHierarki } from './kelompok-core'
 import { analisaTerpakai, LABEL_JENIS_ANALISA } from './analisa-core'
 import { useBackup } from '../cco/api-backup'
+import { useToast } from '../../layout/Toast'
 
 export const LABEL_KATEGORI: Record<KategoriMenu, string> = {
   persiapan: 'Persiapan',
@@ -70,13 +71,15 @@ export function HalamanRab() {
   const custom = new Set(daftarPustaka.filter((x) => x.jenis === 'custom').map((x) => x.id))
   const ahsp = (qAhsp.data ?? []).filter((a) => !acuan || a.pustaka_id === acuan || custom.has(a.pustaka_id))
   const namaAcuan = daftarPustaka.find((x) => x.id === acuan)?.nama
-  const jalankan = async (f: () => Promise<void>) => {
+  const jalankan = async (f: () => Promise<void>): Promise<boolean> => {
     setGalat(null)
     try {
       await f()
       await segarkan()
+      return true
     } catch (e) {
       setGalat(e instanceof Error ? e.message : 'Gagal menyimpan')
+      return false
     }
   }
 
@@ -221,12 +224,20 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, bolehB
   bolehUbah: boolean
   bolehSahkan: boolean
   bolehBuka: boolean
-  jalankan: (f: () => Promise<void>) => Promise<void>
+  jalankan: (f: () => Promise<void>) => Promise<boolean>
   /** Data RAB langsung dari server, untuk konfirmasi pengesahan dengan total terbaru. */
   ambilTerbaru: () => Promise<DataRab>
 }) {
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [galatVol, setGalatVol] = useState<Record<string, string>>({})
+  const toast = useToast()
+  const tanpa = (id: string) => (s: Record<string, string>) => { const { [id]: _, ...lain } = s; return lain }
+  /** Simpan sebaris lalu tawarkan Urungkan (2 detik) yang menulis kembali baris aslinya. */
+  async function simpanSebaris(i: RabItem, label: string, ubah: Partial<RabItem>, bersihkan: () => void) {
+    const ok = await jalankan(() => simpanItem({ ...i, volume: String(i.volume), ...ubah } as Parameters<typeof simpanItem>[0]))
+    if (!ok) return
+    toast.tampilkan({ teks: `${label} ${i.uraian} tersimpan`, aksi: { label: 'Urungkan', jalankan: () => { bersihkan(); void jalankan(() => simpanItem({ ...i, volume: String(i.volume) })) } } })
+  }
   const [tambah, setTambah] = useState<{ menu: string; jenis: 'ahsp' | 'lumpsum' } | null>(null)
   const [menuBaru, setMenuBaru] = useState(false)
   const [ganti, setGanti] = useState<string | null>(null)
@@ -264,7 +275,7 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, bolehB
       const { [i.id]: _, ...lain } = s
       return lain
     })
-    void jalankan(() => simpanItem({ ...i, volume: keTeksDb(d) }))
+    void simpanSebaris(i, 'Volume', { volume: keTeksDb(d) } as Partial<RabItem>, () => setDraft(tanpa(i.id)))
   }
 
   function kirimHarga(i: RabItem) {
@@ -273,13 +284,13 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, bolehB
     const n = parseRupiah(teks)
     if (n === null || n < 0) return setGalatVol((s) => ({ ...s, [`h-${i.id}`]: 'Harga tidak terbaca' }))
     setGalatVol((s) => { const { [`h-${i.id}`]: _, ...lain } = s; return lain })
-    if (n !== i.harga_manual) void jalankan(() => simpanItem({ ...i, volume: String(i.volume), harga_manual: n }))
+    if (n !== i.harga_manual) void simpanSebaris(i, 'Harga', { harga_manual: n }, () => setDraftHarga(tanpa(i.id)))
   }
   function kirimKelompok(i: RabItem) {
     const teks = draftKelompok[i.id]
     if (teks === undefined) return
     const k = teks.trim().slice(0, 80)
-    if (k !== kelompokItem(i)) void jalankan(() => simpanItem({ ...i, volume: String(i.volume), kelompok: k }))
+    if (k !== kelompokItem(i)) void simpanSebaris(i, 'Kelompok', { kelompok: k }, () => setDraftKelompok(tanpa(i.id)))
   }
   const namaKelompok = [...new Set([...JENIS_PEKERJAAN.map(([n]) => n), ...data.item.map((i) => i.kelompok ?? '').filter(Boolean)])]
 

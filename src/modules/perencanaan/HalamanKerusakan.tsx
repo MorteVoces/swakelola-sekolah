@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import { useSesi } from '../../auth/useSesi'
 import { bacaAngka } from '../../lib/angka-ketik'
+import { useSimpanOtomatis } from '../../lib/useSimpanOtomatis'
+import { StatusSimpanOtomatis } from '../../layout/StatusSimpan'
 import type { RabMenu } from '../../lib/db-types'
 import { useRab } from '../ahsp-rab/api-rab'
 import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
@@ -48,8 +50,6 @@ function KartuRuang({ menu, proyekId, awal, boleh }: { menu: RabMenu; proyekId: 
   const qc = useQueryClient()
   const [k, setK] = useState<Kerusakan>(() => awal ?? { proyek_id: proyekId, menu_id: menu.id, tanggal_survei: hariIniIso(), kondisi_eksisting: '', komponen: KOMPONEN_BAWAAN })
   const [galat, setGalat] = useState<string[]>([])
-  const [pesan, setPesan] = useState<string | null>(null)
-  const [proses, setProses] = useState(false)
   const [tahap2, setTahap2] = useState(() => (awal?.komponen ?? []).some((c) => (c.volume ?? 0) > 0))
   const idn = k.identitas ?? {}
   const ubahId = (x: Partial<IdentitasBangunan>) => setK((s) => ({ ...s, identitas: { ...s.identitas, ...x } }))
@@ -57,22 +57,24 @@ function KartuRuang({ menu, proyekId, awal, boleh }: { menu: RabMenu; proyekId: 
   const ubahK = (i: number, x: Partial<KomponenRusak>) => setK((s) => ({ ...s, komponen: s.komponen.map((c, n) => (n === i ? { ...c, ...x } : c)) }))
   const dis = !boleh
   const pid = `kr-${menu.id}`
+  // Simpan otomatis bila isian sah; % rusak tersimpan = hasil hitung (tahap 2 / manual) supaya dokumen lama tetap terbaca.
+  const otomatis = useSimpanOtomatis({
+    nilai: k,
+    valid: validasiKomponen(k.komponen).length === 0,
+    label: `Analisis ${menu.nama}`,
+    pulihkan: setK,
+    simpan: async (v) => {
+      await simpanKerusakan({ ...v, komponen: v.komponen.map((c) => ({ ...c, rusak: rusakKomponen(c) })) })
+      await qc.invalidateQueries({ queryKey: ['kerusakan', proyekId] })
+    },
+  })
   async function simpan() {
     const g = validasiKomponen(k.komponen)
-    setGalat(g); setPesan(null)
+    setGalat(g)
     if (g.length) return
-    setProses(true)
-    try {
-      // % rusak tersimpan = hasil hitung (tahap 2 / manual) supaya dokumen lama tetap terbaca
-      await simpanKerusakan({ ...k, komponen: k.komponen.map((c) => ({ ...c, rusak: rusakKomponen(c) })) })
-      await qc.invalidateQueries({ queryKey: ['kerusakan', proyekId] })
-      setPesan('Tersimpan.')
-    } catch (e) {
-      setGalat([e instanceof Error ? e.message : 'Gagal menyimpan'])
-    } finally {
-      setProses(false)
-    }
+    await otomatis.simpanSekarang()
   }
+  const proses = otomatis.status === 'menyimpan'
   return (
     <article className="card space-y-3" aria-label={`Analisis ${menu.nama}`}>
       <div className="flex flex-wrap items-center gap-2">
@@ -147,7 +149,7 @@ function KartuRuang({ menu, proyekId, awal, boleh }: { menu: RabMenu; proyekId: 
       {boleh && (
         <div className="flex items-center gap-2">
           <button type="button" className="btn btn-primary btn-sm" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan analisis'}</button>
-          {pesan && <span className="text-xs" role="status">{pesan}</span>}
+          {boleh && <StatusSimpanOtomatis status={otomatis.status} pesan={otomatis.pesan} />}
         </div>
       )}
     </article>
