@@ -2,7 +2,7 @@
 // Di laptop bisa dilipat jadi ikon; di HP jadi laci yang dibuka dari tombol menu.
 import { useState, type Ref } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { BookOpen, ChevronLeft, ChevronRight, Eye, FolderKanban, FolderOpen, FolderPlus, Images, Lightbulb, LogOut, Moon, Settings, Sun, Users, X } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, Eye, FolderKanban, FolderOpen, FolderPlus, History, Images, Lightbulb, LogOut, Moon, Settings, Sun, Users, X } from 'lucide-react'
 import { useSesi } from '../auth/useSesi'
 import { ChipAntrean } from '../modules/pengawasan/ChipAntrean'
 import { useAntreanHarian } from '../modules/pengawasan/HalamanHarian'
@@ -101,6 +101,8 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
         {proyekId && <>
           <p className="sidebar-title pt-2">Proyek ini</p>
           <Item ke={`/proyek/${proyekId}/dokumen`} label="Dokumen proyek" Ikon={FolderOpen} onPilih={onTutup} />
+
+          <Item ke={`/proyek/${proyekId}/riwayat`} label="Riwayat perubahan" Ikon={History} onPilih={onTutup} />
           <Item ke={`/proyek/${proyekId}/galeri`} label="Galeri foto" Ikon={Images} onPilih={onTutup} />
         </>}
         <p className="sidebar-title pt-2">Master</p>

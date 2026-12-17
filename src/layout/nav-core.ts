@@ -91,7 +91,7 @@ export function aksiCepat(o: { teamLeader: boolean; jabatan: Jabatan[] }, id: st
   return { label: 'Lihat laporan harian', ke: `${d}/harian` }
 }
 
-const HALAMAN_INDUK = ['rab', 'kebutuhan', 'jadwal', 'kerusakan', 'harian', 'galeri', 'dokumen', 'mc0', 'backup', 'cco', 'keuangan', 'pbj', 'logistik', 'laporan', 'info']
+const HALAMAN_INDUK = ['rab', 'kebutuhan', 'jadwal', 'kerusakan', 'harian', 'galeri', 'dokumen', 'riwayat', 'mc0', 'backup', 'cco', 'keuangan', 'pbj', 'logistik', 'laporan', 'info']
 
 /** Halaman cetak satu modul → halaman modul itu di proyek lain (cetak/harian/… → harian). */
 const INDUK_CETAK: Record<string, string> = {

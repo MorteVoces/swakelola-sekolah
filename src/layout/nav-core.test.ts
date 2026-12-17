@@ -91,5 +91,6 @@ test('ganti proyek: tetap di halaman sejenis; halaman dengan id rincian kembali 
   expect(pindahProyek('/proyek/a/cetak/cco/c1', 'b')).toBe('/proyek/b/cco')
   expect(pindahProyek('/proyek/a/cetak/mc0', 'b')).toBe('/proyek/b/mc0')
   expect(pindahProyek('/proyek/a/dokumen', 'b')).toBe('/proyek/b/dokumen')
+  expect(pindahProyek('/proyek/a/riwayat', 'b')).toBe('/proyek/b/riwayat')
   expect(pindahProyek('/pustaka', 'b')).toBe('/proyek/b')
 })

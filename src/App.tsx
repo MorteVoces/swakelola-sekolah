@@ -23,6 +23,7 @@ import { HalamanJadwal } from './modules/pengawasan/HalamanJadwal'
 import { HalamanMc0 } from './modules/pengawasan/HalamanMc0'
 import { HalamanLaporan } from './modules/pengawasan/HalamanLaporan'
 import { HalamanDokumenProyek } from './modules/dokumen-proyek/HalamanDokumenProyek'
+import { HalamanRiwayat } from './modules/riwayat/HalamanRiwayat'
 import { RUTE_DOKUMEN } from './modules/dokumen/rute-cetak'
 import { HalamanBundel } from './modules/dokumen/HalamanBundel'
 import { HalamanKeuangan } from './modules/keuangan/HalamanKeuangan'
@@ -65,6 +66,7 @@ export default function App() {
                 <Route path="/proyek/:id/mc0" element={<HalamanMc0 />} />
                 <Route path="/proyek/:id/laporan" element={<HalamanLaporan />} />
                 <Route path="/proyek/:id/dokumen" element={<HalamanDokumenProyek />} />
+                <Route path="/proyek/:id/riwayat" element={<HalamanRiwayat />} />
                 <Route path="/proyek/:id/keuangan" element={<HalamanKeuangan />} />
                 <Route path="/proyek/:id/cco" element={<HalamanCco />} />
                 <Route path="/proyek/:id/keuangan/cetak" element={<HalamanCetakKeuanganHub />} />
