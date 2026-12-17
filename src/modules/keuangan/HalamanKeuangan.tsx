@@ -3,6 +3,7 @@ import { nomorBukuBaru, uraianRekening } from './kuitansi-core'
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import { usePanduan } from '../../layout/panduan'
 import { useSesi } from '../../auth/useSesi'
 import { formatRupiah, formatTanggal, parseRupiah } from '../../lib/format'
 import { useProyek } from '../proyek/api'
@@ -115,6 +116,7 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
   // id dibuat di HP: kirim ulang setelah galat/ketuk dua kali memperbarui transaksi yang sama, tidak menggandakannya
   const kosong = () => ({ id: crypto.randomUUID() as string, tanggal: hariIniIso(), jenis: 'keluar' as JenisTrx, kas: 'tunai' as Kas, ke_kas: 'tunai' as Kas, kategori: 'bahan' as KategoriTrx, uraian: '', penerima: '', nominal: '', nomor_bukti: '', kode_rekening: '', kode_kegiatan: '', penerima_wakil: '', penerima_jabatan: '' })
   const [f, setF] = useState(kosong)
+  const panduan = usePanduan()
   const [proses, setProses] = useState(false)
   const [pajak, setPajak] = useState<{ jenis: JenisPajak; nominal: string; disetor_pada?: string | null }[]>([])
   const [galat, setGalat] = useState<string | null>(null)
@@ -142,6 +144,7 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
     }))
     setProses(false)
     if (!ok) return
+    if (f.jenis === 'keluar' && !sedangUbah) panduan('transaksi-tersimpan', proyekId, f.id)
     setF({ ...kosong(), tanggal: f.tanggal })
     setPajak([])
   }

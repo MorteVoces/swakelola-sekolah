@@ -191,3 +191,13 @@ test('layar diubah dari laptop ke HP (putar layar/resize): laci tertutup ikut ja
   await act(async () => { window.dispatchEvent(new Event('resize')) })
   expect(nav).toHaveAttribute('inert')
 })
+
+test('saklar panduan langkah berikutnya di sidebar: nyala bawaan, bisa dimatikan & diingat', async () => {
+  tampil('/proyek/p1')
+  const nav = screen.getByRole('complementary', { name: 'Navigasi' })
+  const saklar = within(nav).getByLabelText('Panduan langkah berikutnya')
+  expect(saklar).toBeChecked()
+  await userEvent.click(saklar)
+  expect(saklar).not.toBeChecked()
+  expect(localStorage.getItem('rs-panduan')).toBe('0')
+})

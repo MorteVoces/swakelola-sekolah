@@ -2,7 +2,7 @@
 // Di laptop bisa dilipat jadi ikon; di HP jadi laci yang dibuka dari tombol menu.
 import { useState, type Ref } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { BookOpen, ChevronLeft, ChevronRight, Eye, FolderKanban, FolderOpen, FolderPlus, Images, LogOut, Moon, Settings, Sun, Users, X } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, Eye, FolderKanban, FolderOpen, FolderPlus, Images, Lightbulb, LogOut, Moon, Settings, Sun, Users, X } from 'lucide-react'
 import { useSesi } from '../auth/useSesi'
 import { ChipAntrean } from '../modules/pengawasan/ChipAntrean'
 import { useAntreanHarian } from '../modules/pengawasan/HalamanHarian'
@@ -10,6 +10,7 @@ import { useDaftarProyek } from '../modules/proyek/api'
 import { labelPeran } from '../modules/tim/akses-core'
 import { gantiModeDemo, useJabatanSaya, type ModeDemo } from '../modules/tim/api'
 import { useIntip } from './intip'
+import { usePanduanNyala } from './panduan'
 import { pindahProyek, proyekDariPath } from './nav-core'
 import { bacaTema, pasangTema, type Tema } from './tema'
 
@@ -51,6 +52,7 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
   const [tema, setTema] = useState<Tema>(bacaTema)
   const [ganti, setGanti] = useState(false)
   const [intip, setIntip] = useIntip()
+  const [panduan, setPanduan] = usePanduanNyala()
   const tl = !!pengguna?.team_leader
   const modeSekarang: ModeDemo = tl ? 'team_leader' : (jabatan[0] ?? 'perencana')
   const lawan: Tema = tema === 'dark' ? 'light' : 'dark'
@@ -119,6 +121,13 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
             <option value="pengawas">Mode: Pengawas</option>
             <option value="admin">Mode: Admin</option>
           </select>
+        )}
+        {pengguna && (
+          <label className="sidebar-item cursor-pointer" title="Setelah menyimpan, tampilkan saran pekerjaan berikutnya">
+            <Lightbulb {...ikon} />
+            <span className="sidebar-label flex-1">Panduan langkah berikutnya</span>
+            <input type="checkbox" className="sidebar-hide-collapsed" checked={panduan} onChange={(e) => setPanduan(e.target.checked)} />
+          </label>
         )}
         {pengguna && !tl && (
           <label className="sidebar-item cursor-pointer" title="Tampilkan menu peran lain (lihat saja)">

@@ -1,5 +1,6 @@
 // Backup data volume ala RumpakaSupervisor: ukuran lapangan per segmen (Jml × P × L × T × Koef) per item RAB.
 // Volume realisasi jadi usulan volume CCO; item tanpa segmen memakai volume kontrak.
+import { usePanduan } from '../../layout/panduan'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -46,6 +47,7 @@ export function HalamanBackup({ jenis = 'realisasi' }: { jenis?: JenisBackup }) 
   const server = useMemo(() => segmenPerItem(qB.data ?? [], jenis), [qB.data, jenis])
   const kontrak = useMemo(() => (qC.data ? volumeKontrak(qC.data.cco, qC.data.item) : new Map<string, number>()), [qC.data])
 
+  const panduan = usePanduan()
   if (qP.isLoading || qR.isLoading || qB.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat backup data" />
   if (!qP.data || !qR.data) return <p className="list-row text-sm" role="alert">Backup data tidak bisa dimuat.</p>
 
@@ -79,6 +81,7 @@ export function HalamanBackup({ jenis = 'realisasi' }: { jenis?: JenisBackup }) 
       await qc.invalidateQueries({ queryKey: ['backup', proyekId] })
       if (rencanaMode) await qc.invalidateQueries({ queryKey: ['rab', proyekId] })
       setPesan({ ok: true, teks: `${ok} item tersimpan.` })
+      if (!rencanaMode) panduan('backup-realisasi', proyekId)
     } catch (e) {
       buang(kotor.slice(0, ok))
       await qc.invalidateQueries({ queryKey: ['backup', proyekId] })

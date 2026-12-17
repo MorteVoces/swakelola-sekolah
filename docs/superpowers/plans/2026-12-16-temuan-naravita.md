@@ -38,7 +38,7 @@ Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main
 - [x] D1 Simpan otomatis + toast urungkan 2 dtk + penjaga beforeunload. (0726 BUG-08)
 - [ ] D2 Riwayat perubahan (tampilan) + urungkan. (0726 BUG-07)
 - [ ] D3 Grafik dashboard interaktif. (0726 BUG-08)
-- [ ] D4 Popup panduan. (0726 BUG-08)
+- [x] D4 Popup panduan. (0726 BUG-08)
 - [ ] D5 Dashboard admin fokus jobdesk admin. (0726 BUG-06)
 
 ### Paket D — rincian (17 Des 2026)
@@ -110,3 +110,4 @@ Global: tanpa pustaka grafik baru (SVG sendiri, warna token); semua teks Indones
 - Final C (cek live): fixed tanggal unggah dokumen memakai tanggal UTC (unggahan 02.30 WIB tercatat kemarin) — HalamanDokumenProyek.test "tanggal unggah memakai zona waktu perangkat…" RED→GREEN, suite 475/475
 - D1: done. Ruling: simpan otomatis + Urungkan dipasang di form yang simpannya berupa upsert utuh (Analisis kerusakan, panel RPD, panel tanda tangan) dan edit sebaris RAB (volume/harga/kelompok); Laporan harian tetap tombol "Simpan laporan" (pengiriman dengan antrean luring) tetapi dijaga dari muat ulang/tutup tab selama berubah — biaya kalau salah: form lain (transaksi, CCO, PBJ) masih tombol simpan biasa.
 - D1: Ruling: navigasi di dalam aplikasi tidak dicegat (BrowserRouter tidak mendukung useBlocker); sebagai gantinya perubahan tertunda disimpan saat komponen ditinggalkan — biaya kalau salah: isian tidak sah yang belum tersimpan hilang saat pindah halaman tanpa peringatan.
+- D4: done. Ruling: "popup panduan" = toast bertautan 6 dtk setelah 5 aksi kunci (RAB disahkan → jadwal; laporan harian → galeri; foto eksisting → foto eksterior; pengeluaran baru → cetak kuitansi; backup realisasi → CCO), bisa dimatikan di sidebar — biaya kalau salah: aksi lain belum punya panduan.

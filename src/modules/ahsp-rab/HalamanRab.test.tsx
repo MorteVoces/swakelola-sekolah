@@ -345,3 +345,16 @@ test('ubah volume sebaris: toast "tersimpan" dengan Urungkan mengembalikan volum
   await waitFor(() => expect(api.simpanItem).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'i1', volume: '10' })))
   expect(screen.getByLabelText('Volume Pasangan bata')).toHaveValue('10')
 })
+
+test('panduan: setelah RAB disahkan muncul tautan ke langkah berikutnya (atur jadwal)', async () => {
+  siapkan({ tl: true, jabatan: [] })
+  const d = dataRab()
+  ;(api.useRab as Mock).mockReturnValue({ data: d, isLoading: false, refetch: vi.fn().mockResolvedValue({ data: d }) })
+  ;(api.sahkanRab as Mock).mockResolvedValue(undefined)
+  const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Sahkan RAB' }))
+  await waitFor(() => expect(api.sahkanRab).toHaveBeenCalledWith('p1'))
+  expect(await screen.findByRole('link', { name: 'Atur jadwal' })).toHaveAttribute('href', '/proyek/p1/jadwal')
+  konfirmasi.mockRestore()
+})

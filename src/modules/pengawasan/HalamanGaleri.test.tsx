@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi, type Mock } from 'vitest'
+import { ToastProvider } from '../../layout/Toast'
 import { HalamanGaleri } from './HalamanGaleri'
 import * as api from './api-foto'
 import * as antrean from './antrean-foto'
@@ -58,7 +59,7 @@ function tampil() {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/proyek/p1/galeri']}>
-        <Routes><Route path="/proyek/:id/galeri" element={<HalamanGaleri />} /></Routes>
+        <ToastProvider><Routes><Route path="/proyek/:id/galeri" element={<HalamanGaleri />} /></Routes></ToastProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -257,4 +258,13 @@ test('unggah sekaligus dengan pilihan kategori: Eksisting memberi tahap 0% ke se
   await userEvent.click(screen.getByRole('button', { name: 'Simpan 3 foto' }))
   await waitFor(() => expect(antrean.tambahKeAntrean).toHaveBeenCalledTimes(3))
   expect((antrean.tambahKeAntrean as Mock).mock.calls.every((c) => c[2].tahap === 'nol')).toBe(true)
+})
+
+test('panduan: setelah foto Eksisting diunggah muncul tautan untuk memilih foto eksterior', async () => {
+  siapkan({ antre: [] })
+  tampil()
+  await userEvent.upload(screen.getByLabelText('Pilih dari galeri'), [jpg('a.jpg')])
+  await userEvent.click(screen.getByRole('radio', { name: 'Eksisting' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan 1 foto' }))
+  expect(await screen.findByRole('link', { name: 'Foto eksterior' })).toHaveAttribute('href', '/proyek/p1/dokumen')
 })

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { usePenjagaKeluar } from '../../lib/penjaga-keluar'
+import { usePanduan } from '../../layout/panduan'
 import { useSesi } from '../../auth/useSesi'
 import { formatTanggal } from '../../lib/format'
 import { useRab } from '../ahsp-rab/api-rab'
@@ -49,6 +50,7 @@ export function HalamanHarian() {
   const { id } = useParams()
   const proyekId = id!
   const qc = useQueryClient()
+  const panduan = usePanduan()
   const { pengguna } = useSesi()
   const jabatan = useJabatan(proyekId)
   const qP = useProyek(proyekId)
@@ -154,6 +156,7 @@ export function HalamanHarian() {
                 onSelesai={(hasil) => {
                   setForm(null)
                   setPesan(hasil === 'antre' ? 'Tersimpan di HP. Terkirim otomatis begitu ada sinyal.' : 'Laporan harian tersimpan.')
+                  panduan('harian-tersimpan', proyekId)
                   void segarkan()
                 }} />
             ) : boleh ? (

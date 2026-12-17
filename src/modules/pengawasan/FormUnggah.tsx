@@ -3,6 +3,7 @@ import type { RabItem, RabMenu, SumberFoto } from '../../lib/db-types'
 import { tambahKeAntrean, type TagFoto } from './antrean-foto'
 import { KATEGORI_FOTO, kategoriFoto, type KategoriFoto } from './foto-core'
 import { IsianTag, PAKAI_ARAH } from './IsianTag'
+import { usePanduan } from '../../layout/panduan'
 import { siapkanFoto } from './kompres'
 
 const TAG_AWAL: TagFoto = { menu_id: null, rab_item_id: null, tahap: 'progres', arah: null, keterangan: '' }
@@ -22,6 +23,7 @@ export function FormUnggah({ proyekId, penggunaId, files, sumber, menu, item, on
   const [proses, setProses] = useState(false)
   const [galat, setGalat] = useState<{ nama: string; pesan: string }[]>([])
 
+  const panduan = usePanduan()
   async function simpan() {
     setProses(true)
     // Satu per satu: tiap foto langsung masuk antrean setelah dikompres, jadi bila HP kehabisan memori
@@ -36,7 +38,10 @@ export function FormUnggah({ proyekId, penggunaId, files, sumber, menu, item, on
         }
       }
       if (gagal.length) setGalat(gagal)
-      else onSelesai()
+      else {
+        if (tag.tahap === 'nol') panduan('foto-eksisting', proyekId)
+        onSelesai()
+      }
     } finally {
       setProses(false)
     }

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi, type Mock } from 'vitest'
+import { ToastProvider } from '../../layout/Toast'
 import { HalamanKeuangan } from './HalamanKeuangan'
 import * as api from './api-keuangan'
 import { useJabatan } from '../tim/useJabatan'
@@ -28,7 +29,7 @@ vi.mock('../../auth/useSesi', () => ({ useSesi: vi.fn() }))
 function tampil(jabatan: string[], path = '/proyek/p1/keuangan', pola = '/proyek/:id/keuangan', el = <HalamanKeuangan />) {
   ;(useJabatan as Mock).mockReturnValue(jabatan)
   ;(useSesi as Mock).mockReturnValue({ pengguna: { id: 'u', team_leader: false } })
-  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><Routes><Route path={pola} element={el} /></Routes></MemoryRouter></QueryClientProvider>)
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><ToastProvider><Routes><Route path={pola} element={el} /></Routes></ToastProvider></MemoryRouter></QueryClientProvider>)
 }
 
 beforeEach(() => vi.clearAllMocks())
@@ -156,4 +157,15 @@ test('I10: simpan gagal tidak mengosongkan form; kirim ulang memakai id yang sam
   const [a, b] = (api.simpanTransaksi as Mock).mock.calls.map((c) => c[0].id)
   expect(a).toBeTruthy()
   expect(a).toBe(b)
+})
+
+test('panduan: setelah pengeluaran baru tersimpan muncul tautan cetak kuitansinya', async () => {
+  ;(api.simpanTransaksi as Mock).mockResolvedValue(undefined)
+  tampil(['admin'])
+  await userEvent.type(screen.getByLabelText('Uraian'), 'Semen 40 sak')
+  await userEvent.type(screen.getByLabelText('Nominal (Rp)'), '2.600.000')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan transaksi' }))
+  await waitFor(() => expect(api.simpanTransaksi).toHaveBeenCalled())
+  const id = (api.simpanTransaksi as Mock).mock.calls[0][0].id
+  expect(await screen.findByRole('link', { name: 'Cetak kuitansi' })).toHaveAttribute('href', `/proyek/p1/keuangan/cetak/kuitansi/${id}`)
 })

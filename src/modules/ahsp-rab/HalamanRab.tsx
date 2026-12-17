@@ -23,6 +23,7 @@ import { JENIS_PEKERJAAN, kelompokItem, susunHierarki } from './kelompok-core'
 import { analisaTerpakai, LABEL_JENIS_ANALISA } from './analisa-core'
 import { useBackup } from '../cco/api-backup'
 import { useToast } from '../../layout/Toast'
+import { usePanduan } from '../../layout/panduan'
 
 export const LABEL_KATEGORI: Record<KategoriMenu, string> = {
   persiapan: 'Persiapan',
@@ -231,6 +232,7 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, bolehB
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [galatVol, setGalatVol] = useState<Record<string, string>>({})
   const toast = useToast()
+  const panduan = usePanduan()
   const tanpa = (id: string) => (s: Record<string, string>) => { const { [id]: _, ...lain } = s; return lain }
   /** Simpan sebaris lalu tawarkan Urungkan (2 detik) yang menulis kembali baris aslinya. */
   async function simpanSebaris(i: RabItem, label: string, ubah: Partial<RabItem>, bersihkan: () => void) {
@@ -325,7 +327,7 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, bolehB
                   return void jalankan(async () => { throw new Error('Pustaka berubah: masih ada harga dasar yang belum ada. Periksa RAB lagi.') })
                 }
                 const pesan = `Sahkan RAB senilai ${formatRupiah(Number(h.total))}? Setelah disahkan, RAB dikunci: koefisien dan harga dibekukan, perubahan hanya lewat CCO atau dibuka kembali oleh Team Leader.`
-                if (window.confirm(pesan)) void jalankan(() => sahkanRab(data.proyek.id))
+                if (window.confirm(pesan)) void jalankan(() => sahkanRab(data.proyek.id)).then((ok) => { if (ok) panduan('rab-disahkan', data.proyek.id) })
               })()}>Sahkan RAB</button>
           </div>
         )}

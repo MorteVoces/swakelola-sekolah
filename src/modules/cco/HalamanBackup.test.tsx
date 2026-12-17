@@ -6,6 +6,7 @@ import { vi, type Mock } from 'vitest'
 import { dataRabContoh } from '../ahsp-rab/rab-uji'
 import * as api from './api-backup'
 import { useJabatan } from '../tim/useJabatan'
+import { ToastProvider } from '../../layout/Toast'
 import { HalamanBackup } from './HalamanBackup'
 
 const rab = dataRabContoh({ status: 'disahkan' })
@@ -21,7 +22,7 @@ vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u', te
 
 const tampil = (jabatan: string[]) => {
   ;(useJabatan as Mock).mockReturnValue(jabatan)
-  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/proyek/p1/backup']}><Routes><Route path="/proyek/:id/backup" element={<HalamanBackup />} /></Routes></MemoryRouter></QueryClientProvider>)
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/proyek/p1/backup']}><ToastProvider><Routes><Route path="/proyek/:id/backup" element={<HalamanBackup />} /></Routes></ToastProvider></MemoryRouter></QueryClientProvider>)
 }
 beforeEach(() => { vi.clearAllMocks(); segmen.data = [] })
 
@@ -97,4 +98,13 @@ test('backup volume RAB (perencana): simpan sebagai rencana; setelah RAB disahka
   halaman()
   expect(screen.queryByRole('button', { name: /Tambah segmen/ })).toBeNull()
   expect(screen.getByText(/RAB sudah disahkan/)).toBeInTheDocument()
+})
+
+test('panduan: setelah backup realisasi tersimpan muncul tautan ke CCO', async () => {
+  ;(api.simpanBackup as Mock).mockResolvedValue(undefined)
+  tampil(['pengawas'])
+  await userEvent.click(screen.getByRole('button', { name: `Tambah segmen ${item.uraian}` }))
+  await userEvent.type(screen.getByLabelText(`Panjang segmen 1 ${item.uraian}`), '4')
+  await userEvent.click(screen.getByRole('button', { name: /Simpan perubahan \(1 item\)/ }))
+  expect(await screen.findByRole('link', { name: 'Buka CCO' })).toHaveAttribute('href', '/proyek/p1/cco')
 })

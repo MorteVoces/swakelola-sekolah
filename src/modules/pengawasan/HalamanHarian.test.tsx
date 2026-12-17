@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
 import { HalamanHarian } from './HalamanHarian'
+import { ToastProvider } from '../../layout/Toast'
 
 vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u1', team_leader: false } }) }))
 vi.mock('../tim/useJabatan', () => ({ useJabatan: () => ['pengawas'] }))
@@ -14,13 +15,13 @@ const ccoUji = vi.hoisted(() => ({ data: { cco: [] as unknown[], item: [] as unk
 vi.mock('../cco/api-cco', () => ({ useCco: () => ({ data: ccoUji.data }) }))
 const pg = vi.hoisted(() => ({ data: { harian: [] as unknown[], tenaga: [] as unknown[], alat: [] as unknown[], material: [], kegiatan: [] as unknown[], jadwal: [], mc0: null, mc0Item: [] } }))
 vi.mock('./api-pengawasan', async (asli) => ({ ...(await asli<object>()),
-  usePengawasan: () => ({ isLoading: false, data: pg.data }) }))
+  usePengawasan: () => ({ isLoading: false, data: pg.data }), simpanHarian: vi.fn().mockResolvedValue('terkirim') }))
 vi.mock('./ringkas', async (asli) => ({ ...(await asli<object>()), hariIniIso: () => '2026-08-12' }))
 vi.mock('./api-foto', () => ({ useFoto: () => ({ data: [] }), useUrlTanda: () => ({ data: new Map() }) }))
 
 const tampil = (url: string) => render(
   <QueryClientProvider client={new QueryClient()}>
-    <MemoryRouter initialEntries={[url]}><Routes><Route path="/proyek/:id/harian" element={<HalamanHarian />} /></Routes></MemoryRouter>
+    <MemoryRouter initialEntries={[url]}><ToastProvider><Routes><Route path="/proyek/:id/harian" element={<HalamanHarian />} /></Routes></ToastProvider></MemoryRouter>
   </QueryClientProvider>,
 )
 
@@ -81,4 +82,10 @@ test('form laporan yang sudah diubah dijaga dari muat ulang / tutup tab sampai d
   expect(tutupHalaman()).toBe(true)
   r.unmount()
   expect(tutupHalaman()).toBe(false)
+})
+
+test('panduan: setelah laporan harian terkirim muncul tautan untuk mengunggah foto hari ini', async () => {
+  tampil('/proyek/p1/harian?isi=hari-ini')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan laporan' }))
+  expect(await screen.findByRole('link', { name: 'Buka galeri' })).toHaveAttribute('href', '/proyek/p1/galeri')
 })
