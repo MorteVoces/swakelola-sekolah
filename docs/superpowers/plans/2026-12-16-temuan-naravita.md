@@ -6,7 +6,7 @@ Acuan UI Rumpaka: `/home/claude/rumpaka-supervisor` (GEMINI.md §3).
 
 Keputusan Haidar (16 Des): kerjakan semua berurutan A→B→C→D, "lu atur". Logistik = pilihan gua:
 buku material masuk/keluar format BUKU MATERIAL klien + ringkasan sisa stok, jadi menu "Logistik" sendiri.
-Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main (auto-deploy Netlify) → review Opus di akhir paket besar.
+Cloud backup: ditunda. Eksekusi native, tiap paket: tes → commit → push main (auto-deploy Cloudflare Pages `swakelola-sekolah.pages.dev`, build `npm run build:cloudflare`; Netlify lama masih jalan) → review Opus di akhir paket besar.
 
 ## Paket A — cepat
 - [ ] A1 Menu per peran (dock + sidebar). Perencana: RAB/analisa/kurva S/kerusakan/RKS/RPD; Pengawas: harian, kontrak (MC0, CCO, backup); Admin: keuangan, PBJ, logistik, kebutuhan material, dokumen sekolah; TL: semua. (0726 BUG-03, BUG-06)
