@@ -15,6 +15,8 @@ import { useRab, type DataRab } from '../ahsp-rab/api-rab'
 import { useCco } from '../cco/api-cco'
 import { useMaterialMutasi } from '../keuangan/api-keuangan'
 import { useProyek } from '../proyek/api'
+import { bisa } from '../tim/akses-core'
+import { useJabatan } from '../tim/useJabatan'
 import {
   bacaAntreanHarian, LABEL_CUACA, simpanHarian, usePengawasan,
   type Cuaca, type DataPengawasan, type HarianKirim,
@@ -30,6 +32,8 @@ const CUACA: Cuaca[] = ['cerah', 'berawan', 'hujan', 'hujan_lebat']
 const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
 const hari = (iso: string) => HARI[new Date(`${iso}T00:00:00Z`).getUTCDay()]
 const angka = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 4 })
+/** Untuk isian yang bisa diubah: tanpa titik ribuan (titik tunggal dibaca desimal oleh parseDesKetik). */
+const angkaIsian = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 4, useGrouping: false })
 const IKON = { 'aria-hidden': true, strokeWidth: 1.75, size: 16 } as const
 
 interface Draf {
@@ -89,6 +93,9 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
   const qc = useQueryClient()
   const toast = useToast()
   const { pengguna } = useSesi()
+  const jabatan = useJabatan(proyekId)
+  // Hanya pengawas (dan Team Leader) yang mengisi; peran lain melihat saja (RLS menolak simpan mereka)
+  const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'isi_harian') || !!pengguna?.team_leader
   const logistik = useMaterialMutasi(proyekId).data ?? []
   const tanggal = useMemo(() => tanggalMinggu(proyek.tanggal_mulai!, minggu), [proyek.tanggal_mulai, minggu])
   const nMinggu = Math.max(jumlahMinggu(proyek.durasi_hari ?? 120), minggu)
@@ -102,7 +109,15 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
     return m
   }, [pg, proyekId, tanggal])
   const tanggalLap = useMemo(() => new Map(pg.harian.map((h) => [h.id, h.tanggal])), [pg.harian])
-  const kegiatan = useMemo(() => pg.kegiatan.map((k) => ({ rab_item_id: k.rab_item_id, volume: num(k.volume), tanggal: tanggalLap.get(k.laporan_id) ?? '' })), [pg.kegiatan, tanggalLap])
+  // Kegiatan per tanggal: server, kecuali tanggal yang masih punya laporan di antrean HP (antrean = versi terbaru)
+  const kegiatan = useMemo(() => {
+    const antre = bacaAntreanHarian().filter((a) => a.proyek_id === proyekId)
+    const tglAntre = new Set(antre.map((a) => a.tanggal))
+    return [
+      ...pg.kegiatan.map((k) => ({ rab_item_id: k.rab_item_id, volume: num(k.volume), tanggal: tanggalLap.get(k.laporan_id) ?? '' })).filter((k) => !tglAntre.has(k.tanggal)),
+      ...antre.flatMap((a) => a.kegiatan.map((k) => ({ rab_item_id: k.rab_item_id, volume: num(k.volume), tanggal: a.tanggal }))),
+    ]
+  }, [pg.kegiatan, tanggalLap, proyekId])
 
   const [awal, setAwal] = useState<Draf>(() => {
     const hariKerja = tanggal.filter((t) => ada.has(t))
@@ -119,7 +134,7 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
     const volume: Draf['volume'] = {}
     for (const i of rab.item) {
       const v = ringkasItemMinggu({ itemId: i.id, kontrak: 0, kegiatan, tanggalMinggu: tanggal }).mingguIni
-      if (v > 0) volume[i.id] = angka(v)
+      if (v > 0) volume[i.id] = angkaIsian(v)
     }
     const lapAlat = [...ada.values()].sort((a, b) => b.tanggal.localeCompare(a.tanggal)).find((l) => l.alat.length)
       ?? (sebelum ? kirimDariLaporan(proyekId, pg, sebelum.id) : undefined)
@@ -129,19 +144,19 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
       alat: (lapAlat?.alat ?? []).map((a) => ({ nama: a.nama, jumlah: String(a.jumlah) })),
     }
   })
-  const [pulih] = useState(() => bacaDraf(proyekId, minggu))
+  const [pulih] = useState(() => (boleh ? bacaDraf(proyekId, minggu) : null))
   const [draf, setDraf] = useState<Draf>(() => pulih ?? awal)
   const [tab, setTab] = useState<'progres' | 'tenaga' | 'alat' | 'foto'>('progres')
-  const [lainBuka, setLainBuka] = useState(false)
+  const [lainBuka, setLainBuka] = useState(!boleh)
   const [dibuka, setDibuka] = useState<Set<string>>(new Set())
   const [pindahKe, setPindahKe] = useState<number | null>(null)
   const [proses, setProses] = useState(false)
   const [galat, setGalat] = useState<string | null>(null)
   const [alatBaru, setAlatBaru] = useState('')
   const [foto, setFoto] = useState<{ files: File[]; sumber: SumberFoto } | null>(null)
-  const kotor = JSON.stringify(draf) !== JSON.stringify(awal)
+  const kotor = boleh && JSON.stringify(draf) !== JSON.stringify(awal)
   usePenjagaKeluar(kotor)
-  useEffect(() => { tulisDraf(proyekId, minggu, kotor ? draf : null) }, [draf, kotor, proyekId, minggu])
+  useEffect(() => { if (boleh) tulisDraf(proyekId, minggu, kotor ? draf : null) }, [boleh, draf, kotor, proyekId, minggu])
 
   const kontrakItem = (i: ItemProgres) => i.volume
   const dijadwal = new Set(pg.jadwal.filter((j) => porsiMingguan(dariBaru(keBaru(j))).has(minggu)).map((j) => j.rab_item_id))
@@ -264,6 +279,7 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
         </div>
         <button type="button" className="btn btn-icon btn-sm" aria-label="Minggu berikutnya" disabled={minggu >= nMinggu} onClick={() => pindah(minggu + 1)}><ChevronRight {...IKON} /></button>
       </div>
+      {!boleh && <p className="list-row text-sm" role="status">Isi mingguan diisi Pengawas. Anda melihat saja.</p>}
       {pulih && <p className="list-row text-sm" role="status">Draf yang belum terkirim dipulihkan.</p>}
       {galat && <p className="field-error" role="alert">{galat}</p>}
 
@@ -273,6 +289,7 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
         ))}
       </div>
 
+      <fieldset disabled={!boleh} className="min-w-0 border-0 p-0 m-0">
       {tab === 'progres' && (
         <div className="space-y-3">
           <p className="form-ket">Digunakan untuk: mencatat pekerjaan minggu ini. Kumulatif, sisa, dan kurva S dihitung sendiri.</p>
@@ -371,7 +388,7 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
       {tab === 'foto' && (
         <div className="space-y-3">
           <p className="form-ket">Digunakan untuk: mengunggah foto pekerjaan minggu ini. Tanggal foto dibaca dari kamera atau berkasnya.</p>
-          {foto && pengguna ? (
+          {!boleh ? <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Foto diunggah Pengawas di Galeri.</p> : foto && pengguna ? (
             <FormUnggah proyekId={proyekId} penggunaId={pengguna.id} files={foto.files} sumber={foto.sumber} menu={rab.menu}
               item={rab.item.map((i) => ({ id: i.id, menu_id: i.menu_id, uraian: i.uraian }))}
               onSelesai={() => { setFoto(null); void qc.invalidateQueries({ queryKey: ['foto', proyekId] }) }} onBatal={() => setFoto(null)} />
@@ -389,10 +406,12 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
         </div>
       )}
 
-      <div className="bar-simpan">
+      </fieldset>
+
+      {boleh && <div className="bar-simpan">
         <span className="text-sm mr-auto" role="status">{proses ? 'Menyimpan…' : kotor ? 'Belum disimpan · draf aman di HP' : 'Tersimpan'}</span>
         <button type="button" className="btn btn-primary" disabled={proses || !kotor || !kerja.length} onClick={() => void simpan()}>Simpan minggu ke-{minggu}</button>
-      </div>
+      </div>}
 
       {pindahKe !== null && (
         <Dialog judul="Pindah minggu" lebar="max-w-md" onTutup={() => setPindahKe(null)}>

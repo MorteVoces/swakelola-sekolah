@@ -145,6 +145,10 @@ async function kirim(p: HarianKirim) {
 export async function simpanHarian(p: HarianKirim): Promise<'terkirim' | 'antre'> {
   try {
     await kirim(p)
+    // Salinan lama hari yang sama di antrean (tersimpan saat tanpa sinyal) sudah usang: buang supaya tidak menimpa data ini.
+    const sisa = bacaAntreanHarian()
+    const bersih = sisa.filter((x) => x.id !== p.id && !(x.proyek_id === p.proyek_id && x.tanggal === p.tanggal))
+    if (bersih.length !== sisa.length) tulis(KUNCI_ANTREAN, bersih)
     return 'terkirim'
   } catch (e) {
     if (!gangguanJaringan(e)) throw e

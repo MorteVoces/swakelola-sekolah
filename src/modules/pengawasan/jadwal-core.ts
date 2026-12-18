@@ -100,3 +100,16 @@ export const itemTanpaJadwal = (itemIds: string[], jadwal: { rab_item_id: string
   const ada = new Set(jadwal.map((j) => j.rab_item_id))
   return itemIds.filter((id) => !ada.has(id))
 }
+
+/** Item yang jadwalnya berbeda antara jadwal sekarang dan isi revisi (untuk diperiksa Team Leader sebelum menyetujui). */
+export function perubahanRevisi(sekarang: JadwalBaru[], usulan: JadwalBaru[]): { rab_item_id: string; lama: JadwalBaru | null; baru: JadwalBaru | null }[] {
+  const a = new Map(sekarang.map((j) => [j.rab_item_id, j]))
+  const b = new Map(usulan.map((j) => [j.rab_item_id, j]))
+  const sama = (x: JadwalBaru, y: JadwalBaru) => JSON.stringify([[...x.minggu].sort((p, q) => p - q), x.porsi?.map(Number) ?? null])
+    === JSON.stringify([[...y.minggu].sort((p, q) => p - q), y.porsi?.map(Number) ?? null])
+  return [...new Set([...a.keys(), ...b.keys()])].flatMap((id) => {
+    const lama = a.get(id) ?? null
+    const baru = b.get(id) ?? null
+    return lama && baru && sama(lama, baru) ? [] : [{ rab_item_id: id, lama, baru }]
+  })
+}

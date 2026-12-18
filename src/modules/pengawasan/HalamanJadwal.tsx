@@ -19,7 +19,7 @@ import { useJabatan } from '../tim/useJabatan'
 import { ajukanRevisiJadwal, bukaKunciJadwal, sahkanJadwal, setujuiRevisiJadwal, simpanJadwalSemua, tolakRevisiJadwal } from './api-jadwal'
 import { usePengawasan, type DataPengawasan, type JadwalBaru, type JadwalRevisi } from './api-pengawasan'
 import { GridJadwal } from './GridJadwal'
-import { dariBaru, itemTanpaJadwal, keBaru, usulanJadwal } from './jadwal-core'
+import { dariBaru, itemTanpaJadwal, keBaru, perubahanRevisi, usulanJadwal } from './jadwal-core'
 import { KurvaS } from './KurvaS'
 import { kurvaRencana } from './progres-core'
 import { formatPersen, hariIniIso, ringkasProgres, volumeKontrak, type Ringkasan } from './ringkas'
@@ -31,7 +31,10 @@ export function HalamanJadwal() {
   const qR = useRab(proyekId)
   const qG = usePengawasan(proyekId)
   const qC = useCco(proyekId)
-  if (qP.isLoading || qR.isLoading || qG.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat kurva S" />
+  // Data dari cache (mis. disimpan di HP) yang sedang dimuat ulang belum boleh dipakai: usulan otomatis dan simpan
+  // otomatis di atas jadwal lama bisa menimpa jadwal yang sudah diatur orang lain.
+  const basi = (q: { isFetching?: boolean; isFetchedAfterMount?: boolean }) => !!q.isFetching && !q.isFetchedAfterMount
+  if (qP.isLoading || qR.isLoading || qG.isLoading || basi(qG) || basi(qP)) return <div className="card animate-pulse h-40" aria-label="Memuat kurva S" />
   if (!qP.data || !qR.data || !qG.data) return <p className="list-row text-sm" role="alert">Kurva S tidak bisa dimuat.</p>
   const proyek = qP.data.proyek
   const r = ringkasProgres(qR.data, qG.data, proyek, hariIniIso(), qC.data ? volumeKontrak(qC.data.cco, qC.data.item) : undefined)
@@ -140,6 +143,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
       )}
 
       {tl && usulanRevisi.map((v) => <KartuRevisi key={v.id} v={v} pengaju={anggota.find((a) => a.id === v.dibuat_oleh)?.nama ?? 'Pengawas'} proses={proses}
+        ubah={perubahanRevisi(server, v.isi).map((u) => ({ ...u, uraian: rab.item.find((i) => i.id === u.rab_item_id)?.uraian ?? 'Item terhapus' }))}
         onSetujui={() => { if (window.confirm(`Setujui revisi jadwal #${v.nomor}? Jadwal sekarang diganti isi revisi.`)) void jalankan(() => setujuiRevisiJadwal(v.id)) }}
         onTolak={() => { if (window.confirm(`Tolak revisi jadwal #${v.nomor}?`)) void jalankan(() => tolakRevisiJadwal(v.id)) }} />)}
 
@@ -210,7 +214,13 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
   )
 }
 
-function KartuRevisi({ v, pengaju, proses, onSetujui, onTolak }: { v: JadwalRevisi; pengaju: string; proses: boolean; onSetujui: () => void; onTolak: () => void }) {
+const teksMinggu = (j: JadwalBaru | null) => (j ? [...j.minggu].sort((a, b) => a - b).map((m) => `M${m}`).join(', ') + (j.porsi ? ' (porsi diatur)' : '') : 'tanpa jadwal')
+
+function KartuRevisi({ v, pengaju, proses, ubah, onSetujui, onTolak }: {
+  v: JadwalRevisi; pengaju: string; proses: boolean
+  ubah: { rab_item_id: string; uraian: string; lama: JadwalBaru | null; baru: JadwalBaru | null }[]
+  onSetujui: () => void; onTolak: () => void
+}) {
   return (
     <section className="grup-form space-y-2" aria-label={`Revisi jadwal #${v.nomor}`}>
       <div className="flex flex-wrap items-center gap-2">
@@ -218,7 +228,12 @@ function KartuRevisi({ v, pengaju, proses, onSetujui, onTolak }: { v: JadwalRevi
         <span className="badge warn">Menunggu keputusan</span>
       </div>
       <p className="text-sm">Alasan: {v.alasan}</p>
-      <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Diajukan {pengaju} · {formatTanggal(v.dibuat_pada.slice(0, 10))} · {v.isi.length} item</p>
+      <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Diajukan {pengaju} · {formatTanggal(v.dibuat_pada.slice(0, 10))} · {ubah.length} item berubah</p>
+      {ubah.length ? (
+        <ul className="text-sm space-y-0.5" aria-label="Perubahan jadwal">
+          {ubah.map((u) => <li key={u.rab_item_id}>{u.uraian}: {teksMinggu(u.lama)} → {teksMinggu(u.baru)}</li>)}
+        </ul>
+      ) : <p className="text-sm">Isi revisi sama dengan jadwal sekarang.</p>}
       <div className="flex gap-2 justify-end">
         <button type="button" className="btn" disabled={proses} onClick={onTolak}>Tolak</button>
         <button type="button" className="btn btn-primary" disabled={proses} onClick={onSetujui}>Setujui</button>

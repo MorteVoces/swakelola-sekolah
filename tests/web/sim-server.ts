@@ -105,6 +105,7 @@ export const apiPustaka = {
   useDaerahTahun: () => useQuery({ queryKey: ['harga_dasar', 'daerah'], queryFn: async () => [{ daerah: 'Kota Bogor', tahun: 2026 }] }),
   useAhsp: () => useQuery({ queryKey: ['ahsp'], queryFn: async () => salin(S.sim.ahsp) }),
   daftarAhsp: async () => salin(S.sim.ahsp),
+  daftarSumberDaya: async () => salin(S.sim.sumberDaya),
   useBolehKelolaPustaka: () => true,
   imporSumberDaya: async (data: { kode: string; nama: string; jenis: string; satuan: string; harga: bigint }[], daerah: string, tahun: number, pustakaId: string) => {
     for (const d of data) {

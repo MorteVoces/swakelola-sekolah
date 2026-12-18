@@ -17,7 +17,7 @@ vi.mock('../tim/useJabatan', () => ({ useJabatan: vi.fn() }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: vi.fn() }))
 vi.mock('../tim/api', () => ({ useAnggotaKantor: () => ({ data: [{ id: 'uPengawas', nama: 'Budi' }] }) }))
 vi.mock('../cco/api-cco', () => ({ useCco: () => ({ data: { cco: [], item: [] } }) }))
-const st = vi.hoisted(() => ({ statusJadwal: 'draf', statusRab: 'disahkan', jadwal: [] as unknown[], revisi: [] as unknown[] }))
+const st = vi.hoisted(() => ({ statusJadwal: 'draf', statusRab: 'disahkan', jadwal: [] as unknown[], revisi: [] as unknown[], basi: false }))
 vi.mock('../proyek/api', () => ({
   useProyek: () => ({ isLoading: false, data: { pejabat: [], proyek: {
     id: 'p1', nama_sekolah: 'SDN 1', tanggal_mulai: '2026-08-03', durasi_hari: 84, status_rab: st.statusRab, status_jadwal: st.statusJadwal,
@@ -36,7 +36,7 @@ vi.mock('../ahsp-rab/api-rab', () => ({
   } }),
 }))
 vi.mock('./api-pengawasan', () => ({
-  usePengawasan: () => ({ isLoading: false, data: { harian: [], tenaga: [], alat: [], material: [], kegiatan: [], jadwal: st.jadwal, revisi: st.revisi, mc0: null, mc0Item: [] } }),
+  usePengawasan: () => ({ isLoading: false, isFetching: st.basi, isFetchedAfterMount: !st.basi, data: { harian: [], tenaga: [], alat: [], material: [], kegiatan: [], jadwal: st.jadwal, revisi: st.revisi, mc0: null, mc0Item: [] } }),
 }))
 
 const J = (id: string, minggu: number[]) => ({ proyek_id: 'p1', rab_item_id: id, minggu_mulai: Math.min(...minggu), minggu_selesai: Math.max(...minggu), minggu, porsi: null })
@@ -44,6 +44,7 @@ function siapkan(o: { peran: 'perencana' | 'pengawas' | 'tl'; statusJadwal?: str
   st.statusJadwal = o.statusJadwal ?? 'draf'
   st.jadwal = o.jadwal ?? []
   st.revisi = o.revisi ?? []
+  st.basi = false
   ;(useJabatan as Mock).mockReturnValue(o.peran === 'tl' ? [] : [o.peran])
   ;(useSesi as Mock).mockReturnValue({ pengguna: { id: 'u1', team_leader: o.peran === 'tl' }, status: 'masuk' })
 }
@@ -157,4 +158,37 @@ test('item tanpa jadwal ditandai dan kurva S belum bisa disahkan', () => {
   expect(within(screen.getByRole('row', { name: /Pasang plafon/ })).getByText('Belum dijadwalkan')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Sahkan kurva S' })).toBeDisabled()
   expect(screen.getByText('1 item belum dijadwalkan')).toBeInTheDocument()
+})
+
+test('data jadwal dari cache lama yang sedang dimuat ulang: tidak ada usulan otomatis yang tersimpan', async () => {
+  siapkan({ peran: 'perencana' })
+  st.basi = true
+  tampil()
+  expect(screen.getByLabelText('Memuat kurva S')).toBeInTheDocument()
+  await new Promise((r) => setTimeout(r, 1200))
+  expect(api.simpanJadwalSemua).not.toHaveBeenCalled()
+})
+
+test('edit angka %: masuk-keluar sel tanpa mengubah tidak memunculkan galat pembulatan (3 minggu = 33,33 ×3)', async () => {
+  siapkan({ peran: 'perencana', jadwal: [J('i1', [1, 2]), J('i2', [3, 4, 5])] })
+  tampil()
+  await userEvent.click(screen.getByRole('radio', { name: 'Edit angka %' }))
+  await userEvent.click(screen.getByLabelText('Persen Pasang plafon minggu 3'))
+  await userEvent.click(screen.getByLabelText('Persen Pasang plafon minggu 4'))
+  await userEvent.tab()
+  expect(screen.queryByText('Jumlah persen minggu harus 100%')).toBeNull()
+  await new Promise((r) => setTimeout(r, 1000))
+  expect(api.simpanJadwalSemua).not.toHaveBeenCalled()
+})
+
+test('kartu revisi menunjukkan item yang berubah: minggu lama → minggu usulan', () => {
+  siapkan({
+    peran: 'tl', statusJadwal: 'disahkan', jadwal: [J('i1', [1, 2]), J('i2', [3, 4])],
+    revisi: [{ id: 'r1', proyek_id: 'p1', nomor: 1, alasan: 'Hujan', sebelum: null, status: 'usulan', dibuat_oleh: 'uPengawas', dibuat_pada: '2026-09-01T02:00:00Z', diputus_oleh: null, diputus_pada: null,
+      isi: [{ rab_item_id: 'i1', minggu: [1, 2], porsi: null }, { rab_item_id: 'i2', minggu: [3, 4, 6], porsi: null }] }],
+  })
+  tampil()
+  const kartu = screen.getByRole('region', { name: 'Revisi jadwal #1' })
+  const ubah = within(kartu).getByRole('list', { name: 'Perubahan jadwal' })
+  expect(within(ubah).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Pasang plafon: M3, M4 → M3, M4, M6'])
 })

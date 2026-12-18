@@ -67,3 +67,13 @@ test('I2: laporan yang masuk antrean selagi pengiriman berjalan tidak hilang', a
   await kirimPertama
   expect(bacaAntreanHarian().map((x) => x.id)).toEqual(['h9'])
 })
+
+test('simpan berhasil saat ada sinyal membuang salinan lama tanggal itu di antrean (tidak menimpa data baru)', async () => {
+  ;(supabase.rpc as Mock).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  await simpanHarian(lap({ kegiatan: [{ rab_item_id: 'X', volume: '1' }] }))
+  expect(bacaAntreanHarian()).toHaveLength(1)
+  ;(supabase.rpc as Mock).mockResolvedValue({ data: 'h1', error: null })
+  expect(await simpanHarian(lap({ kegiatan: [{ rab_item_id: 'X', volume: '1' }, { rab_item_id: 'Y', volume: '2' }] }))).toBe('terkirim')
+  expect(bacaAntreanHarian()).toEqual([])
+  expect(await kirimAntreanHarian()).toBe(0)
+})

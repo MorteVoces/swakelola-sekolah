@@ -39,10 +39,12 @@ export function GridJadwal(p: {
   const nilaiKetik = (id: string, m: number) => ketik[id]?.[m] ?? dua((porsi.get(id)?.get(m) ?? 0) * 100)
   const terapkan = (i: ItemProgres) => {
     const j = per.get(i.id)
-    if (!j) return
+    // Hanya baris yang benar-benar diketik; sel yang tidak disentuh memakai nilai persisnya (bukan tampilan 2 desimal)
+    if (!j || !ketik[i.id]) return
     const peta = new Map<number, number>()
     for (const m of j.minggu) {
-      const v = bacaPersen(nilaiKetik(i.id, m))
+      const t = ketik[i.id]?.[m]
+      const v = t === undefined ? (porsi.get(i.id)?.get(m) ?? 0) * 100 : bacaPersen(t)
       if (Number.isNaN(v)) return setGalat((g) => ({ ...g, [i.id]: 'Angka tidak terbaca' }))
       peta.set(m, v)
     }

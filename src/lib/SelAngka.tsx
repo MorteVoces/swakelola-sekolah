@@ -22,6 +22,9 @@ export function SelAngka(p: {
   onSimpan: (teks: string) => Promise<boolean>
 }) {
   const mode = p.mode ?? 'desimal'
+  // Angka tampilan memakai titik ribuan ("1.250,5"); isian desimal dibuka tanpa titik ribuan supaya tidak terbaca
+  // sebagai desimal ("1.250" → 1,25) oleh pembaca ketikan keypad HP.
+  const awalIsian = mode === 'desimal' ? p.nilai.replace(/\./g, '') : p.nilai
   const [buka, setBuka] = useState(false)
   const [teks, setTeks] = useState(p.nilai)
   const [proses, setProses] = useState(false)
@@ -40,7 +43,7 @@ export function SelAngka(p: {
     if (selesai.current) return
     selesai.current = true
     const t = teks.trim()
-    if (!simpan || t === p.nilai.trim()) { setBuka(false); return }
+    if (!simpan || t === awalIsian.trim() || t === p.nilai.trim()) { setBuka(false); return }
     if (!terbaca(t, mode)) {
       setGalat('Angka tidak terbaca, perubahan dibatalkan')
       setBuka(false)
@@ -66,7 +69,7 @@ export function SelAngka(p: {
           onBlur={() => void tutup(true)} />
       ) : (
         <button type="button" className="sel-angka num" aria-label={p.label} title="Klik untuk mengubah, Enter untuk simpan"
-          onClick={() => { selesai.current = false; setGalat(null); setTeks(p.nilai); setBuka(true) }}>{p.nilai}</button>
+          onClick={() => { selesai.current = false; setGalat(null); setTeks(awalIsian); setBuka(true) }}>{p.nilai}</button>
       )}
       {buka && !proses && <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Enter simpan · Esc batal</span>}
       {galat && <span id={idGalat} className="field-error" role="alert">{galat}</span>}

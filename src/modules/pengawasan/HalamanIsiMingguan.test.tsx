@@ -8,6 +8,7 @@ import { HalamanIsiMingguan } from './HalamanIsiMingguan'
 import * as pg from './api-pengawasan'
 import type { HarianKirim } from './api-pengawasan'
 
+const antrean = vi.hoisted(() => ({ isi: [] as unknown[] }))
 vi.mock('./api-pengawasan', async (asli) => ({
   ...(await asli<object>()),
   usePengawasan: () => ({ isLoading: false, data: {
@@ -21,7 +22,7 @@ vi.mock('./api-pengawasan', async (asli) => ({
     revisi: [], mc0: null, mc0Item: [],
   } }),
   simpanHarian: vi.fn(),
-  bacaAntreanHarian: () => [],
+  bacaAntreanHarian: () => antrean.isi,
 }))
 vi.mock('../proyek/api', () => ({
   useProyek: () => ({ isLoading: false, data: { pejabat: [], proyek: { id: 'p1', nama_sekolah: 'SDN 1', tanggal_mulai: '2026-08-03', durasi_hari: 84, status_rab: 'disahkan' } } }),
@@ -43,7 +44,8 @@ vi.mock('../keuangan/api-keuangan', () => ({ useMaterialMutasi: () => ({ data: [
   { id: 'mm2', proyek_id: 'p1', tanggal: '2026-08-04', nama: 'Semen', satuan: 'zak', jenis: 'masuk', volume: 10, keterangan: '', nomor_bpb: '' },
 ] }) }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u1', team_leader: false }, status: 'masuk' }) }))
-vi.mock('../tim/useJabatan', () => ({ useJabatan: () => ['pengawas'] }))
+const peran = vi.hoisted(() => ({ jabatan: ['pengawas'] as string[] }))
+vi.mock('../tim/useJabatan', () => ({ useJabatan: () => peran.jabatan }))
 vi.mock('./FormUnggah', () => ({ FormUnggah: () => <p>Form unggah foto</p> }))
 
 const tampil = (n = 2) => render(
@@ -63,6 +65,8 @@ const kirimKe = () => (pg.simpanHarian as Mock).mock.calls.map((c) => c[0] as Ha
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
+  antrean.isi = []
+  peran.jabatan = ['pengawas']
   ;(pg.simpanHarian as Mock).mockResolvedValue('terkirim')
 })
 
@@ -137,4 +141,35 @@ test('item lain dibuka lewat tombol; bahan masuk minggu ini dari logistik hanya-
   expect(screen.getByText(/Keramik 40x40/)).toBeInTheDocument()
   expect(screen.queryByText(/Semen/)).toBeNull()
   expect(screen.getByText('Molen')).toBeInTheDocument()
+})
+
+test('laporan minggu ini yang masih di antrean HP ikut terisi (tidak tampak kosong)', () => {
+  antrean.isi = ['2026-08-10', '2026-08-11'].map((tanggal) => ({
+    id: `q-${tanggal}`, proyek_id: 'p1', tanggal, cuaca_pagi: 'cerah', cuaca_siang: 'cerah', cuaca_sore: 'cerah', catatan: '', kendala: '',
+    tenaga: [], alat: [], material: [], kegiatan: [{ rab_item_id: 'i1', volume: '4.5' }],
+  }))
+  tampil()
+  expect(screen.getByLabelText('Volume minggu ini Pasang keramik')).toHaveValue('9')
+})
+
+test('volume ribuan yang sudah ada tidak menyusut saat hari kerja diubah', async () => {
+  antrean.isi = ['2026-08-10', '2026-08-11'].map((tanggal) => ({
+    id: `q-${tanggal}`, proyek_id: 'p1', tanggal, cuaca_pagi: 'cerah', cuaca_siang: 'cerah', cuaca_sore: 'cerah', catatan: '', kendala: '',
+    tenaga: [], alat: [], material: [], kegiatan: [{ rab_item_id: 'i2', volume: '750' }],
+  }))
+  tampil()
+  expect(screen.getByLabelText('Volume minggu ini Cat dinding')).toHaveValue('1500')
+  await userEvent.click(within(screen.getByRole('group', { name: 'Hari kerja' })).getByRole('button', { name: /^Rab/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan minggu ke-2' }))
+  await waitFor(() => expect(pg.simpanHarian).toHaveBeenCalled())
+  const total = kirimKe().flatMap((h) => h.kegiatan).filter((k) => k.rab_item_id === 'i2').reduce((s, k) => s + Number(k.volume), 0)
+  expect(total).toBe(1500)
+})
+
+test('perencana/admin hanya melihat isi mingguan: isian nonaktif, tanpa tombol simpan, tanpa draf', async () => {
+  peran.jabatan = ['perencana']
+  tampil()
+  expect(screen.getByText('Isi mingguan diisi Pengawas. Anda melihat saja.')).toBeInTheDocument()
+  expect(screen.getByLabelText('Volume minggu ini Pasang keramik')).toBeDisabled()
+  expect(screen.queryByRole('button', { name: 'Simpan minggu ke-2' })).toBeNull()
 })

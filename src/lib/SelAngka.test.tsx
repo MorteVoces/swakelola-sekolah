@@ -81,3 +81,18 @@ describe('SelAngka', () => {
     expect(await screen.findByRole('textbox')).toHaveValue('80')
   })
 })
+
+test('angka ribuan bertitik dibuka tanpa titik ribuan: tidak terbaca sebagai desimal', async () => {
+  const onSimpan = vi.fn().mockResolvedValue(true)
+  render(<SelAngka nilai="1.250,5" label="Ubah volume Besi" onSimpan={onSimpan} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Ubah volume Besi' }))
+  const isian = screen.getByRole('textbox', { name: 'Ubah volume Besi' })
+  expect(isian).toHaveValue('1250,5')
+  await userEvent.type(isian, '{Enter}')
+  expect(onSimpan).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Ubah volume Besi' }))
+  const lagi = screen.getByRole('textbox', { name: 'Ubah volume Besi' })
+  await userEvent.clear(lagi)
+  await userEvent.type(lagi, '1300{Enter}')
+  expect(onSimpan).toHaveBeenCalledWith('1300')
+})

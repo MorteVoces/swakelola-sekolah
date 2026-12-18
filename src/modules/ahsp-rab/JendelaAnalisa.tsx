@@ -6,7 +6,7 @@ import type { JenisSumberDaya, SumberDaya } from '../../lib/db-types'
 import { formatRupiah, parseRupiah } from '../../lib/format'
 import { Dialog } from '../../layout/Dialog'
 import { hitungAnalisa, kodeBerikut, kodeCustomBerikut } from './analisa-baru-core'
-import { daftarAhsp, imporSumberDaya, simpanAhspCustom, useHargaDasar, usePustaka, useSumberDaya, type AhspLengkap, type KomponenSimpan } from './api-pustaka'
+import { daftarAhsp, daftarSumberDaya, imporSumberDaya, simpanAhspCustom, useHargaDasar, usePustaka, useSumberDaya, type AhspLengkap, type KomponenSimpan } from './api-pustaka'
 import { keTeksDb, parseDesKetik } from './desimal'
 
 const BAGIAN: { jenis: JenisSumberDaya; huruf: 'A' | 'B' | 'C'; judul: string; cari: string; baru: string }[] = [
@@ -45,7 +45,8 @@ export function JendelaAnalisa(p: {
   const hargaDasar = useHargaDasar(p.daerah, p.tahun).data
   const harga = useMemo(() => new Map((hargaDasar ?? []).map((h) => [h.sumber_daya_id, BigInt(h.harga)])), [hargaDasar])
   const sdBoleh = semuaSd.filter((s) => s.pustaka_id === p.pustakaAcuan || s.pustaka_id === custom?.id || !p.pustakaAcuan)
-  const [kode, setKode] = useState(() => kodeCustomBerikut(p.kodeCustom))
+  const [kodeUsulan] = useState(() => kodeCustomBerikut(p.kodeCustom))
+  const [kode, setKode] = useState(kodeUsulan)
   const [uraian, setUraian] = useState(p.uraianAwal)
   const [satuan, setSatuan] = useState('')
   const [baris, setBaris] = useState<Baris[]>([])
@@ -80,7 +81,20 @@ export function JendelaAnalisa(p: {
     setProses(true)
     setGalat(null)
     try {
-      const kodeSdAda = semuaSd.filter((s) => s.pustaka_id === custom.id).map((s) => s.kode)
+      // Daftar di HP bisa basi: cek kode ke server tepat sebelum menyimpan supaya tidak menimpa analisa/bahan orang lain
+      // (impor_ahsp & impor_sumber_daya memperbarui baris berkode sama).
+      const [ahspSegar, sdSegar] = await Promise.all([
+        qc.fetchQuery({ queryKey: ['ahsp'], queryFn: daftarAhsp, staleTime: 0 }),
+        qc.fetchQuery({ queryKey: ['sumber_daya'], queryFn: daftarSumberDaya, staleTime: 0 }),
+      ])
+      const kodeCustomSegar = ahspSegar.filter((a) => a.pustaka_id === custom.id).map((a) => a.kode)
+      let k = kode.trim()
+      if (kodeCustomSegar.some((x) => x.toLowerCase() === k.toLowerCase())) {
+        if (k !== kodeUsulan) throw new Error(`Kode ${k} sudah dipakai di AHSP custom. Ganti kodenya.`)
+        k = kodeCustomBerikut(kodeCustomSegar)
+        setKode(k)
+      }
+      const kodeSdAda = sdSegar.filter((s) => s.pustaka_id === custom.id).map((s) => s.kode)
       const baru: { kode: string; nama: string; jenis: JenisSumberDaya; satuan: string; harga: bigint }[] = []
       const komponen: KomponenSimpan[] = []
       for (const b of baris) {
@@ -91,7 +105,6 @@ export function JendelaAnalisa(p: {
         komponen.push({ kode_sumber_daya: k, koefisien: koef })
       }
       if (baru.length) await imporSumberDaya(baru, p.daerah, p.tahun, custom.id)
-      const k = kode.trim()
       await simpanAhspCustom({ kode: k, uraian: uraian.trim(), satuan: satuan.trim(), komponen }, custom.id)
       await Promise.all([qc.invalidateQueries({ queryKey: ['sumber_daya'] }), qc.invalidateQueries({ queryKey: ['harga_dasar'] })])
       const semua = await qc.fetchQuery({ queryKey: ['ahsp'], queryFn: daftarAhsp, staleTime: 0 })
