@@ -59,6 +59,11 @@ export async function ambilKeuangan(proyekId: string): Promise<DataKeuangan> {
 
 export const useKeuangan = (proyekId: string) => useQuery({ queryKey: ['keuangan', proyekId], queryFn: () => ambilKeuangan(proyekId) })
 
+/** Mutasi material Logistik saja (dibaca pengawas di laporan harian/mingguan tanpa memuat seluruh keuangan). */
+export const ambilMaterialMutasi = async (proyekId: string) => angka(await semua<MaterialMutasi>('material_mutasi', proyekId), 'volume')
+export const useMaterialMutasi = (proyekId: string) =>
+  useQuery({ queryKey: ['keuangan', proyekId, 'material_mutasi'], queryFn: () => ambilMaterialMutasi(proyekId) })
+
 export interface TrxSimpan extends Omit<Trx, 'id'> {
   id?: string
   proyek_id: string

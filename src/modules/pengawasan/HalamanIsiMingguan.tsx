@@ -13,7 +13,7 @@ import { useToast } from '../../layout/Toast'
 import { keTeksDb, parseDes, parseDesKetik } from '../ahsp-rab/desimal'
 import { useRab, type DataRab } from '../ahsp-rab/api-rab'
 import { useCco } from '../cco/api-cco'
-import { useKeuangan } from '../keuangan/api-keuangan'
+import { useMaterialMutasi } from '../keuangan/api-keuangan'
 import { useProyek } from '../proyek/api'
 import {
   bacaAntreanHarian, LABEL_CUACA, simpanHarian, usePengawasan,
@@ -89,7 +89,7 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
   const qc = useQueryClient()
   const toast = useToast()
   const { pengguna } = useSesi()
-  const logistik = useKeuangan(proyekId).data?.material ?? []
+  const logistik = useMaterialMutasi(proyekId).data ?? []
   const tanggal = useMemo(() => tanggalMinggu(proyek.tanggal_mulai!, minggu), [proyek.tanggal_mulai, minggu])
   const nMinggu = Math.max(jumlahMinggu(proyek.durasi_hari ?? 120), minggu)
   const r = ringkasProgres(rab, pg, proyek, tanggal[6], kontrak)

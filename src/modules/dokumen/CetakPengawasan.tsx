@@ -25,6 +25,7 @@ import { JadwalKlasik } from '../pengawasan/JadwalKlasik'
 import { susunHierarki } from '../ahsp-rab/kelompok-core'
 import { KopSekolah } from './KopSekolah'
 import { namaFileDokumen } from './nama-file'
+import { useMaterialMutasi } from '../keuangan/api-keuangan'
 
 interface Data {
   proyek: Proyek
@@ -118,9 +119,14 @@ function TabelKegiatan({ d, laporan, ring }: { d: Data; laporan: { id: string }[
   )
 }
 
-function TabelMaterial({ pg, laporan }: { pg: DataPengawasan; laporan: { id: string; tanggal?: string }[] }) {
+function TabelMaterial({ pg, laporan, logistik = [] }: {
+  pg: DataPengawasan
+  laporan: { id: string; tanggal?: string }[]
+  /** Bahan masuk dari Logistik (tanggal laporan); ditambahkan setelah material yang tercatat di laporan. */
+  logistik?: { id: string; nama: string; satuan: string; volume: number | string }[]
+}) {
   const ids = new Set(laporan.map((l) => l.id))
-  const m = pg.material.filter((x) => ids.has(x.laporan_id))
+  const m = [...pg.material.filter((x) => ids.has(x.laporan_id)), ...logistik]
   if (!m.length) return <p>Tidak ada material masuk.</p>
   return (
     <table className="dok-tabel">
@@ -128,6 +134,12 @@ function TabelMaterial({ pg, laporan }: { pg: DataPengawasan; laporan: { id: str
       <tbody>{m.map((x, n) => <tr key={x.id}><td className="dok-tengah">{n + 1}</td><td>{x.nama}</td><td className="dok-tengah">{x.satuan}</td><td className="num">{fmtVol(num(x.volume))}</td></tr>)}</tbody>
     </table>
   )
+}
+
+/** Material laporan harian: material lama di laporan + bahan masuk Logistik pada tanggal itu. */
+function MaterialHarian({ proyekId, pg, laporan }: { proyekId: string; pg: DataPengawasan; laporan: { id: string; tanggal: string } }) {
+  const logistik = (useMaterialMutasi(proyekId).data ?? []).filter((x) => x.jenis === 'masuk' && x.tanggal === laporan.tanggal)
+  return <TabelMaterial pg={pg} laporan={[laporan]} logistik={logistik} />
 }
 
 const pct = (n: number) => formatPersen(n)
@@ -321,7 +333,7 @@ export function HalamanCetakHarian() {
             <p className="dok-subjudul">B. Kegiatan pekerjaan</p>
             <TabelKegiatan d={d} laporan={[h]} ring={ring} />
             <p className="dok-subjudul">C. Material masuk</p>
-            <TabelMaterial pg={d.pg} laporan={[h]} />
+            <MaterialHarian proyekId={d.proyek.id} pg={d.pg} laporan={h} />
             <p className="dok-subjudul">D. Peralatan</p>
             {alat.length ? <p>{alat.map((a) => `${a.nama} (${a.jumlah})`).join(', ')}</p> : <p>—</p>}
             <p className="dok-subjudul">E. Catatan dan kendala</p>

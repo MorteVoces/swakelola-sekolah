@@ -34,6 +34,10 @@ vi.mock('../pengawasan/api-foto', () => ({
   useUrlTanda: (ps: string[]) => ({ data: new Map(ps.map((x) => [x, `https://foto.test/${x}`])) }),
 }))
 vi.mock('../dokumen-proyek/api-berkas', async (asli) => ({ ...(await asli<object>()), useFotoEksterior: () => ({ data: [{ sisi: 'depan', foto_id: 'f1' }] }) }))
+vi.mock('../keuangan/api-keuangan', () => ({ useMaterialMutasi: () => ({ data: [
+  { id: 'mm1', proyek_id: 'p1', tanggal: '2026-08-05', nama: 'Bata merah', satuan: 'bh', jenis: 'masuk', volume: 2000, keterangan: '', nomor_bpb: '' },
+  { id: 'mm2', proyek_id: 'p1', tanggal: '2026-08-05', nama: 'Sisa kayu', satuan: 'btg', jenis: 'keluar', volume: 3, keterangan: '', nomor_bpb: '' },
+] }) }))
 vi.mock('../cco/api-cco', () => ({ useCco: () => ({ isLoading: false, data: { cco: [], item: [] } }) }))
 vi.mock('../tim/api', () => ({
   usePenugasan: () => ({ data: [{ proyek_id: 'p1', pengguna_id: 'u2', jabatan: 'pengawas' }] }),
@@ -49,6 +53,13 @@ test('laporan harian memuat tenaga, kegiatan dengan progres, dan nama pengawas',
   expect(screen.getByText('LAPORAN HARIAN')).toBeInTheDocument()
   expect(screen.getByText('25%')).toBeInTheDocument()
   expect(screen.getByText('Budi Pengawas')).toBeInTheDocument()
+})
+
+test('laporan harian: material masuk = material lama + bahan masuk Logistik tanggal itu', () => {
+  tampil('/proyek/p1/cetak/harian/2026-08-05', '/proyek/:id/cetak/harian/:tanggal', <HalamanCetakHarian />)
+  expect(screen.getByRole('cell', { name: 'Semen' })).toBeInTheDocument()
+  expect(screen.getByRole('cell', { name: 'Bata merah' })).toBeInTheDocument()
+  expect(screen.queryByRole('cell', { name: 'Sisa kayu' })).toBeNull()
 })
 
 test('laporan mingguan menghitung rencana dan realisasi minggu itu', () => {

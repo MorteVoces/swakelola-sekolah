@@ -20,7 +20,7 @@ const ITEM = [{ id: 'i1', uraian: 'Pasangan bata', satuan: 'm2' }]
 
 beforeEach(() => localStorage.clear())
 
-test('mengisi tenaga, kegiatan, material lalu menyimpan satu laporan', async () => {
+test('mengisi tenaga dan kegiatan lalu menyimpan satu laporan', async () => {
   ;(api.simpanHarian as Mock).mockResolvedValue('terkirim')
   const onSelesai = vi.fn()
   render(<FormHarian proyekId="p1" tanggal="2026-08-05" data={KOSONG} item={ITEM} onBatal={vi.fn()} onSelesai={onSelesai} />)
@@ -29,16 +29,30 @@ test('mengisi tenaga, kegiatan, material lalu menyimpan satu laporan', async () 
   await userEvent.click(screen.getByRole('button', { name: 'Tambah kegiatan' }))
   await userEvent.selectOptions(screen.getByLabelText('Item pekerjaan'), 'i1')
   await userEvent.type(screen.getByLabelText('Volume'), '12,5')
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah material' }))
-  await userEvent.type(screen.getByLabelText('Nama material'), 'Semen')
-  await userEvent.type(screen.getByLabelText('Satuan'), 'zak')
-  await userEvent.type(screen.getAllByLabelText('Volume')[1], '40')
   await userEvent.click(screen.getByRole('button', { name: 'Simpan laporan' }))
   await waitFor(() => expect(onSelesai).toHaveBeenCalledWith('terkirim'))
   const p = (api.simpanHarian as Mock).mock.calls[0][0] as api.HarianKirim
   expect(p.tanggal).toBe('2026-08-05')
   expect(p.tenaga.filter((t) => t.jumlah > 0)).toEqual([{ jenis: 'pekerja', jumlah: 6 }, { jenis: 'tukang', jumlah: 3 }])
   expect(p.kegiatan).toEqual([{ rab_item_id: 'i1', volume: '12.5' }])
+  expect(p.material).toEqual([])
+})
+
+test('material lama di laporan tetap dikirim apa adanya; bahan logistik tanggal itu tampil hanya-baca', async () => {
+  ;(api.simpanHarian as Mock).mockResolvedValue('terkirim')
+  const data = { ...KOSONG,
+    harian: [{ id: 'h1', proyek_id: 'p1', tanggal: '2026-08-05', cuaca_pagi: 'cerah' as const, cuaca_siang: 'cerah' as const, cuaca_sore: 'cerah' as const, catatan: '', kendala: '', dibuat_oleh: null }],
+    material: [{ id: 'x1', laporan_id: 'h1', nama: 'Semen', satuan: 'zak', volume: 40, keterangan: '' }] }
+  const logistik = [{ id: 'mm1', proyek_id: 'p1', tanggal: '2026-08-05', nama: 'Bata merah', satuan: 'bh', jenis: 'masuk' as const, volume: 2000, keterangan: '', nomor_bpb: '' }]
+  const onSelesai = vi.fn()
+  render(<FormHarian proyekId="p1" tanggal="2026-08-05" data={data} item={ITEM} logistik={logistik} onBatal={vi.fn()} onSelesai={onSelesai} />)
+  expect(screen.queryByLabelText('Nama material')).toBeNull()
+  expect(screen.getByText(/Bata merah/)).toBeInTheDocument()
+  expect(screen.getByText(/Semen/)).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Pekerja'), '2')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan laporan' }))
+  await waitFor(() => expect(onSelesai).toHaveBeenCalled())
+  const p = (api.simpanHarian as Mock).mock.calls[0][0] as api.HarianKirim
   expect(p.material).toEqual([{ nama: 'Semen', satuan: 'zak', volume: '40', keterangan: '' }])
 })
 

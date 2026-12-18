@@ -18,6 +18,9 @@ vi.mock('./api-pengawasan', async (asli) => ({ ...(await asli<object>()),
   usePengawasan: () => ({ isLoading: false, data: pg.data }), simpanHarian: vi.fn().mockResolvedValue('terkirim') }))
 vi.mock('./ringkas', async (asli) => ({ ...(await asli<object>()), hariIniIso: () => '2026-08-12' }))
 vi.mock('./api-foto', () => ({ useFoto: () => ({ data: [] }), useUrlTanda: () => ({ data: new Map() }) }))
+vi.mock('../keuangan/api-keuangan', () => ({ useMaterialMutasi: () => ({ data: [
+  { id: 'mm1', proyek_id: 'p1', tanggal: '2026-08-12', nama: 'Pasir', satuan: 'm3', jenis: 'masuk', volume: 2, keterangan: '', nomor_bpb: '' },
+] }) }))
 
 const tampil = (url: string) => render(
   <QueryClientProvider client={new QueryClient()}>
@@ -59,7 +62,31 @@ test('saklar Mingguan: daftar minggu dengan rencana, realisasi & deviasi; piliha
   await userEvent.click(screen.getByRole('button', { name: 'Mingguan' }))
   const tabel = screen.getByRole('table', { name: 'Daftar minggu' })
   expect(within(tabel).getByRole('row', { name: /^Minggu ke-2/ })).toHaveTextContent('Berjalan')
-  expect(localStorage.getItem('rs-harian-mode-p1')).toBe('mingguan')
+  expect(localStorage.getItem('rs-mode-laporan:p1')).toBe('mingguan')
+  expect(within(tabel).getByRole('link', { name: 'Isi minggu ke-2' })).toHaveAttribute('href', '/proyek/p1/harian/minggu/2')
+})
+
+test('pilihan Mingguan tetap setelah halaman dibuka lagi, juga bisa dari ?mode=', async () => {
+  const r = tampil('/proyek/p1/harian')
+  await userEvent.click(screen.getByRole('button', { name: 'Mingguan' }))
+  r.unmount()
+  tampil('/proyek/p1/harian')
+  expect(screen.getByRole('table', { name: 'Daftar minggu' })).toBeInTheDocument()
+  localStorage.clear()
+  r.unmount()
+})
+
+test('?mode=mingguan membuka daftar minggu', () => {
+  tampil('/proyek/p1/harian?mode=mingguan')
+  expect(screen.getByRole('table', { name: 'Daftar minggu' })).toBeInTheDocument()
+})
+
+test('form harian: bahan masuk hari ini dari Logistik hanya-baca, tanpa isian material', async () => {
+  tampil('/proyek/p1/harian?isi=hari-ini')
+  expect(screen.queryByLabelText('Nama material')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Tambah material' })).toBeNull()
+  expect(screen.getByText('Bahan masuk hari ini (dari Logistik)')).toBeInTheDocument()
+  expect(screen.getByText(/Pasir/)).toBeInTheDocument()
 })
 
 test('mode Mingguan memakai volume kontrak setelah CCO disetujui (sama dengan dashboard)', async () => {
@@ -69,7 +96,7 @@ test('mode Mingguan memakai volume kontrak setelah CCO disetujui (sama dengan da
     harian: [{ id: 'h1', proyek_id: 'p1', tanggal: '2026-08-04', cuaca_pagi: 'cerah', cuaca_siang: 'cerah', cuaca_sore: 'cerah', catatan: '', kendala: '', dibuat_oleh: null }],
     kegiatan: [{ id: 'k1', laporan_id: 'h1', rab_item_id: 'i1', volume: '10' }] }
   ccoUji.data = { cco: [{ id: 'c1', tanggal: '2026-08-05', status: 'disetujui' }], item: [{ cco_id: 'c1', rab_item_id: 'i1', volume_menjadi: 10 }] }
-  localStorage.setItem('rs-harian-mode-p1', 'mingguan')
+  localStorage.setItem('rs-mode-laporan:p1', 'mingguan')
   tampil('/proyek/p1/harian')
   expect(screen.getByRole('row', { name: /^Minggu ke-1 / })).toHaveTextContent('100%')
 })

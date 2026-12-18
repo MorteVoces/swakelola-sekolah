@@ -38,10 +38,10 @@ vi.mock('../ahsp-rab/api-rab', () => ({
   } }),
 }))
 vi.mock('../cco/api-cco', () => ({ useCco: () => ({ data: { cco: [], item: [] } }) }))
-vi.mock('../keuangan/api-keuangan', () => ({ useKeuangan: () => ({ data: { material: [
+vi.mock('../keuangan/api-keuangan', () => ({ useMaterialMutasi: () => ({ data: [
   { id: 'mm1', proyek_id: 'p1', tanggal: '2026-08-11', nama: 'Keramik 40x40', satuan: 'dus', jenis: 'masuk', volume: 20, keterangan: '', nomor_bpb: '' },
   { id: 'mm2', proyek_id: 'p1', tanggal: '2026-08-04', nama: 'Semen', satuan: 'zak', jenis: 'masuk', volume: 10, keterangan: '', nomor_bpb: '' },
-] } }) }))
+] }) }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u1', team_leader: false }, status: 'masuk' }) }))
 vi.mock('../tim/useJabatan', () => ({ useJabatan: () => ['pengawas'] }))
 vi.mock('./FormUnggah', () => ({ FormUnggah: () => <p>Form unggah foto</p> }))
