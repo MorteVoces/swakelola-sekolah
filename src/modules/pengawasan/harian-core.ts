@@ -1,5 +1,5 @@
 // Laporan harian ala RumpakaSupervisor: daftar minggu (mode Mingguan) dan kelengkapan isian per hari.
-import { rentangMinggu } from './progres-core'
+import { jumlahMinggu, mingguKe, rentangMinggu } from './progres-core'
 
 export interface MingguHarian { minggu: number; mulai: string; selesai: string; hari: number; rencana: number; realisasi: number | null; deviasi: number | null; status: 'selesai' | 'berjalan' | 'akan' }
 
@@ -28,4 +28,13 @@ export function kelengkapanHarian(o: { tenaga: number; kegiatan: number; cuaca: 
   if (!o.cuaca) kurang.push('cuaca')
   if (o.foto <= 0) kurang.push('foto')
   return { lengkap: !kurang.length, kurang }
+}
+
+/** Minggu berjalan sebuah proyek bagi pengawas dan apakah minggu itu sudah punya laporan; null bila belum mulai. */
+export function statusMingguIni(o: { tanggalMulai: string | null; durasiHari: number | null; hariIni: string; tanggalLaporan: string[] }): { minggu: number; nMinggu: number; sudahDiisi: boolean } | null {
+  if (!o.tanggalMulai || o.hariIni < o.tanggalMulai) return null
+  const nMinggu = jumlahMinggu(o.durasiHari ?? 120)
+  const minggu = Math.min(nMinggu, Math.max(1, mingguKe(o.tanggalMulai, o.hariIni)))
+  const { mulai, selesai } = rentangMinggu(o.tanggalMulai, minggu)
+  return { minggu, nMinggu, sudahDiisi: o.tanggalLaporan.some((t) => t >= mulai && t <= selesai) }
 }

@@ -8,8 +8,10 @@ import { formatRupiah } from '../../lib/format'
 import { KartuRingkasanProyek, useRingkasanSemua } from '../dashboard/RingkasanProyek'
 import { KartuStorage } from '../pengawasan/KartuStorage'
 import { GrafikBatang } from '../../lib/GrafikBatang'
-import { formatPersen } from '../pengawasan/ringkas'
+import { formatPersen, hariIniIso } from '../pengawasan/ringkas'
 import { useDaftarProyek } from './api'
+import { SekolahSaya } from './SekolahSaya'
+import { usePenugasanSaya } from '../tim/useJabatan'
 
 function Angka({ judul, children }: { judul: string; children: ReactNode }) {
   return (
@@ -26,6 +28,8 @@ export function DaftarProyek() {
   const tl = !!pengguna?.team_leader
   const semua = q.data ?? []
   const ringkas = useRingkasanSemua(semua)
+  const penugasan = usePenugasanSaya()
+  const diawasi = tl ? [] : semua.filter((p) => penugasan.get(p.id)?.includes('pengawas'))
   const [cari, setCari] = useState('')
   const [saring, setSaring] = useState('semua')
 
@@ -50,6 +54,8 @@ export function DaftarProyek() {
         </div>
         {tl && <Link to="/proyek/baru" className="btn btn-primary"><Plus aria-hidden="true" /> Proyek baru</Link>}
       </div>
+
+      {diawasi.length > 0 && <SekolahSaya proyek={diawasi} ringkas={ringkas} hariIni={hariIniIso()} />}
 
       {semua.length > 0 && (
         <div className="grid gap-3 sm:gap-4 grid-cols-2 xl:grid-cols-4">

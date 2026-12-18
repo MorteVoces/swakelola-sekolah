@@ -4,7 +4,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
 import { DaftarProyek } from './DaftarProyek'
 
-vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u', team_leader: true } }) }))
+const sesi = vi.hoisted(() => ({ tl: true }))
+vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u', team_leader: sesi.tl } }) }))
+vi.mock('../tim/useJabatan', () => ({ usePenugasanSaya: () => new Map([['b', ['pengawas']], ['c', ['perencana']]]) }))
 vi.mock('../pengawasan/KartuStorage', () => ({ KartuStorage: () => null }))
 const P = (id: string, nama: string, npsn: string, jenjang = 'SD', nilai = 300_000_000) =>
   ({ id, nama_sekolah: nama, npsn, jenjang, kabupaten: 'Kota Bogor', nilai_bantuan: nilai })
@@ -64,4 +66,19 @@ test('grafik interaktif realisasi per proyek (rencana vs realisasi); batang memb
   const g = screen.getByRole('figure', { name: 'Realisasi pekerjaan per proyek' })
   expect(within(g).getByRole('link', { name: 'SD Negeri Cibuluh 1: Rencana 50,13%, Realisasi 40%' })).toHaveAttribute('href', '/proyek/b')
   expect(within(g).getAllByRole('link')).toHaveLength(3)
+})
+
+test('Team Leader tidak melihat bagian Sekolah saya', () => {
+  sesi.tl = true
+  tampil()
+  expect(screen.queryByRole('heading', { name: 'Sekolah saya' })).toBeNull()
+})
+
+test('pengawas melihat Sekolah saya berisi sekolah yang ia awasi saja', () => {
+  sesi.tl = false
+  tampil()
+  const bagian = screen.getByRole('region', { name: 'Sekolah saya' })
+  expect(within(bagian).getByText('SD Negeri Cibuluh 1')).toBeInTheDocument()
+  expect(within(bagian).queryByText('SLB Negeri Bogor')).toBeNull()
+  sesi.tl = true
 })
