@@ -4,8 +4,10 @@ import type { AhspLengkap } from './api-pustaka'
 /** Label pilihan analisa: "[Kode] - Nama pekerjaan"; sumber = resmi (pustaka acuan daerah) atau custom. */
 export const labelAhsp = (a: Pick<AhspLengkap, 'kode' | 'uraian'>) => `[${a.kode}] - ${a.uraian}`
 
-export function PilihAhsp({ ahsp, onPilih, onBatal, sumber }: {
-  ahsp: AhspLengkap[]; onPilih: (a: AhspLengkap) => void; onBatal: () => void; sumber?: (a: AhspLengkap) => 'resmi' | 'custom'
+export function PilihAhsp({ ahsp, onPilih, onBatal, sumber, onTambahBaru }: {
+  ahsp: AhspLengkap[]; onPilih: (a: AhspLengkap) => void; onBatal?: () => void; sumber?: (a: AhspLengkap) => 'resmi' | 'custom'
+  /** Bila diisi: tombol "Tambah analisa baru" (membuat analisa di AHSP custom dengan teks pencarian sebagai uraian awal). */
+  onTambahBaru?: (cari: string) => void
 }) {
   const [cari, setCari] = useState('')
   const [saring, setSaring] = useState<'semua' | 'resmi' | 'custom'>('semua')
@@ -20,7 +22,7 @@ export function PilihAhsp({ ahsp, onPilih, onBatal, sumber }: {
           <label className="label" htmlFor="pilih-ahsp">Cari AHSP</label>
           <input id="pilih-ahsp" className="input" autoFocus value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Kode atau uraian" />
         </div>
-        <button type="button" className="btn" onClick={onBatal}>Batal</button>
+        {onBatal && <button type="button" className="btn" onClick={onBatal}>Batal</button>}
       </div>
       {sumber && (
         <div role="radiogroup" aria-label="Sumber analisa" className="flex flex-wrap gap-2">
@@ -32,7 +34,11 @@ export function PilihAhsp({ ahsp, onPilih, onBatal, sumber }: {
           ))}
         </div>
       )}
-      {q && hasil.length === 0 && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Tidak ada AHSP yang cocok. Tambahkan di Pustaka AHSP.</p>}
+      {q && hasil.length === 0 && (
+        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+          {onTambahBaru ? `Belum ada analisa "${cari.trim()}" di AHSP resmi maupun custom.` : 'Tidak ada AHSP yang cocok. Tambahkan di Pustaka AHSP.'}
+        </p>
+      )}
       <div className="flex flex-col gap-1">
         {hasil.map((a) => (
           <button key={a.id} type="button" className="btn btn-ghost justify-start text-left" style={{ height: 'auto', padding: '6px 10px', whiteSpace: 'normal' }}
@@ -42,6 +48,9 @@ export function PilihAhsp({ ahsp, onPilih, onBatal, sumber }: {
           </button>
         ))}
       </div>
+      {onTambahBaru && (
+        <button type="button" className="btn btn-sm" onClick={() => onTambahBaru(cari.trim())}>Tambah analisa baru</button>
+      )}
     </div>
   )
 }

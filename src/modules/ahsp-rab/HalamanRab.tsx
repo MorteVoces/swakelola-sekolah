@@ -11,7 +11,7 @@ import { hitungRab } from './ahsp-core'
 import { bulatkan, keTeksDb, parseDesKetik } from './desimal'
 import { useAhsp, useDaerahTahun, usePustaka, type AhspLengkap } from './api-pustaka'
 import { bukaKembaliRab, imporRab, sahkanRab, simpanItem, simpanMenu, simpanPengaturan, useRab, type DataRab } from './api-rab'
-import { PilihAhsp } from './PilihAhsp'
+import { FormTambahItem } from './FormTambahItem'
 import { PanelImpor } from './PanelImpor'
 import { parseRab } from './excel-core'
 import { bacaSheetPintar } from './excel-io'
@@ -263,13 +263,12 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, jalank
           return simpanSebaris(i, 'Harga', { harga_manual: n })
         }}
         tambahTerbuka={tambah} onTambah={setTambah}
-        formTambah={tambah && (
-          <PilihAhsp ahsp={ahsp} sumber={sumber} onBatal={() => setTambah(null)}
-            onPilih={(a) => {
-              const t = tambah
-              setTambah(null)
-              void jalankan(() => simpanItem({ proyek_id: data.proyek.id, menu_id: t.menuId, urutan: urutanBerikut(t.menuId), ahsp_id: a.id, uraian: a.uraian, satuan: a.satuan, volume: '0', harga_manual: null, ...(t.kelompok ? { kelompok: t.kelompok } : {}) }))
-            }} />
+        formTambah={tambah && data.pengaturan && (
+          <FormTambahItem key={`${tambah.menuId}|${tambah.kelompok}`} proyekId={data.proyek.id} menuId={tambah.menuId} kelompok={tambah.kelompok}
+            urutan={urutanBerikut(tambah.menuId)} daerah={data.pengaturan.daerah} tahun={data.pengaturan.tahun}
+            pustakaAcuan={data.pengaturan.pustaka_id ?? null} ahsp={ahsp} sumber={sumber}
+            onBatal={() => setTambah(null)}
+            onSelesai={() => { setTambah(null); void jalankan(async () => undefined) }} />
         )} />
       <div className="flex flex-wrap items-center gap-2">
         {bolehUbah && !menuBaru && <button type="button" className="btn" onClick={() => setMenuBaru(true)}><Plus aria-hidden="true" strokeWidth={1.75} size={15} /> Tambah menu</button>}

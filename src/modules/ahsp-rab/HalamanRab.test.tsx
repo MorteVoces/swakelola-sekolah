@@ -118,6 +118,7 @@ test('memilih AHSP mengisi uraian dan satuan dari AHSP', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Tambah item di Pekerjaan dinding' }))
   await userEvent.type(screen.getByLabelText('Cari AHSP'), 'bata')
   await userEvent.click(screen.getByRole('button', { name: /\[A\.1\] - Pasangan bata/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah ke RAB' }))
   await waitFor(() =>
     expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ ahsp_id: 'a1', uraian: 'Pasangan bata', satuan: 'm2', menu_id: 'm1', harga_manual: null, kelompok: 'Pekerjaan dinding' })),
   )

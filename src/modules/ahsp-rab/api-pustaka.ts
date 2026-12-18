@@ -38,12 +38,19 @@ export async function simpanHargaDasar(sumberDayaId: string, daerah: string, tah
 }
 
 /** Simpan satu AHSP beserta komponennya (satu transaksi lewat impor_ahsp). Komponen dirujuk dengan id sumber daya. */
+/** Komponen dirujuk dengan id sumber daya (boleh dari pustaka lain sekantor) atau kode di pustaka tujuan. */
+export type KomponenSimpan = { sumber_daya_id: string; koefisien: string } | { kode_sumber_daya: string; koefisien: string }
+
 export async function simpanAhsp(
-  a: { kode: string; uraian: string; satuan: string; komponen: { sumber_daya_id: string; koefisien: string }[] },
+  a: { kode: string; uraian: string; satuan: string; komponen: KomponenSimpan[] },
   pustakaId: string,
 ) {
   cek(await supabase.rpc('impor_ahsp', { p: [a], p_pustaka: pustakaId }))
 }
+
+/** Simpan analisa buatan perencana ke pustaka Custom kantor (dipakai dari RAB lewat "Tambah analisa baru"). */
+export const simpanAhspCustom = (a: { kode: string; uraian: string; satuan: string; komponen: KomponenSimpan[] }, pustakaCustomId: string) =>
+  simpanAhsp(a, pustakaCustomId)
 
 export async function imporSumberDaya(data: SumberDayaImpor[], daerah: string, tahun: number, pustakaId: string) {
   cek(await supabase.rpc('impor_sumber_daya', { p: data.map((d) => ({ ...d, harga: Number(d.harga) })), p_daerah: daerah, p_tahun: tahun, p_pustaka: pustakaId }))
