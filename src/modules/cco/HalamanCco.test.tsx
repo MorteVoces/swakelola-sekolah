@@ -80,3 +80,15 @@ test('volume dari keypad HP: satu titik = desimal (12.375 bukan 12375); isian sa
   expect(vol).toHaveAttribute('aria-invalid', 'true')
   expect(screen.getByText('Angka tidak terbaca')).toBeInTheDocument()
 })
+
+test('hapus pekerjaan baru yang sudah diisi minta konfirmasi dengan namanya; batal = tetap', async () => {
+  const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Usulkan CCO' }))
+  await userEvent.click(screen.getByRole('button', { name: /Tambah pekerjaan baru/ }))
+  await userEvent.type(screen.getByLabelText('Uraian pekerjaan baru 1'), 'Talang air')
+  await userEvent.click(screen.getByRole('button', { name: 'Hapus pekerjaan baru 1' }))
+  expect(konfirmasi).toHaveBeenCalledWith('Hapus "Talang air" dari usulan?')
+  expect(screen.getByLabelText('Uraian pekerjaan baru 1')).toHaveValue('Talang air')
+  konfirmasi.mockRestore()
+})

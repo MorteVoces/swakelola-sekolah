@@ -37,6 +37,7 @@ export function HalamanKerusakan() {
         <Link to={`/proyek/${proyekId}/cetak/kerusakan`} className="btn btn-sm btn-ghost">Cetak</Link>
         <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
+      <p className="form-ket">Digunakan untuk: menilai tingkat kerusakan tiap ruang rehabilitasi sebagai dasar RAB.</p>
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
         Formulir penilaian kerusakan bangunan (format PUPR) bersifat opsional, hanya untuk ruang rehabilitasi. Tahap 1 pengamatan visual, tahap 2 volume per tingkat kerusakan; tanpa tahap 2 isi % rusak langsung. Tingkat kerusakan = Σ bobot × % rusak. Foto kondisi diambil dari galeri bertag ruang dan tahap 0%.
       </p>

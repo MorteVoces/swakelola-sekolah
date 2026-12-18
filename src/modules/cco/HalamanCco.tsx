@@ -56,6 +56,7 @@ export function HalamanCco() {
         <h1 className="text-lg font-semibold mr-auto">CCO / adendum · {proyek.nama_sekolah}</h1>
         <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
+      <p className="form-ket">Digunakan untuk: mengusulkan perubahan volume atau pekerjaan setelah RAB disahkan; Team Leader yang menyetujui.</p>
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
         Pengawas mengusulkan perubahan volume (bisa diambil dari <Link to={`/proyek/${proyekId}/backup`} className="underline">Backup data volume</Link>); Team Leader menyetujui. CCO yang disetujui terkunci dan volume &amp; bobotnya langsung dipakai di dashboard, kurva S, dan laporan.
       </p>
@@ -211,7 +212,10 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
                   <td className="p-2 num">{formatRupiah(0)}</td><td className="p-2 num">{formatRupiah(Math.round(v * h))}</td><td className="p-2 num">+{formatRupiah(Math.round(v * h))}</td>
                   <td className="p-2 text-center">
                     <span className="badge ok">Baru</span>
-                    <button type="button" className="btn btn-icon btn-ghost btn-danger" aria-label={`Hapus pekerjaan baru ${i + 1}`} onClick={() => setBaru(baru.filter((_, j) => j !== i))}>
+                    <button type="button" className="btn btn-icon btn-ghost btn-danger" aria-label={`Hapus pekerjaan baru ${i + 1}`} onClick={() => {
+                      if ((b.uraian.trim() || b.volume.trim() || b.harga.trim()) && !window.confirm(`Hapus "${b.uraian.trim() || `pekerjaan baru ${i + 1}`}" dari usulan?`)) return
+                      setBaru(baru.filter((_, j) => j !== i))
+                    }}>
                       <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
                     </button>
                   </td>

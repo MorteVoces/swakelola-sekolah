@@ -417,6 +417,7 @@ function FormAhsp(p: {
 
   return (
     <div className="list-row space-y-2">
+      <p className="form-ket">Digunakan untuk: menyusun analisa harga satuan (koefisien tenaga, bahan, alat) yang dipakai RAB.</p>
       <div className="grid gap-2 sm:grid-cols-4">
         <div><label className="label" htmlFor="ah-kode">Kode</label><input id="ah-kode" className="input" value={kode} readOnly={!!p.awal} onChange={(e) => setKode(e.target.value)} /></div>
         <div className="sm:col-span-2"><label className="label" htmlFor="ah-uraian">Uraian</label><input id="ah-uraian" className="input" value={uraian} onChange={(e) => setUraian(e.target.value)} /></div>

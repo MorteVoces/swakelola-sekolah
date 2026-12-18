@@ -20,6 +20,7 @@ import { tanggalLokal } from './FotoTanggal'
 import { useFoto } from './api-foto'
 import { daftarMingguHarian, kelengkapanHarian } from './harian-core'
 import { FotoTanggal } from './FotoTanggal'
+import { GrupForm } from '../../layout/GrupForm'
 import { useMaterialMutasi, type MaterialMutasi } from '../keuangan/api-keuangan'
 
 const CUACA: Cuaca[] = ['cerah', 'berawan', 'hujan', 'hujan_lebat']
@@ -380,23 +381,24 @@ export function FormHarian({ proyekId, tanggal, salinDari, data, item, logistik 
           <button type="button" className="btn btn-sm btn-ghost" onClick={buangDraf}>Buang draf</button>
         </div>
       )}
-      <div className="grid gap-3 sm:grid-cols-4">
-        <div>
-          <label className="label" htmlFor="hr-tanggal">Tanggal</label>
-          <input id="hr-tanggal" type="date" className="input" value={f.tanggal} onChange={(e) => gantiTanggal(e.target.value)} />
-        </div>
-        {(['cuaca_pagi', 'cuaca_siang', 'cuaca_sore'] as const).map((k) => (
-          <div key={k}>
-            <label className="label" htmlFor={`hr-${k}`}>Cuaca {k.replace('cuaca_', '')}</label>
-            <select id={`hr-${k}`} className="input" value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: (e.target.value || null) as Cuaca | null })}>
-              {CUACA.map((c) => <option key={c} value={c}>{LABEL_CUACA[c]}</option>)}
-            </select>
+      <GrupForm judul="Tanggal & cuaca" kegunaan="menentukan hari laporan dan cuaca pagi, siang, sore.">
+        <div className="grid gap-3 sm:grid-cols-4">
+          <div>
+            <label className="label" htmlFor="hr-tanggal">Tanggal</label>
+            <input id="hr-tanggal" type="date" className="input" value={f.tanggal} onChange={(e) => gantiTanggal(e.target.value)} />
           </div>
-        ))}
-      </div>
+          {(['cuaca_pagi', 'cuaca_siang', 'cuaca_sore'] as const).map((k) => (
+            <div key={k}>
+              <label className="label" htmlFor={`hr-${k}`}>Cuaca {k.replace('cuaca_', '')}</label>
+              <select id={`hr-${k}`} className="input" value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: (e.target.value || null) as Cuaca | null })}>
+                {CUACA.map((c) => <option key={c} value={c}>{LABEL_CUACA[c]}</option>)}
+              </select>
+            </div>
+          ))}
+        </div>
+      </GrupForm>
 
-      <fieldset className="space-y-2">
-        <legend className="label">Tenaga kerja (orang)</legend>
+      <GrupForm judul="Tenaga kerja" kegunaan="mencatat jumlah orang yang bekerja hari ini per jenis tenaga.">
         <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
           {f.tenaga.map((t) => (
             <div key={t.jenis}>
@@ -406,10 +408,9 @@ export function FormHarian({ proyekId, tanggal, salinDari, data, item, logistik 
             </div>
           ))}
         </div>
-      </fieldset>
+      </GrupForm>
 
-      <fieldset className="space-y-2">
-        <legend className="label">Kegiatan dan volume terpasang hari ini</legend>
+      <GrupForm judul="Kegiatan & volume" kegunaan="mencatat pekerjaan dan volume terpasang hari ini; progres dan kurva S dihitung dari sini.">
         {kegiatan.map((k, i) => (
           <div key={k.kunci} className="grid gap-2 grid-cols-[1fr_8rem_auto] items-end">
             <div>
@@ -425,15 +426,18 @@ export function FormHarian({ proyekId, tanggal, salinDari, data, item, logistik 
               <input id={`hr-kv-${k.kunci}`} className="input num" inputMode="decimal" value={k.volume}
                 onChange={(e) => setKegiatan(kegiatan.map((x, j) => (j === i ? { ...x, volume: e.target.value } : x)))} />
             </div>
-            <TombolHapus label="Hapus kegiatan" onClick={() => setKegiatan(kegiatan.filter((_, j) => j !== i))} />
+            <TombolHapus label="Hapus kegiatan" onClick={() => {
+              const nama = item.find((it) => it.id === k.rab_item_id)?.uraian
+              if ((k.rab_item_id || k.volume) && !window.confirm(`Hapus kegiatan "${nama ?? 'tanpa nama'}" dari laporan ini?`)) return
+              setKegiatan(kegiatan.filter((_, j) => j !== i))
+            }} />
           </div>
         ))}
         <button type="button" className="btn btn-sm" onClick={() => setKegiatan([...kegiatan, { rab_item_id: '', volume: '', kunci: kunci() }])}>Tambah kegiatan</button>
-      </fieldset>
+      </GrupForm>
 
-      <section className="grup-form space-y-1" aria-label="Bahan masuk hari ini">
-        <h3 className="label">Bahan masuk hari ini (dari Logistik)</h3>
-        <p className="form-ket">Digunakan untuk: melihat bahan yang dicatat admin di Logistik pada tanggal ini. Hanya-baca; ubah di halaman Logistik.</p>
+      <GrupForm judul="Bahan & alat" kegunaan="melihat bahan masuk dari Logistik (hanya-baca) dan mencatat alat yang dipakai.">
+        <h4 className="label">Bahan masuk hari ini (dari Logistik)</h4>
         {(() => {
           const masuk = logistik.filter((m) => m.jenis === 'masuk' && m.tanggal === f.tanggal)
           return masuk.length || material.length ? (
@@ -443,10 +447,7 @@ export function FormHarian({ proyekId, tanggal, salinDari, data, item, logistik 
             </ul>
           ) : <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada bahan masuk tanggal ini.</p>
         })()}
-      </section>
-
-      <fieldset className="space-y-2">
-        <legend className="label">Peralatan</legend>
+        <h4 className="label">Peralatan</h4>
         {alat.map((a, i) => (
           <div key={a.kunci} className="grid gap-2 grid-cols-[1fr_6rem_auto] items-end">
             <div>
@@ -457,22 +458,27 @@ export function FormHarian({ proyekId, tanggal, salinDari, data, item, logistik 
               <label className="label" htmlFor={`hr-aj-${a.kunci}`}>Jumlah</label>
               <input id={`hr-aj-${a.kunci}`} className="input num" inputMode="numeric" value={a.jumlah} onChange={(e) => setAlat(alat.map((x, j) => (j === i ? { ...x, jumlah: e.target.value.replace(/\D/g, '') } : x)))} />
             </div>
-            <TombolHapus label="Hapus alat" onClick={() => setAlat(alat.filter((_, j) => j !== i))} />
+            <TombolHapus label="Hapus alat" onClick={() => {
+              if (a.nama.trim() && !window.confirm(`Hapus alat "${a.nama.trim()}" dari laporan ini?`)) return
+              setAlat(alat.filter((_, j) => j !== i))
+            }} />
           </div>
         ))}
         <button type="button" className="btn btn-sm" onClick={() => setAlat([...alat, { nama: '', jumlah: '1', kunci: kunci() }])}>Tambah alat</button>
-      </fieldset>
+      </GrupForm>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label className="label" htmlFor="hr-catatan">Catatan pekerjaan</label>
-          <textarea id="hr-catatan" className="input" rows={3} value={f.catatan} onChange={(e) => setF({ ...f, catatan: e.target.value })} />
+      <GrupForm judul="Catatan" kegunaan="menulis catatan pekerjaan dan kendala hari ini untuk laporan.">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="hr-catatan">Catatan pekerjaan</label>
+            <textarea id="hr-catatan" className="input" rows={3} value={f.catatan} onChange={(e) => setF({ ...f, catatan: e.target.value })} />
+          </div>
+          <div>
+            <label className="label" htmlFor="hr-kendala">Kendala</label>
+            <textarea id="hr-kendala" className="input" rows={3} value={f.kendala} onChange={(e) => setF({ ...f, kendala: e.target.value })} />
+          </div>
         </div>
-        <div>
-          <label className="label" htmlFor="hr-kendala">Kendala</label>
-          <textarea id="hr-kendala" className="input" rows={3} value={f.kendala} onChange={(e) => setF({ ...f, kendala: e.target.value })} />
-        </div>
-      </div>
+      </GrupForm>
       <FotoTanggal proyekId={proyekId} tanggal={f.tanggal} />
       {galat && <p className="field-error" role="alert">{galat}</p>}
       <div className="flex justify-end gap-2">

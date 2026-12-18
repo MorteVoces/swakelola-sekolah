@@ -49,6 +49,7 @@ function FormMc0({ proyekId, nama, boleh, rab, pg, segarkan }: {
     Object.fromEntries(rab.item.map((i) => [i.id, ada.has(i.id) ? String(num(ada.get(i.id)!.volume)) : String(num(i.volume))])))
   const [galat, setGalat] = useState<string | null>(null)
   const [pesan, setPesan] = useState<string | null>(null)
+  const [proses, setProses] = useState(false)
   const menu = [...rab.menu].sort((a, b) => a.urutan - b.urutan)
 
   async function simpan() {
@@ -56,6 +57,7 @@ function FormMc0({ proyekId, nama, boleh, rab, pg, segarkan }: {
     setPesan(null)
     const salah = rab.item.find((i) => angka(vol[i.id] ?? '') === null)
     if (salah) return setGalat(`Volume MC "${salah.uraian}" tidak terbaca`)
+    setProses(true)
     try {
       await simpanMc0({ proyek_id: proyekId, tanggal, nomor: nomor.trim(), notulen: notulen.trim() },
         rab.item.map((i) => ({ rab_item_id: i.id, volume: angka(vol[i.id])!, keterangan: '' })))
@@ -63,6 +65,8 @@ function FormMc0({ proyekId, nama, boleh, rab, pg, segarkan }: {
       setPesan('MC 0% tersimpan.')
     } catch (e) {
       setGalat(e instanceof Error ? e.message : 'Gagal menyimpan MC 0%')
+    } finally {
+      setProses(false)
     }
   }
 
@@ -73,9 +77,7 @@ function FormMc0({ proyekId, nama, boleh, rab, pg, segarkan }: {
         <Link to={`/proyek/${proyekId}/cetak/mc0`} className="btn btn-sm btn-ghost">Cetak BA MC 0%</Link>
         <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
-      <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-        Ukur ulang volume di lapangan sebelum pekerjaan dimulai. Selisih dengan RAB menjadi dasar CCO bila perlu.
-      </p>
+      <p className="form-ket">Digunakan untuk: mencatat ukur ulang volume di lapangan sebelum pekerjaan dimulai. Selisih dengan RAB menjadi dasar CCO bila perlu.</p>
       <div className="card grid gap-3 sm:grid-cols-3">
         <div><label className="label" htmlFor="mc-tanggal">Tanggal MC</label>
           <input id="mc-tanggal" type="date" className="input" readOnly={!boleh} value={tanggal} onChange={(e) => setTanggal(e.target.value)} /></div>
@@ -116,7 +118,7 @@ function FormMc0({ proyekId, nama, boleh, rab, pg, segarkan }: {
       </div>
       {galat && <p className="field-error" role="alert">{galat}</p>}
       {pesan && <p className="badge ok" role="status">{pesan}</p>}
-      {boleh && <div className="flex justify-end"><button type="button" className="btn btn-primary" onClick={() => void simpan()}>Simpan MC 0%</button></div>}
+      {boleh && <div className="flex justify-end"><button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan MC 0%'}</button></div>}
     </section>
   )
 }

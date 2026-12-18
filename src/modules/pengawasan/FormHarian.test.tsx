@@ -89,3 +89,11 @@ test('foto galeri pada tanggal laporan langsung tampil di form, foto tanggal lai
   expect(screen.queryByRole('img', { name: /Kemarin/ })).toBeNull()
   expect(screen.getByRole('link', { name: 'Tambah foto di galeri' })).toHaveAttribute('href', '/proyek/p1/galeri')
 })
+
+test('form harian dikelompokkan dalam lima grup berjudul dengan keterangan kegunaan', () => {
+  render(<FormHarian proyekId="p1" tanggal="2026-08-05" data={KOSONG} item={ITEM} onBatal={vi.fn()} onSelesai={vi.fn()} />)
+  for (const j of ['Tanggal & cuaca', 'Tenaga kerja', 'Kegiatan & volume', 'Bahan & alat', 'Catatan']) {
+    expect(screen.getByRole('region', { name: j })).toBeInTheDocument()
+  }
+  expect(screen.getAllByText(/^Digunakan untuk:/).length).toBeGreaterThanOrEqual(5)
+})

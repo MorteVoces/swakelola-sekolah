@@ -94,6 +94,7 @@ export function HalamanBackup({ jenis = 'realisasi' }: { jenis?: JenisBackup }) 
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold mr-auto">{rencanaMode ? 'Backup volume RAB' : 'Backup data volume'} · {qP.data.proyek.nama_sekolah}</h1>
+        <p className="form-ket w-full order-last">Digunakan untuk: {rencanaMode ? 'menghitung volume RAB per item dari ukuran (panjang × lebar × tinggi) supaya bisa ditelusuri.' : 'mencatat ukuran lapangan per segmen sebagai dasar volume CCO.'}</p>
         <Link to={`/proyek/${proyekId}/${rencanaMode ? 'rab' : 'cco'}`} className="btn btn-sm">{rencanaMode ? 'Ke RAB' : 'Ke CCO'}</Link>
         {boleh && (
           <button type="button" className="btn btn-primary btn-sm" disabled={!kotor.length || proses} onClick={() => void simpan()}>

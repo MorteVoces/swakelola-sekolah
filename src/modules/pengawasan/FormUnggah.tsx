@@ -49,6 +49,7 @@ export function FormUnggah({ proyekId, penggunaId, files, sumber, menu, item, on
 
   return (
     <div className="card space-y-3">
+      <p className="form-ket">Digunakan untuk: memberi kategori dan tag pada foto supaya masuk ke laporan yang tepat.</p>
       <p className="text-sm">{files.length} foto dipilih. Kategori dan tag berlaku untuk semuanya.</p>
       <fieldset className="flex flex-wrap items-center gap-3">
         <legend className="label">Kategori</legend>
