@@ -1,6 +1,6 @@
 // Kurva S rencana ala Rumpaka: perencana menyusun (usulan otomatis + klik minggu / isi persen) lalu mengesahkan;
 // setelah sah, perubahan lewat revisi jadwal yang diajukan pengawas dan diputus Team Leader.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight } from 'lucide-react'
@@ -16,10 +16,10 @@ import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useAnggotaKantor } from '../tim/api'
 import { useJabatan } from '../tim/useJabatan'
-import { ajukanRevisiJadwal, bukaKunciJadwal, sahkanJadwal, setujuiRevisiJadwal, simpanJadwalSemua, tolakRevisiJadwal } from './api-jadwal'
+import { ajukanRevisiJadwal, ambilJadwal, bukaKunciJadwal, sahkanJadwal, setujuiRevisiJadwal, simpanJadwalSemua, tarikRevisiJadwal, tolakRevisiJadwal } from './api-jadwal'
 import { usePengawasan, type DataPengawasan, type JadwalBaru, type JadwalRevisi } from './api-pengawasan'
 import { GridJadwal } from './GridJadwal'
-import { dariBaru, itemTanpaJadwal, keBaru, perubahanRevisi, usulanJadwal } from './jadwal-core'
+import { dariBaru, itemTanpaJadwal, keBaru, perubahanRevisi, sidikJadwal, usulanJadwal } from './jadwal-core'
 import { KurvaS } from './KurvaS'
 import { kurvaRencana } from './progres-core'
 import { formatPersen, hariIniIso, ringkasProgres, volumeKontrak, type Ringkasan } from './ringkas'
@@ -68,12 +68,21 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
     qc.invalidateQueries({ queryKey: ['proyek', proyekId] }),
   ])
 
+  // Versi server yang terakhir kita ketahui; bila server berbeda saat akan menyimpan, berarti ada penyusun lain.
+  const dasar = useRef(sidikJadwal(server))
   const otomatis = useSimpanOtomatis({
     nilai: kerja,
     valid: bisaUbah,
     label: 'Kurva S rencana',
     pulihkan: setKerja,
-    simpan: async (v) => { await simpanJadwalSemua(proyekId, v); await qc.invalidateQueries({ queryKey: ['pengawasan', proyekId] }) },
+    simpan: async (v) => {
+      if (sidikJadwal(await ambilJadwal(proyekId)) !== dasar.current) {
+        throw new Error('Kurva S baru saja diubah orang lain. Muat ulang halaman untuk melihat versi terbaru; perubahan Anda belum disimpan.')
+      }
+      await simpanJadwalSemua(proyekId, v)
+      dasar.current = sidikJadwal(v)
+      await qc.invalidateQueries({ queryKey: ['pengawasan', proyekId] })
+    },
   })
 
   const menuPer = new Map(rab.menu.map((m) => [m.id, m]))
@@ -114,7 +123,10 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
     setUsulanBaru(true)
   }
   const sahkan = async () => {
-    await otomatis.simpanSekarang()
+    if (!(await otomatis.simpanSekarang())) {
+      setGalat('Perubahan terakhir belum tersimpan. Periksa sinyal, tunggu tersimpan, lalu sahkan lagi.')
+      return
+    }
     if (!window.confirm('Sahkan kurva S rencana? Setelah disahkan, perubahan jadwal hanya lewat revisi yang diajukan pengawas dan disetujui Team Leader.')) return
     await jalankan(() => sahkanJadwal(proyekId))
   }
@@ -141,6 +153,10 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
         <PitaKunci jenis="jadwal" teamLeader={tl}
           onBukaKunci={() => { if (window.confirm('Buka kunci kurva S? Status kembali ke Draf dan perencana bisa mengubah jadwal langsung.')) void jalankan(() => bukaKunciJadwal(proyekId)) }} />
       )}
+
+      {!tl && usulanRevisi.filter((v) => v.dibuat_oleh === pengguna?.id).map((v) => <KartuRevisi key={v.id} v={v} pengaju="Anda" proses={proses}
+        ubah={perubahanRevisi(server, v.isi).map((u) => ({ ...u, uraian: rab.item.find((i) => i.id === u.rab_item_id)?.uraian ?? 'Item terhapus' }))}
+        onTarik={() => { if (window.confirm(`Tarik usulan revisi jadwal #${v.nomor}?`)) void jalankan(() => tarikRevisiJadwal(v.id)) }} />)}
 
       {tl && usulanRevisi.map((v) => <KartuRevisi key={v.id} v={v} pengaju={anggota.find((a) => a.id === v.dibuat_oleh)?.nama ?? 'Pengawas'} proses={proses}
         ubah={perubahanRevisi(server, v.isi).map((u) => ({ ...u, uraian: rab.item.find((i) => i.id === u.rab_item_id)?.uraian ?? 'Item terhapus' }))}
@@ -216,10 +232,11 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
 
 const teksMinggu = (j: JadwalBaru | null) => (j ? [...j.minggu].sort((a, b) => a - b).map((m) => `M${m}`).join(', ') + (j.porsi ? ' (porsi diatur)' : '') : 'tanpa jadwal')
 
-function KartuRevisi({ v, pengaju, proses, ubah, onSetujui, onTolak }: {
+function KartuRevisi({ v, pengaju, proses, ubah, onSetujui, onTolak, onTarik }: {
   v: JadwalRevisi; pengaju: string; proses: boolean
   ubah: { rab_item_id: string; uraian: string; lama: JadwalBaru | null; baru: JadwalBaru | null }[]
-  onSetujui: () => void; onTolak: () => void
+  /** Team Leader memutus; pengaju hanya bisa menarik usulannya. */
+  onSetujui?: () => void; onTolak?: () => void; onTarik?: () => void
 }) {
   return (
     <section className="grup-form space-y-2" aria-label={`Revisi jadwal #${v.nomor}`}>
@@ -235,8 +252,9 @@ function KartuRevisi({ v, pengaju, proses, ubah, onSetujui, onTolak }: {
         </ul>
       ) : <p className="text-sm">Isi revisi sama dengan jadwal sekarang.</p>}
       <div className="flex gap-2 justify-end">
-        <button type="button" className="btn" disabled={proses} onClick={onTolak}>Tolak</button>
-        <button type="button" className="btn btn-primary" disabled={proses} onClick={onSetujui}>Setujui</button>
+        {onTarik && <button type="button" className="btn" disabled={proses} onClick={onTarik}>Tarik usulan</button>}
+        {onTolak && <button type="button" className="btn" disabled={proses} onClick={onTolak}>Tolak</button>}
+        {onSetujui && <button type="button" className="btn btn-primary" disabled={proses} onClick={onSetujui}>Setujui</button>}
       </div>
     </section>
   )

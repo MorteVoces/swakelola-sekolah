@@ -66,3 +66,7 @@ test('review: transaksi tidak bisa diurungkan dari riwayat (pajak ikut baris lai
   expect(rencanaUrungkan(R({ tabel: 'proyek', baris_id: 'p1', data_lama: { logo_path: 'a', telepon: '1' }, data_baru: { logo_path: 'b', telepon: '2' } }), { telepon: '2' }))
     .toEqual({ tabel: 'proyek', kunci: { id: 'p1' }, isi: { telepon: '1' } })
 })
+
+test('status kurva S (sahkan/buka kunci) tidak bisa diurungkan dari riwayat', () => {
+  expect(bolehUrungkan(R({ data_lama: { status_jadwal: 'draf' }, data_baru: { status_jadwal: 'disahkan' }, tabel: 'proyek' }))).toBe(false)
+})

@@ -6,7 +6,7 @@ import { BookOpen, ChevronDown, ChevronUp, ClipboardPen, Layers, LayoutDashboard
 import { useSesi } from '../auth/useSesi'
 import { useJabatan } from '../modules/tim/useJabatan'
 import { useIntip } from './intip'
-import { aksiCepat, menuDock, tabAktif, tabDockAktif, type TabDock } from './nav-core'
+import { aksiCepat, indeksAktif, menuDock, tabAktif, type TabDock } from './nav-core'
 import { useProyek } from '../modules/proyek/api'
 import { jumlahMinggu, mingguKe } from '../modules/pengawasan/progres-core'
 import { hariIniIso } from '../modules/pengawasan/ringkas'
@@ -33,7 +33,9 @@ export function Dock({ proyekId }: { proyekId: string }) {
   const mingguSekarang = proyek?.tanggal_mulai && hariIni >= proyek.tanggal_mulai
     ? Math.min(jumlahMinggu(proyek.durasi_hari ?? 120), Math.max(1, mingguKe(proyek.tanggal_mulai, hariIni))) : null
   const cepat = aksiCepat(peran, proyekId, mingguSekarang)
-  const posisiFab = Math.floor((menu.length - 1) / 2)
+  // + tepat di tengah (sebelum tab ke-⌊n/2⌋): pengawas = Dashboard · Laporan · + · Kontrak · Cetak
+  const posisiFab = Math.floor(menu.length / 2)
+  const iAktif = indeksAktif(menu, aktif)
 
   const pemicu = useRef(new Map<TabDock | 'cepat', HTMLButtonElement>())
   useEffect(() => setBuka(null), [pathname, search])
@@ -62,7 +64,7 @@ export function Dock({ proyekId }: { proyekId: string }) {
   // Submenu memakai pola buka-tutup (disclosure): panel tepat setelah tombolnya, jadi Tab langsung masuk ke isinya.
   const tab = (t: (typeof menu)[number], i: number) => {
     const Ikon = IKON[t.tab]
-    const aktifIni = tabDockAktif(t, aktif)
+    const aktifIni = i === iAktif
     const kelas = `dock-tab${aktifIni ? ' is-active' : ''}`
     const isi = <><Ikon aria-hidden="true" /><span>{t.label}</span></>
     const idPanel = `dock-sub-${t.tab}`

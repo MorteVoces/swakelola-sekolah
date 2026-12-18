@@ -408,3 +408,15 @@ test('tab Rekap + PPN menampilkan rekapitulasi; tab RAB kembali ke tabel', async
   await userEvent.click(screen.getByRole('tab', { name: 'RAB' }))
   expect(screen.getByRole('button', { name: 'Ubah volume Pasangan bata' })).toBeInTheDocument()
 })
+
+test('Mulai RAB: ketuk ganda Simpan menu hanya membuat satu menu', async () => {
+  ;(api.useRab as Mock).mockReturnValue({ data: { ...dataRab(), menu: [], item: [], komponen: [] }, isLoading: false, refetch: vi.fn() })
+  ;(useJabatan as Mock).mockReturnValue(['perencana'])
+  ;(useSesi as Mock).mockReturnValue({ pengguna: { id: 'u1', team_leader: false }, status: 'masuk' })
+  ;(api.simpanMenu as Mock).mockReturnValue(new Promise(() => undefined))
+  tampil()
+  await userEvent.type(screen.getByLabelText('Nama menu'), 'Ruang Kelas 1')
+  await userEvent.dblClick(screen.getByRole('button', { name: 'Simpan menu' }))
+  expect(api.simpanMenu).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole('button', { name: 'Menyimpan…' })).toBeDisabled()
+})

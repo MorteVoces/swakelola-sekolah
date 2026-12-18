@@ -172,6 +172,8 @@ export const apiJadwal = {
     r.status = 'disetujui'
   },
   tolakRevisiJadwal: async (rid: string) => { S.sim.revisi.find((x) => x.id === rid)!.status = 'ditolak' },
+  tarikRevisiJadwal: async (rid: string) => { S.sim.revisi.find((x) => x.id === rid)!.status = 'ditarik' },
+  ambilJadwal: async () => S.sim.jadwal.map((j) => ({ rab_item_id: j.rab_item_id, minggu: j.minggu ?? [], porsi: j.porsi })),
 }
 
 // ---------- Lain-lain ----------

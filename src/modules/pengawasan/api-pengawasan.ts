@@ -46,7 +46,7 @@ export interface JadwalRevisi {
   alasan: string
   isi: JadwalBaru[]
   sebelum: JadwalBaru[] | null
-  status: 'usulan' | 'disetujui' | 'ditolak'
+  status: 'usulan' | 'disetujui' | 'ditolak' | 'ditarik'
   dibuat_oleh: string | null
   dibuat_pada: string
   diputus_oleh: string | null

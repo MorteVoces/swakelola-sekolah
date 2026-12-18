@@ -113,3 +113,8 @@ export function perubahanRevisi(sekarang: JadwalBaru[], usulan: JadwalBaru[]): {
     return lama && baru && sama(lama, baru) ? [] : [{ rab_item_id: id, lama, baru }]
   })
 }
+
+/** Sidik jadwal yang tidak bergantung urutan (untuk membandingkan versi lokal dan server). */
+export const sidikJadwal = (js: JadwalBaru[]) => JSON.stringify([...js]
+  .map((j) => [j.rab_item_id, [...j.minggu].sort((a, b) => a - b), j.porsi?.map((x) => Math.round(Number(x) * 1000) / 1000) ?? null] as const)
+  .sort((a, b) => a[0].localeCompare(b[0])))

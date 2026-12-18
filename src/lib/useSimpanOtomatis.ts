@@ -26,11 +26,11 @@ export function useSimpanOtomatis<T>({ nilai, valid, simpan, pulihkan, label, je
   terbaru.current = { nilai, json, valid, simpan, pulihkan, label, toast }
   const tersimpan = useRef(json)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const antre = useRef<Promise<void>>(Promise.resolve())
+  const antre = useRef<Promise<unknown>>(Promise.resolve())
   const urungKe = useRef<string | null>(null)
   const terpasang = useRef(true)
 
-  const fn = useRef<{ kirim: (v: T, j: string, senyap?: boolean) => Promise<void>; urungkan: (j: string) => void } | null>(null)
+  const fn = useRef<{ kirim: (v: T, j: string, senyap?: boolean) => Promise<boolean>; urungkan: (j: string) => void } | null>(null)
   if (!fn.current) {
     const setelahSimpan = () => {
       if (!terpasang.current) return
@@ -47,9 +47,10 @@ export function useSimpanOtomatis<T>({ nilai, valid, simpan, pulihkan, label, je
       if (terpasang.current) terbaru.current.pulihkan(v)
       else void kirim(v, j)
     }
-    const kirim = (v: T, j: string, senyap = false) => {
-      antre.current = antre.current.then(async () => {
-        if (j === tersimpan.current) return setelahSimpan()
+    /** Simpan berurutan; hasilnya true bila nilai ini tersimpan (atau memang sudah tersimpan). */
+    const kirim = (v: T, j: string, senyap = false): Promise<boolean> => {
+      const hasil = antre.current.then(async () => {
+        if (j === tersimpan.current) { setelahSimpan(); return true }
         if (terpasang.current) setStatus('menyimpan')
         try {
           await terbaru.current.simpan(v)
@@ -58,7 +59,7 @@ export function useSimpanOtomatis<T>({ nilai, valid, simpan, pulihkan, label, je
           if (urungKe.current === j) urungKe.current = null
           if (terpasang.current) { setPesan(m); setStatus('galat') }
           else terbaru.current.toast.tampilkan({ teks: `${terbaru.current.label} belum tersimpan: ${m}`, durasi: 6000 })
-          return
+          return false
         }
         const sebelumnya = tersimpan.current
         tersimpan.current = j
@@ -70,8 +71,10 @@ export function useSimpanOtomatis<T>({ nilai, valid, simpan, pulihkan, label, je
           terbaru.current.toast.tampilkan({ teks: `${terbaru.current.label} tersimpan`, aksi: { label: 'Urungkan', jalankan: () => urungkan(sebelumnya) } })
         }
         setelahSimpan()
+        return true
       })
-      return antre.current
+      antre.current = hasil
+      return hasil
     }
     fn.current = { kirim, urungkan }
   }
@@ -101,10 +104,11 @@ export function useSimpanOtomatis<T>({ nilai, valid, simpan, pulihkan, label, je
 
   usePenjagaKeluar(status !== 'tersimpan')
 
-  const simpanSekarang = useCallback(() => {
+  /** Kirim sekarang tanpa menunggu jeda; true bila isian terakhir tersimpan. */
+  const simpanSekarang = useCallback((): Promise<boolean> => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null }
     const t = terbaru.current
-    if (!t.valid) return Promise.resolve()
+    if (!t.valid) return Promise.resolve(false)
     return fn.current!.kirim(t.nilai, t.json)
   }, [])
 

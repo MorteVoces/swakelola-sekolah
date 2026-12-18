@@ -1,4 +1,4 @@
-import { aksiCepat, menuDock, pindahProyek, proyekDariPath, tabAktif, tabDockAktif } from './nav-core'
+import { aksiCepat, indeksAktif, menuDock, pindahProyek, proyekDariPath, tabAktif, tabDockAktif } from './nav-core'
 
 test('id proyek diambil dari rute proyek (bukan /proyek/baru)', () => {
   expect(proyekDariPath('/proyek/abc/harian')).toBe('abc')
@@ -99,4 +99,14 @@ test('ganti proyek: tetap di halaman sejenis; halaman dengan id rincian kembali 
   expect(pindahProyek('/proyek/a/analisa/pus1', 'b')).toBe('/proyek/b/analisa')
   expect(pindahProyek('/proyek/a/harian/minggu/3', 'b')).toBe('/proyek/b/harian')
   expect(pindahProyek('/pustaka', 'b')).toBe('/proyek/b')
+})
+
+test('satu halaman hanya menyalakan satu tab dock: /jadwal di menu gabungan = RAB, di menu pengawas = Kontrak', () => {
+  const gab = menuDock('p1', { teamLeader: false, jabatan: ['perencana', 'pengawas'] })
+  expect(gab[indeksAktif(gab, tabAktif('/proyek/p1/jadwal'))].label).toBe('RAB')
+  const pw = menuDock('p1', { teamLeader: false, jabatan: ['pengawas'] })
+  expect(pw[indeksAktif(pw, tabAktif('/proyek/p1/jadwal'))].label).toBe('Kontrak')
+  const pr = menuDock('p1', { teamLeader: false, jabatan: ['perencana'] })
+  expect(pr[indeksAktif(pr, tabAktif('/proyek/p1/jadwal'))].label).toBe('Kurva S')
+  expect(indeksAktif(pr, null)).toBe(-1)
 })

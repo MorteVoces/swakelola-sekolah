@@ -37,10 +37,10 @@ export async function simpanHargaDasar(sumberDayaId: string, daerah: string, tah
   if (!cek<unknown[]>(r).length) throw new Error('Tidak tersimpan: Anda tidak berhak mengelola pustaka')
 }
 
-/** Simpan satu AHSP beserta komponennya (satu transaksi lewat impor_ahsp). Komponen dirujuk dengan id sumber daya. */
 /** Komponen dirujuk dengan id sumber daya (boleh dari pustaka lain sekantor) atau kode di pustaka tujuan. */
 export type KomponenSimpan = { sumber_daya_id: string; koefisien: string } | { kode_sumber_daya: string; koefisien: string }
 
+/** Simpan satu AHSP beserta komponennya (satu transaksi lewat impor_ahsp). */
 export async function simpanAhsp(
   a: { kode: string; uraian: string; satuan: string; komponen: KomponenSimpan[] },
   pustakaId: string,

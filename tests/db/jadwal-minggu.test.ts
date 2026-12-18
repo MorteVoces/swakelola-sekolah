@@ -147,3 +147,46 @@ describe('revisi jadwal', () => {
     expect(await tulisJadwal(perencana, item1, [7])).toHaveLength(1)
   })
 })
+
+describe('celah revisi jadwal (review)', () => {
+  const isi = (minggu: unknown) => JSON.stringify([{ rab_item_id: item1, minggu, porsi: null }, { rab_item_id: item2, minggu: [6], porsi: null }])
+  const ajukan = (uid: string, m: unknown = [3, 4]) =>
+    db.sebagai(uid, `insert into jadwal_revisi (proyek_id, alasan, isi) values ($1, 'Hujan', $2::jsonb) returning id`, [p1, isi(m)])
+
+  test('revisi lama tidak bisa disetujui saat kurva S sedang dibuka (tidak menimpa draf perencana)', async () => {
+    await sahkanSemua()
+    const r = await one<{ id: string }>(ajukan(pengawas))
+    await db.sebagai(tl, 'select buka_kunci_jadwal($1)', [p1])
+    await expect(db.sebagai(tl, 'select setujui_revisi_jadwal($1)', [r.id])).rejects.toThrow(/dibuka/)
+  })
+
+  test('isi revisi wajib berisi minggu yang sah untuk tiap item', async () => {
+    await sahkanSemua()
+    await expect(ajukan(pengawas, null)).rejects.toThrow()
+    await expect(ajukan(pengawas, [])).rejects.toThrow()
+    await expect(ajukan(pengawas, [0, 61])).rejects.toThrow()
+  })
+
+  test('pengawas bisa menarik usulannya sendiri; orang lain tidak', async () => {
+    await sahkanSemua()
+    const r = await one<{ id: string }>(ajukan(pengawas))
+    await expect(db.sebagai(perencana, 'select tarik_revisi_jadwal($1)', [r.id])).rejects.toThrow()
+    await expect(db.sebagai(tl, 'select tarik_revisi_jadwal($1)', [r.id])).rejects.toThrow()
+    await db.sebagai(pengawas, 'select tarik_revisi_jadwal($1)', [r.id])
+    expect((await one<{ status: string }>(db.admin('select status from jadwal_revisi where id = $1', [r.id]))).status).toBe('ditarik')
+    await expect(db.sebagai(tl, 'select setujui_revisi_jadwal($1)', [r.id])).rejects.toThrow(/usulan/)
+  })
+
+  test('item RAB yang ada di kurva S sah tidak bisa dihapus walau RAB dibuka TL; jadwalnya tetap', async () => {
+    await sahkanSemua()
+    await db.sebagai(tl, 'select buka_kembali_rab($1)', [p1])
+    await expect(db.sebagai(tl, 'delete from rab_item where id = $1 returning id', [item1])).rejects.toThrow(/kurva S/)
+    expect(await db.admin('select 1 from jadwal_item where rab_item_id = $1', [item1])).toHaveLength(1)
+  })
+
+  test('menghapus proyek beserta kurva S yang sah tetap bisa', async () => {
+    await sahkanSemua()
+    await db.admin('delete from proyek where id = $1', [p1])
+    expect(await db.admin('select 1 from jadwal_item where proyek_id = $1', [p1])).toHaveLength(0)
+  })
+})

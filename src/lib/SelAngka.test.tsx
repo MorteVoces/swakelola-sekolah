@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SelAngka } from './SelAngka'
 
@@ -95,4 +95,22 @@ test('angka ribuan bertitik dibuka tanpa titik ribuan: tidak terbaca sebagai des
   await userEvent.clear(lagi)
   await userEvent.type(lagi, '1300{Enter}')
   expect(onSimpan).toHaveBeenCalledWith('1300')
+})
+
+test('simpan gagal: isian tetap terbuka dan kembali terfokus supaya bisa diperbaiki', async () => {
+  const onSimpan = vi.fn().mockResolvedValue(false)
+  render(<SelAngka nilai="10" label="Ubah volume Bata" onSimpan={onSimpan} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Ubah volume Bata' }))
+  const isian = screen.getByRole('textbox', { name: 'Ubah volume Bata' })
+  await userEvent.clear(isian)
+  await userEvent.type(isian, '12')
+  // Peramban sungguhan tidak bisa memfokus isian yang sedang disabled: fokus harus dipanggil setelah aktif lagi
+  const fokus = vi.spyOn(HTMLElement.prototype, 'focus')
+  const saatFokus: boolean[] = []
+  fokus.mockImplementation(function (this: HTMLElement) { saatFokus.push((this as HTMLInputElement).disabled) })
+  await userEvent.keyboard('{Enter}')
+  await waitFor(() => expect(isian).toBeEnabled())
+  await waitFor(() => expect(saatFokus).toContain(false))
+  fokus.mockRestore()
+  expect(screen.getByRole('textbox', { name: 'Ubah volume Bata' })).toHaveValue('12')
 })

@@ -36,3 +36,13 @@ test('perencana: menu RAB · Analisa · Kurva S tanpa tombol +', () => {
   expect(within(nav).getByRole('link', { name: 'Analisa' })).toHaveAttribute('href', '/proyek/p1/analisa')
   expect(within(nav).getByRole('link', { name: 'Kurva S' })).toHaveAttribute('href', '/proyek/p1/jadwal')
 })
+
+test('pengawas: tombol + berada di tengah, antara Laporan dan Kontrak', () => {
+  ;(useJabatan as Mock).mockReturnValue(['pengawas'])
+  tampil()
+  const nav = screen.getByRole('navigation', { name: 'Menu proyek' })
+  const urutan = within(nav).getAllByRole('button').concat(within(nav).getAllByRole('link'))
+    .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+    .map((e) => e.getAttribute('aria-label') ?? e.textContent)
+  expect(urutan.slice(0, 5)).toEqual(['Dashboard', 'Laporan', 'Aksi cepat', 'Kontrak', 'Cetak'])
+})

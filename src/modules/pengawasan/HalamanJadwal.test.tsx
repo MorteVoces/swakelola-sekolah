@@ -11,7 +11,7 @@ import { useSesi } from '../../auth/useSesi'
 
 vi.mock('./api-jadwal', () => ({
   simpanJadwalSemua: vi.fn(), sahkanJadwal: vi.fn(), bukaKunciJadwal: vi.fn(),
-  ajukanRevisiJadwal: vi.fn(), setujuiRevisiJadwal: vi.fn(), tolakRevisiJadwal: vi.fn(),
+  ajukanRevisiJadwal: vi.fn(), setujuiRevisiJadwal: vi.fn(), tolakRevisiJadwal: vi.fn(), tarikRevisiJadwal: vi.fn(), ambilJadwal: vi.fn(),
 }))
 vi.mock('../tim/useJabatan', () => ({ useJabatan: vi.fn() }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: vi.fn() }))
@@ -61,6 +61,11 @@ const tampil = () => render(
 beforeEach(() => {
   vi.clearAllMocks()
   for (const f of Object.values(api)) (f as Mock).mockResolvedValue(undefined)
+  // Server menyimpan apa yang terakhir disimpan halaman ini (tidak ada penyunting lain)
+  ;(api.ambilJadwal as Mock).mockImplementation(async () => {
+    const terakhir = (api.simpanJadwalSemua as Mock).mock.calls.at(-1)?.[1]
+    return terakhir ?? (st.jadwal as { rab_item_id: string; minggu: number[]; porsi: number[] | null }[]).map((j) => ({ rab_item_id: j.rab_item_id, minggu: j.minggu, porsi: j.porsi }))
+  })
 })
 
 test('belum ada jadwal: usulan otomatis langsung tampil dan tersimpan', async () => {
@@ -191,4 +196,42 @@ test('kartu revisi menunjukkan item yang berubah: minggu lama → minggu usulan'
   const kartu = screen.getByRole('region', { name: 'Revisi jadwal #1' })
   const ubah = within(kartu).getByRole('list', { name: 'Perubahan jadwal' })
   expect(within(ubah).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Pasang plafon: M3, M4 → M3, M4, M6'])
+})
+
+test('sahkan kurva S berhenti bila perubahan terakhir gagal tersimpan', async () => {
+  siapkan({ peran: 'perencana', jadwal: [J('i1', [1, 2]), J('i2', [3, 4])] })
+  ;(api.simpanJadwalSemua as Mock).mockRejectedValue(new Error('Sinyal putus'))
+  const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Pasang plafon minggu 9' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Sahkan kurva S' }))
+  await waitFor(() => expect(api.simpanJadwalSemua).toHaveBeenCalled())
+  expect(konfirmasi).not.toHaveBeenCalled()
+  expect(api.sahkanJadwal).not.toHaveBeenCalled()
+  expect(await screen.findByText(/Perubahan terakhir belum tersimpan/)).toBeInTheDocument()
+  konfirmasi.mockRestore()
+})
+
+test('pengawas bisa menarik usulan revisinya sendiri', async () => {
+  siapkan({
+    peran: 'pengawas', statusJadwal: 'disahkan', jadwal: [J('i1', [1, 2]), J('i2', [3, 4])],
+    revisi: [{ id: 'r1', proyek_id: 'p1', nomor: 1, alasan: 'Hujan', sebelum: null, status: 'usulan', dibuat_oleh: 'u1', dibuat_pada: '2026-09-01T02:00:00Z', diputus_oleh: null, diputus_pada: null,
+      isi: [{ rab_item_id: 'i2', minggu: [3, 4, 6], porsi: null }] }],
+  })
+  const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  tampil()
+  const kartu = screen.getByRole('region', { name: 'Revisi jadwal #1' })
+  expect(within(kartu).queryByRole('button', { name: 'Setujui' })).toBeNull()
+  await userEvent.click(within(kartu).getByRole('button', { name: 'Tarik usulan' }))
+  await waitFor(() => expect(api.tarikRevisiJadwal).toHaveBeenCalledWith('r1'))
+  konfirmasi.mockRestore()
+})
+
+test('jadwal diubah orang lain sejak halaman dibuka: simpan otomatis berhenti dan memberi tahu, tidak menimpa', async () => {
+  siapkan({ peran: 'perencana', jadwal: [J('i1', [1, 2]), J('i2', [3, 4])] })
+  ;(api.ambilJadwal as Mock).mockResolvedValue([{ rab_item_id: 'i1', minggu: [1, 2, 3], porsi: null }, { rab_item_id: 'i2', minggu: [5], porsi: null }])
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Pasang plafon minggu 9' }))
+  expect(await screen.findByText(/baru saja diubah orang lain/, {}, { timeout: 3000 })).toBeInTheDocument()
+  expect(api.simpanJadwalSemua).not.toHaveBeenCalled()
 })

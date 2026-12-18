@@ -33,9 +33,14 @@ export function SelAngka(p: {
   const idGalat = useId()
   const selesai = useRef(false)
 
+  const fokusUlang = useRef(false)
   useEffect(() => {
     if (buka) { ref.current?.focus(); ref.current?.select() }
   }, [buka])
+  // Setelah simpan gagal: fokus kembali begitu isian aktif lagi (isian disabled tidak bisa difokus)
+  useEffect(() => {
+    if (!proses && fokusUlang.current) { fokusUlang.current = false; ref.current?.focus() }
+  }, [proses])
 
   if (p.nonaktif) return <span className="num">{p.nilai}</span>
 
@@ -51,9 +56,10 @@ export function SelAngka(p: {
     }
     setProses(true)
     const ok = await p.onSimpan(t).catch(() => false)
+    if (!ok) fokusUlang.current = true
     setProses(false)
     if (ok) setBuka(false)
-    else { selesai.current = false; ref.current?.focus() }
+    else { selesai.current = false; fokusUlang.current = true }
   }
 
   return (

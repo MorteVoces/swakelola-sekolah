@@ -5,7 +5,7 @@ import { Lock } from 'lucide-react'
 const TEKS = {
   rab: {
     judul: 'RAB terkunci karena sudah disahkan',
-    isi: 'Perubahan volume atau item hanya lewat CCO oleh pengawas. Kurva S rencana ikut terkunci; perubahan jadwal lewat revisi jadwal oleh pengawas. Mendesak? Minta izin Team Leader untuk membuka kunci.',
+    isi: 'Perubahan volume atau item hanya lewat CCO oleh pengawas. Kurva S rencana disusun dan disahkan terpisah; setelah sah, perubahan jadwal lewat revisi jadwal oleh pengawas. Mendesak? Minta izin Team Leader untuk membuka kunci.',
   },
   jadwal: {
     judul: 'Kurva S rencana terkunci karena sudah disahkan',

@@ -104,7 +104,7 @@ export function HalamanRab() {
         <Pengaturan proyekId={proyekId} boleh={bolehUbah} onSimpan={(d, t, pk) => jalankan(() => simpanPengaturan(proyekId, d, t, pk))} />
       ) : data.menu.length === 0 ? (
         <MulaiRab bolehUbah={bolehUbah} ahsp={ahsp} siapAhsp={!qAhsp.isLoading && !!qAhsp.data}
-          onMenu={(m) => void jalankan(() => simpanMenu({ ...m, proyek_id: proyekId, urutan: 1 }))}
+          onMenu={(m) => jalankan(() => simpanMenu({ ...m, proyek_id: proyekId, urutan: 1 }))}
           onImpor={async (d) => { await imporRab(proyekId, d); await segarkan() }} />
       ) : (
         <IsiRab data={data} ahsp={ahsp} sumber={(a) => (custom.has(a.pustaka_id) ? 'custom' : 'resmi')} bolehUbah={bolehUbah}
@@ -122,7 +122,7 @@ export function HalamanRab() {
 /** RAB kosong: isi menu pertama langsung, atau impor dari Excel. */
 function MulaiRab(p: {
   bolehUbah: boolean; ahsp: AhspLengkap[]; siapAhsp: boolean
-  onMenu: (m: Pick<RabMenu, 'kategori' | 'nama' | 'jumlah' | 'satuan'>) => void
+  onMenu: (m: Pick<RabMenu, 'kategori' | 'nama' | 'jumlah' | 'satuan'>) => Promise<unknown>
   onImpor: (d: Parameters<typeof imporRab>[1]) => Promise<void>
 }) {
   if (!p.bolehUbah) return <p className="card text-sm" style={{ color: 'var(--text-secondary)' }}>RAB belum diisi perencana.</p>
@@ -321,7 +321,8 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, jalank
   )
 }
 
-function FormMenu({ onSimpan, onBatal, tanpaBatal }: { onSimpan: (m: Pick<RabMenu, 'kategori' | 'nama' | 'jumlah' | 'satuan'>) => void; onBatal: () => void; tanpaBatal?: boolean }) {
+function FormMenu({ onSimpan, onBatal, tanpaBatal }: { onSimpan: (m: Pick<RabMenu, 'kategori' | 'nama' | 'jumlah' | 'satuan'>) => unknown; onBatal: () => void; tanpaBatal?: boolean }) {
+  const [proses, setProses] = useState(false)
   const [kategori, setKategori] = useState<KategoriMenu>('rehabilitasi')
   const [nama, setNama] = useState('')
   const [jumlah, setJumlah] = useState('1')
@@ -338,7 +339,12 @@ function FormMenu({ onSimpan, onBatal, tanpaBatal }: { onSimpan: (m: Pick<RabMen
       <div><label className="label" htmlFor="mn-satuan">Satuan</label><input id="mn-satuan" className="input" value={satuan} onChange={(e) => setSatuan(e.target.value)} /></div>
       <div className="sm:col-span-4 flex gap-2 justify-end">
         {!tanpaBatal && <button type="button" className="btn" onClick={onBatal}>Batal</button>}
-        <button type="button" className="btn btn-primary" disabled={!ok} onClick={() => onSimpan({ kategori, nama: nama.trim(), jumlah: Number(jumlah), satuan: satuan.trim() })}>Simpan menu</button>
+        <button type="button" className="btn btn-primary" disabled={!ok || proses}
+          onClick={() => {
+            if (proses) return
+            setProses(true)
+            void Promise.resolve(onSimpan({ kategori, nama: nama.trim(), jumlah: Number(jumlah), satuan: satuan.trim() })).finally(() => setProses(false))
+          }}>{proses ? 'Menyimpan…' : 'Simpan menu'}</button>
       </div>
     </div>
   )

@@ -35,6 +35,13 @@ export function tabDockAktif(item: ItemDock, aktif: TabDock | null): boolean {
   return item.tab === aktif || !!item.sub?.some((s) => tabAktif(s.ke) === aktif)
 }
 
+/** Satu-satunya tab dock yang menyala: pemilik langsung halaman itu, kalau tidak ada grup pertama yang memuatnya; -1 = tidak ada. */
+export function indeksAktif(menu: ItemDock[], aktif: TabDock | null): number {
+  if (!aktif) return -1
+  const langsung = menu.findIndex((t) => t.tab === aktif)
+  return langsung >= 0 ? langsung : menu.findIndex((t) => tabDockAktif(t, aktif))
+}
+
 type Pemilik = Jabatan | 'semua'
 interface SubDef extends SubDock { milik: Pemilik }
 interface TabDef { tab: TabDock; label: string; ke: string; milik?: Pemilik; sub?: SubDef[] }

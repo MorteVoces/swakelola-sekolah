@@ -26,9 +26,14 @@ export async function simpanJadwalItem(proyekId: string, j: JadwalBaru): Promise
 export async function simpanJadwalSemua(proyekId: string, js: JadwalBaru[]): Promise<void> {
   const isi = js.filter((j) => j.minggu.length)
   if (isi.length) wajibBaris(cek(await supabase.from('jadwal_item').upsert(isi.map((j) => baris(proyekId, j))).select('rab_item_id')))
-  let q = supabase.from('jadwal_item').delete().eq('proyek_id', proyekId)
-  if (isi.length) q = q.not('rab_item_id', 'in', `(${isi.map((j) => j.rab_item_id).join(',')})`)
-  cek(await q.select('rab_item_id'))
+  // Hapus jadwal item yang tidak ada di daftar: ambil yang ada dulu, lalu hapus per 100 id
+  // (bukan "not in (semua id)" yang membuat alamat permintaan terlalu panjang untuk RAB besar).
+  const pakai = new Set(isi.map((j) => j.rab_item_id))
+  const ada = cek<{ rab_item_id: string }[]>(await supabase.from('jadwal_item').select('rab_item_id').eq('proyek_id', proyekId))
+  const buang = ada.map((r) => r.rab_item_id).filter((id) => !pakai.has(id))
+  for (let i = 0; i < buang.length; i += 100) {
+    cek(await supabase.from('jadwal_item').delete().eq('proyek_id', proyekId).in('rab_item_id', buang.slice(i, i + 100)).select('rab_item_id'))
+  }
 }
 
 export async function hapusJadwalItem(rabItemId: string): Promise<void> {
@@ -52,4 +57,19 @@ export async function setujuiRevisiJadwal(id: string): Promise<void> {
 }
 export async function tolakRevisiJadwal(id: string): Promise<void> {
   cek(await supabase.rpc('tolak_revisi_jadwal', { r: id }))
+}
+
+export async function tarikRevisiJadwal(id: string): Promise<void> {
+  cek(await supabase.rpc('tarik_revisi_jadwal', { r: id }))
+}
+
+/** Jadwal proyek langsung dari server (untuk cek apakah orang lain mengubahnya sebelum menyimpan). */
+export async function ambilJadwal(proyekId: string): Promise<JadwalBaru[]> {
+  const d = cek<{ rab_item_id: string; minggu_mulai: number; minggu_selesai: number; minggu: number[] | null; porsi: (number | string)[] | null }[]>(
+    await supabase.from('jadwal_item').select('rab_item_id, minggu_mulai, minggu_selesai, minggu, porsi').eq('proyek_id', proyekId))
+  return d.map((j) => ({
+    rab_item_id: j.rab_item_id,
+    minggu: j.minggu?.length ? j.minggu : Array.from({ length: j.minggu_selesai - j.minggu_mulai + 1 }, (_, i) => j.minggu_mulai + i),
+    porsi: j.porsi?.length ? j.porsi.map(Number) : null,
+  }))
 }
