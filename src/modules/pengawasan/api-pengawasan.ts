@@ -27,7 +27,31 @@ export interface HarianTenaga { laporan_id: string; jenis: JenisTenaga; jumlah: 
 export interface HarianAlat { id: string; laporan_id: string; nama: string; jumlah: number }
 export interface HarianMaterial { id: string; laporan_id: string; nama: string; satuan: string; volume: number | string; keterangan: string }
 export interface HarianKegiatan { laporan_id: string; rab_item_id: string; volume: number | string }
-export interface JadwalItem { proyek_id: string; rab_item_id: string; minggu_mulai: number; minggu_selesai: number }
+export interface JadwalItem {
+  proyek_id: string
+  rab_item_id: string
+  minggu_mulai: number
+  minggu_selesai: number
+  /** Minggu kerja (boleh tidak berurutan); null = berurutan minggu_mulai..minggu_selesai. */
+  minggu?: number[] | null
+  /** Porsi bobot per minggu (%), sepanjang `minggu`, jumlah 100; null = rata. */
+  porsi?: (number | string)[] | null
+}
+/** Isi jadwal satu item seperti yang disimpan atau diusulkan lewat revisi. */
+export interface JadwalBaru { rab_item_id: string; minggu: number[]; porsi: number[] | null }
+export interface JadwalRevisi {
+  id: string
+  proyek_id: string
+  nomor: number
+  alasan: string
+  isi: JadwalBaru[]
+  sebelum: JadwalBaru[] | null
+  status: 'usulan' | 'disetujui' | 'ditolak'
+  dibuat_oleh: string | null
+  dibuat_pada: string
+  diputus_oleh: string | null
+  diputus_pada: string | null
+}
 export interface Mc0 { proyek_id: string; tanggal: string; nomor: string; notulen: string }
 export interface Mc0Item { proyek_id: string; rab_item_id: string; volume: number | string; keterangan: string }
 
@@ -38,6 +62,8 @@ export interface DataPengawasan {
   material: HarianMaterial[]
   kegiatan: HarianKegiatan[]
   jadwal: JadwalItem[]
+  /** Revisi jadwal yang diajukan pengawas (kosong bila belum ada). */
+  revisi?: JadwalRevisi[]
   mc0: Mc0 | null
   mc0Item: Mc0Item[]
 }
@@ -45,13 +71,13 @@ export interface DataPengawasan {
 /** Urutan baca berhalaman harus unik (kunci primer), kalau tidak baris bisa dobel/hilang antar halaman. */
 export const URUT_PENGAWASAN: Record<string, string[]> = {
   laporan_harian: ['tanggal', 'id'], harian_tenaga: ['laporan_id', 'jenis'], harian_alat: ['id'], harian_material: ['id'],
-  harian_kegiatan: ['laporan_id', 'rab_item_id'], jadwal_item: ['rab_item_id'], mc0_item: ['rab_item_id'],
+  harian_kegiatan: ['laporan_id', 'rab_item_id'], jadwal_item: ['rab_item_id'], jadwal_revisi: ['nomor'], mc0_item: ['rab_item_id'],
 }
 const semua = <T>(tabel: string, proyekId: string) =>
   ambilSemua<T>((a, z) => URUT_PENGAWASAN[tabel].reduce((q, k) => q.order(k), supabase.from(tabel).select('*').eq('proyek_id', proyekId)).range(a, z))
 
 export async function ambilPengawasan(proyekId: string): Promise<DataPengawasan> {
-  const [harian, tenaga, alat, material, kegiatan, jadwal, mc0, mc0Item] = await Promise.all([
+  const [harian, tenaga, alat, material, kegiatan, jadwal, mc0, mc0Item, revisi] = await Promise.all([
     semua<LaporanHarian>('laporan_harian', proyekId),
     semua<HarianTenaga>('harian_tenaga', proyekId),
     semua<HarianAlat>('harian_alat', proyekId),
@@ -60,8 +86,9 @@ export async function ambilPengawasan(proyekId: string): Promise<DataPengawasan>
     semua<JadwalItem>('jadwal_item', proyekId),
     supabase.from('mc0').select('*').eq('proyek_id', proyekId).maybeSingle(),
     semua<Mc0Item>('mc0_item', proyekId),
+    semua<JadwalRevisi>('jadwal_revisi', proyekId),
   ])
-  return { harian, tenaga, alat, material, kegiatan, jadwal, mc0: cek(mc0) as Mc0 | null, mc0Item }
+  return { harian, tenaga, alat, material, kegiatan, jadwal, revisi, mc0: cek(mc0) as Mc0 | null, mc0Item }
 }
 
 export const usePengawasan = (proyekId: string) =>

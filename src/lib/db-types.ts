@@ -46,6 +46,8 @@ export interface Proyek {
   tanggal_mulai: string | null
   durasi_hari: number | null
   status_rab: StatusRab
+  /** Kurva S rencana: draf (perencana menyusun) / disahkan (perubahan lewat revisi jadwal). */
+  status_jadwal?: 'draf' | 'disahkan'
   /** Kop surat sekolah (migrasi 20261220000001_kop_ttd.sql); berkas di bucket 'berkas'. */
   logo_path?: string | null
   kop_instansi?: string | null
