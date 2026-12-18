@@ -26,7 +26,14 @@ export function HalamanPustaka() {
   return pustakaId ? <DetailPustaka pustakaId={pustakaId} /> : <DaftarPustaka />
 }
 
+/** Dari menu proyek (Analisa) tautan tetap di dalam proyek; dari menu utama di /pustaka. */
+function useDasarPustaka() {
+  const { id } = useParams()
+  return id ? `/proyek/${id}/analisa` : '/pustaka'
+}
+
 function DaftarPustaka() {
+  const dasar = useDasarPustaka()
   const qc = useQueryClient()
   const nav = useNavigate()
   const boleh = useBolehKelolaPustaka()
@@ -44,7 +51,7 @@ function DaftarPustaka() {
       {qP.isLoading && <div className="card animate-pulse h-20" aria-label="Memuat pustaka" />}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {daftar.map((x) => (
-          <Link key={x.id} to={`/pustaka/${x.id}`} className="list-row block space-y-1">
+          <Link key={x.id} to={`${dasar}/${x.id}`} className="list-row block space-y-1">
             <span className="flex items-start gap-2">
               <span className="font-semibold" style={{ overflowWrap: 'anywhere' }}>{x.jenis === 'custom' ? 'Custom (di luar acuan)' : x.nama}</span>
               <span className={`badge ${x.jenis === 'custom' ? 'warn' : 'ok'} ml-auto`}>{x.jenis === 'custom' ? 'Custom' : 'Resmi'}</span>
@@ -59,13 +66,14 @@ function DaftarPustaka() {
         ))}
       </div>
       {boleh && daftar.length > 0 && (
-        <PustakaBaru kantorId={daftar[0].kantor_id} onDibuat={(x) => { void segarkanPustaka(qc); nav(`/pustaka/${x.id}`) }} />
+        <PustakaBaru kantorId={daftar[0].kantor_id} onDibuat={(x) => { void segarkanPustaka(qc); nav(`${dasar}/${x.id}`) }} />
       )}
     </section>
   )
 }
 
 function DetailPustaka({ pustakaId }: { pustakaId: string }) {
+  const dasar = useDasarPustaka()
   const qc = useQueryClient()
   const boleh = useBolehKelolaPustaka()
   const qDt = useDaerahTahun()
@@ -97,7 +105,7 @@ function DetailPustaka({ pustakaId }: { pustakaId: string }) {
     return (
       <section className="space-y-3">
         <p className="list-row text-sm" role="alert">Pustaka tidak ditemukan.</p>
-        <Link to="/pustaka" className="btn btn-sm">Semua pustaka</Link>
+        <Link to={dasar} className="btn btn-sm">Semua pustaka</Link>
       </section>
     )
   }
@@ -106,7 +114,7 @@ function DetailPustaka({ pustakaId }: { pustakaId: string }) {
     <section className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto space-y-1">
-          <Link to="/pustaka" className="btn btn-sm btn-ghost">Semua pustaka</Link>
+          <Link to={dasar} className="btn btn-sm btn-ghost">Semua pustaka</Link>
           <h1 className="text-lg font-semibold" style={{ overflowWrap: 'anywhere' }}>{pustaka ? (pustaka.jenis === 'custom' ? 'Custom (di luar acuan)' : pustaka.nama) : 'Pustaka AHSP'}</h1>
         </div>
         <div>

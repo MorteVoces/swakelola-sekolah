@@ -1,4 +1,4 @@
-import { aksiCepat, menuDock, pindahProyek, proyekDariPath, tabAktif } from './nav-core'
+import { aksiCepat, menuDock, pindahProyek, proyekDariPath, tabAktif, tabDockAktif } from './nav-core'
 
 test('id proyek diambil dari rute proyek (bukan /proyek/baru)', () => {
   expect(proyekDariPath('/proyek/abc/harian')).toBe('abc')
@@ -10,74 +10,78 @@ test('id proyek diambil dari rute proyek (bukan /proyek/baru)', () => {
 test('tab dock yang aktif mengikuti halaman', () => {
   const t = (s: string) => tabAktif(`/proyek/p1${s}`)
   expect([t(''), t('/info')]).toEqual(['dashboard', 'dashboard'])
-  expect([t('/rab'), t('/jadwal'), t('/kerusakan'), t('/cetak/rks')]).toEqual(['rab', 'rab', 'rab', 'rab'])
-  expect([t('/harian'), t('/harian/minggu/3'), t('/galeri'), t('/galeri/peta'), t('/cetak/harian/2026-09-01')]).toEqual(['harian', 'harian', 'harian', 'harian', 'harian'])
+  expect([t('/rab'), t('/rab/backup'), t('/kerusakan'), t('/cetak/rks')]).toEqual(['rab', 'rab', 'rab', 'rab'])
+  expect([t('/analisa'), t('/analisa/pus1')]).toEqual(['analisa', 'analisa'])
+  expect([t('/jadwal'), t('/cetak/kurva-s')]).toEqual(['kurva', 'kurva'])
+  expect([t('/harian'), t('/harian/minggu/3'), t('/galeri'), t('/galeri/peta'), t('/cetak/harian/2026-09-01')]).toEqual(['laporan', 'laporan', 'laporan', 'laporan', 'laporan'])
   expect([t('/mc0'), t('/cco'), t('/backup'), t('/cetak/cco/c1'), t('/cetak/mc0')]).toEqual(['kontrak', 'kontrak', 'kontrak', 'kontrak', 'kontrak'])
-  expect([t('/keuangan'), t('/keuangan/cetak'), t('/pbj/x'), t('/kebutuhan'), t('/cetak/kebutuhan'), t('/logistik')]).toEqual(['keuangan', 'keuangan', 'keuangan', 'keuangan', 'keuangan', 'keuangan'])
+  expect([t('/keuangan'), t('/keuangan/cetak'), t('/kebutuhan'), t('/cetak/kebutuhan')]).toEqual(['keuangan', 'keuangan', 'keuangan', 'keuangan'])
+  expect([t('/pbj'), t('/pbj/x'), t('/logistik'), t('/cetak/logistik')]).toEqual(['pbj', 'pbj', 'logistik', 'logistik'])
   expect([t('/laporan'), t('/cetak/sekolah/bast/p2sp'), t('/cetak/mingguan/3')]).toEqual(['cetak', 'cetak', 'cetak'])
   expect(tabAktif('/pustaka')).toBeNull()
   expect(tabAktif('/proyek/p1/halaman-tak-ada')).toBeNull()
 })
 
-test('menu dock: urutan Rumpaka dengan submenu; semua halaman proyek terjangkau', () => {
-  const m = menuDock('p1')
-  expect(m.map((x) => x.label)).toEqual(['RAB', 'Harian', 'Kontrak', 'Keuangan', 'Dashboard', 'Cetak'])
-  const tujuan = m.flatMap((x) => (x.sub ? x.sub.map((s) => s.ke) : [x.ke]))
-  for (const ke of ['/rab', '/rab/backup', '/kebutuhan', '/jadwal', '/kerusakan', '/harian', '/mc0', '/cco', '/keuangan', '/pbj', '/logistik', '/keuangan/cetak', '/laporan'])
-    expect(tujuan).toContain(`/proyek/p1${ke}`)
-  expect(m.find((x) => x.label === 'Dashboard')?.ke).toBe('/proyek/p1')
-})
-
+const label = (o: Parameters<typeof menuDock>[1]) => menuDock('p1', o).map((x) => x.label)
 const tujuan = (o: Parameters<typeof menuDock>[1]) =>
   menuDock('p1', o).flatMap((x) => (x.sub ? x.sub.map((s) => s.ke) : [x.ke])).map((k) => k.slice('/proyek/p1'.length))
 
-test('galeri tidak lagi di dock (cukup di sidebar)', () => {
-  expect(tujuan(undefined)).not.toContain('/galeri')
+test('susunan gabungan (Team Leader/tanpa peran): enam grup dan semua halaman proyek terjangkau', () => {
+  expect(label(undefined)).toEqual(['Dashboard', 'RAB', 'Laporan', 'Kontrak', 'Keuangan', 'Cetak'])
+  expect(label({ teamLeader: true, jabatan: [] })).toEqual(['Dashboard', 'RAB', 'Laporan', 'Kontrak', 'Keuangan', 'Cetak'])
+  const t = tujuan(undefined)
+  for (const ke of ['', '/rab', '/analisa', '/jadwal', '/kerusakan', '/rab/backup', '/harian', '/galeri', '/mc0', '/backup', '/cco', '/keuangan', '/pbj', '/logistik', '/kebutuhan', '/keuangan/cetak', '/laporan'])
+    expect(t).toContain(ke)
+  expect(menuDock('p1').find((x) => x.label === 'Dashboard')?.ke).toBe('/proyek/p1')
 })
 
-test('menu dock per peran: tiap jabatan hanya melihat pekerjaannya', () => {
-  const per = tujuan({ teamLeader: false, jabatan: ['perencana'] })
-  expect(per).toEqual(expect.arrayContaining(['/rab', '/jadwal', '/kerusakan', '', '/laporan']))
-  for (const k of ['/kebutuhan', '/mc0', '/cco', '/keuangan', '/pbj', '/logistik', '/harian']) expect(per).not.toContain(k)
-
-  const pgw = tujuan({ teamLeader: false, jabatan: ['pengawas'] })
-  expect(pgw).toEqual(expect.arrayContaining(['/harian', '/mc0', '/backup', '/cco', '', '/laporan']))
-  for (const k of ['/rab', '/kebutuhan', '/keuangan', '/pbj']) expect(pgw).not.toContain(k)
-
-  const adm = tujuan({ teamLeader: false, jabatan: ['admin'] })
-  expect(adm).toEqual(expect.arrayContaining(['/keuangan', '/pbj', '/logistik', '/kebutuhan', '/keuangan/cetak', '', '/laporan']))
-  for (const k of ['/rab', '/jadwal', '/kerusakan', '/mc0', '/cco', '/harian']) expect(adm).not.toContain(k)
-
-  expect(tujuan({ teamLeader: true, jabatan: [] }).sort()).toEqual(tujuan(undefined).sort())
+test('susunan per peran: perencana, pengawas, admin melihat pekerjaannya sendiri', () => {
+  expect(label({ teamLeader: false, jabatan: ['perencana'] })).toEqual(['Dashboard', 'RAB', 'Analisa', 'Kurva S', 'Cetak'])
+  const rab = menuDock('p1', { teamLeader: false, jabatan: ['perencana'] }).find((x) => x.label === 'RAB')!
+  expect(rab.sub?.map((s) => s.label)).toEqual(['RAB', 'Analisis kerusakan', 'Backup volume rencana'])
+  expect(label({ teamLeader: false, jabatan: ['pengawas'] })).toEqual(['Dashboard', 'Laporan', 'Kontrak', 'Cetak'])
+  const kontrak = menuDock('p1', { teamLeader: false, jabatan: ['pengawas'] }).find((x) => x.label === 'Kontrak')!
+  expect(kontrak.sub?.map((s) => s.label)).toEqual(['MC 0%', 'Backup volume', 'Addendum / CCO', 'Revisi jadwal'])
+  expect(label({ teamLeader: false, jabatan: ['admin'] })).toEqual(['Dashboard', 'Keuangan', 'PBJ', 'Logistik', 'Cetak'])
   expect(tujuan({ teamLeader: false, jabatan: [] })).toEqual(['', '/laporan'])
 })
 
-test('menu dock: tab dengan satu isi jadi tautan langsung; dua jabatan = gabungan', () => {
-  const m = menuDock('p1', { teamLeader: false, jabatan: ['pengawas'] })
-  const h = m.find((x) => x.tab === 'harian')
-  expect(h?.ke).toBe('/proyek/p1/harian')
-  expect(h?.sub).toBeUndefined()
-  const dua = tujuan({ teamLeader: false, jabatan: ['perencana', 'admin'] })
-  expect(dua).toEqual(expect.arrayContaining(['/rab', '/keuangan', '/kebutuhan']))
+test('dua jabatan: susunan gabungan berisi grup miliknya tanpa label ganda', () => {
+  const l = label({ teamLeader: false, jabatan: ['perencana', 'pengawas'] })
+  expect(l).toEqual(['Dashboard', 'RAB', 'Laporan', 'Kontrak', 'Cetak'])
+  expect(new Set(l).size).toBe(l.length)
+  expect(tujuan({ teamLeader: false, jabatan: ['perencana', 'admin'] })).toEqual(expect.arrayContaining(['/rab', '/keuangan', '/kebutuhan']))
 })
 
 test('intip: menu peran lain tampil dengan tanda lihat saja; menu sendiri tanpa tanda', () => {
-  const m = menuDock('p1', { teamLeader: false, jabatan: ['perencana'], intip: true })
-  expect(m.map((x) => x.tab)).toEqual(['rab', 'harian', 'kontrak', 'keuangan', 'dashboard', 'cetak'])
-  const rab = m.find((x) => x.tab === 'rab')!
-  expect(rab.sub?.every((s) => !s.lihatSaja)).toBe(true)
-  const keu = m.find((x) => x.tab === 'keuangan')!
-  expect(keu.sub?.every((s) => s.lihatSaja)).toBe(true)
-  expect(m.find((x) => x.tab === 'harian')).toMatchObject({ lihatSaja: true })
+  const m = menuDock('p1', { teamLeader: false, jabatan: ['pengawas'], intip: true })
+  expect(m.map((x) => x.label)).toEqual(['Dashboard', 'RAB', 'Laporan', 'Kontrak', 'Keuangan', 'Cetak'])
+  expect(m.find((x) => x.label === 'Laporan')!.sub?.every((s) => !s.lihatSaja)).toBe(true)
+  expect(m.find((x) => x.label === 'Keuangan')!.sub?.every((s) => s.lihatSaja)).toBe(true)
   expect(menuDock('p1', { teamLeader: true, jabatan: [], intip: true }).flatMap((x): { lihatSaja?: boolean }[] => x.sub ?? [x]).some((s) => s.lihatSaja)).toBe(false)
 })
 
-test('tombol + mengikuti jabatan: pengawas isi harian, admin catat transaksi, perencana RAB', () => {
-  expect(aksiCepat({ teamLeader: false, jabatan: ['pengawas'] }, 'p1')).toEqual({ label: 'Isi laporan harian hari ini', ke: '/proyek/p1/harian?isi=hari-ini' })
-  expect(aksiCepat({ teamLeader: false, jabatan: ['admin'] }, 'p1')).toEqual({ label: 'Catat transaksi', ke: '/proyek/p1/keuangan' })
-  expect(aksiCepat({ teamLeader: false, jabatan: ['perencana'] }, 'p1')).toEqual({ label: 'Buka RAB', ke: '/proyek/p1/rab' })
-  expect(aksiCepat({ teamLeader: true, jabatan: [] }, 'p1')).toEqual({ label: 'Isi laporan harian hari ini', ke: '/proyek/p1/harian?isi=hari-ini' })
-  expect(aksiCepat({ teamLeader: false, jabatan: [] }, 'p1')).toEqual({ label: 'Lihat laporan harian', ke: '/proyek/p1/harian' })
+test('grup aktif bila salah satu isinya halaman sekarang', () => {
+  const gab = menuDock('p1')
+  const rab = gab.find((x) => x.label === 'RAB')!
+  expect(tabDockAktif(rab, tabAktif('/proyek/p1/analisa'))).toBe(true)
+  expect(tabDockAktif(rab, tabAktif('/proyek/p1/jadwal'))).toBe(true)
+  const keu = gab.find((x) => x.label === 'Keuangan')!
+  expect(tabDockAktif(keu, tabAktif('/proyek/p1/pbj/x'))).toBe(true)
+  expect(tabDockAktif(keu, tabAktif('/proyek/p1/rab'))).toBe(false)
+})
+
+test('tombol + hanya untuk pengawas: isi minggu ini, isi harian hari ini, unggah foto', () => {
+  expect(aksiCepat({ teamLeader: false, jabatan: ['pengawas'] }, 'p1', 3)).toEqual([
+    { label: 'Isi laporan minggu ini', ke: '/proyek/p1/harian/minggu/3' },
+    { label: 'Isi harian hari ini', ke: '/proyek/p1/harian?isi=hari-ini' },
+    { label: 'Unggah foto', ke: '/proyek/p1/galeri?unggah=1' },
+  ])
+  expect(aksiCepat({ teamLeader: false, jabatan: ['pengawas'] }, 'p1', null)?.map((a) => a.label)).toEqual(['Isi harian hari ini', 'Unggah foto'])
+  expect(aksiCepat({ teamLeader: false, jabatan: ['perencana', 'pengawas'] }, 'p1', 2)).toHaveLength(3)
+  expect(aksiCepat({ teamLeader: false, jabatan: ['perencana'] }, 'p1', 2)).toBeNull()
+  expect(aksiCepat({ teamLeader: false, jabatan: ['admin'] }, 'p1', 2)).toBeNull()
+  expect(aksiCepat({ teamLeader: true, jabatan: [] }, 'p1', 2)).toBeNull()
 })
 
 test('ganti proyek: tetap di halaman sejenis; halaman dengan id rincian kembali ke halaman induknya', () => {
@@ -92,5 +96,7 @@ test('ganti proyek: tetap di halaman sejenis; halaman dengan id rincian kembali 
   expect(pindahProyek('/proyek/a/cetak/mc0', 'b')).toBe('/proyek/b/mc0')
   expect(pindahProyek('/proyek/a/dokumen', 'b')).toBe('/proyek/b/dokumen')
   expect(pindahProyek('/proyek/a/riwayat', 'b')).toBe('/proyek/b/riwayat')
+  expect(pindahProyek('/proyek/a/analisa/pus1', 'b')).toBe('/proyek/b/analisa')
+  expect(pindahProyek('/proyek/a/harian/minggu/3', 'b')).toBe('/proyek/b/harian')
   expect(pindahProyek('/pustaka', 'b')).toBe('/proyek/b')
 })

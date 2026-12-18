@@ -1,0 +1,38 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { vi, type Mock } from 'vitest'
+import { Dock } from './Dock'
+import { useJabatan } from '../modules/tim/useJabatan'
+
+vi.mock('../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u1', team_leader: false } }) }))
+vi.mock('../modules/tim/useJabatan', () => ({ useJabatan: vi.fn() }))
+vi.mock('./intip', () => ({ useIntip: () => [false, vi.fn()] }))
+vi.mock('../modules/proyek/api', () => ({ useProyek: () => ({ data: { proyek: { id: 'p1', tanggal_mulai: '2026-08-03', durasi_hari: 84 } } }) }))
+vi.mock('../modules/pengawasan/ringkas', async (asli) => ({ ...(await asli<object>()), hariIniIso: () => '2026-08-19' }))
+
+const tampil = () => render(<MemoryRouter initialEntries={['/proyek/p1']}><Dock proyekId="p1" /></MemoryRouter>)
+beforeEach(() => localStorage.clear())
+
+test('pengawas: tombol + membuka tiga pilihan, minggu berjalan otomatis', async () => {
+  ;(useJabatan as Mock).mockReturnValue(['pengawas'])
+  tampil()
+  const plus = screen.getByRole('button', { name: 'Aksi cepat' })
+  expect(plus).toHaveAttribute('aria-expanded', 'false')
+  await userEvent.click(plus)
+  const panel = screen.getByRole('group', { name: 'Aksi cepat' })
+  expect(within(panel).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+    ['Isi laporan minggu ini', '/proyek/p1/harian/minggu/3'],
+    ['Isi harian hari ini', '/proyek/p1/harian?isi=hari-ini'],
+    ['Unggah foto', '/proyek/p1/galeri?unggah=1'],
+  ])
+})
+
+test('perencana: menu RAB · Analisa · Kurva S tanpa tombol +', () => {
+  ;(useJabatan as Mock).mockReturnValue(['perencana'])
+  tampil()
+  expect(screen.queryByRole('button', { name: 'Aksi cepat' })).toBeNull()
+  const nav = screen.getByRole('navigation', { name: 'Menu proyek' })
+  expect(within(nav).getByRole('link', { name: 'Analisa' })).toHaveAttribute('href', '/proyek/p1/analisa')
+  expect(within(nav).getByRole('link', { name: 'Kurva S' })).toHaveAttribute('href', '/proyek/p1/jadwal')
+})

@@ -58,6 +58,8 @@ export default function App() {
                 <Route path="/anggota" element={<HalamanAnggota />} />
                 <Route path="/pustaka" element={<HalamanPustaka />} />
                 <Route path="/pustaka/:pustakaId" element={<HalamanPustaka />} />
+                <Route path="/proyek/:id/analisa" element={<HalamanPustaka />} />
+                <Route path="/proyek/:id/analisa/:pustakaId" element={<HalamanPustaka />} />
                 <Route path="/proyek/:id/rab" element={<HalamanRab />} />
                 <Route path="/proyek/:id/kebutuhan" element={<HalamanKebutuhan />} />
                 <Route path="/proyek/:id/galeri" element={<HalamanGaleri />} />

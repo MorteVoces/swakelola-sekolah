@@ -15,7 +15,7 @@ vi.mock('../modules/tim/api', () => ({ useJabatanSaya: () => ['perencana'], gant
 vi.mock('../modules/tim/useJabatan', () => ({ useJabatan: () => (sesi.tl ? [] : ['pengawas']) }))
 vi.mock('../modules/pengawasan/ChipAntrean', () => ({ ChipAntrean: () => null }))
 vi.mock('../modules/pengawasan/HalamanHarian', () => ({ useAntreanHarian: () => 0 }))
-vi.mock('../modules/proyek/api', () => ({ useDaftarProyek: () => ({ data: [
+vi.mock('../modules/proyek/api', () => ({ useProyek: () => ({ data: { proyek: { id: 'p1', tanggal_mulai: null, durasi_hari: 120 } } }), useDaftarProyek: () => ({ data: [
   { id: 'p1', nama_sekolah: 'SD Negeri Bantarjati 5', npsn: '20219105', kabupaten: 'Kota Bogor' },
   { id: 'p2', nama_sekolah: 'SD Negeri Cibuluh 1', npsn: '20219106', kabupaten: 'Kota Bogor' },
 ] }) }))
@@ -101,7 +101,7 @@ test('pengawas hanya melihat menunya; intip menampilkan menu peran lain bertanda
   sesi.tl = false
   tampil('/proyek/p1')
   const dock = screen.getByRole('navigation', { name: 'Menu proyek' })
-  expect(within(dock).getByRole('link', { name: 'Harian' })).toHaveAttribute('href', '/proyek/p1/harian')
+  expect(within(dock).getByRole('button', { name: 'Laporan' })).toBeInTheDocument()
   expect(within(dock).getByRole('button', { name: 'Kontrak' })).toBeInTheDocument()
   expect(within(dock).queryByRole('button', { name: 'Keuangan' })).toBeNull()
   expect(within(dock).queryByRole('button', { name: 'RAB' })).toBeNull()
@@ -121,7 +121,8 @@ test('pengawas hanya melihat menunya; intip menampilkan menu peran lain bertanda
 test('tombol + pengawas membuka form harian hari ini', async () => {
   sesi.tl = false
   tampil('/proyek/p1/rab')
-  await userEvent.click(screen.getByRole('link', { name: 'Isi laporan harian hari ini' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Aksi cepat' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Isi harian hari ini' }))
   expect(screen.getByLabelText('lokasi')).toHaveTextContent('/proyek/p1/harian?isi=hari-ini')
 })
 

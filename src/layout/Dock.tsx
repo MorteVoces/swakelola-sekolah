@@ -1,30 +1,41 @@
-// Dock bawah hitam matte ala RumpakaSupervisor, hanya di dalam proyek: RAB, Harian, tombol +, Kontrak, Keuangan, Dashboard, Cetak.
+// Dock bawah hitam matte ala RumpakaSupervisor, hanya di dalam proyek. Isinya mengikuti peran (lihat nav-core.menuDock);
+// tombol + hanya untuk pengawas dan membuka tiga aksi cepat.
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { ChevronDown, ChevronUp, ClipboardPen, Layers, LayoutDashboard, ListChecks, Plus, Printer, Wallet } from 'lucide-react'
+import { BookOpen, ChevronDown, ChevronUp, ClipboardPen, Layers, LayoutDashboard, LineChart, ListChecks, Plus, Printer, ShoppingCart, Truck, Wallet } from 'lucide-react'
 import { useSesi } from '../auth/useSesi'
 import { useJabatan } from '../modules/tim/useJabatan'
 import { useIntip } from './intip'
-import { aksiCepat, menuDock, tabAktif, type TabDock } from './nav-core'
+import { aksiCepat, menuDock, tabAktif, tabDockAktif, type TabDock } from './nav-core'
+import { useProyek } from '../modules/proyek/api'
+import { jumlahMinggu, mingguKe } from '../modules/pengawasan/progres-core'
+import { hariIniIso } from '../modules/pengawasan/ringkas'
 
-const IKON: Record<TabDock, typeof Plus> = { rab: ListChecks, harian: ClipboardPen, kontrak: Layers, keuangan: Wallet, dashboard: LayoutDashboard, cetak: Printer }
+const IKON: Record<TabDock, typeof Plus> = {
+  dashboard: LayoutDashboard, rab: ListChecks, analisa: BookOpen, kurva: LineChart, laporan: ClipboardPen, kontrak: Layers,
+  keuangan: Wallet, pbj: ShoppingCart, logistik: Truck, cetak: Printer,
+}
 const KUNCI_KECIL = 'rs-dock-kecil'
 
 export function Dock({ proyekId }: { proyekId: string }) {
   const { pathname, search } = useLocation()
   const { pengguna } = useSesi()
   const jabatan = useJabatan(proyekId)
-  const [buka, setBuka] = useState<TabDock | null>(null)
+  const [buka, setBuka] = useState<TabDock | 'cepat' | null>(null)
+  const proyek = useProyek(proyekId).data?.proyek
   const [kecil, setKecil] = useState(() => localStorage.getItem(KUNCI_KECIL) === '1')
   const ref = useRef<HTMLElement>(null)
   const aktif = tabAktif(pathname)
   const [intip] = useIntip()
   const peran = { teamLeader: !!pengguna?.team_leader, jabatan }
   const menu = menuDock(proyekId, { ...peran, intip })
-  const cepat = aksiCepat(peran, proyekId)
+  const hariIni = hariIniIso()
+  const mingguSekarang = proyek?.tanggal_mulai && hariIni >= proyek.tanggal_mulai
+    ? Math.min(jumlahMinggu(proyek.durasi_hari ?? 120), Math.max(1, mingguKe(proyek.tanggal_mulai, hariIni))) : null
+  const cepat = aksiCepat(peran, proyekId, mingguSekarang)
   const posisiFab = Math.floor((menu.length - 1) / 2)
 
-  const pemicu = useRef(new Map<TabDock, HTMLButtonElement>())
+  const pemicu = useRef(new Map<TabDock | 'cepat', HTMLButtonElement>())
   useEffect(() => setBuka(null), [pathname, search])
   useEffect(() => {
     if (!buka) return
@@ -51,13 +62,22 @@ export function Dock({ proyekId }: { proyekId: string }) {
   // Submenu memakai pola buka-tutup (disclosure): panel tepat setelah tombolnya, jadi Tab langsung masuk ke isinya.
   const tab = (t: (typeof menu)[number], i: number) => {
     const Ikon = IKON[t.tab]
-    const aktifIni = aktif === t.tab
+    const aktifIni = tabDockAktif(t, aktif)
     const kelas = `dock-tab${aktifIni ? ' is-active' : ''}`
     const isi = <><Ikon aria-hidden="true" /><span>{t.label}</span></>
     const idPanel = `dock-sub-${t.tab}`
     return [
-      i === posisiFab && (
-        <Link key="cepat" to={cepat.ke} className="dock-fab" aria-label={cepat.label} title={cepat.label}><Plus aria-hidden="true" /></Link>
+      i === posisiFab && cepat && (
+        <span key="cepat" className="contents">
+          <button type="button" className="dock-fab" aria-label="Aksi cepat" title="Aksi cepat" aria-expanded={buka === 'cepat'} aria-controls="dock-sub-cepat"
+            ref={(el) => { if (el) pemicu.current.set('cepat', el); else pemicu.current.delete('cepat') }}
+            onClick={() => setBuka(buka === 'cepat' ? null : 'cepat')}><Plus aria-hidden="true" /></button>
+          {buka === 'cepat' && (
+            <div id="dock-sub-cepat" role="group" className="dock-sub" aria-label="Aksi cepat">
+              {cepat.map((a) => <Link key={a.ke} to={a.ke} className="dock-sub-item"><span>{a.label}</span></Link>)}
+            </div>
+          )}
+        </span>
       ),
       <span key={t.tab} className="contents">
         {t.sub ? (

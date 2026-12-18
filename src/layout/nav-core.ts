@@ -1,8 +1,7 @@
 // Navigasi ala RumpakaSupervisor: tab dock bawah per proyek, tab aktif dari rute, aksi tombol + per jabatan.
 import type { Jabatan } from '../lib/db-types'
-import { bisa } from '../modules/tim/akses-core'
 
-export type TabDock = 'rab' | 'harian' | 'kontrak' | 'keuangan' | 'dashboard' | 'cetak'
+export type TabDock = 'dashboard' | 'rab' | 'analisa' | 'kurva' | 'laporan' | 'kontrak' | 'keuangan' | 'pbj' | 'logistik' | 'cetak'
 /** lihatSaja: tampil hanya karena "intip pekerjaan peran lain" (bukan jabatan sendiri). */
 export interface SubDock { label: string; ket?: string; ke: string; lihatSaja?: boolean }
 export interface ItemDock { tab: TabDock; label: string; ke: string; sub?: SubDock[]; lihatSaja?: boolean }
@@ -18,34 +17,49 @@ export function tabAktif(path: string): TabDock | null {
   if (!id) return null
   const s = path.slice(`/proyek/${id}`.length) || '/'
   if (s === '/' || s.startsWith('/info')) return 'dashboard'
-  if (/^\/(rab|jadwal|kerusakan)\b|^\/cetak\/(rab|boq|rpd|rpd-mingguan|rks|kerusakan|kurva-s)\b/.test(s)) return 'rab'
-  if (/^\/(harian|galeri)\b|^\/cetak\/harian\b/.test(s)) return 'harian'
+  if (/^\/analisa\b/.test(s)) return 'analisa'
+  if (/^\/jadwal\b|^\/cetak\/kurva-s\b/.test(s)) return 'kurva'
+  if (/^\/(rab|kerusakan)\b|^\/cetak\/(rab|boq|rpd|rpd-mingguan|rks|kerusakan)\b/.test(s)) return 'rab'
+  if (/^\/(harian|galeri)\b|^\/cetak\/harian\b/.test(s)) return 'laporan'
   if (/^\/(mc0|cco|backup)\b|^\/cetak\/(mc0|cco|backup)\b/.test(s)) return 'kontrak'
-  if (/^\/(keuangan|pbj|kebutuhan|logistik)\b|^\/cetak\/(kebutuhan|logistik)\b/.test(s)) return 'keuangan'
+  if (/^\/pbj\b/.test(s)) return 'pbj'
+  if (/^\/logistik\b|^\/cetak\/logistik\b/.test(s)) return 'logistik'
+  if (/^\/(keuangan|kebutuhan)\b|^\/cetak\/kebutuhan\b/.test(s)) return 'keuangan'
   if (/^\/(laporan|cetak)\b/.test(s)) return 'cetak'
   return null
+}
+
+/** Tab dock menyala bila halaman sekarang miliknya, atau milik salah satu isi grupnya. */
+export function tabDockAktif(item: ItemDock, aktif: TabDock | null): boolean {
+  if (!aktif) return false
+  return item.tab === aktif || !!item.sub?.some((s) => tabAktif(s.ke) === aktif)
 }
 
 type Pemilik = Jabatan | 'semua'
 interface SubDef extends SubDock { milik: Pemilik }
 interface TabDef { tab: TabDock; label: string; ke: string; milik?: Pemilik; sub?: SubDef[] }
 
-function daftarMenu(id: string): TabDef[] {
+/** Susunan gabungan (Team Leader, tanpa peran, atau lebih dari satu jabatan). */
+function menuGabungan(id: string): TabDef[] {
   const d = `/proyek/${id}`
   return [
+    { tab: 'dashboard', label: 'Dashboard', ke: d, milik: 'semua' },
     { tab: 'rab', label: 'RAB', ke: `${d}/rab`, sub: [
       { label: 'RAB', ket: 'susun & sahkan', ke: `${d}/rab`, milik: 'perencana' },
-      { label: 'Kurva S & jadwal', ke: `${d}/jadwal`, milik: 'perencana' },
+      { label: 'Analisa', ket: 'AHSP resmi & custom', ke: `${d}/analisa`, milik: 'perencana' },
+      { label: 'Kurva S', ket: 'jadwal rencana', ke: `${d}/jadwal`, milik: 'perencana' },
       { label: 'Analisis kerusakan', ke: `${d}/kerusakan`, milik: 'perencana' },
       { label: 'Backup volume rencana', ket: 'hitungan volume per item', ke: `${d}/rab/backup`, milik: 'perencana' },
     ] },
-    { tab: 'harian', label: 'Harian', ke: `${d}/harian`, sub: [
-      { label: 'Laporan harian', ket: 'isi per tanggal', ke: `${d}/harian`, milik: 'pengawas' },
+    { tab: 'laporan', label: 'Laporan', ke: `${d}/harian`, sub: [
+      { label: 'Harian / Mingguan', ket: 'isi progres lapangan', ke: `${d}/harian`, milik: 'pengawas' },
+      { label: 'Galeri foto', ke: `${d}/galeri`, milik: 'pengawas' },
     ] },
     { tab: 'kontrak', label: 'Kontrak', ke: `${d}/mc0`, sub: [
-      { label: 'Mutual Check (MC 0%)', ke: `${d}/mc0`, milik: 'pengawas' },
-      { label: 'Backup data volume', ket: 'ukuran lapangan per segmen', ke: `${d}/backup`, milik: 'pengawas' },
+      { label: 'MC 0%', ke: `${d}/mc0`, milik: 'pengawas' },
+      { label: 'Backup volume', ket: 'ukuran lapangan per segmen', ke: `${d}/backup`, milik: 'pengawas' },
       { label: 'Addendum / CCO', ke: `${d}/cco`, milik: 'pengawas' },
+      { label: 'Revisi jadwal', ket: 'usulkan ke Team Leader', ke: `${d}/jadwal`, milik: 'pengawas' },
     ] },
     { tab: 'keuangan', label: 'Keuangan', ke: `${d}/keuangan`, sub: [
       { label: 'Transaksi & buku', ke: `${d}/keuangan`, milik: 'admin' },
@@ -54,21 +68,63 @@ function daftarMenu(id: string): TabDef[] {
       { label: 'Kebutuhan material & HOK', ke: `${d}/kebutuhan`, milik: 'admin' },
       { label: 'Cetak buku & kuitansi', ke: `${d}/keuangan/cetak`, milik: 'admin' },
     ] },
-    { tab: 'dashboard', label: 'Dashboard', ke: d, milik: 'semua' },
     { tab: 'cetak', label: 'Cetak', ke: `${d}/laporan`, milik: 'semua' },
   ]
 }
 
+/** Susunan satu peran: pekerjaan utama peran itu langsung di menu bawah. */
+function menuPeran(id: string, j: Jabatan): ItemDock[] | null {
+  const d = `/proyek/${id}`
+  const dash: ItemDock = { tab: 'dashboard', label: 'Dashboard', ke: d }
+  const cetak: ItemDock = { tab: 'cetak', label: 'Cetak', ke: `${d}/laporan` }
+  if (j === 'perencana') return [dash,
+    { tab: 'rab', label: 'RAB', ke: `${d}/rab`, sub: [
+      { label: 'RAB', ket: 'susun & sahkan', ke: `${d}/rab` },
+      { label: 'Analisis kerusakan', ke: `${d}/kerusakan` },
+      { label: 'Backup volume rencana', ket: 'hitungan volume per item', ke: `${d}/rab/backup` },
+    ] },
+    { tab: 'analisa', label: 'Analisa', ke: `${d}/analisa` },
+    { tab: 'kurva', label: 'Kurva S', ke: `${d}/jadwal` },
+    cetak]
+  if (j === 'pengawas') return [dash,
+    { tab: 'laporan', label: 'Laporan', ke: `${d}/harian`, sub: [
+      { label: 'Harian / Mingguan', ket: 'isi progres lapangan', ke: `${d}/harian` },
+      { label: 'Galeri foto', ke: `${d}/galeri` },
+    ] },
+    { tab: 'kontrak', label: 'Kontrak', ke: `${d}/mc0`, sub: [
+      { label: 'MC 0%', ke: `${d}/mc0` },
+      { label: 'Backup volume', ket: 'ukuran lapangan per segmen', ke: `${d}/backup` },
+      { label: 'Addendum / CCO', ke: `${d}/cco` },
+      { label: 'Revisi jadwal', ket: 'usulkan ke Team Leader', ke: `${d}/jadwal` },
+    ] },
+    cetak]
+  if (j === 'admin') return [dash,
+    { tab: 'keuangan', label: 'Keuangan', ke: `${d}/keuangan`, sub: [
+      { label: 'Transaksi & buku', ke: `${d}/keuangan` },
+      { label: 'Kebutuhan material & HOK', ke: `${d}/kebutuhan` },
+      { label: 'Cetak buku & kuitansi', ke: `${d}/keuangan/cetak` },
+    ] },
+    { tab: 'pbj', label: 'PBJ', ke: `${d}/pbj` },
+    { tab: 'logistik', label: 'Logistik', ke: `${d}/logistik` },
+    cetak]
+  return null
+}
+
 /**
- * Menu dock per peran. Tanpa `o` (atau Team Leader): semua menu.
- * Jabatan lain hanya melihat pekerjaannya; dengan `intip`, menu peran lain ikut tampil bertanda "lihat saja".
- * Tab yang tinggal satu isi jadi tautan langsung.
+ * Menu dock. Satu jabatan (tanpa intip) → susunan peran. Team Leader, tanpa peran, atau lebih dari satu jabatan →
+ * susunan gabungan berisi grup yang dimiliki; dengan `intip`, grup peran lain ikut tampil bertanda "lihat saja".
+ * Grup yang tinggal satu isi jadi tautan langsung.
  */
 export function menuDock(id: string, o?: PeranMenu): ItemDock[] {
+  const jabatan = [...new Set(o?.jabatan ?? [])]
+  if (o && !o.teamLeader && !o.intip && jabatan.length === 1) {
+    const peran = menuPeran(id, jabatan[0])
+    if (peran) return peran
+  }
   const semua = !o || o.teamLeader
-  const punya = (m: Pemilik) => semua || m === 'semua' || o!.jabatan.includes(m)
+  const punya = (m: Pemilik) => semua || m === 'semua' || jabatan.includes(m as Jabatan)
   const hasil: ItemDock[] = []
-  for (const t of daftarMenu(id)) {
+  for (const t of menuGabungan(id)) {
     if (!t.sub) {
       if (punya(t.milik ?? 'semua')) hasil.push({ tab: t.tab, label: t.label, ke: t.ke })
       else if (o?.intip) hasil.push({ tab: t.tab, label: t.label, ke: t.ke, lihatSaja: true })
@@ -83,16 +139,18 @@ export function menuDock(id: string, o?: PeranMenu): ItemDock[] {
   return hasil
 }
 
-export function aksiCepat(o: { teamLeader: boolean; jabatan: Jabatan[] }, id: string): { label: string; ke: string } {
+/** Tombol + hanya untuk pengawas (pekerjaan lapangan yang berulang); peran lain tanpa tombol +. */
+export function aksiCepat(o: { teamLeader: boolean; jabatan: Jabatan[] }, id: string, mingguSekarang: number | null = null): { label: string; ke: string }[] | null {
+  if (!o.jabatan.includes('pengawas')) return null
   const d = `/proyek/${id}`
-  // Team Leader juga boleh mengisi harian (lihat HalamanHarian)
-  if (bisa(o, 'isi_harian') || o.teamLeader) return { label: 'Isi laporan harian hari ini', ke: `${d}/harian?isi=hari-ini` }
-  if (bisa(o, 'kelola_keuangan')) return { label: 'Catat transaksi', ke: `${d}/keuangan` }
-  if (bisa(o, 'kelola_rab')) return { label: 'Buka RAB', ke: `${d}/rab` }
-  return { label: 'Lihat laporan harian', ke: `${d}/harian` }
+  return [
+    ...(mingguSekarang ? [{ label: 'Isi laporan minggu ini', ke: `${d}/harian/minggu/${mingguSekarang}` }] : []),
+    { label: 'Isi harian hari ini', ke: `${d}/harian?isi=hari-ini` },
+    { label: 'Unggah foto', ke: `${d}/galeri?unggah=1` },
+  ]
 }
 
-const HALAMAN_INDUK = ['rab', 'kebutuhan', 'jadwal', 'kerusakan', 'harian', 'galeri', 'dokumen', 'riwayat', 'mc0', 'backup', 'cco', 'keuangan', 'pbj', 'logistik', 'laporan', 'info']
+const HALAMAN_INDUK = ['rab', 'analisa', 'kebutuhan', 'jadwal', 'kerusakan', 'harian', 'galeri', 'dokumen', 'riwayat', 'mc0', 'backup', 'cco', 'keuangan', 'pbj', 'logistik', 'laporan', 'info']
 
 /** Halaman cetak satu modul → halaman modul itu di proyek lain (cetak/harian/… → harian). */
 const INDUK_CETAK: Record<string, string> = {
