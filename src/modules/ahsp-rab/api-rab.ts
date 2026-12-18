@@ -46,6 +46,12 @@ export async function simpanPengaturan(proyekId: string, daerah: string, tahun: 
   wajibBaris(cek(r))
 }
 
+/** PPN di rekap; persen teks baku numeric, mis. "11". Terkunci bersama RAB setelah disahkan. */
+export async function simpanPpn(proyekId: string, aktif: boolean, persen: string) {
+  const r = await supabase.from('rab_pengaturan').update({ ppn_aktif: aktif, ppn_persen: persen }).eq('proyek_id', proyekId).select('proyek_id')
+  wajibBaris(cek(r))
+}
+
 export async function simpanMenu(m: { id?: string; proyek_id: string; urutan: number; kategori: KategoriMenu; nama: string; jumlah: number; satuan: string }) {
   const { id, ...isi } = m
   const r = id ? await supabase.from('rab_menu').update(isi).eq('id', id).select('id') : await supabase.from('rab_menu').insert(isi).select('id')

@@ -130,6 +130,9 @@ export interface RabPengaturan {
   tahun: number
   /** Pustaka acuan proyek; AHSP pustaka Custom selalu boleh dipakai. */
   pustaka_id: string | null
+  /** PPN di rekap RAB (default mati). */
+  ppn_aktif: boolean
+  ppn_persen: number | string
 }
 
 export interface RabMenu {
