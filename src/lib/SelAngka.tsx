@@ -1,0 +1,75 @@
+// Sel angka yang diubah langsung di tabel (pola RumpakaSupervisor): klik angka → kotak isian,
+// Enter atau keluar kotak = simpan bila berubah, Esc = batal. Angka tak terbaca/negatif tidak pernah tersimpan.
+import { useEffect, useId, useRef, useState } from 'react'
+import { parseDesKetik } from '../modules/ahsp-rab/desimal'
+import { parseRupiah } from './format'
+
+const terbaca = (teks: string, mode: 'desimal' | 'rupiah') => {
+  if (mode === 'rupiah') {
+    const n = parseRupiah(teks)
+    return n !== null && n >= 0
+  }
+  const d = parseDesKetik(teks)
+  return d !== null && d >= 0n
+}
+
+export function SelAngka(p: {
+  nilai: string
+  label: string
+  mode?: 'desimal' | 'rupiah'
+  nonaktif?: boolean
+  /** true = tersimpan (sel ditutup); false = gagal (isian tetap terbuka berisi ketikan). */
+  onSimpan: (teks: string) => Promise<boolean>
+}) {
+  const mode = p.mode ?? 'desimal'
+  const [buka, setBuka] = useState(false)
+  const [teks, setTeks] = useState(p.nilai)
+  const [proses, setProses] = useState(false)
+  const [galat, setGalat] = useState<string | null>(null)
+  const ref = useRef<HTMLInputElement>(null)
+  const idGalat = useId()
+  const selesai = useRef(false)
+
+  useEffect(() => {
+    if (buka) { ref.current?.focus(); ref.current?.select() }
+  }, [buka])
+
+  if (p.nonaktif) return <span className="num">{p.nilai}</span>
+
+  async function tutup(simpan: boolean) {
+    if (selesai.current) return
+    selesai.current = true
+    const t = teks.trim()
+    if (!simpan || t === p.nilai.trim()) { setBuka(false); return }
+    if (!terbaca(t, mode)) {
+      setGalat('Angka tidak terbaca, perubahan dibatalkan')
+      setBuka(false)
+      return
+    }
+    setProses(true)
+    const ok = await p.onSimpan(t).catch(() => false)
+    setProses(false)
+    if (ok) setBuka(false)
+    else { selesai.current = false; ref.current?.focus() }
+  }
+
+  return (
+    <span className="inline-flex flex-col items-end gap-1">
+      {buka ? (
+        <input ref={ref} className="input sel-angka-isian num" aria-label={p.label} inputMode={mode === 'rupiah' ? 'numeric' : 'decimal'}
+          value={teks} disabled={proses} aria-describedby={galat ? idGalat : undefined}
+          onChange={(e) => setTeks(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') { e.preventDefault(); void tutup(true) }
+            else if (e.key === 'Escape') { e.preventDefault(); void tutup(false) }
+          }}
+          onBlur={() => void tutup(true)} />
+      ) : (
+        <button type="button" className="sel-angka num" aria-label={p.label} title="Klik untuk mengubah, Enter untuk simpan"
+          onClick={() => { selesai.current = false; setGalat(null); setTeks(p.nilai); setBuka(true) }}>{p.nilai}</button>
+      )}
+      {buka && !proses && <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Enter simpan · Esc batal</span>}
+      {galat && <span id={idGalat} className="field-error" role="alert">{galat}</span>}
+    </span>
+  )
+}
