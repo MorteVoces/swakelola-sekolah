@@ -345,7 +345,7 @@ test('panduan: setelah RAB disahkan muncul tautan ke langkah berikutnya (atur ja
   tampil()
   await userEvent.click(screen.getByRole('button', { name: 'Sahkan RAB' }))
   await waitFor(() => expect(api.sahkanRab).toHaveBeenCalledWith('p1'))
-  expect(await screen.findByRole('link', { name: 'Atur jadwal' })).toHaveAttribute('href', '/proyek/p1/jadwal')
+  expect(await screen.findByRole('link', { name: 'Buka kurva S' })).toHaveAttribute('href', '/proyek/p1/jadwal')
   konfirmasi.mockRestore()
 })
 

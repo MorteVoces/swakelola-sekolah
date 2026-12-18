@@ -1,0 +1,141 @@
+// Grid kurva S rencana ala Rumpaka: baris item × kolom minggu. Klik sel menyalakan/mematikan minggu,
+// atau isi persen per minggu (jumlah tiap baris 100%). Angka di sel = bobot item yang jatuh di minggu itu.
+import { Fragment, useMemo, useState } from 'react'
+import type { RabMenu } from '../../lib/db-types'
+import type { JadwalBaru } from './api-pengawasan'
+import { dariBaru, porsiMingguan, terapkanPersen, toggleMinggu } from './jadwal-core'
+import { kurvaRencana } from './progres-core'
+import type { ItemProgres } from './ringkas'
+
+const dua = (n: number) => (Math.abs(n) < 0.005 ? '0' : n.toLocaleString('id-ID', { maximumFractionDigits: 2 }))
+const bacaPersen = (t: string) => { const s = t.trim().replace(',', '.'); return s === '' ? 0 : /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN }
+
+export function GridJadwal(p: {
+  item: ItemProgres[]
+  menu: RabMenu[]
+  jadwal: JadwalBaru[]
+  nMinggu: number
+  mode: 'klik' | 'angka' | 'baca'
+  onUbah: (j: JadwalBaru) => void
+  /** Item yang semua minggunya dimatikan (jadwalnya dihapus). */
+  onHapus?: (itemId: string) => void
+}) {
+  const [ketik, setKetik] = useState<Record<string, Record<number, string>>>({})
+  const [galat, setGalat] = useState<Record<string, string>>({})
+  const per = useMemo(() => new Map(p.jadwal.map((j) => [j.rab_item_id, j])), [p.jadwal])
+  const porsi = useMemo(() => new Map(p.jadwal.map((j) => [j.rab_item_id, porsiMingguan(dariBaru(j))])), [p.jadwal])
+  const minggu = Array.from({ length: p.nMinggu }, (_, i) => i + 1)
+  const menu = [...p.menu].sort((a, b) => a.urutan - b.urutan)
+  const kumulatif = kurvaRencana(p.item, p.jadwal.map(dariBaru), p.nMinggu)
+  const mingguan = kumulatif.map((k, i) => k - (i ? kumulatif[i - 1] : 0))
+
+  const klik = (i: ItemProgres, m: number) => {
+    const j = per.get(i.id)
+    if (!j) return p.onUbah({ rab_item_id: i.id, minggu: [m], porsi: null })
+    const baru = toggleMinggu(j, m)
+    if (baru) p.onUbah(baru)
+    else p.onHapus?.(i.id)
+  }
+  const nilaiKetik = (id: string, m: number) => ketik[id]?.[m] ?? dua((porsi.get(id)?.get(m) ?? 0) * 100)
+  const terapkan = (i: ItemProgres) => {
+    const j = per.get(i.id)
+    if (!j) return
+    const peta = new Map<number, number>()
+    for (const m of j.minggu) {
+      const v = bacaPersen(nilaiKetik(i.id, m))
+      if (Number.isNaN(v)) return setGalat((g) => ({ ...g, [i.id]: 'Angka tidak terbaca' }))
+      peta.set(m, v)
+    }
+    const r = terapkanPersen(j, peta)
+    if ('galat' in r) return setGalat((g) => ({ ...g, [i.id]: r.galat }))
+    setGalat(({ [i.id]: _, ...g }) => g)
+    setKetik(({ [i.id]: _, ...k }) => k)
+    if (r.jadwal.minggu.length) p.onUbah(r.jadwal)
+    else p.onHapus?.(i.id)
+  }
+
+  return (
+    <div className="card p-0 overflow-x-auto">
+      <table className="tabel-rab tabel-jadwal text-sm" aria-label="Jadwal kurva S rencana" style={{ minWidth: 560 + p.nMinggu * 46 }}>
+        <thead>
+          <tr style={{ background: 'var(--bg-table-head)' }}>
+            <th scope="col" className="p-2 text-left" style={{ minWidth: 220 }}>Item pekerjaan</th>
+            <th scope="col" className="p-2 text-right">Bobot (%)</th>
+            <th scope="col" className="p-2 text-center">Mulai</th>
+            <th scope="col" className="p-2 text-center">Selesai</th>
+            {minggu.map((m) => <th key={m} scope="col" className="p-1 text-center num" style={{ width: 46 }}>M{m}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {menu.map((mn) => {
+            const isi = p.item.filter((i) => i.menu_id === mn.id)
+            if (!isi.length) return null
+            const bobotMenu = isi.reduce((s, i) => s + i.bobot, 0)
+            return (
+              <Fragment key={mn.id}>
+                <tr className="baris-menu" aria-label={mn.nama}>
+                  <th scope="row" className="p-2 text-left font-semibold">{mn.nama}</th>
+                  <td className="p-2 num font-semibold">{dua(bobotMenu)}</td>
+                  <td /><td />
+                  {minggu.map((m) => {
+                    const v = isi.reduce((s, i) => s + i.bobot * (porsi.get(i.id)?.get(m) ?? 0), 0)
+                    return <td key={m} className="p-1 num text-xs">{v > 0 ? dua(v) : ''}</td>
+                  })}
+                </tr>
+                {isi.map((i) => {
+                  const j = per.get(i.id)
+                  const pm = porsi.get(i.id)
+                  return (
+                    <tr key={i.id} aria-label={i.uraian}>
+                      <td className="p-2">
+                        {i.uraian}
+                        {!j && <> <span className="badge warn">Belum dijadwalkan</span></>}
+                        {galat[i.id] && <p className="field-error">{galat[i.id]}</p>}
+                      </td>
+                      <td className="p-2 num">{dua(i.bobot)}</td>
+                      <td className="p-2 num text-center">{j ? Math.min(...j.minggu) : '—'}</td>
+                      <td className="p-2 num text-center">{j ? Math.max(...j.minggu) : '—'}</td>
+                      {minggu.map((m) => {
+                        const nyala = !!pm?.has(m)
+                        const nilai = nyala ? dua(i.bobot * pm!.get(m)!) : ''
+                        if (p.mode === 'klik') {
+                          return (
+                            <td key={m} className="p-0">
+                              <button type="button" className={`sel-minggu${nyala ? ' is-on' : ''}`} aria-pressed={nyala}
+                                aria-label={`${i.uraian} minggu ${m}`} onClick={() => klik(i, m)}>{nilai}</button>
+                            </td>
+                          )
+                        }
+                        if (p.mode === 'angka' && nyala) {
+                          return (
+                            <td key={m} className="p-0">
+                              <input className="sel-minggu-isian num" inputMode="decimal" aria-label={`Persen ${i.uraian} minggu ${m}`}
+                                value={nilaiKetik(i.id, m)}
+                                onChange={(e) => setKetik((k) => ({ ...k, [i.id]: { ...k[i.id], [m]: e.target.value } }))}
+                                onBlur={() => terapkan(i)} onKeyDown={(e) => { if (e.key === 'Enter') terapkan(i) }} />
+                            </td>
+                          )
+                        }
+                        return <td key={m} className={`p-1 num text-xs text-center${nyala ? ' sel-minggu-baca' : ''}`}>{nilai}</td>
+                      })}
+                    </tr>
+                  )
+                })}
+              </Fragment>
+            )
+          })}
+        </tbody>
+        <tfoot>
+          <tr style={{ background: 'var(--bg-table-group)' }}>
+            <th scope="row" className="p-2 text-left" colSpan={4}>Rencana mingguan (%)</th>
+            {mingguan.map((v, i) => <td key={i} className="p-1 num text-xs text-center">{dua(v)}</td>)}
+          </tr>
+          <tr style={{ background: 'var(--bg-table-group)' }}>
+            <th scope="row" className="p-2 text-left" colSpan={4}>Rencana kumulatif (%)</th>
+            {kumulatif.map((v, i) => <td key={i} className="p-1 num text-xs text-center font-semibold">{dua(v)}</td>)}
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  )
+}

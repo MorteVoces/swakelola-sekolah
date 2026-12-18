@@ -128,7 +128,7 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
               <h2 className="font-semibold text-lg">Grafik Kurva-S (Rencana vs Realisasi)</h2>
               <Ket>Akumulasi bobot pekerjaan (%) per minggu pelaksanaan proyek</Ket>
             </div>
-            <Link to={`/proyek/${proyek.id}/jadwal`} className="btn btn-sm">Atur jadwal</Link>
+            <Link to={`/proyek/${proyek.id}/jadwal`} className="btn btn-sm">Buka kurva S</Link>
           </div>
           {!r ? <Kerangka /> : r.rencana.length === 0 ? <Ket>Jadwal rencana belum diisi.</Ket>
             : <KurvaS rencana={r.rencana} realisasi={r.realisasi} mingguSekarang={r.mingguSekarang} />}

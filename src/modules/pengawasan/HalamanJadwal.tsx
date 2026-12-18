@@ -1,106 +1,228 @@
-import { useState } from 'react'
+// Kurva S rencana ala Rumpaka: perencana menyusun (usulan otomatis + klik minggu / isi persen) lalu mengesahkan;
+// setelah sah, perubahan lewat revisi jadwal yang diajukan pengawas dan diputus Team Leader.
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useSesi } from '../../auth/useSesi'
-import { useRab } from '../ahsp-rab/api-rab'
+import type { Proyek } from '../../lib/db-types'
+import { formatTanggal } from '../../lib/format'
+import { useSimpanOtomatis } from '../../lib/useSimpanOtomatis'
+import { useRab, type DataRab } from '../ahsp-rab/api-rab'
+import { kelompokItem } from '../ahsp-rab/kelompok-core'
+import { PitaKunci } from '../ahsp-rab/PitaKunci'
+import { useCco } from '../cco/api-cco'
 import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
+import { useAnggotaKantor } from '../tim/api'
 import { useJabatan } from '../tim/useJabatan'
-import { hapusJadwal, simpanJadwal, usePengawasan } from './api-pengawasan'
+import { ajukanRevisiJadwal, bukaKunciJadwal, sahkanJadwal, setujuiRevisiJadwal, simpanJadwalSemua, tolakRevisiJadwal } from './api-jadwal'
+import { usePengawasan, type DataPengawasan, type JadwalBaru, type JadwalRevisi } from './api-pengawasan'
+import { GridJadwal } from './GridJadwal'
+import { dariBaru, itemTanpaJadwal, keBaru, usulanJadwal } from './jadwal-core'
 import { KurvaS } from './KurvaS'
-import { formatPersen, hariIniIso, ringkasProgres, volumeKontrak } from './ringkas'
-import { useCco } from '../cco/api-cco'
+import { kurvaRencana } from './progres-core'
+import { formatPersen, hariIniIso, ringkasProgres, volumeKontrak, type Ringkasan } from './ringkas'
 
 export function HalamanJadwal() {
   const { id } = useParams()
   const proyekId = id!
-  const qc = useQueryClient()
-  const { pengguna } = useSesi()
-  const jabatan = useJabatan(proyekId)
   const qP = useProyek(proyekId)
   const qR = useRab(proyekId)
   const qG = usePengawasan(proyekId)
   const qC = useCco(proyekId)
-  const [galat, setGalat] = useState<string | null>(null)
-  const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'kelola_rab') || !!pengguna?.team_leader
-
-  if (qP.isLoading || qR.isLoading || qG.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat jadwal" />
-  if (!qP.data || !qR.data || !qG.data) return <p className="list-row text-sm" role="alert">Jadwal tidak bisa dimuat.</p>
+  if (qP.isLoading || qR.isLoading || qG.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat kurva S" />
+  if (!qP.data || !qR.data || !qG.data) return <p className="list-row text-sm" role="alert">Kurva S tidak bisa dimuat.</p>
   const proyek = qP.data.proyek
   const r = ringkasProgres(qR.data, qG.data, proyek, hariIniIso(), qC.data ? volumeKontrak(qC.data.cco, qC.data.item) : undefined)
-  const menu = [...qR.data.menu].sort((a, b) => a.urutan - b.urutan)
+  return <IsiJadwal key={proyek.status_jadwal ?? 'draf'} proyek={proyek} rab={qR.data} pg={qG.data} r={r} />
+}
 
-  async function ubah(itemId: string, mulai: string, selesai: string) {
-    setGalat(null)
-    const a = Number(mulai)
-    const b = Number(selesai)
-    try {
-      if (!mulai && !selesai) await hapusJadwal(itemId)
-      else if (!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b < a || b > r.nMinggu) {
-        return setGalat(`Minggu harus 1–${r.nMinggu}, dan minggu selesai tidak sebelum minggu mulai`)
-      } else await simpanJadwal(proyekId, itemId, a, b)
-      await qc.invalidateQueries({ queryKey: ['pengawasan', proyekId] })
-    } catch (e) {
-      setGalat(e instanceof Error ? e.message : 'Gagal menyimpan jadwal')
-    }
+function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: DataPengawasan; r: Ringkasan }) {
+  const proyekId = proyek.id
+  const qc = useQueryClient()
+  const { pengguna } = useSesi()
+  const jabatan = useJabatan(proyekId)
+  const anggota = useAnggotaKantor().data ?? []
+  const tl = !!pengguna?.team_leader
+  const perencana = bisa({ teamLeader: tl, jabatan }, 'kelola_rab') || tl
+  const pengawas = jabatan.includes('pengawas')
+  const draf = (proyek.status_jadwal ?? 'draf') === 'draf'
+  const bisaUbah = draf && perencana
+  const server = useMemo(() => pg.jadwal.map(keBaru), [pg.jadwal])
+  const nMinggu = Math.max(r.nMinggu, ...server.flatMap((j) => j.minggu))
+  const [kerja, setKerja] = useState<JadwalBaru[]>(server)
+  const [revisi, setRevisi] = useState<JadwalBaru[] | null>(null)
+  const [alasan, setAlasan] = useState('')
+  const [galatAlasan, setGalatAlasan] = useState<string | null>(null)
+  const [mode, setMode] = useState<'klik' | 'angka'>('klik')
+  const [usulanBaru, setUsulanBaru] = useState(false)
+  const [grafik, setGrafik] = useState(true)
+  const [galat, setGalat] = useState<string | null>(null)
+  const [proses, setProses] = useState(false)
+  const segarkan = () => Promise.all([
+    qc.invalidateQueries({ queryKey: ['pengawasan', proyekId] }),
+    qc.invalidateQueries({ queryKey: ['proyek', proyekId] }),
+  ])
+
+  const otomatis = useSimpanOtomatis({
+    nilai: kerja,
+    valid: bisaUbah,
+    label: 'Kurva S rencana',
+    pulihkan: setKerja,
+    simpan: async (v) => { await simpanJadwalSemua(proyekId, v); await qc.invalidateQueries({ queryKey: ['pengawasan', proyekId] }) },
+  })
+
+  const menuPer = new Map(rab.menu.map((m) => [m.id, m]))
+  const bobotPer = new Map(r.item.map((i) => [i.id, i.bobot]))
+  const usulan = () => usulanJadwal(rab.item.map((i) => ({
+    id: i.id, menuUrutan: menuPer.get(i.menu_id)?.urutan ?? 0, urutan: i.urutan, kelompok: kelompokItem(i),
+    kategori: menuPer.get(i.menu_id)?.kategori ?? 'rehabilitasi', bobot: bobotPer.get(i.id) ?? 0,
+  })), nMinggu)
+
+  // Buka pertama tanpa jadwal: langsung tampilkan usulan otomatis (tersimpan otomatis seperti perubahan biasa)
+  useEffect(() => {
+    if (bisaUbah && server.length === 0 && rab.item.length > 0) { setKerja(usulan()); setUsulanBaru(true) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const tampil = revisi ?? (bisaUbah ? kerja : server)
+  const modeGrid: 'klik' | 'angka' | 'baca' = bisaUbah || revisi ? mode : 'baca'
+  const ganti = (j: JadwalBaru) => {
+    const f = (xs: JadwalBaru[]) => [...xs.filter((x) => x.rab_item_id !== j.rab_item_id), j]
+    if (revisi) setRevisi(f(revisi)); else setKerja(f)
+    setUsulanBaru(false)
   }
+  const hapus = (itemId: string) => {
+    if (revisi) setRevisi(revisi.filter((x) => x.rab_item_id !== itemId)); else setKerja((xs) => xs.filter((x) => x.rab_item_id !== itemId))
+  }
+  const tanpa = itemTanpaJadwal(rab.item.map((i) => i.id), tampil)
+  const rencana = kurvaRencana(r.item, tampil.map(dariBaru), nMinggu)
+  const usulanRevisi = (pg.revisi ?? []).filter((x) => x.status === 'usulan').sort((a, b) => a.nomor - b.nomor)
+
+  async function jalankan(f: () => Promise<void>) {
+    setGalat(null)
+    setProses(true)
+    try { await f(); await segarkan(); return true } catch (e) { setGalat(e instanceof Error ? e.message : 'Gagal menyimpan'); return false } finally { setProses(false) }
+  }
+  const susunUlang = () => {
+    if (kerja.length && !window.confirm('Susun ulang akan mengganti jadwal yang sudah diatur. Lanjut?')) return
+    setKerja(usulan())
+    setUsulanBaru(true)
+  }
+  const sahkan = async () => {
+    await otomatis.simpanSekarang()
+    if (!window.confirm('Sahkan kurva S rencana? Setelah disahkan, perubahan jadwal hanya lewat revisi yang diajukan pengawas dan disetujui Team Leader.')) return
+    await jalankan(() => sahkanJadwal(proyekId))
+  }
+  const kirimRevisi = async () => {
+    if (!alasan.trim()) { setGalatAlasan('Isi alasan revisi'); return }
+    setGalatAlasan(null)
+    const ok = await jalankan(() => ajukanRevisiJadwal(proyekId, alasan, revisi ?? []))
+    if (ok) { setRevisi(null); setAlasan('') }
+  }
+  const alasanSahkan = proyek.status_rab !== 'disahkan' ? 'Sahkan RAB dulu' : tanpa.length ? `${tanpa.length} item belum dijadwalkan` : null
+  const status = !draf ? (usulanRevisi.length ? 'Revisi diajukan' : 'Disahkan') : 'Draf'
 
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Jadwal &amp; kurva S · {proyek.nama_sekolah}</h1>
+        <h1 className="text-lg font-semibold mr-auto">Kurva S rencana · {proyek.nama_sekolah}</h1>
+        <span className={`badge ${status === 'Draf' ? 'warn' : status === 'Disahkan' ? 'ok' : ''}`}>{status}</span>
         <Link to={`/proyek/${proyekId}/cetak/kurva-s`} className="btn btn-sm btn-ghost">Cetak kurva S</Link>
-        <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
-      {!proyek.tanggal_mulai && <p className="list-row text-sm" role="status">Isi tanggal mulai dan selesai proyek dulu supaya minggu bisa dihitung.</p>}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Angka label="Progres fisik" nilai={formatPersen(r.progresFisik)} />
-        <Angka label={`Rencana minggu ke-${r.mingguSekarang}`} nilai={formatPersen(r.rencanaSekarang)} />
-        <Angka label="Deviasi" nilai={`${r.deviasi > 0 ? '+' : ''}${formatPersen(r.deviasi)}`} status={r.deviasi < -5 ? 'bad' : r.deviasi < 0 ? 'warn' : 'ok'} />
-      </div>
-      <div className="card"><KurvaS rencana={r.rencana} realisasi={r.realisasi} mingguSekarang={r.mingguSekarang} /></div>
+      {!proyek.tanggal_mulai && <p className="list-row text-sm" role="status">Isi tanggal mulai dan durasi proyek dulu supaya minggu bisa dihitung.</p>}
       {galat && <p className="field-error" role="alert">{galat}</p>}
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr style={{ background: 'var(--bg-table-head)' }}>
-              <th className="p-2 text-left">Item pekerjaan</th><th className="p-2 text-right">Bobot</th><th className="p-2 text-right">Progres</th>
-              <th className="p-2">Minggu mulai</th><th className="p-2">Minggu selesai</th>
-            </tr>
-          </thead>
-          <tbody>
-            {menu.map((m) => [
-              <tr key={m.id} style={{ background: 'var(--bg-table-group)' }}><td colSpan={5} className="p-2 font-semibold">{m.nama}</td></tr>,
-              ...r.item.filter((i) => i.menu_id === m.id).map((i) => (
-                <tr key={i.id} style={{ borderTop: '1px solid var(--border-subtle)' }}>
-                  <td className="p-2">{i.uraian}</td>
-                  <td className="p-2 num">{formatPersen(Math.round(i.bobot * 100) / 100)}</td>
-                  <td className="p-2 num">{formatPersen(Math.round(i.progres * 100) / 100)}</td>
-                  {boleh ? (
-                    <>
-                      <td className="p-2"><input aria-label={`Minggu mulai ${i.uraian}`} className="input num w-20" inputMode="numeric" defaultValue={i.mulai ?? ''}
-                        key={`m${i.id}${i.mulai}`} onBlur={(e) => { if (e.target.value !== String(i.mulai ?? '')) void ubah(i.id, e.target.value, String(i.selesai ?? e.target.value)) }} /></td>
-                      <td className="p-2"><input aria-label={`Minggu selesai ${i.uraian}`} className="input num w-20" inputMode="numeric" defaultValue={i.selesai ?? ''}
-                        key={`s${i.id}${i.selesai}`} onBlur={(e) => { if (e.target.value !== String(i.selesai ?? '')) void ubah(i.id, String(i.mulai ?? e.target.value), e.target.value) }} /></td>
-                    </>
-                  ) : (
-                    <><td className="p-2 text-center num">{i.mulai ?? '—'}</td><td className="p-2 text-center num">{i.selesai ?? '—'}</td></>
-                  )}
-                </tr>
-              )),
-            ])}
-          </tbody>
-        </table>
+
+      {!draf && (
+        <PitaKunci jenis="jadwal" teamLeader={tl}
+          onBukaKunci={() => { if (window.confirm('Buka kunci kurva S? Status kembali ke Draf dan perencana bisa mengubah jadwal langsung.')) void jalankan(() => bukaKunciJadwal(proyekId)) }} />
+      )}
+
+      {tl && usulanRevisi.map((v) => <KartuRevisi key={v.id} v={v} pengaju={anggota.find((a) => a.id === v.dibuat_oleh)?.nama ?? 'Pengawas'} proses={proses}
+        onSetujui={() => { if (window.confirm(`Setujui revisi jadwal #${v.nomor}? Jadwal sekarang diganti isi revisi.`)) void jalankan(() => setujuiRevisiJadwal(v.id)) }}
+        onTolak={() => { if (window.confirm(`Tolak revisi jadwal #${v.nomor}?`)) void jalankan(() => tolakRevisiJadwal(v.id)) }} />)}
+
+      {usulanBaru && bisaUbah && (
+        <p className="list-row text-sm" role="status">Usulan otomatis dari RAB: persiapan di minggu 1, perabot di dua minggu terakhir, pekerjaan lain berurutan sesuai bobot. Klik sel untuk menggeser.</p>
+      )}
+
+      <div className="card space-y-2">
+        <button type="button" className="btn btn-sm btn-ghost" aria-expanded={grafik} onClick={() => setGrafik(!grafik)}>
+          {grafik ? <ChevronDown aria-hidden="true" size={15} strokeWidth={1.75} /> : <ChevronRight aria-hidden="true" size={15} strokeWidth={1.75} />} Grafik kurva S
+        </button>
+        {grafik && <KurvaS rencana={rencana} realisasi={r.realisasi.slice(0, nMinggu)} mingguSekarang={r.mingguSekarang} />}
+        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Progres fisik {formatPersen(r.progresFisik)} · rencana minggu ke-{r.mingguSekarang} {formatPersen(r.rencanaSekarang)}</p>
       </div>
+
+      {(bisaUbah || revisi) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="radiogroup" aria-label="Cara mengisi" className="flex gap-2">
+            {([['klik', 'Klik minggu'], ['angka', 'Edit angka %']] as const).map(([k, t]) => (
+              <label key={k} className={`seg-btn cursor-pointer${mode === k ? ' is-active' : ''}`}>
+                <input type="radio" name="mode-jadwal" className="sr-only" checked={mode === k} onChange={() => setMode(k)} />{t}
+              </label>
+            ))}
+          </div>
+          <span className="grow" />
+          {bisaUbah && <button type="button" className="btn btn-sm" onClick={susunUlang}>Susun ulang otomatis</button>}
+        </div>
+      )}
+      <p className="form-ket">
+        {modeGrid === 'baca'
+          ? 'Digunakan untuk: melihat minggu kerja tiap item dan rencana kumulatif yang menjadi acuan progres.'
+          : mode === 'klik'
+            ? 'Digunakan untuk: menentukan minggu kerja tiap item. Klik sel untuk menyalakan atau mematikan minggu; bobot item dibagi rata ke minggu yang menyala.'
+            : 'Digunakan untuk: mengatur porsi tiap minggu. Angka di sel = persen dari bobot item itu; jumlah tiap baris harus 100%.'}
+      </p>
+
+      <GridJadwal item={r.item} menu={rab.menu} jadwal={tampil} nMinggu={nMinggu} mode={modeGrid} onUbah={ganti} onHapus={hapus} />
+
+      {bisaUbah && (
+        <div className="flex flex-wrap items-center gap-2 justify-end">
+          {otomatis.status === 'galat' && <p className="field-error mr-auto">{otomatis.pesan}</p>}
+          {alasanSahkan && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{alasanSahkan}</p>}
+          <button type="button" className="btn btn-primary" disabled={!!alasanSahkan || proses} onClick={() => void sahkan()}>Sahkan kurva S</button>
+        </div>
+      )}
+
+      {!draf && pengawas && !revisi && (
+        <div className="flex justify-end">
+          <button type="button" className="btn" onClick={() => { setRevisi(server); setMode('klik') }}>Ajukan revisi jadwal</button>
+        </div>
+      )}
+      {revisi && (
+        <section className="grup-form space-y-2" aria-label="Usulan revisi jadwal">
+          <h2 className="font-semibold">Usulan revisi jadwal</h2>
+          <p className="form-ket">Digunakan untuk: mengusulkan perubahan jadwal setelah kurva S disahkan. Ubah sel di tabel, tulis alasannya, lalu kirim ke Team Leader untuk disetujui.</p>
+          <div>
+            <label className="label" htmlFor="rv-alasan">Alasan revisi</label>
+            <textarea id="rv-alasan" className="input" rows={2} value={alasan} onChange={(e) => setAlasan(e.target.value)} aria-invalid={!!galatAlasan} />
+            {galatAlasan && <p className="field-error">{galatAlasan}</p>}
+          </div>
+          <div className="flex gap-2 justify-end">
+            <button type="button" className="btn" onClick={() => { if (window.confirm('Buang usulan revisi ini?')) { setRevisi(null); setAlasan(''); setGalatAlasan(null) } }}>Batal</button>
+            <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void kirimRevisi()}>Kirim ke Team Leader</button>
+          </div>
+        </section>
+      )}
     </section>
   )
 }
 
-export function Angka({ label, nilai, status }: { label: string; nilai: string; status?: 'ok' | 'warn' | 'bad' }) {
+function KartuRevisi({ v, pengaju, proses, onSetujui, onTolak }: { v: JadwalRevisi; pengaju: string; proses: boolean; onSetujui: () => void; onTolak: () => void }) {
   return (
-    <div className="card space-y-1">
-      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{label}</p>
-      <p className="text-xl font-semibold num">{status ? <span className={`badge ${status}`}>{nilai}</span> : nilai}</p>
-    </div>
+    <section className="grup-form space-y-2" aria-label={`Revisi jadwal #${v.nomor}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold mr-auto">Revisi jadwal #{v.nomor}</h2>
+        <span className="badge warn">Menunggu keputusan</span>
+      </div>
+      <p className="text-sm">Alasan: {v.alasan}</p>
+      <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Diajukan {pengaju} · {formatTanggal(v.dibuat_pada.slice(0, 10))} · {v.isi.length} item</p>
+      <div className="flex gap-2 justify-end">
+        <button type="button" className="btn" disabled={proses} onClick={onTolak}>Tolak</button>
+        <button type="button" className="btn btn-primary" disabled={proses} onClick={onSetujui}>Setujui</button>
+      </div>
+    </section>
   )
 }
