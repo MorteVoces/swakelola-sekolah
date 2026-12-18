@@ -397,3 +397,14 @@ test('RAB kosong: kartu Mulai RAB dengan isian menu pertama langsung terbuka', (
   expect(screen.getByRole('heading', { name: 'Mulai RAB' })).toBeInTheDocument()
   expect(screen.getByLabelText('Nama menu')).toBeInTheDocument()
 })
+
+test('tab Rekap + PPN menampilkan rekapitulasi; tab RAB kembali ke tabel', async () => {
+  siapkan()
+  tampil()
+  expect(screen.getByRole('tab', { name: 'RAB' })).toHaveAttribute('aria-selected', 'true')
+  await userEvent.click(screen.getByRole('tab', { name: 'Rekap + PPN' }))
+  expect(screen.getByRole('table', { name: 'Rekapitulasi RAB' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Ubah volume Pasangan bata' })).toBeNull()
+  await userEvent.click(screen.getByRole('tab', { name: 'RAB' }))
+  expect(screen.getByRole('button', { name: 'Ubah volume Pasangan bata' })).toBeInTheDocument()
+})

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useSesi } from '../../auth/useSesi'
@@ -23,6 +23,7 @@ import { usePanduan } from '../../layout/panduan'
 import { LABEL_KATEGORI } from './rab-tabel-core'
 import { TabelRab } from './TabelRab'
 import { PitaKunci } from './PitaKunci'
+import { TabRekap } from './TabRekap'
 
 export { LABEL_KATEGORI }
 
@@ -233,6 +234,9 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, jalank
 }) {
   const toast = useToast()
   const panduan = usePanduan()
+  const [sp, setSp] = useSearchParams()
+  const bagian: 'rab' | 'rekap' = sp.get('tab') === 'rekap' ? 'rekap' : 'rab'
+  const keBagian = (b: 'rab' | 'rekap') => setSp((x) => { const y = new URLSearchParams(x); if (b === 'rekap') y.set('tab', 'rekap'); else y.delete('tab'); return y }, { replace: true })
   const [tambah, setTambah] = useState<{ menuId: string; kelompok: string } | null>(null)
   const [menuBaru, setMenuBaru] = useState(false)
   const hasil = useMemo(() => hitungRab(keBarisRab(data.item, data.komponen)), [data])
@@ -246,8 +250,25 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, jalank
   }
   const urutanBerikut = (menuId: string) => Math.max(0, ...data.item.filter((i) => i.menu_id === menuId).map((i) => i.urutan)) + 1
 
+  const tablist = (
+    <div role="tablist" aria-label="Bagian RAB" className="flex flex-wrap gap-2">
+      {([['rab', 'RAB'], ['rekap', 'Rekap + PPN']] as const).map(([k, t]) => (
+        <button key={k} type="button" role="tab" aria-selected={bagian === k} className={`seg-btn${bagian === k ? ' is-active' : ''}`} onClick={() => keBagian(k)}>{t}</button>
+      ))}
+    </div>
+  )
+  if (bagian === 'rekap') {
+    return (
+      <div className="space-y-3">
+        {tablist}
+        <TabRekap data={data} hasil={hasil} bolehUbah={bolehUbah} jalankan={jalankan} />
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-3">
+      {tablist}
       {!hasil.lengkap && <p className="text-sm"><span className="badge warn">Belum lengkap</span> Ada harga dasar yang belum tersedia di pustaka.</p>}
       <p className="form-ket">Digunakan untuk: menyusun daftar pekerjaan, volume, dan harga. Klik angka bergaris putus-putus untuk mengubah langsung. Enter = simpan, Esc = batal.</p>
       <TabelRab data={data} hasil={hasil} bolehUbah={bolehUbah} dariBackup={dariBackup} ahsp={ahsp} sumber={sumber} jalankan={jalankan}

@@ -12,6 +12,7 @@ import { useKerusakan } from '../perencanaan/api-kerusakan'
 import { useProyek } from '../proyek/api'
 import { tanggalSelesai } from '../proyek/proyek-core'
 import { useJabatan } from '../tim/useJabatan'
+import { TombolEksporRab } from '../ahsp-rab/TombolEksporRab'
 import { usePengawasan } from './api-pengawasan'
 import { daftarBulan, jumlahMinggu, mingguKe } from './progres-core'
 import { hariIniIso } from './ringkas'
@@ -119,6 +120,7 @@ export function HalamanLaporan() {
             <label className="inline-flex items-center gap-2 text-sm">
               <input type="checkbox" checked={pratinjau} onChange={(e) => setPratinjau(e.target.checked)} /> Pratinjau langsung
             </label>
+            {tab === 'perencanaan' && <TombolEksporRab proyekId={proyekId} jadwal={qG.data.jadwal} tanggalMulai={p.tanggal_mulai} durasiHari={p.durasi_hari} />}
             {tab === 'keuangan' && <Link to={`/proyek/${proyekId}/keuangan/cetak`} className="btn btn-sm btn-ghost">Kuitansi, bukti &amp; transport</Link>}
             {tab === 'keuangan' && <Link to={`/proyek/${proyekId}/pbj`} className="btn btn-sm btn-ghost">Dokumen PBJ</Link>}
           </div>
