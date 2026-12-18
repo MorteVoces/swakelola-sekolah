@@ -460,3 +460,25 @@
   body:has(.app-sidebar.is-open) .banner-versi { bottom: auto; top: 72px; }
 }
 
+
+/* Tabel RAB satu daftar: baris menu (A) dan kelompok (I) dibedakan latar */
+.tabel-rab td, .tabel-rab th { border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+.tabel-rab .baris-menu { background: var(--bg-table-group); }
+.tabel-rab .baris-kelompok { background: var(--bg-hover); }
+.tabel-rab tr.is-sorot { background: var(--accent-soft); }
+
+/* Pita kunci untuk dokumen yang sudah disahkan */
+.pita-kunci {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--mild-border); border-radius: var(--radius-card);
+  background: var(--mild-bg); color: var(--text-primary);
+}
+
+/* Grup form: satu kelompok isian dengan keterangan kegunaannya */
+.grup-form {
+  border: 1px solid var(--border-subtle); border-left: 3px solid var(--accent-line);
+  border-radius: var(--radius-card); background: var(--bg-surface-solid);
+  padding: var(--space-3) var(--space-4);
+}
+.form-ket { font-size: 0.8125rem; color: var(--text-secondary); }

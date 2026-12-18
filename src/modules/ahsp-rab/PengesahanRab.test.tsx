@@ -76,14 +76,14 @@ test('setelah disahkan, editor hanya-baca dan badge Disahkan tampil', () => {
 test('Buka kembali hanya untuk Team Leader dan meminta konfirmasi', async () => {
   siapkan({ status: 'disahkan' })
   tampil()
-  expect(screen.queryByRole('button', { name: 'Buka kembali RAB' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Buka kunci' })).not.toBeInTheDocument()
 })
 
 test('Team Leader membuka kembali RAB', async () => {
   siapkan({ status: 'disahkan', tl: true, jabatan: [] })
   ;(api.bukaKembaliRab as Mock).mockResolvedValue(undefined)
   tampil()
-  await userEvent.click(screen.getByRole('button', { name: 'Buka kembali RAB' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Buka kunci' }))
   expect(window.confirm).toHaveBeenCalled()
   await waitFor(() => expect(api.bukaKembaliRab).toHaveBeenCalledWith('p1'))
 })

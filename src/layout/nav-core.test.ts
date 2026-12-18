@@ -23,7 +23,7 @@ test('menu dock: urutan Rumpaka dengan submenu; semua halaman proyek terjangkau'
   const m = menuDock('p1')
   expect(m.map((x) => x.label)).toEqual(['RAB', 'Harian', 'Kontrak', 'Keuangan', 'Dashboard', 'Cetak'])
   const tujuan = m.flatMap((x) => (x.sub ? x.sub.map((s) => s.ke) : [x.ke]))
-  for (const ke of ['/rab', '/kebutuhan', '/jadwal', '/kerusakan', '/harian', '/mc0', '/cco', '/keuangan', '/pbj', '/logistik', '/keuangan/cetak', '/laporan'])
+  for (const ke of ['/rab', '/rab/backup', '/kebutuhan', '/jadwal', '/kerusakan', '/harian', '/mc0', '/cco', '/keuangan', '/pbj', '/logistik', '/keuangan/cetak', '/laporan'])
     expect(tujuan).toContain(`/proyek/p1${ke}`)
   expect(m.find((x) => x.label === 'Dashboard')?.ke).toBe('/proyek/p1')
 })

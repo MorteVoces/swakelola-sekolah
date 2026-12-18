@@ -37,6 +37,7 @@ function daftarMenu(id: string): TabDef[] {
       { label: 'RAB', ket: 'susun & sahkan', ke: `${d}/rab`, milik: 'perencana' },
       { label: 'Kurva S & jadwal', ke: `${d}/jadwal`, milik: 'perencana' },
       { label: 'Analisis kerusakan', ke: `${d}/kerusakan`, milik: 'perencana' },
+      { label: 'Backup volume rencana', ket: 'hitungan volume per item', ke: `${d}/rab/backup`, milik: 'perencana' },
     ] },
     { tab: 'harian', label: 'Harian', ke: `${d}/harian`, sub: [
       { label: 'Laporan harian', ket: 'isi per tanggal', ke: `${d}/harian`, milik: 'pengawas' },

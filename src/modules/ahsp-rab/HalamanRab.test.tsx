@@ -73,6 +73,13 @@ function tampil() {
   )
 }
 
+async function ubahSel(label: string, teks: string) {
+  await userEvent.click(screen.getByRole('button', { name: label }))
+  const inp = screen.getByRole('textbox', { name: label })
+  await userEvent.clear(inp)
+  await userEvent.type(inp, `${teks}{Enter}`)
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   backup.data = []
@@ -83,23 +90,19 @@ beforeEach(() => {
 test('menampilkan menu, baris, harga satuan, jumlah, subtotal menu, dan total', () => {
   siapkan()
   tampil()
-  expect(screen.getByText('Rehabilitasi · Ruang Kelas (2 Ruang)')).toBeInTheDocument()
+  expect(screen.getByText('Rehabilitasi · Ruang Kelas (2 ruang)')).toBeInTheDocument()
   const baris = screen.getByRole('row', { name: /Pasangan bata/ })
-  expect(within(baris).getByText('Rp 125.885')).toBeInTheDocument()
-  expect(within(baris).getByText('Rp 1.573.563')).toBeInTheDocument()
-  expect(screen.getByTestId('subtotal-m1')).toHaveTextContent('Rp 1.573.563')
+  expect(within(baris).getByText('125.885')).toBeInTheDocument()
+  expect(within(baris).getByText('1.573.563')).toBeInTheDocument()
+  expect(screen.getByTestId('subtotal-m1')).toHaveTextContent('1.573.563')
   expect(screen.getByTestId('total-rab')).toHaveTextContent('Rp 1.573.563')
 })
 
 test('mengubah volume menjadi "12,5" mengirim "12.5" dan memperbarui jumlah', async () => {
   siapkan({ volume: '10' })
   tampil()
-  const vol = screen.getByLabelText('Volume Pasangan bata')
-  await userEvent.clear(vol)
-  await userEvent.type(vol, '12,5')
-  await userEvent.tab()
+  await ubahSel('Ubah volume Pasangan bata', '12,5')
   await waitFor(() => expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1', volume: '12.5' })))
-  expect(screen.getByTestId('total-rab')).toHaveTextContent('Rp 1.573.563')
 })
 
 test('baris dengan harga kurang ditandai dan total diberi peringatan', () => {
@@ -112,11 +115,11 @@ test('baris dengan harga kurang ditandai dan total diberi peringatan', () => {
 test('memilih AHSP mengisi uraian dan satuan dari AHSP', async () => {
   siapkan()
   tampil()
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah baris AHSP di Ruang Kelas' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah item di Pekerjaan dinding' }))
   await userEvent.type(screen.getByLabelText('Cari AHSP'), 'bata')
   await userEvent.click(screen.getByRole('button', { name: /\[A\.1\] - Pasangan bata/ }))
   await waitFor(() =>
-    expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ ahsp_id: 'a1', uraian: 'Pasangan bata', satuan: 'm2', menu_id: 'm1', harga_manual: null })),
+    expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ ahsp_id: 'a1', uraian: 'Pasangan bata', satuan: 'm2', menu_id: 'm1', harga_manual: null, kelompok: 'Pekerjaan dinding' })),
   )
 })
 
@@ -166,7 +169,7 @@ test('pustaka tanpa harga dasar: arahkan ke Pustaka AHSP untuk impor sumber daya
 test('tanpa hak kelola_rab, editor hanya-baca', () => {
   siapkan({ jabatan: ['pengawas'] })
   tampil()
-  expect(screen.queryByLabelText('Volume Pasangan bata')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Ubah volume Pasangan bata' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Tambah/ })).not.toBeInTheDocument()
   expect(screen.getByTestId('total-rab')).toHaveTextContent('Rp 1.573.563')
 })
@@ -174,21 +177,15 @@ test('tanpa hak kelola_rab, editor hanya-baca', () => {
 test('volume tak terbaca ditolak dengan pesan di bawah field', async () => {
   siapkan()
   tampil()
-  const vol = screen.getByLabelText('Volume Pasangan bata')
-  await userEvent.clear(vol)
-  await userEvent.type(vol, '12,5,1')
-  await userEvent.tab()
-  expect(screen.getByText('Volume tidak terbaca')).toBeInTheDocument()
+  await ubahSel('Ubah volume Pasangan bata', '12,5,1')
+  expect(screen.getByText('Angka tidak terbaca, perubahan dibatalkan')).toBeInTheDocument()
   expect(api.simpanItem).not.toHaveBeenCalled()
 })
 
 test('volume ketikan "2.125" (keypad HP bertitik) dibaca 2,125 bukan 2125', async () => {
   siapkan({ volume: '10' })
   tampil()
-  const vol = screen.getByLabelText('Volume Pasangan bata')
-  await userEvent.clear(vol)
-  await userEvent.type(vol, '2.125')
-  await userEvent.tab()
+  await ubahSel('Ubah volume Pasangan bata', '2.125')
   await waitFor(() => expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1', volume: '2.125' })))
 })
 
@@ -215,10 +212,7 @@ test('daerah harga tidak bisa diubah setelah RAB disahkan', () => {
 test('volume lebih dari 4 desimal dibulatkan sebelum dikirim', async () => {
   siapkan({ volume: '10' })
   tampil()
-  const vol = screen.getByLabelText('Volume Pasangan bata')
-  await userEvent.clear(vol)
-  await userEvent.type(vol, '0,12345')
-  await userEvent.tab()
+  await ubahSel('Ubah volume Pasangan bata', '0,12345')
   await waitFor(() => expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ volume: '0.1235' })))
 })
 
@@ -236,7 +230,7 @@ test('impor RAB menunggu pustaka AHSP termuat supaya kode tidak dianggap tak dik
 test('pencarian AHSP hanya dari pustaka acuan proyek dan pustaka Custom', async () => {
   siapkan()
   tampil()
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah baris AHSP di Ruang Kelas' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah item di Pekerjaan dinding' }))
   await userEvent.type(screen.getByLabelText('Cari AHSP'), 'bata')
   expect(screen.getByRole('button', { name: /\[A\.1\] - Pasangan bata/ })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /\[C\.1\] - Pasangan bata ekspos/ })).toBeInTheDocument()
@@ -268,6 +262,7 @@ test('RAB berjenjang: kelompok pekerjaan bernomor romawi di dalam menu, ditebak 
 test('edit di tempat: ganti analisa baris, label pilihan "[Kode] - Nama"', async () => {
   siapkan()
   tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Ubah Pasangan bata' }))
   await userEvent.click(screen.getByRole('button', { name: 'Ganti analisa Pasangan bata' }))
   await userEvent.type(screen.getByLabelText('Cari AHSP'), 'ekspos')
   await userEvent.click(screen.getByRole('button', { name: /\[C\.1\] - Pasangan bata ekspos/ }))
@@ -277,22 +272,19 @@ test('edit di tempat: ganti analisa baris, label pilihan "[Kode] - Nama"', async
 test('edit di tempat: harga satuan baris lumpsum', async () => {
   siapkan({ lumpsum: true })
   tampil()
-  const h = screen.getByLabelText('Harga satuan Papan informasi')
-  await userEvent.clear(h)
-  await userEvent.type(h, '1.350.000')
-  await userEvent.tab()
+  await ubahSel('Ubah harga satuan Papan informasi', '1.350.000')
   await waitFor(() => expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'i2', harga_manual: 1_350_000 })))
 })
 
 test('atur kelompok: sub-judul baris bisa diubah', async () => {
   siapkan()
   tampil()
-  await userEvent.click(screen.getByRole('checkbox', { name: 'Atur kelompok pekerjaan' }))
-  const k = screen.getByLabelText('Kelompok Pasangan bata')
+  await userEvent.click(screen.getByRole('button', { name: 'Ubah Pasangan bata' }))
+  const k = screen.getByLabelText('Kelompok')
   expect(k).toHaveValue('Pekerjaan dinding')
   await userEvent.clear(k)
   await userEvent.type(k, 'Pekerjaan dinding & plester')
-  await userEvent.tab()
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan perubahan' }))
   await waitFor(() => expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1', kelompok: 'Pekerjaan dinding & plester' })))
 })
 
@@ -309,12 +301,12 @@ test('sumber analisa: saring Resmi/Custom saat memilih; baris RAB berlencana sum
   siapkan()
   tampil()
   const baris = screen.getByRole('row', { name: /Pasangan bata/ })
-  expect(within(baris).getByText('Resmi')).toBeInTheDocument()
+  expect(within(baris).getByText('AHSP resmi')).toBeInTheDocument()
   await userEvent.click(within(baris).getByRole('button', { name: 'Lihat analisa Pasangan bata' }))
   const an = screen.getByRole('table', { name: 'Analisa Pasangan bata' })
   expect(within(an).getByRole('row', { name: /M\.BATA/ })).toHaveTextContent('52.500')
   expect(within(an).getByText('Harga satuan pekerjaan')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah baris AHSP di Ruang Kelas' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah item di Pekerjaan dinding' }))
   await userEvent.type(screen.getByLabelText('Cari AHSP'), 'bata')
   await userEvent.click(screen.getByRole('radio', { name: /Custom/ }))
   expect(screen.queryByRole('button', { name: /\[A\.1\]/ })).toBeNull()
@@ -325,25 +317,22 @@ test('review: volume item yang punya backup rencana mengikuti backup (tidak bisa
   backup.data = [{ id: 's1', proyek_id: 'p1', rab_item_id: 'i1', jenis: 'rencana', urutan: 1, label: 'Dinding A', qty: 1, p: 5, l: 2.5, t: null, koef: null }]
   siapkan({ volume: '12.5', lumpsum: true })
   tampil()
-  expect(screen.queryByLabelText('Volume Pasangan bata')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Ubah volume Pasangan bata' })).toBeNull()
   const link = screen.getByRole('link', { name: 'Volume Pasangan bata dari backup volume' })
   expect(link).toHaveAttribute('href', '/proyek/p1/rab/backup')
   expect(link).toHaveTextContent('12,5')
-  expect(screen.getByLabelText('Volume Papan informasi')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Ubah volume Papan informasi' })).toBeInTheDocument()
 })
 
 test('ubah volume sebaris: toast "tersimpan" dengan Urungkan mengembalikan volume lama', async () => {
   siapkan({ volume: '10' })
   tampil()
-  const vol = screen.getByLabelText('Volume Pasangan bata')
-  await userEvent.clear(vol)
-  await userEvent.type(vol, '12,5')
-  await userEvent.tab()
+  await ubahSel('Ubah volume Pasangan bata', '12,5')
   await waitFor(() => expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1', volume: '12.5' })))
   expect(await screen.findByText('Volume Pasangan bata tersimpan')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Urungkan' }))
   await waitFor(() => expect(api.simpanItem).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'i1', volume: '10' })))
-  expect(screen.getByLabelText('Volume Pasangan bata')).toHaveValue('10')
+  expect(screen.getByRole('button', { name: 'Ubah volume Pasangan bata' })).toHaveTextContent('10')
 })
 
 test('panduan: setelah RAB disahkan muncul tautan ke langkah berikutnya (atur jadwal)', async () => {
@@ -357,4 +346,53 @@ test('panduan: setelah RAB disahkan muncul tautan ke langkah berikutnya (atur ja
   await waitFor(() => expect(api.sahkanRab).toHaveBeenCalledWith('p1'))
   expect(await screen.findByRole('link', { name: 'Atur jadwal' })).toHaveAttribute('href', '/proyek/p1/jadwal')
   konfirmasi.mockRestore()
+})
+
+test('satu tabel: menu A dan kelompok I dalam satu daftar; tombol non-RAB tidak ada di halaman RAB', () => {
+  siapkan({ lumpsum: true })
+  tampil()
+  const tabel = screen.getAllByRole('table')
+  expect(tabel).toHaveLength(1)
+  expect(within(tabel[0]).getByRole('row', { name: /Rehabilitasi · Ruang Kelas/ })).toHaveTextContent(/^A/)
+  for (const t of ['Ekspor Excel lengkap', 'Kembali ke proyek', 'Kebutuhan material', 'Cetak RAB', 'Backup volume', 'Atur kelompok pekerjaan']) {
+    expect(screen.queryByText(t)).toBeNull()
+  }
+})
+
+test('RAB disahkan: pita kunci tampil dan angka tidak bisa diklik', () => {
+  siapkan({ status: 'disahkan' })
+  tampil()
+  expect(screen.getByText('RAB terkunci karena sudah disahkan')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Lihat CCO' })).toHaveAttribute('href', '/proyek/p1/cco')
+  expect(screen.queryByRole('button', { name: 'Ubah volume Pasangan bata' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Buka kunci' })).toBeNull()
+})
+
+test('Team Leader melihat tombol Buka kunci pada RAB yang disahkan', async () => {
+  siapkan({ status: 'disahkan', tl: true, jabatan: [] })
+  ;(api.bukaKembaliRab as Mock).mockResolvedValue(undefined)
+  const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Buka kunci' }))
+  await waitFor(() => expect(api.bukaKembaliRab).toHaveBeenCalledWith('p1'))
+  konfirmasi.mockRestore()
+})
+
+test('hapus item minta konfirmasi dengan nama item; batal tidak menghapus', async () => {
+  siapkan()
+  const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Hapus Pasangan bata' }))
+  expect(konfirmasi).toHaveBeenCalledWith('Hapus "Pasangan bata" dari RAB?')
+  expect(api.hapusItem).not.toHaveBeenCalled()
+  konfirmasi.mockRestore()
+})
+
+test('RAB kosong: kartu Mulai RAB dengan isian menu pertama langsung terbuka', () => {
+  ;(api.useRab as Mock).mockReturnValue({ data: { ...dataRab(), menu: [], item: [], komponen: [] }, isLoading: false, refetch: vi.fn() })
+  ;(useJabatan as Mock).mockReturnValue(['perencana'])
+  ;(useSesi as Mock).mockReturnValue({ pengguna: { id: 'u1', team_leader: false }, status: 'masuk' })
+  tampil()
+  expect(screen.getByRole('heading', { name: 'Mulai RAB' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Nama menu')).toBeInTheDocument()
 })
