@@ -1,0 +1,72 @@
+import { dariBaru, itemTanpaJadwal, porsiMingguan, terapkanPersen, toggleMinggu, usulanJadwal } from './jadwal-core'
+import { kurvaRencana } from './progres-core'
+import { susunJadwalKlasik } from './jadwal-klasik'
+
+const obj = (m: Map<number, number>) => Object.fromEntries([...m].map(([k, v]) => [k, Math.round(v * 1e6) / 1e6]))
+
+test('porsi mingguan: minggu terpisah rata, dengan porsi, dan rentang lama tanpa minggu', () => {
+  expect(obj(porsiMingguan({ minggu_mulai: 1, minggu_selesai: 18, minggu: [1, 18], porsi: null }))).toEqual({ 1: 0.5, 18: 0.5 })
+  expect(obj(porsiMingguan({ minggu_mulai: 1, minggu_selesai: 18, minggu: [1, 18], porsi: [30, 70] }))).toEqual({ 1: 0.3, 18: 0.7 })
+  expect(obj(porsiMingguan({ minggu_mulai: 1, minggu_selesai: 18, minggu: [1, 18], porsi: ['30.000', '70'] }))).toEqual({ 1: 0.3, 18: 0.7 })
+  expect(obj(porsiMingguan({ minggu_mulai: 3, minggu_selesai: 5 }))).toEqual({ 3: 0.333333, 4: 0.333333, 5: 0.333333 })
+})
+
+test('kurva rencana dan jadwal klasik memakai porsi per minggu', () => {
+  const item = [{ id: 'a', bobot: 60 }, { id: 'b', bobot: 40 }]
+  const jadwal = [{ rab_item_id: 'a', minggu_mulai: 1, minggu_selesai: 4, minggu: [1, 4], porsi: [25, 75] }, { rab_item_id: 'b', minggu_mulai: 2, minggu_selesai: 2 }]
+  expect(kurvaRencana(item, jadwal, 4)).toEqual([15, 55, 55, 100])
+  const k = susunJadwalKlasik({ item, jadwal, nMinggu: 4 })
+  expect(k.perItem.get('a')).toEqual([15, null, null, 45])
+  expect(k.kumulatif).toEqual([15, 55, 55, 100])
+})
+
+const ITEM = [
+  { id: 'p', menuUrutan: 1, urutan: 1, kelompok: 'Pekerjaan persiapan', kategori: 'persiapan' as const, bobot: 5 },
+  { id: 'b', menuUrutan: 2, urutan: 1, kelompok: 'Pekerjaan bongkaran', kategori: 'rehabilitasi' as const, bobot: 10 },
+  { id: 'c', menuUrutan: 2, urutan: 2, kelompok: 'Pekerjaan pengecatan', kategori: 'rehabilitasi' as const, bobot: 20 },
+  { id: 'a', menuUrutan: 2, urutan: 3, kelompok: 'Pekerjaan atap', kategori: 'rehabilitasi' as const, bobot: 40 },
+  { id: 'l', menuUrutan: 2, urutan: 4, kelompok: 'Pekerjaan lain-lain', kategori: 'rehabilitasi' as const, bobot: 15 },
+  { id: 'f', menuUrutan: 3, urutan: 1, kelompok: 'Pekerjaan perabot', kategori: 'perabot' as const, bobot: 10 },
+]
+
+test('usulan jadwal: persiapan minggu 1, perabot dua minggu terakhir, sisanya urut jenis pekerjaan di minggu 2..', () => {
+  const u = usulanJadwal(ITEM, 16)
+  const per = new Map(u.map((j) => [j.rab_item_id, j]))
+  expect(per.get('p')?.minggu).toEqual([1])
+  expect(per.get('f')?.minggu).toEqual([15, 16])
+  for (const id of ['b', 'c', 'a', 'l']) {
+    const m = per.get(id)!.minggu
+    expect(Math.min(...m)).toBeGreaterThanOrEqual(2)
+    expect(Math.max(...m)).toBeLessThanOrEqual(14)
+    expect(per.get(id)!.porsi).toBeNull()
+  }
+  expect(per.get('b')!.minggu[0]).toBe(2)
+  expect(Math.max(...per.get('l')!.minggu)).toBe(14)
+  // urutan kerja lapangan: atap sebelum pengecatan; lain-lain paling akhir
+  expect(Math.min(...per.get('a')!.minggu)).toBeLessThanOrEqual(Math.min(...per.get('c')!.minggu))
+  expect(Math.min(...per.get('c')!.minggu)).toBeLessThanOrEqual(Math.min(...per.get('l')!.minggu))
+  const kurva = kurvaRencana(ITEM.map((i) => ({ id: i.id, bobot: i.bobot })), u.map(dariBaru), 16)
+  expect(kurva[15]).toBe(100)
+  expect(u).toHaveLength(ITEM.length)
+})
+
+test('usulan jadwal untuk proyek sangat pendek: semua item di semua minggu', () => {
+  expect(usulanJadwal(ITEM.slice(0, 2), 2).map((j) => j.minggu)).toEqual([[1, 2], [1, 2]])
+})
+
+test('klik minggu: nyala/mati, porsi kembali rata; mematikan minggu terakhir = null', () => {
+  expect(toggleMinggu({ rab_item_id: 'x', minggu: [3, 4, 5], porsi: [20, 30, 50] }, 9)).toEqual({ rab_item_id: 'x', minggu: [3, 4, 5, 9], porsi: null })
+  expect(toggleMinggu({ rab_item_id: 'x', minggu: [3, 4, 5], porsi: null }, 4)).toEqual({ rab_item_id: 'x', minggu: [3, 5], porsi: null })
+  expect(toggleMinggu({ rab_item_id: 'x', minggu: [7], porsi: null }, 7)).toBeNull()
+})
+
+test('terapkan persen: wajib 100%, minggu 0% dibuang', () => {
+  expect(terapkanPersen({ rab_item_id: 'x', minggu: [1, 2], porsi: null }, new Map([[1, 30], [2, 60]]))).toEqual({ galat: 'Jumlah persen minggu harus 100%' })
+  expect(terapkanPersen({ rab_item_id: 'x', minggu: [1, 2, 3], porsi: null }, new Map([[1, 30], [2, 70], [3, 0]])))
+    .toEqual({ jadwal: { rab_item_id: 'x', minggu: [1, 2], porsi: [30, 70] } })
+  expect(terapkanPersen({ rab_item_id: 'x', minggu: [1], porsi: null }, new Map([[1, 120], [2, -20]]))).toEqual({ galat: 'Persen tidak boleh negatif' })
+})
+
+test('item tanpa jadwal ditandai', () => {
+  expect(itemTanpaJadwal(['a', 'b', 'c'], [{ rab_item_id: 'b' }])).toEqual(['a', 'c'])
+})

@@ -3,6 +3,7 @@
 import type { CSSProperties, ReactElement } from 'react'
 import { formatRupiah } from '../../lib/format'
 import { kolomBulan, susunJadwalKlasik } from './jadwal-klasik'
+import type { JadwalBentuk } from './jadwal-core'
 
 export interface BarisJadwal { id: string; uraian: string; jumlah: number; bobot: number; kelompok?: string }
 
@@ -10,7 +11,7 @@ const pct = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 2 
 
 export function JadwalKlasik({ baris, jadwal, nMinggu, tanggalMulai, realisasi }: {
   baris: BarisJadwal[]
-  jadwal: { rab_item_id: string; minggu_mulai: number; minggu_selesai: number }[]
+  jadwal: ({ rab_item_id: string } & JadwalBentuk)[]
   nMinggu: number
   tanggalMulai: string | null
   /** kumulatif realisasi (%) per minggu yang sudah lewat; kosong = tanpa garis realisasi */

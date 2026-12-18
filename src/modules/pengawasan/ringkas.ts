@@ -62,7 +62,9 @@ export function ringkasProgres(
     return {
       id: b.id, menu_id: b.menu_id, uraian: b.uraian, satuan: b.satuan, volume: vol,
       jumlah: jumlahPer.get(b.id) ?? null, bobot: bobot.get(b.id) ?? 0,
-      realisasi: real, progres: progresItem(vol, real), mulai: j?.minggu_mulai ?? null, selesai: j?.minggu_selesai ?? null,
+      realisasi: real, progres: progresItem(vol, real),
+      mulai: j ? (j.minggu?.length ? Math.min(...j.minggu) : j.minggu_mulai) : null,
+      selesai: j ? (j.minggu?.length ? Math.max(...j.minggu) : j.minggu_selesai) : null,
     }
   })
   const rencana = kurvaRencana(item, pg.jadwal, nMinggu)

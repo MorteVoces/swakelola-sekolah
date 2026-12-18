@@ -1,12 +1,13 @@
 // Jadwal pelaksanaan klasik (time schedule): bobot item per minggu, rencana mingguan & kumulatif, kelompok bulan.
 import { rentangMinggu } from './progres-core'
+import { porsiMingguan, type JadwalBentuk } from './jadwal-core'
 
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const dua = (n: number) => Math.round(n * 100) / 100
 
 export function susunJadwalKlasik(o: {
   item: { id: string; bobot: number }[]
-  jadwal: { rab_item_id: string; minggu_mulai: number; minggu_selesai: number }[]
+  jadwal: ({ rab_item_id: string } & JadwalBentuk)[]
   nMinggu: number
 }) {
   const jad = new Map(o.jadwal.map((j) => [j.rab_item_id, j]))
@@ -16,8 +17,7 @@ export function susunJadwalKlasik(o: {
     const j = jad.get(i.id)
     const baris = new Array<number | null>(o.nMinggu).fill(null)
     if (j && i.bobot > 0) {
-      const lama = j.minggu_selesai - j.minggu_mulai + 1
-      for (let m = j.minggu_mulai; m <= j.minggu_selesai; m++) if (m >= 1 && m <= o.nMinggu) { baris[m - 1] = dua(i.bobot / lama); mingguan[m - 1] += i.bobot / lama }
+      for (const [m, f] of porsiMingguan(j)) if (m >= 1 && m <= o.nMinggu) { baris[m - 1] = dua(i.bobot * f); mingguan[m - 1] += i.bobot * f }
     }
     perItem.set(i.id, baris)
   }

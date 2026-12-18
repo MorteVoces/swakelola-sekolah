@@ -1,0 +1,102 @@
+// Inti kurva S rencana ala Rumpaka: bobot item dibagi ke minggu-minggu kerjanya (boleh tidak berurutan,
+// boleh porsi berbeda), usulan jadwal otomatis dari RAB, dan aturan klik minggu / isi persen.
+import type { KategoriMenu } from '../../lib/db-types'
+import { KELOMPOK_LAIN } from '../ahsp-rab/kelompok-core'
+import type { JadwalBaru } from './api-pengawasan'
+
+export interface JadwalBentuk {
+  minggu_mulai: number
+  minggu_selesai: number
+  minggu?: number[] | null
+  porsi?: (number | string)[] | null
+}
+
+/** Pecahan bobot per minggu (jumlah 1). Tanpa `minggu`: rata dari minggu_mulai sampai minggu_selesai. */
+export function porsiMingguan(j: JadwalBentuk): Map<number, number> {
+  const hasil = new Map<number, number>()
+  const minggu = j.minggu?.length ? j.minggu : Array.from({ length: Math.max(0, j.minggu_selesai - j.minggu_mulai + 1) }, (_, i) => j.minggu_mulai + i)
+  if (!minggu.length) return hasil
+  const angka = j.porsi && j.porsi.length === minggu.length ? j.porsi.map(Number) : null
+  const total = angka ? angka.reduce((s, x) => s + (Number.isFinite(x) && x > 0 ? x : 0), 0) : 0
+  minggu.forEach((m, i) => {
+    const f = angka && total > 0 ? (Number.isFinite(angka[i]) && angka[i] > 0 ? angka[i] : 0) / total : 1 / minggu.length
+    hasil.set(m, (hasil.get(m) ?? 0) + f)
+  })
+  return hasil
+}
+
+/** Bentuk baris jadwal_item dari isian jadwal (mulai/selesai = min/max minggu). */
+export const dariBaru = (j: JadwalBaru) => ({
+  rab_item_id: j.rab_item_id, minggu_mulai: Math.min(...j.minggu), minggu_selesai: Math.max(...j.minggu), minggu: j.minggu, porsi: j.porsi,
+})
+
+/** Kebalikan: baris jadwal_item → isian (minggu selalu terisi). */
+export const keBaru = (j: JadwalBentuk & { rab_item_id: string }): JadwalBaru => ({
+  rab_item_id: j.rab_item_id,
+  minggu: j.minggu?.length ? [...j.minggu] : Array.from({ length: j.minggu_selesai - j.minggu_mulai + 1 }, (_, i) => j.minggu_mulai + i),
+  porsi: j.porsi?.length ? j.porsi.map(Number) : null,
+})
+
+/** Urutan kerja lapangan untuk usulan otomatis (bukan urutan pencocokan uraian). */
+const URUT_KERJA = [
+  'Pekerjaan persiapan', 'Pekerjaan bongkaran', 'Pekerjaan tanah', 'Pekerjaan pondasi', 'Pekerjaan beton', 'Pekerjaan dinding',
+  'Pekerjaan atap', 'Pekerjaan plafon', 'Pekerjaan kusen, pintu & jendela', 'Pekerjaan lantai', 'Pekerjaan sanitasi',
+  'Pekerjaan listrik', 'Pekerjaan pengecatan', 'Pekerjaan perabot',
+]
+const posisi = (k: string) => { const i = URUT_KERJA.indexOf(k); return i < 0 || k === KELOMPOK_LAIN ? URUT_KERJA.length : i }
+const rentang = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i)
+
+/**
+ * Usulan jadwal dari RAB: persiapan minggu 1, perabot dua minggu terakhir, sisanya berurutan sesuai urutan kerja
+ * dengan lama sebanding bobotnya di minggu 2..akhir.
+ */
+export function usulanJadwal(
+  item: { id: string; menuUrutan: number; urutan: number; kelompok: string; kategori: KategoriMenu; bobot: number }[],
+  nMinggu: number,
+): JadwalBaru[] {
+  const n = Math.max(1, Math.floor(nMinggu))
+  if (n < 3) return item.map((i) => ({ rab_item_id: i.id, minggu: rentang(1, n), porsi: null }))
+  const persiapan = (i: (typeof item)[number]) => i.kelompok === 'Pekerjaan persiapan'
+  const perabot = (i: (typeof item)[number]) => !persiapan(i) && i.kategori === 'perabot'
+  const adaPerabot = item.some(perabot)
+  const akhir = Math.max(2, n - (adaPerabot ? 2 : 0))
+  const lebar = akhir - 1
+  const sisa = item.filter((i) => !persiapan(i) && !perabot(i))
+    .sort((a, b) => posisi(a.kelompok) - posisi(b.kelompok) || a.menuUrutan - b.menuUrutan || a.urutan - b.urutan)
+  const berat = (i: (typeof item)[number]) => (sisa.some((x) => x.bobot > 0) ? Math.max(0, i.bobot) : 1)
+  const T = sisa.reduce((s, i) => s + berat(i), 0)
+  const jepit = (m: number) => Math.min(akhir, Math.max(2, m))
+  const hasil = new Map<string, JadwalBaru>()
+  let kb = 0
+  for (const i of sisa) {
+    const ka = kb + berat(i)
+    const mulai = jepit(2 + Math.floor((kb / T) * lebar + 1e-9))
+    const selesai = jepit(Math.max(mulai, 1 + Math.ceil((ka / T) * lebar - 1e-9)))
+    hasil.set(i.id, { rab_item_id: i.id, minggu: rentang(mulai, Math.max(mulai, selesai)), porsi: null })
+    kb = ka
+  }
+  return item.map((i) => hasil.get(i.id)
+    ?? { rab_item_id: i.id, minggu: persiapan(i) ? [1] : rentang(n - 1, n), porsi: null })
+}
+
+/** Nyalakan/matikan satu minggu; porsi kembali rata. Null bila minggu terakhir yang tersisa dimatikan. */
+export function toggleMinggu(j: JadwalBaru, m: number): JadwalBaru | null {
+  const ada = j.minggu.includes(m)
+  const minggu = ada ? j.minggu.filter((x) => x !== m) : [...j.minggu, m].sort((a, b) => a - b)
+  return minggu.length ? { rab_item_id: j.rab_item_id, minggu, porsi: null } : null
+}
+
+/** Terapkan persen per minggu (Σ harus 100); minggu 0% dibuang dari jadwal. */
+export function terapkanPersen(j: JadwalBaru, persen: Map<number, number>): { jadwal: JadwalBaru } | { galat: string } {
+  const isi = [...persen].filter(([, v]) => Number.isFinite(v))
+  if (isi.some(([, v]) => v < 0)) return { galat: 'Persen tidak boleh negatif' }
+  const total = isi.reduce((s, [, v]) => s + v, 0)
+  if (Math.abs(total - 100) > 0.01) return { galat: 'Jumlah persen minggu harus 100%' }
+  const pakai = isi.filter(([, v]) => v > 0).sort((a, b) => a[0] - b[0])
+  return { jadwal: { rab_item_id: j.rab_item_id, minggu: pakai.map(([m]) => m), porsi: pakai.map(([, v]) => v) } }
+}
+
+export const itemTanpaJadwal = (itemIds: string[], jadwal: { rab_item_id: string }[]): string[] => {
+  const ada = new Set(jadwal.map((j) => j.rab_item_id))
+  return itemIds.filter((id) => !ada.has(id))
+}

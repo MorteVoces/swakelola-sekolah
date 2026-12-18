@@ -1,5 +1,6 @@
 // Logika murni pengawasan: minggu proyek, kurva S rencana/realisasi, progres, rekap tenaga.
 // Persentase memakai number (untuk tampilan dan grafik); uang tetap bigint di modul RAB.
+import { porsiMingguan, type JadwalBentuk } from './jadwal-core'
 
 export type JenisTenaga = 'pekerja' | 'tukang' | 'kepala_tukang' | 'mandor'
 export const JENIS_TENAGA: readonly JenisTenaga[] = ['pekerja', 'tukang', 'kepala_tukang', 'mandor']
@@ -31,10 +32,10 @@ export function rentangMinggu(tanggalMulai: string, minggu: number): { mulai: st
 
 const bulat = (n: number) => Math.round(n * 1e4) / 1e4
 
-/** Kurva S rencana (kumulatif %, panjang nMinggu). Bobot item dibagi rata selama minggu jadwalnya. */
+/** Kurva S rencana (kumulatif %, panjang nMinggu). Bobot item dibagi ke minggu kerjanya sesuai porsinya. */
 export function kurvaRencana(
   item: { id: string; bobot: number }[],
-  jadwal: { rab_item_id: string; minggu_mulai: number; minggu_selesai: number }[],
+  jadwal: ({ rab_item_id: string } & JadwalBentuk)[],
   nMinggu: number,
 ): number[] {
   const per = new Array<number>(nMinggu).fill(0)
@@ -42,8 +43,7 @@ export function kurvaRencana(
   for (const j of jadwal) {
     const b = bobot.get(j.rab_item_id)
     if (b === undefined) continue
-    const lama = j.minggu_selesai - j.minggu_mulai + 1
-    for (let m = j.minggu_mulai; m <= j.minggu_selesai; m++) if (m >= 1 && m <= nMinggu) per[m - 1] += b / lama
+    for (const [m, f] of porsiMingguan(j)) if (m >= 1 && m <= nMinggu) per[m - 1] += b * f
   }
   let kum = 0
   return per.map((x) => bulat((kum += x)))

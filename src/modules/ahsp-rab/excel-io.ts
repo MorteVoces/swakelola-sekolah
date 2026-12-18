@@ -8,6 +8,7 @@ import { keBarisRab } from './rab-data'
 import { susunHierarki } from './kelompok-core'
 import { analisaTerpakai, LABEL_JENIS_ANALISA } from './analisa-core'
 import { jumlahMinggu, kurvaRencana } from '../pengawasan/progres-core'
+import { porsiMingguan, type JadwalBentuk } from '../pengawasan/jadwal-core'
 
 // ExcelJS besar (±1 MB): dimuat hanya saat dibutuhkan agar aplikasi cepat terbuka di HP
 const muatExcel = async () => (await import('exceljs')).default
@@ -90,7 +91,7 @@ const JENIS_TEMPLATE: Record<string, string> = { bahan: 'Bahan', upah: 'Upah', a
 export interface EksporRabTambahan {
   /** ahsp_id → kode AHSP (judul analisa & Database AHSP) */
   kodeAhsp?: Map<string, string>
-  jadwal?: { rab_item_id: string; minggu_mulai: number; minggu_selesai: number }[]
+  jadwal?: ({ rab_item_id: string } & JadwalBentuk)[]
   tanggalMulai?: string | null
   durasiHari?: number | null
 }
@@ -227,9 +228,9 @@ export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Pr
     const hh = hasilPer.get(it.id)!
     const bobot = des(hasil.bobot[it.id] ?? 0n)
     const j = jadwalPer.get(it.id)
-    const lama = j ? j.minggu_selesai - j.minggu_mulai + 1 : 0
+    const porsi = j ? porsiMingguan(j) : new Map<number, number>()
     const r = wsKs.addRow([++no, it.uraian, Number(hh.jumlah ?? 0n), Math.round(bobot * 10000) / 10000,
-      ...Array.from({ length: nMinggu }, (_, m) => (j && m + 1 >= j.minggu_mulai && m + 1 <= j.minggu_selesai ? Math.round((bobot / lama) * 10000) / 10000 : null))])
+      ...Array.from({ length: nMinggu }, (_, m) => (porsi.has(m + 1) ? Math.round(bobot * porsi.get(m + 1)! * 10000) / 10000 : null))])
     r.getCell(3).numFmt = '#,##0'
   }
   const akhirKs = wsKs.rowCount
