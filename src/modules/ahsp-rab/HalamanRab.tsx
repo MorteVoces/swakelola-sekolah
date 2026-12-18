@@ -24,13 +24,9 @@ import { analisaTerpakai, LABEL_JENIS_ANALISA } from './analisa-core'
 import { useBackup } from '../cco/api-backup'
 import { useToast } from '../../layout/Toast'
 import { usePanduan } from '../../layout/panduan'
+import { LABEL_KATEGORI } from './rab-tabel-core'
 
-export const LABEL_KATEGORI: Record<KategoriMenu, string> = {
-  persiapan: 'Persiapan',
-  bangun_baru: 'Bangun baru',
-  rehabilitasi: 'Rehabilitasi',
-  perabot: 'Perabot',
-}
+export { LABEL_KATEGORI }
 
 const rp = (n: bigint | null) => (n === null ? '—' : formatRupiah(Number(n)))
 
