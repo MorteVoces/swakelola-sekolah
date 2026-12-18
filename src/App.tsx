@@ -20,6 +20,7 @@ import { HalamanGaleri } from './modules/pengawasan/HalamanGaleri'
 import { HalamanKebutuhan } from './modules/ahsp-rab/HalamanKebutuhan'
 import { HalamanHarian } from './modules/pengawasan/HalamanHarian'
 import { HalamanJadwal } from './modules/pengawasan/HalamanJadwal'
+import { HalamanIsiMingguan } from './modules/pengawasan/HalamanIsiMingguan'
 import { HalamanMc0 } from './modules/pengawasan/HalamanMc0'
 import { HalamanLaporan } from './modules/pengawasan/HalamanLaporan'
 import { HalamanDokumenProyek } from './modules/dokumen-proyek/HalamanDokumenProyek'
@@ -62,6 +63,7 @@ export default function App() {
                 <Route path="/proyek/:id/galeri" element={<HalamanGaleri />} />
                 <Route path="/proyek/:id/galeri/peta" element={<Suspense fallback={<div className="card animate-pulse h-40" aria-label="Memuat peta" />}><HalamanPetaFoto /></Suspense>} />
                 <Route path="/proyek/:id/harian" element={<HalamanHarian />} />
+                <Route path="/proyek/:id/harian/minggu/:n" element={<HalamanIsiMingguan />} />
                 <Route path="/proyek/:id/jadwal" element={<HalamanJadwal />} />
                 <Route path="/proyek/:id/mc0" element={<HalamanMc0 />} />
                 <Route path="/proyek/:id/laporan" element={<HalamanLaporan />} />

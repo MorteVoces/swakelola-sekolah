@@ -515,3 +515,11 @@
 }
 .sel-minggu-isian:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 @media (min-width: 768px) { .sel-minggu-isian { font-size: 0.8125rem; } }
+
+/* Bar simpan menempel di bawah layar (isi mingguan) */
+.bar-simpan {
+  position: sticky; bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); z-index: 20;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
+  padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card); background: var(--bg-surface-solid); box-shadow: var(--shadow-card);
+}

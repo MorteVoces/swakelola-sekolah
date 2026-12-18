@@ -11,7 +11,7 @@ test('tab dock yang aktif mengikuti halaman', () => {
   const t = (s: string) => tabAktif(`/proyek/p1${s}`)
   expect([t(''), t('/info')]).toEqual(['dashboard', 'dashboard'])
   expect([t('/rab'), t('/jadwal'), t('/kerusakan'), t('/cetak/rks')]).toEqual(['rab', 'rab', 'rab', 'rab'])
-  expect([t('/harian'), t('/galeri'), t('/galeri/peta'), t('/cetak/harian/2026-09-01')]).toEqual(['harian', 'harian', 'harian', 'harian'])
+  expect([t('/harian'), t('/harian/minggu/3'), t('/galeri'), t('/galeri/peta'), t('/cetak/harian/2026-09-01')]).toEqual(['harian', 'harian', 'harian', 'harian', 'harian'])
   expect([t('/mc0'), t('/cco'), t('/backup'), t('/cetak/cco/c1'), t('/cetak/mc0')]).toEqual(['kontrak', 'kontrak', 'kontrak', 'kontrak', 'kontrak'])
   expect([t('/keuangan'), t('/keuangan/cetak'), t('/pbj/x'), t('/kebutuhan'), t('/cetak/kebutuhan'), t('/logistik')]).toEqual(['keuangan', 'keuangan', 'keuangan', 'keuangan', 'keuangan', 'keuangan'])
   expect([t('/laporan'), t('/cetak/sekolah/bast/p2sp'), t('/cetak/mingguan/3')]).toEqual(['cetak', 'cetak', 'cetak'])
