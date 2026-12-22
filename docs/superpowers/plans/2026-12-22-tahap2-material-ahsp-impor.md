@@ -3,7 +3,7 @@
 Sumber: bug report Morte 22 Des 2026 11:14 (BUG-01, 02, 04) + pesan Rama "excel yang harus bisa kebaca otomatis di rab"
 (file contoh `RAB - RUANGAN - PAUD KENANGA.xlsx`, tidak di-commit). Tahap 1 (report 11:02 + masukan Rama) sudah live.
 
-**Status: selesai (22 Des 2026).** Tugas 1–2 di commit `4c2955e` (migrasi `kategori_overhead`), tugas 3 menyusul.
+**Status: selesai (22 Des 2026).** Tugas 1–2 di commit `4c2955e` (migrasi `kategori_overhead`), tugas 3 di commit `f53ff0a` (tanpa migrasi).
 
 ## Keputusan (ruling)
 - Kategori sumber daya = kolom teks `sumber_daya.kategori` (boleh kosong, ≤ 80). Bawaan tampilan: upah → "Upah tenaga kerja",
