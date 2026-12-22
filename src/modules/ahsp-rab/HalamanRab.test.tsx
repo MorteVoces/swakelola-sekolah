@@ -115,12 +115,11 @@ test('baris dengan harga kurang ditandai dan total diberi peringatan', () => {
 test('memilih AHSP mengisi uraian dan satuan dari AHSP', async () => {
   siapkan()
   tampil()
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah item di Pekerjaan dinding' }))
-  await userEvent.type(screen.getByLabelText('Cari AHSP'), 'bata')
-  await userEvent.click(screen.getByRole('button', { name: /\[A\.1\] - Pasangan bata/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah ke RAB' }))
+  await userEvent.type(screen.getByRole('combobox', { name: 'Uraian item baru di Ruang Kelas' }), 'bata')
+  await userEvent.click(screen.getByRole('option', { name: /\[A\.1\] - Pasangan bata/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah item ke Ruang Kelas' }))
   await waitFor(() =>
-    expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ ahsp_id: 'a1', uraian: 'Pasangan bata', satuan: 'm2', menu_id: 'm1', harga_manual: null, kelompok: 'Pekerjaan dinding' })),
+    expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ ahsp_id: 'a1', uraian: 'Pasangan bata', satuan: 'm2', menu_id: 'm1', harga_manual: null })),
   )
 })
 
@@ -231,11 +230,10 @@ test('impor RAB menunggu pustaka AHSP termuat supaya kode tidak dianggap tak dik
 test('pencarian AHSP hanya dari pustaka acuan proyek dan pustaka Custom', async () => {
   siapkan()
   tampil()
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah item di Pekerjaan dinding' }))
-  await userEvent.type(screen.getByLabelText('Cari AHSP'), 'bata')
-  expect(screen.getByRole('button', { name: /\[A\.1\] - Pasangan bata/ })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: /\[C\.1\] - Pasangan bata ekspos/ })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /\[A\.2\]/ })).not.toBeInTheDocument()
+  await userEvent.type(screen.getByRole('combobox', { name: 'Uraian item baru di Ruang Kelas' }), 'bata')
+  expect(screen.getByRole('option', { name: /\[A\.1\] - Pasangan bata/ })).toBeInTheDocument()
+  expect(screen.getByRole('option', { name: /\[C\.1\] - Pasangan bata ekspos/ })).toBeInTheDocument()
+  expect(screen.queryByRole('option', { name: /\[A\.2\]/ })).not.toBeInTheDocument()
 })
 
 test('pengaturan RAB baru memilih pustaka acuan', async () => {
@@ -298,7 +296,7 @@ test('RAB kosong: tersedia impor pintar dari file RAB perencana (tanpa template)
   expect(screen.getByLabelText('Pilih file Excel RAB')).toBeInTheDocument()
 })
 
-test('sumber analisa: saring Resmi/Custom saat memilih; baris RAB berlencana sumber dan analisanya bisa dibuka', async () => {
+test('sumber analisa: pilihan AHSP bertanda Resmi/Custom; baris RAB berlencana sumber dan analisanya bisa dibuka', async () => {
   siapkan()
   tampil()
   const baris = screen.getByRole('row', { name: /Pasangan bata/ })
@@ -307,11 +305,9 @@ test('sumber analisa: saring Resmi/Custom saat memilih; baris RAB berlencana sum
   const an = screen.getByRole('table', { name: 'Analisa Pasangan bata' })
   expect(within(an).getByRole('row', { name: /M\.BATA/ })).toHaveTextContent('52.500')
   expect(within(an).getByText('Harga satuan pekerjaan')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah item di Pekerjaan dinding' }))
-  await userEvent.type(screen.getByLabelText('Cari AHSP'), 'bata')
-  await userEvent.click(screen.getByRole('radio', { name: /Custom/ }))
-  expect(screen.queryByRole('button', { name: /\[A\.1\]/ })).toBeNull()
-  expect(screen.getByRole('button', { name: /\[C\.1\] - Pasangan bata ekspos/ })).toBeInTheDocument()
+  await userEvent.type(screen.getByRole('combobox', { name: 'Uraian item baru di Ruang Kelas' }), 'bata')
+  expect(screen.getByRole('option', { name: /\[A\.1\].*Resmi/ })).toBeInTheDocument()
+  expect(screen.getByRole('option', { name: /\[C\.1\] - Pasangan bata ekspos.*Custom/ })).toBeInTheDocument()
 })
 
 test('review: volume item yang punya backup rencana mengikuti backup (tidak bisa diketik), dengan tautan ke backup', () => {
@@ -344,7 +340,7 @@ test('panduan: setelah RAB disahkan muncul tautan ke langkah berikutnya (atur ja
   const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
   tampil()
   await userEvent.click(screen.getByRole('button', { name: 'Sahkan RAB' }))
-  await waitFor(() => expect(api.sahkanRab).toHaveBeenCalledWith('p1'))
+  await waitFor(() => expect(api.sahkanRab).toHaveBeenCalledWith('p1', expect.any(Number)))
   expect(await screen.findByRole('link', { name: 'Buka kurva S' })).toHaveAttribute('href', '/proyek/p1/jadwal')
   konfirmasi.mockRestore()
 })

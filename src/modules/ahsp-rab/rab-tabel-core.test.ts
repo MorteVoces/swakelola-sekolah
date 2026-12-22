@@ -22,14 +22,14 @@ describe('hurufMenu', () => {
 })
 
 describe('susunTabelRab', () => {
-  test('satu daftar: menu, kelompok, item, baris tambah per kelompok', () => {
+  test('satu daftar: menu, kelompok, item, satu baris tambah di akhir menu', () => {
     const t = susunTabelRab([menu], isi, hasil, true)
-    expect(t.map((b) => b.jenis)).toEqual(['menu', 'kelompok', 'item', 'item', 'tambah', 'kelompok', 'item', 'tambah'])
+    expect(t.map((b) => b.jenis)).toEqual(['menu', 'kelompok', 'item', 'item', 'kelompok', 'item', 'tambah'])
     expect(t.filter((b) => b.jenis === 'kelompok').map((b) => b.nomor)).toEqual(['I', 'II'])
     const terakhir = t.filter((b) => b.jenis === 'item').at(-1)!
     expect(terakhir.nomor).toBe('1')
     expect(t[0]).toMatchObject({ jenis: 'menu', nomor: 'A', jumlah: 300n })
-    expect(t.find((b) => b.jenis === 'tambah')).toMatchObject({ menuId: 'm1', kelompok: 'Pekerjaan atap' })
+    expect(t.find((b) => b.jenis === 'tambah')).toMatchObject({ menuId: 'm1' })
   })
 
   test('tanpa hak ubah tidak ada baris tambah', () => {

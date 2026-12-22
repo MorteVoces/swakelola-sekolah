@@ -1,7 +1,7 @@
 // RAB satu tabel ala RumpakaSupervisor: menu (A) → kelompok (I) → item (1). Angka diubah langsung di sel.
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Pencil, Trash2 } from 'lucide-react'
 import type { RabItem } from '../../lib/db-types'
 import { formatRupiah } from '../../lib/format'
 import { SelAngka } from '../../lib/SelAngka'
@@ -31,10 +31,8 @@ export function TabelRab(p: {
   simpanSebaris: (i: RabItem, label: string, ubah: Partial<RabItem>) => Promise<boolean>
   onUbahVolume: (i: RabItem, teks: string) => Promise<boolean>
   onUbahHarga: (i: RabItem, teks: string) => Promise<boolean>
-  /** Form tambah item yang sedang terbuka (ditaruh tepat setelah baris "tambah" kelompoknya). */
-  tambahTerbuka: { menuId: string; kelompok: string } | null
-  formTambah: ReactNode
-  onTambah: (t: { menuId: string; kelompok: string }) => void
+  /** Baris isian item baru di akhir menu (seperti baris kosong di Excel). */
+  barisTambah?: (menuId: string, namaMenu: string, kolom: number) => ReactNode
 }) {
   const { data, hasil, bolehUbah } = p
   const [lihat, setLihat] = useState<string | null>(null)
@@ -100,23 +98,7 @@ export function TabelRab(p: {
               )
             }
             if (b.jenis === 'tambah') {
-              const buka = p.tambahTerbuka?.menuId === b.menuId && p.tambahTerbuka.kelompok === b.kelompok
-              const di = b.kelompok || menuPer.get(b.menuId)?.nama || ''
-              return (
-                <Fragment key={`t-${b.menuId}-${b.kelompok}`}>
-                  <tr>
-                    <td />
-                    <td className="p-2" colSpan={kolom - 1}>
-                      {!buka && (
-                        <button type="button" className="btn btn-sm btn-ghost" onClick={() => p.onTambah({ menuId: b.menuId, kelompok: b.kelompok })}>
-                          <Plus {...IKON} /> Tambah item di {di}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                  {buka && <tr><td colSpan={kolom} className="p-2">{p.formTambah}</td></tr>}
-                </Fragment>
-              )
+              return <Fragment key={`t-${b.menuId}`}>{p.barisTambah?.(b.menuId, menuPer.get(b.menuId)?.nama ?? '', kolom)}</Fragment>
             }
             const it = itemPer.get(b.id)!
             const h = hasilPer.get(b.id)!
@@ -131,7 +113,7 @@ export function TabelRab(p: {
                     {it.uraian}
                     {h.kurang.length > 0 && <div><span className="badge warn">Harga belum ada: {h.kurang.join(', ')}</span></div>}
                     <div className="flex flex-wrap items-center gap-1 mt-0.5">
-                      {lumpsum ? <span className="badge">Lumpsum</span> : src ? <span className={`badge ${src === 'custom' ? 'warn' : 'ok'}`}>{src === 'custom' ? 'AHSP custom' : 'AHSP resmi'}</span> : null}
+                      {!lumpsum && src && <span className={`badge ${src === 'custom' ? 'warn' : 'ok'}`}>{src === 'custom' ? 'AHSP custom' : 'AHSP resmi'}</span>}
                       {!lumpsum && analisaPer.get(b.id) && (
                         <button type="button" className="btn btn-sm btn-ghost" aria-label={`Lihat analisa ${it.uraian}`} aria-expanded={lihat === b.id}
                           onClick={() => setLihat(lihat === b.id ? null : b.id)}>Analisa</button>

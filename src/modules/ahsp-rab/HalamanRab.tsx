@@ -11,7 +11,8 @@ import { hitungRab } from './ahsp-core'
 import { bulatkan, keTeksDb, parseDesKetik } from './desimal'
 import { useAhsp, useDaerahTahun, usePustaka, type AhspLengkap } from './api-pustaka'
 import { bukaKembaliRab, imporRab, sahkanRab, simpanItem, simpanMenu, simpanPengaturan, useRab, type DataRab } from './api-rab'
-import { FormTambahItem } from './FormTambahItem'
+import { BarisTambahItem } from './BarisTambahItem'
+import { kelompokItem } from './kelompok-core'
 import { PanelImpor } from './PanelImpor'
 import { parseRab } from './excel-core'
 import { bacaSheetPintar } from './excel-io'
@@ -20,7 +21,7 @@ import { keBarisRab } from './rab-data'
 import { useBackup } from '../cco/api-backup'
 import { useToast } from '../../layout/Toast'
 import { usePanduan } from '../../layout/panduan'
-import { LABEL_KATEGORI } from './rab-tabel-core'
+import { LABEL_KATEGORI, rekapRab } from './rab-tabel-core'
 import { TabelRab } from './TabelRab'
 import { PitaKunci } from './PitaKunci'
 import { TabRekap } from './TabRekap'
@@ -232,12 +233,12 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, jalank
   /** Data RAB langsung dari server, untuk konfirmasi pengesahan dengan total terbaru. */
   ambilTerbaru: () => Promise<DataRab>
 }) {
+  const qc = useQueryClient()
   const toast = useToast()
   const panduan = usePanduan()
   const [sp, setSp] = useSearchParams()
   const bagian: 'rab' | 'rekap' = sp.get('tab') === 'rekap' ? 'rekap' : 'rab'
   const keBagian = (b: 'rab' | 'rekap') => setSp((x) => { const y = new URLSearchParams(x); if (b === 'rekap') y.set('tab', 'rekap'); else y.delete('tab'); return y }, { replace: true })
-  const [tambah, setTambah] = useState<{ menuId: string; kelompok: string } | null>(null)
   const [menuBaru, setMenuBaru] = useState(false)
   const hasil = useMemo(() => hitungRab(keBarisRab(data.item, data.komponen)), [data])
   const kirimItem = (i: RabItem, ubah: Partial<RabItem>) => simpanItem({ ...i, volume: String(i.volume), ...ubah } as Parameters<typeof simpanItem>[0])
@@ -283,14 +284,13 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, jalank
           if (n === null || n < 0) return false
           return simpanSebaris(i, 'Harga', { harga_manual: n })
         }}
-        tambahTerbuka={tambah} onTambah={setTambah}
-        formTambah={tambah && data.pengaturan && (
-          <FormTambahItem key={`${tambah.menuId}|${tambah.kelompok}`} proyekId={data.proyek.id} menuId={tambah.menuId} kelompok={tambah.kelompok}
-            urutan={urutanBerikut(tambah.menuId)} daerah={data.pengaturan.daerah} tahun={data.pengaturan.tahun}
-            pustakaAcuan={data.pengaturan.pustaka_id ?? null} ahsp={ahsp} sumber={sumber}
-            onBatal={() => setTambah(null)}
-            onSelesai={() => { setTambah(null); void jalankan(async () => undefined) }} />
-        )} />
+        barisTambah={data.pengaturan ? (menuId, namaMenu, kolom) => (
+          <BarisTambahItem key={menuId} proyekId={data.proyek.id} menuId={menuId} namaMenu={namaMenu} kolom={kolom}
+            urutan={urutanBerikut(menuId)} daerah={data.pengaturan!.daerah} tahun={data.pengaturan!.tahun}
+            pustakaAcuan={data.pengaturan!.pustaka_id ?? null} ahsp={ahsp} sumber={sumber}
+            kelompokAda={[...new Set(data.item.map((x) => kelompokItem(x)))]}
+            onSelesai={() => jalankan(async () => undefined)} />
+        ) : undefined} />
       <div className="flex flex-wrap items-center gap-2">
         {bolehUbah && !menuBaru && <button type="button" className="btn" onClick={() => setMenuBaru(true)}><Plus aria-hidden="true" strokeWidth={1.75} size={15} /> Tambah menu</button>}
         <span className="grow" />
@@ -308,8 +308,10 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, jalank
               if (!h.lengkap) {
                 return void jalankan(async () => { throw new Error('Pustaka berubah: masih ada harga dasar yang belum ada. Periksa RAB lagi.') })
               }
-              const pesan = `Sahkan RAB senilai ${formatRupiah(Number(h.total))}? Setelah disahkan, RAB dikunci: koefisien dan harga dibekukan, perubahan hanya lewat CCO oleh pengawas atau dibuka kunci oleh Team Leader.`
-              if (window.confirm(pesan)) void jalankan(() => sahkanRab(data.proyek.id)).then((ok) => { if (ok) panduan('rab-disahkan', data.proyek.id) })
+              const nilai = Number(rekapRab(baru.menu, h, { aktif: !!baru.pengaturan?.ppn_aktif, persen: Number(baru.pengaturan?.ppn_persen ?? 11) }).dibulatkan)
+              const isiNilai = Number(data.proyek.nilai_bantuan ?? -1) === 0 ? ` Nilai bantuan proyek belum diisi; akan diisi ${formatRupiah(nilai)} dari RAB ini.` : ''
+              const pesan = `Sahkan RAB senilai ${formatRupiah(Number(h.total))}? Setelah disahkan, RAB dikunci: koefisien dan harga dibekukan, perubahan hanya lewat CCO oleh pengawas atau dibuka kunci oleh Team Leader.${isiNilai}`
+              if (window.confirm(pesan)) void jalankan(async () => { await sahkanRab(data.proyek.id, nilai); void qc.invalidateQueries({ queryKey: ['proyek'] }) }).then((ok) => { if (ok) panduan('rab-disahkan', data.proyek.id) })
             })()}>Sahkan RAB</button>
         )}
       </div>

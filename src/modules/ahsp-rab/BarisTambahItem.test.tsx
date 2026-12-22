@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { vi, type Mock } from 'vitest'
-import { FormTambahItem } from './FormTambahItem'
+import { BarisTambahItem } from './BarisTambahItem'
 import * as rab from './api-rab'
 import * as pustaka from './api-pustaka'
 import type { AhspLengkap } from './api-pustaka'
@@ -32,17 +32,19 @@ vi.mock('./api-pustaka', () => ({
 }))
 
 const sumber = (a: AhspLengkap) => (a.pustaka_id === 'pCustom' ? 'custom' : 'resmi') as 'resmi' | 'custom'
-function tampil(o: { onSelesai?: () => void; onBatal?: () => void } = {}) {
+function tampil(o: { onSelesai?: () => void } = {}) {
   const onSelesai = o.onSelesai ?? vi.fn()
-  const onBatal = o.onBatal ?? vi.fn()
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <FormTambahItem proyekId="p1" menuId="m1" kelompok="Pekerjaan atap" urutan={4} daerah="Kota Bogor" tahun={2026}
-        pustakaAcuan="pJabar" ahsp={AHSP} sumber={sumber} onSelesai={onSelesai} onBatal={onBatal} />
+      <table><tbody>
+        <BarisTambahItem proyekId="p1" menuId="m1" namaMenu="Ruang Kelas" urutan={4} kolom={8} daerah="Kota Bogor" tahun={2026}
+          pustakaAcuan="pJabar" ahsp={AHSP} sumber={sumber} kelompokAda={['Pekerjaan atap']} onSelesai={onSelesai} />
+      </tbody></table>
     </QueryClientProvider>,
   )
-  return { onSelesai, onBatal }
+  return { onSelesai }
 }
+const uraian = () => screen.getByRole('combobox', { name: 'Uraian item baru di Ruang Kelas' })
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -50,60 +52,62 @@ beforeEach(() => {
   ;(pustaka.daftarSumberDaya as Mock).mockResolvedValue(SD)
 })
 
-test('analisa tidak ditemukan: tawarkan Tambah analisa baru', async () => {
-  tampil()
-  await userEvent.type(screen.getByLabelText('Cari AHSP'), 'lisplang GRC')
-  expect(screen.getByText('Belum ada analisa "lisplang GRC" di AHSP resmi maupun custom.')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Tambah analisa baru' })).toBeInTheDocument()
-})
-
-test('pilih AHSP lalu Tambah ke RAB: kelompok dari baris, volume kosong = 0', async () => {
+test('ketik uraian memunculkan pilihan AHSP; pilih = satuan & harga ikut analisa, Enter menyimpan dan baris kosong lagi', async () => {
   const { onSelesai } = tampil()
-  const tambah = screen.getByRole('button', { name: 'Tambah ke RAB' })
-  expect(tambah).toBeDisabled()
-  await userEvent.type(screen.getByLabelText('Cari AHSP'), 'rangka')
-  await userEvent.click(screen.getByRole('button', { name: /\[A\.4\.1\] - Pasang rangka atap baja ringan/ }))
-  expect(screen.getByLabelText('Uraian pekerjaan')).toHaveValue('Pasang rangka atap baja ringan')
-  expect(screen.getByLabelText('Kelompok')).toHaveValue('Pekerjaan atap')
-  await userEvent.click(tambah)
+  await userEvent.type(uraian(), 'rangka')
+  await userEvent.click(screen.getByRole('option', { name: /\[A\.4\.1\] - Pasang rangka atap baja ringan/ }))
+  expect(uraian()).toHaveValue('Pasang rangka atap baja ringan')
+  expect(screen.getByText('m2')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Harga satuan item baru di Ruang Kelas')).toBeNull()
+  await userEvent.type(screen.getByLabelText('Volume item baru di Ruang Kelas'), '24,5{Enter}')
   await waitFor(() => expect(rab.simpanItem).toHaveBeenCalledWith({
     proyek_id: 'p1', menu_id: 'm1', urutan: 4, ahsp_id: 'a1', uraian: 'Pasang rangka atap baja ringan', satuan: 'm2',
-    volume: '0', harga_manual: null, kelompok: 'Pekerjaan atap',
+    volume: '24.5', harga_manual: null,
   }))
   expect(onSelesai).toHaveBeenCalled()
+  await waitFor(() => expect(uraian()).toHaveValue(''))
+  expect(uraian()).toHaveFocus()
 })
 
-test('uraian yang sudah diketik tidak ditimpa saat memilih analisa; volume ketikan dibaca', async () => {
+test('panah bawah lalu Enter memilih AHSP tanpa mouse', async () => {
   tampil()
-  await userEvent.type(screen.getByLabelText('Uraian pekerjaan'), 'Rangka atap teras')
-  await userEvent.type(screen.getByLabelText('Cari AHSP'), 'rangka')
-  await userEvent.click(screen.getByRole('button', { name: /\[A\.4\.1\]/ }))
-  await userEvent.type(screen.getByLabelText('Volume'), '24,5')
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah ke RAB' }))
-  await waitFor(() => expect(rab.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ uraian: 'Rangka atap teras', volume: '24.5' })))
+  await userEvent.type(uraian(), 'lisplang')
+  await userEvent.keyboard('{ArrowDown}{Enter}')
+  expect(uraian()).toHaveValue('Cat lisplang kayu')
+  expect(rab.simpanItem).not.toHaveBeenCalled()
 })
 
-test('lumpsum: harga satuan diketik langsung, satuan default ls', async () => {
+test('tanpa analisa = harga diketik langsung; satuan kosong dianggap ls; kelompok bisa diisi', async () => {
   tampil()
-  await userEvent.type(screen.getByLabelText('Uraian pekerjaan'), 'Papan nama proyek')
-  await userEvent.click(screen.getByRole('radio', { name: 'Lumpsum' }))
-  expect(screen.getByLabelText('Satuan')).toHaveValue('ls')
-  await userEvent.type(screen.getByLabelText('Harga satuan'), '750.000')
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah ke RAB' }))
+  await userEvent.type(uraian(), 'Papan nama proyek')
+  await userEvent.type(screen.getByLabelText('Harga satuan item baru di Ruang Kelas'), '750.000')
+  await userEvent.type(screen.getByLabelText('Volume item baru di Ruang Kelas'), '1')
+  expect(screen.getByTestId('jumlah-baru-m1')).toHaveTextContent('750.000')
+  await userEvent.type(screen.getByLabelText('Kelompok item baru di Ruang Kelas'), 'Pekerjaan persiapan')
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah item ke Ruang Kelas' }))
   await waitFor(() => expect(rab.simpanItem).toHaveBeenCalledWith(expect.objectContaining({
-    ahsp_id: null, uraian: 'Papan nama proyek', satuan: 'ls', harga_manual: 750000, volume: '0',
+    ahsp_id: null, uraian: 'Papan nama proyek', satuan: 'ls', harga_manual: 750000, volume: '1', kelompok: 'Pekerjaan persiapan',
   })))
 })
 
-test('Batal dengan isian terisi minta konfirmasi; ditolak = isian tetap', async () => {
-  const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(false)
-  const { onBatal } = tampil()
-  await userEvent.type(screen.getByLabelText('Uraian pekerjaan'), 'Talang')
-  await userEvent.click(screen.getByRole('button', { name: 'Batal' }))
-  expect(konfirmasi).toHaveBeenCalledWith('Buang isian item ini?')
-  expect(onBatal).not.toHaveBeenCalled()
-  expect(screen.getByLabelText('Uraian pekerjaan')).toHaveValue('Talang')
-  konfirmasi.mockRestore()
+test('belum pilih analisa dan belum isi harga: tidak disimpan, ada petunjuk', async () => {
+  tampil()
+  await userEvent.type(uraian(), 'Talang{Enter}')
+  expect(rab.simpanItem).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert')).toHaveTextContent('Pilih analisa dari daftar atau isi harga satuan')
+})
+
+test('Esc mengosongkan baris', async () => {
+  tampil()
+  await userEvent.type(uraian(), 'Talang')
+  await userEvent.keyboard('{Escape}{Escape}')
+  expect(uraian()).toHaveValue('')
+})
+
+test('analisa tidak ditemukan: tawarkan buat analisa baru', async () => {
+  tampil()
+  await userEvent.type(uraian(), 'lisplang GRC')
+  expect(screen.getByRole('option', { name: 'Buat analisa baru "lisplang GRC"' })).toBeInTheDocument()
 })
 
 test('analisa baru di tempat: simpan ke AHSP custom lalu langsung terpilih untuk item', async () => {
@@ -111,9 +115,8 @@ test('analisa baru di tempat: simpan ke AHSP custom lalu langsung terpilih untuk
   ;(pustaka.simpanAhspCustom as Mock).mockResolvedValue(undefined)
   ;(pustaka.daftarAhsp as Mock).mockResolvedValueOnce(AHSP).mockResolvedValue([...AHSP, baru])
   tampil()
-  await userEvent.type(screen.getByLabelText('Uraian pekerjaan'), 'Lisplang GRC')
-  await userEvent.type(screen.getByLabelText('Cari AHSP'), 'lisplang GRC')
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah analisa baru' }))
+  await userEvent.type(uraian(), 'Lisplang GRC')
+  await userEvent.click(screen.getByRole('option', { name: 'Buat analisa baru "Lisplang GRC"' }))
   const d = screen.getByRole('dialog', { name: 'Analisa baru' })
   expect(within(d).getByLabelText('Kode')).toHaveValue('KST-0002')
   expect(within(d).getByLabelText('Uraian analisa')).toHaveValue('Lisplang GRC')
@@ -128,7 +131,8 @@ test('analisa baru di tempat: simpan ke AHSP custom lalu langsung terpilih untuk
     { kode: 'KST-0002', uraian: 'Lisplang GRC', satuan: 'm1', komponen: [{ sumber_daya_id: 's1', koefisien: '0.1' }] }, 'pCustom'))
   expect(pustaka.imporSumberDaya).not.toHaveBeenCalled()
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(screen.getByText(/\[KST-0002\] - Lisplang GRC/)).toBeInTheDocument()
+  expect(screen.getByText(/KST-0002/)).toBeInTheDocument()
+  expect(uraian()).toHaveValue('Lisplang GRC')
 })
 
 test('analisa baru dengan bahan yang belum ada: bahan disimpan dulu dengan kode SDK', async () => {
@@ -137,8 +141,8 @@ test('analisa baru dengan bahan yang belum ada: bahan disimpan dulu dengan kode 
   ;(pustaka.simpanAhspCustom as Mock).mockResolvedValue(undefined)
   ;(pustaka.daftarAhsp as Mock).mockResolvedValueOnce(AHSP).mockResolvedValue([...AHSP, baru])
   tampil()
-  await userEvent.type(screen.getByLabelText('Cari AHSP'), 'Lisplang GRC')
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah analisa baru' }))
+  await userEvent.type(uraian(), 'Lisplang GRC')
+  await userEvent.click(screen.getByRole('option', { name: 'Buat analisa baru "Lisplang GRC"' }))
   const d = screen.getByRole('dialog', { name: 'Analisa baru' })
   await userEvent.type(within(d).getByLabelText('Satuan analisa'), 'm1')
   await userEvent.click(within(d).getByRole('button', { name: 'Bahan baru' }))
@@ -161,8 +165,8 @@ test('kode usulan yang ternyata sudah dipakai orang lain (daftar di HP basi) din
   ;(pustaka.daftarAhsp as Mock).mockResolvedValueOnce([...AHSP, milikLain]).mockResolvedValue([...AHSP, milikLain, baru])
   ;(pustaka.daftarSumberDaya as Mock).mockResolvedValue([...SD, { id: 's9', kantor_id: 'k1', pustaka_id: 'pCustom', kode: 'SDK-0001', nama: 'Lem', jenis: 'bahan', satuan: 'kg' }])
   tampil()
-  await userEvent.type(screen.getByLabelText('Cari AHSP'), 'Lisplang GRC')
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah analisa baru' }))
+  await userEvent.type(uraian(), 'Lisplang GRC')
+  await userEvent.click(screen.getByRole('option', { name: 'Buat analisa baru "Lisplang GRC"' }))
   const d = screen.getByRole('dialog', { name: 'Analisa baru' })
   expect(within(d).getByLabelText('Kode')).toHaveValue('KST-0002')
   await userEvent.type(within(d).getByLabelText('Satuan analisa'), 'm1')

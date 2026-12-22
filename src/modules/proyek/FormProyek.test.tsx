@@ -110,12 +110,14 @@ test('tanpa hak ubah, form hanya-baca dan tanpa tombol Simpan', () => {
   expect(screen.queryByRole('button', { name: 'Simpan' })).not.toBeInTheDocument()
 })
 
-test('nilai bantuan kosong ditolak, tidak tersimpan sebagai Rp 0', async () => {
+test('nilai bantuan boleh kosong (diisi dari RAB saat disahkan): tersimpan 0, tanpa tanda wajib', async () => {
   const u = userEvent.setup()
-  const onSimpan = vi.fn()
+  const onSimpan = vi.fn<(i: ProyekInput) => Promise<void>>().mockResolvedValue()
   render(<FormProyek bisaUbah onSimpan={onSimpan} />)
+  expect(screen.getByText('Nilai bantuan (Rp)').textContent).not.toContain('*')
+  expect(screen.getByText(/terisi otomatis dari total RAB saat RAB disahkan/)).toBeInTheDocument()
   await isiMinimal(u)
   await u.click(screen.getByRole('button', { name: 'Simpan' }))
-  expect(screen.getByText('Nilai bantuan wajib diisi')).toBeInTheDocument()
-  expect(onSimpan).not.toHaveBeenCalled()
+  await waitFor(() => expect(onSimpan).toHaveBeenCalledWith(expect.objectContaining({ nilai_bantuan: 0 })))
+  expect(screen.queryByText('Nilai bantuan wajib diisi')).not.toBeInTheDocument()
 })

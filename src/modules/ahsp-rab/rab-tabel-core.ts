@@ -29,7 +29,7 @@ export type BarisTabel =
   | { jenis: 'menu'; id: string; nomor: string; judul: string; jumlah: bigint; bobot: number }
   | { jenis: 'kelompok'; kunci: string; menuId: string; nomor: string; nama: string; jumlah: bigint }
   | { jenis: 'item'; id: string; nomor: string; menuId: string; kelompok: string }
-  | { jenis: 'tambah'; menuId: string; kelompok: string }
+  | { jenis: 'tambah'; menuId: string }
 
 export const desKeAngka = (d: bigint | undefined) => (d === undefined ? 0 : Number(d) / Number(SKALA))
 
@@ -47,9 +47,9 @@ export function susunTabelRab(menu: RabMenu[], item: RabItem[], hasil: HasilRab,
     for (const k of kelompok) {
       out.push({ jenis: 'kelompok', kunci: `${m.id}:${k.nama}`, menuId: m.id, nomor: k.nomor, nama: k.nama, jumlah: k.baris.reduce((s, b) => s + (jumlahPer.get(b.id) ?? 0n), 0n) })
       k.baris.forEach((b, j) => out.push({ jenis: 'item', id: b.id, nomor: String(j + 1), menuId: m.id, kelompok: k.nama }))
-      if (bolehUbah) out.push({ jenis: 'tambah', menuId: m.id, kelompok: k.nama })
     }
-    if (bolehUbah && kelompok.length === 0) out.push({ jenis: 'tambah', menuId: m.id, kelompok: '' })
+    // Satu baris isian di akhir tiap menu (seperti baris kosong di Excel); kelompok ditebak dari uraian atau diisi.
+    if (bolehUbah) out.push({ jenis: 'tambah', menuId: m.id })
   })
   return out
 }

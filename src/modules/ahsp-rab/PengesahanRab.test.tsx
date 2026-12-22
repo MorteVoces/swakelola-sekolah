@@ -54,7 +54,17 @@ test('Sahkan RAB meminta konfirmasi yang menyebut total dan penguncian', async (
   await userEvent.click(screen.getByRole('button', { name: 'Sahkan RAB' }))
   expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Rp 1.573.563'))
   expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('dikunci'))
-  await waitFor(() => expect(api.sahkanRab).toHaveBeenCalledWith('p1'))
+  await waitFor(() => expect(api.sahkanRab).toHaveBeenCalledWith('p1', 1573000))
+})
+
+test('nilai bantuan proyek masih kosong: konfirmasi menyebut nilai bantuan akan diisi dari RAB', async () => {
+  siapkan()
+  const d = dataRabContoh()
+  ;(api.useRab as Mock).mockReturnValue({ data: { ...d, proyek: { ...d.proyek, nilai_bantuan: 0 } }, isLoading: false, refetch: vi.fn().mockResolvedValue({ data: d }) })
+  ;(api.sahkanRab as Mock).mockResolvedValue(undefined)
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Sahkan RAB' }))
+  expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Nilai bantuan proyek belum diisi; akan diisi Rp 1.573.000 dari RAB ini.'))
 })
 
 test('batal konfirmasi tidak mengesahkan', async () => {

@@ -16,7 +16,8 @@ const wajibBaris = (rows: unknown[] | null) => {
 }
 
 export interface DataRab {
-  proyek: { id: string; nama_sekolah: string; status_rab: StatusRab }
+  /** nilai_bantuan 0 = belum diisi; terisi dari total RAB saat disahkan. */
+  proyek: { id: string; nama_sekolah: string; status_rab: StatusRab; nilai_bantuan?: number }
   pengaturan: RabPengaturan | null
   menu: RabMenu[]
   item: RabItem[]
@@ -25,7 +26,7 @@ export interface DataRab {
 
 export async function ambilRab(proyekId: string): Promise<DataRab> {
   const [p, g, m, i, k] = await Promise.all([
-    supabase.from('proyek').select('id, nama_sekolah, status_rab').eq('id', proyekId).single(),
+    supabase.from('proyek').select('id, nama_sekolah, status_rab, nilai_bantuan').eq('id', proyekId).single(),
     supabase.from('rab_pengaturan').select('*').eq('proyek_id', proyekId).maybeSingle(),
     supabase.from('rab_menu').select('*').eq('proyek_id', proyekId).order('urutan'),
     ambilSemua<RabItem>((a, z) => supabase.from('rab_item').select('*').eq('proyek_id', proyekId).order('urutan').order('id').range(a, z)),
@@ -96,8 +97,9 @@ export async function pindahUrutan(baris: { id: string; urutan: number }[], id: 
   cek(await supabase.rpc('tukar_urutan', { tabel, a: urut[i].id, b: urut[j].id }))
 }
 
-export async function sahkanRab(proyekId: string) {
-  cek(await supabase.rpc('sahkan_rab', { p: proyekId }))
+/** `nilai` = total RAB dibulatkan; dipakai server hanya bila nilai bantuan proyek masih 0. */
+export async function sahkanRab(proyekId: string, nilai?: number) {
+  cek(await supabase.rpc('sahkan_rab', { p: proyekId, ...(nilai ? { p_nilai: nilai } : {}) }))
 }
 
 export async function bukaKembaliRab(proyekId: string) {

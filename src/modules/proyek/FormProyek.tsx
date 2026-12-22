@@ -19,7 +19,6 @@ type Teks = Omit<ProyekInput, 'tahun_anggaran' | 'nilai_bantuan' | 'durasi_hari'
 
 const ribuan = (n: number) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 const PESAN_RUPIAH = 'Tulis angka rupiah, mis. 392.426.700'
-const PESAN_NILAI_WAJIB = 'Nilai bantuan wajib diisi'
 
 function keTeks(i: ProyekInput): Teks {
   return {
@@ -47,7 +46,8 @@ function keInput(t: Teks): { input: ProyekInput; galatRupiah: string | null } {
       nilai_bantuan: nilai ?? 0,
       durasi_hari: durasiDariTanggal(t.tanggal_mulai, tanggal_selesai),
     },
-    galatRupiah: kosong ? PESAN_NILAI_WAJIB : nilai === null ? PESAN_RUPIAH : null,
+    // Kosong = 0 (belum ditetapkan); diisi dari total RAB saat RAB disahkan.
+    galatRupiah: !kosong && nilai === null ? PESAN_RUPIAH : null,
   }
 }
 
@@ -159,7 +159,8 @@ export function FormProyek({ awal, bisaUbah, onSimpan, onBatal }: Props) {
       <section className="card space-y-3">
         <h2 className="font-semibold">Bantuan dan kontrak</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field id="nilai_bantuan" label="Nilai bantuan (Rp)" wajib galat={galat('nilai_bantuan')}>
+          <Field id="nilai_bantuan" label="Nilai bantuan (Rp)" galat={galat('nilai_bantuan')}
+            catatan={<p className="form-ket">Boleh dikosongkan; terisi otomatis dari total RAB saat RAB disahkan.</p>}>
             <input {...atribut('nilai_bantuan')} inputMode="numeric" className={`${atribut('nilai_bantuan').className} num`}
               value={t.nilai_bantuan} onChange={(e) => ubah('nilai_bantuan', e.target.value)} />
           </Field>
