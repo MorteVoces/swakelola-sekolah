@@ -1,4 +1,4 @@
-import { dariBaru, itemTanpaJadwal, porsiMingguan, terapkanPersen, toggleMinggu, usulanJadwal } from './jadwal-core'
+import { dariBaru, itemTanpaJadwal, polaJadwal, polaPorsi, porsiMingguan, terapkanPersen, toggleMinggu, usulanJadwal } from './jadwal-core'
 import { kurvaRencana } from './progres-core'
 import { susunJadwalKlasik } from './jadwal-klasik'
 
@@ -69,4 +69,26 @@ test('terapkan persen: wajib 100%, minggu 0% dibuang', () => {
 
 test('item tanpa jadwal ditandai', () => {
   expect(itemTanpaJadwal(['a', 'b', 'c'], [{ rab_item_id: 'b' }])).toEqual(['a', 'c'])
+})
+
+describe('pola porsi (rata / naik / turun) setelah klik minggu', () => {
+  test('naik dan turun: bobot 1..n, jumlah 100', () => {
+    expect(polaPorsi([2, 3, 4, 5], 'naik')).toEqual([10, 20, 30, 40])
+    expect(polaPorsi([2, 3, 4, 5], 'turun')).toEqual([40, 30, 20, 10])
+    const tiga = polaPorsi([1, 2, 3], 'naik')!
+    expect(tiga).toEqual([16.67, 33.33, 50])
+    expect(tiga.reduce((s, x) => s + x, 0)).toBeCloseTo(100, 6)
+  })
+  test('rata = porsi kosong (dibagi sama)', () => {
+    expect(polaPorsi([1, 2, 3], 'rata')).toBeNull()
+  })
+  test('mengenali pola yang sedang dipakai', () => {
+    expect(polaJadwal({ rab_item_id: 'x', minggu: [1, 2], porsi: null })).toBe('rata')
+    expect(polaJadwal({ rab_item_id: 'x', minggu: [1, 2, 3, 4], porsi: [10, 20, 30, 40] })).toBe('naik')
+    expect(polaJadwal({ rab_item_id: 'x', minggu: [1, 2, 3, 4], porsi: [40, 30, 20, 10] })).toBe('turun')
+    expect(polaJadwal({ rab_item_id: 'x', minggu: [1, 2, 3], porsi: [20, 30, 50] })).toBe('atur')
+  })
+  test('klik minggu mempertahankan pola naik/turun', () => {
+    expect(toggleMinggu({ rab_item_id: 'x', minggu: [1, 2, 3, 4], porsi: [10, 20, 30, 40] }, 4)).toEqual({ rab_item_id: 'x', minggu: [1, 2, 3], porsi: [16.67, 33.33, 50] })
+  })
 })

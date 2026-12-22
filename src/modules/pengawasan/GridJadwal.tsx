@@ -3,7 +3,7 @@
 import { Fragment, useMemo, useState } from 'react'
 import type { RabMenu } from '../../lib/db-types'
 import type { JadwalBaru } from './api-pengawasan'
-import { dariBaru, porsiMingguan, terapkanPersen, toggleMinggu } from './jadwal-core'
+import { dariBaru, polaJadwal, polaPorsi, porsiMingguan, terapkanPersen, toggleMinggu, type Pola } from './jadwal-core'
 import { kurvaRencana } from './progres-core'
 import type { ItemProgres } from './ringkas'
 
@@ -58,14 +58,14 @@ export function GridJadwal(p: {
 
   return (
     <div className="card p-0 overflow-x-auto">
-      <table className="tabel-rab tabel-jadwal text-sm" aria-label="Jadwal kurva S rencana" style={{ minWidth: 560 + p.nMinggu * 46 }}>
+      <table className="tabel-rab tabel-jadwal w-full text-sm" aria-label="Jadwal kurva S rencana" style={{ minWidth: 600 + p.nMinggu * 56 }}>
         <thead>
           <tr style={{ background: 'var(--bg-table-head)' }}>
-            <th scope="col" className="p-2 text-left" style={{ minWidth: 220 }}>Item pekerjaan</th>
+            <th scope="col" className="p-2 text-left" style={{ minWidth: 240, width: '26%' }}>Item pekerjaan</th>
             <th scope="col" className="p-2 text-right">Bobot (%)</th>
             <th scope="col" className="p-2 text-center">Mulai</th>
             <th scope="col" className="p-2 text-center">Selesai</th>
-            {minggu.map((m) => <th key={m} scope="col" className="p-1 text-center num" style={{ width: 46 }}>M{m}</th>)}
+            {minggu.map((m) => <th key={m} scope="col" className="p-1 text-center num" style={{ minWidth: 56 }}>M{m}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -92,6 +92,15 @@ export function GridJadwal(p: {
                       <td className="p-2">
                         {i.uraian}
                         {!j && <> <span className="badge warn">Belum dijadwalkan</span></>}
+                        {j && p.mode !== 'baca' && j.minggu.length > 1 && (
+                          <select className="input mt-1" aria-label={`Pola ${i.uraian}`} value={polaJadwal(j)}
+                            onChange={(e) => { const pola = e.target.value as Pola; p.onUbah({ ...j, porsi: polaPorsi(j.minggu, pola) }) }}>
+                            <option value="rata">Rata tiap minggu</option>
+                            <option value="naik">Naik (awal sedikit)</option>
+                            <option value="turun">Menurun (awal banyak)</option>
+                            {polaJadwal(j) === 'atur' && <option value="atur" disabled>Diatur manual</option>}
+                          </select>
+                        )}
                         {galat[i.id] && <p className="field-error">{galat[i.id]}</p>}
                       </td>
                       <td className="p-2 num">{dua(i.bobot)}</td>
@@ -113,7 +122,7 @@ export function GridJadwal(p: {
                             <td key={m} className="p-0">
                               <input className="sel-minggu-isian num" inputMode="decimal" aria-label={`Persen ${i.uraian} minggu ${m}`}
                                 value={nilaiKetik(i.id, m)}
-                                onChange={(e) => setKetik((k) => ({ ...k, [i.id]: { ...k[i.id], [m]: e.target.value } }))}
+                                onChange={(e) => { const v = e.target.value.replace(/[^\d.,]/g, ''); setKetik((k) => ({ ...k, [i.id]: { ...k[i.id], [m]: v } })) }}
                                 onBlur={() => terapkan(i)} onKeyDown={(e) => { if (e.key === 'Enter') terapkan(i) }} />
                             </td>
                           )

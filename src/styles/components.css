@@ -502,15 +502,15 @@
 /* Sel minggu di grid kurva S rencana */
 .tabel-jadwal td, .tabel-jadwal th { border-right: 1px solid var(--border-subtle); }
 .sel-minggu {
-  display: block; width: 100%; min-width: 44px; height: 32px; padding: 0 2px;
-  font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--text-primary);
+  display: block; width: 100%; min-width: 52px; height: 40px; padding: 0 4px;
+  font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: var(--text-primary);
   background: transparent; border: 0; cursor: pointer;
 }
 .sel-minggu:hover { background: var(--bg-hover); }
 .sel-minggu:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .sel-minggu.is-on, .sel-minggu-baca { background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }
 .sel-minggu-isian {
-  width: 100%; min-width: 44px; height: 32px; padding: 0 4px; text-align: right;
+  width: 100%; min-width: 52px; height: 40px; padding: 0 6px; text-align: right;
   font-size: 16px; border: 0; background: var(--accent-soft); color: var(--text-primary);
 }
 .sel-minggu-isian:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }

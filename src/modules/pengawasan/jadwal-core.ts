@@ -79,11 +79,35 @@ export function usulanJadwal(
     ?? { rab_item_id: i.id, minggu: persiapan(i) ? [1] : rentang(n - 1, n), porsi: null })
 }
 
-/** Nyalakan/matikan satu minggu; porsi kembali rata. Null bila minggu terakhir yang tersisa dimatikan. */
+export type Pola = 'rata' | 'naik' | 'turun'
+
+/** Porsi persen per minggu menurut pola: rata = null (dibagi sama); naik/turun = bobot 1..n, jumlah tepat 100. */
+export function polaPorsi(minggu: number[], pola: Pola): number[] | null {
+  const n = minggu.length
+  if (pola === 'rata' || n < 2) return null
+  const jumlah = (n * (n + 1)) / 2
+  const naik = Array.from({ length: n }, (_, i) => Math.round(((i + 1) / jumlah) * 10000) / 100)
+  naik[n - 1] = Math.round((100 - naik.slice(0, -1).reduce((s, x) => s + x, 0)) * 100) / 100
+  return pola === 'naik' ? naik : [...naik].reverse()
+}
+
+/** Pola yang sedang dipakai satu jadwal; 'atur' = persen diisi sendiri. */
+export function polaJadwal(j: JadwalBaru): Pola | 'atur' {
+  if (!j.porsi?.length) return 'rata'
+  const sama = (a: number[] | null) => !!a && a.length === j.porsi!.length && a.every((x, i) => Math.abs(x - Number(j.porsi![i])) < 0.011)
+  if (sama(polaPorsi(j.minggu, 'naik'))) return 'naik'
+  if (sama(polaPorsi(j.minggu, 'turun'))) return 'turun'
+  const rata = 100 / j.minggu.length
+  return j.porsi.every((x) => Math.abs(Number(x) - rata) < 0.011) ? 'rata' : 'atur'
+}
+
+/** Nyalakan/matikan satu minggu; pola naik/turun dipertahankan, selain itu kembali rata. Null bila minggu terakhir dimatikan. */
 export function toggleMinggu(j: JadwalBaru, m: number): JadwalBaru | null {
   const ada = j.minggu.includes(m)
   const minggu = ada ? j.minggu.filter((x) => x !== m) : [...j.minggu, m].sort((a, b) => a - b)
-  return minggu.length ? { rab_item_id: j.rab_item_id, minggu, porsi: null } : null
+  if (!minggu.length) return null
+  const pola = polaJadwal(j)
+  return { rab_item_id: j.rab_item_id, minggu, porsi: pola === 'naik' || pola === 'turun' ? polaPorsi(minggu, pola) : null }
 }
 
 /** Terapkan persen per minggu (Σ harus 100); minggu 0% dibuang dari jadwal. */

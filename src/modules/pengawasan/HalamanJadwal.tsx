@@ -192,7 +192,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
         {modeGrid === 'baca'
           ? 'Digunakan untuk: melihat minggu kerja tiap item dan rencana kumulatif yang menjadi acuan progres.'
           : mode === 'klik'
-            ? 'Digunakan untuk: menentukan minggu kerja tiap item. Klik sel untuk menyalakan atau mematikan minggu; bobot item dibagi rata ke minggu yang menyala.'
+            ? 'Digunakan untuk: menentukan minggu kerja tiap item. Klik sel untuk menyalakan atau mematikan minggu, lalu pilih pola porsinya: rata, naik, atau menurun.'
             : 'Digunakan untuk: mengatur porsi tiap minggu. Angka di sel = persen dari bobot item itu; jumlah tiap baris harus 100%.'}
       </p>
 
