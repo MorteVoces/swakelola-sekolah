@@ -532,3 +532,10 @@
 .grup-form.is-utama { border-left-color: var(--accent-primary); }
 .grup-form.is-peringatan { border-left-color: var(--warning); }
 .grup-form.is-peringatan .grup-form-kepala { background: var(--warning-bg); }
+
+/* Breadcrumb halaman proyek */
+.breadcrumb { margin-bottom: 12px; color: var(--text-secondary); }
+.breadcrumb-tautan { color: var(--text-secondary); text-decoration: none; border-radius: 4px; }
+.breadcrumb-tautan:hover { color: var(--accent-strong); text-decoration: underline; }
+.breadcrumb-tautan:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.breadcrumb [aria-current='page'] { color: var(--text-primary); }

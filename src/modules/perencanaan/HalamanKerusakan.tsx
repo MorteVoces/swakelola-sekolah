@@ -41,7 +41,13 @@ export function HalamanKerusakan() {
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
         Formulir penilaian kerusakan bangunan (format PUPR) bersifat opsional, hanya untuk ruang rehabilitasi. Tahap 1 pengamatan visual, tahap 2 volume per tingkat kerusakan; tanpa tahap 2 isi % rusak langsung. Tingkat kerusakan = Σ bobot × % rusak. Foto kondisi diambil dari galeri bertag ruang dan tahap 0%.
       </p>
-      {menu.length === 0 && <p className="card text-sm">Belum ada ruang rehabilitasi di RAB. Proyek bangun baru tidak memerlukan penilaian kerusakan.</p>}
+      {menu.length === 0 && (
+        <div className="card space-y-2">
+          <p className="text-sm font-semibold">Belum ada ruang rehabilitasi di RAB</p>
+          <p className="text-sm">Analisis kerusakan diisi per ruang yang direhab. Tambahkan menu berkategori Rehabilitasi di RAB (mis. Rehabilitasi · Ruang Kelas 1), lalu kembali ke halaman ini; ruang itu muncul sebagai formulir penilaian. Proyek bangun baru tidak memerlukan penilaian kerusakan.</p>
+          <Link to={`/proyek/${proyekId}/rab`} className="btn btn-sm">Buka RAB</Link>
+        </div>
+      )}
       {menu.map((m) => <KartuRuang key={m.id} menu={m} proyekId={proyekId} awal={qK.data?.find((k) => k.menu_id === m.id)} boleh={boleh} />)}
     </section>
   )

@@ -2,7 +2,7 @@
 // tombol + hanya untuk pengawas dan membuka tiga aksi cepat.
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { BookOpen, ChevronDown, ChevronUp, ClipboardPen, Layers, LayoutDashboard, LineChart, ListChecks, Plus, Printer, ShoppingCart, Truck, Wallet } from 'lucide-react'
+import { BookOpen, ChevronDown, ChevronUp, ClipboardCheck, ClipboardPen, Layers, LayoutDashboard, LineChart, ListChecks, Plus, Printer, ShoppingCart, Truck, Wallet } from 'lucide-react'
 import { useSesi } from '../auth/useSesi'
 import { useJabatan } from '../modules/tim/useJabatan'
 import { useIntip } from './intip'
@@ -12,7 +12,7 @@ import { jumlahMinggu, mingguKe } from '../modules/pengawasan/progres-core'
 import { hariIniIso } from '../modules/pengawasan/ringkas'
 
 const IKON: Record<TabDock, typeof Plus> = {
-  dashboard: LayoutDashboard, rab: ListChecks, analisa: BookOpen, kurva: LineChart, laporan: ClipboardPen, kontrak: Layers,
+  dashboard: LayoutDashboard, rab: ListChecks, kerusakan: ClipboardCheck, analisa: BookOpen, kurva: LineChart, laporan: ClipboardPen, kontrak: Layers,
   keuangan: Wallet, pbj: ShoppingCart, logistik: Truck, cetak: Printer,
 }
 const KUNCI_KECIL = 'rs-dock-kecil'

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ArrowLeft, Menu } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { Breadcrumb } from './Breadcrumb'
 import { Dock } from './Dock'
 import { proyekDariPath } from './nav-core'
 import { PemilihProyek, Sidebar } from './Sidebar'
@@ -59,7 +60,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {laci && <div className="sidebar-backdrop no-print md:hidden" onClick={() => setLaci(false)} aria-hidden="true" />}
       <Sidebar ref={refLaci} terbuka={laci} kecil={kecil} tersembunyi={hp && !laci} onTutup={() => setLaci(false)} onKecil={ubahKecil} />
       <div className={`app-main-wrap${kecil ? ' sidebar-kecil' : ''}`} inert={laciTerbuka}>
-        <main className={`app-main${proyekId ? ' ada-dock' : ''}`}>{children}</main>
+        <main className={`app-main${proyekId ? ' ada-dock' : ''}`}>{proyekId && <Breadcrumb />}{children}</main>
         {proyekId && !laci && <div className={kecil ? 'sidebar-kecil' : undefined}><Dock proyekId={proyekId} /></div>}
       </div>
     </div>

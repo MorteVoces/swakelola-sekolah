@@ -1,7 +1,7 @@
 // Navigasi ala RumpakaSupervisor: tab dock bawah per proyek, tab aktif dari rute, aksi tombol + per jabatan.
 import type { Jabatan } from '../lib/db-types'
 
-export type TabDock = 'dashboard' | 'rab' | 'analisa' | 'kurva' | 'laporan' | 'kontrak' | 'keuangan' | 'pbj' | 'logistik' | 'cetak'
+export type TabDock = 'dashboard' | 'rab' | 'kerusakan' | 'analisa' | 'kurva' | 'laporan' | 'kontrak' | 'keuangan' | 'pbj' | 'logistik' | 'cetak'
 /** lihatSaja: tampil hanya karena "intip pekerjaan peran lain" (bukan jabatan sendiri). */
 export interface SubDock { label: string; ket?: string; ke: string; lihatSaja?: boolean }
 export interface ItemDock { tab: TabDock; label: string; ke: string; sub?: SubDock[]; lihatSaja?: boolean }
@@ -19,7 +19,8 @@ export function tabAktif(path: string): TabDock | null {
   if (s === '/' || s.startsWith('/info')) return 'dashboard'
   if (/^\/analisa\b/.test(s)) return 'analisa'
   if (/^\/jadwal\b|^\/cetak\/kurva-s\b/.test(s)) return 'kurva'
-  if (/^\/(rab|kerusakan)\b|^\/cetak\/(rab|boq|rpd|rpd-mingguan|rks|kerusakan)\b/.test(s)) return 'rab'
+  if (/^\/kerusakan\b|^\/cetak\/kerusakan\b/.test(s)) return 'kerusakan'
+  if (/^\/rab\b|^\/cetak\/(rab|boq|rpd|rpd-mingguan|rks)\b/.test(s)) return 'rab'
   if (/^\/(harian|galeri)\b|^\/cetak\/harian\b/.test(s)) return 'laporan'
   if (/^\/(mc0|cco|backup)\b|^\/cetak\/(mc0|cco|backup)\b/.test(s)) return 'kontrak'
   if (/^\/pbj\b/.test(s)) return 'pbj'
@@ -56,7 +57,7 @@ function menuGabungan(id: string): TabDef[] {
       { label: 'Analisa', ket: 'AHSP resmi & custom', ke: `${d}/analisa`, milik: 'perencana' },
       { label: 'Kurva S', ket: 'jadwal rencana', ke: `${d}/jadwal`, milik: 'perencana' },
       { label: 'Analisis kerusakan', ke: `${d}/kerusakan`, milik: 'perencana' },
-      { label: 'Backup volume rencana', ket: 'hitungan volume per item', ke: `${d}/rab/backup`, milik: 'perencana' },
+      { label: 'Backup volume rencana', ket: 'perhitungan volume per item', ke: `${d}/rab/backup`, milik: 'perencana' },
     ] },
     { tab: 'laporan', label: 'Laporan', ke: `${d}/harian`, sub: [
       { label: 'Harian / Mingguan', ket: 'isi progres lapangan', ke: `${d}/harian`, milik: 'pengawas' },
@@ -87,9 +88,9 @@ function menuPeran(id: string, j: Jabatan): ItemDock[] | null {
   if (j === 'perencana') return [dash,
     { tab: 'rab', label: 'RAB', ke: `${d}/rab`, sub: [
       { label: 'RAB', ket: 'susun & sahkan', ke: `${d}/rab` },
-      { label: 'Analisis kerusakan', ke: `${d}/kerusakan` },
-      { label: 'Backup volume rencana', ket: 'hitungan volume per item', ke: `${d}/rab/backup` },
+      { label: 'Backup volume rencana', ket: 'perhitungan volume per item', ke: `${d}/rab/backup` },
     ] },
+    { tab: 'kerusakan', label: 'Kerusakan', ke: `${d}/kerusakan` },
     { tab: 'analisa', label: 'Analisa', ke: `${d}/analisa` },
     { tab: 'kurva', label: 'Kurva S', ke: `${d}/jadwal` },
     cetak]
@@ -175,4 +176,44 @@ export function pindahProyek(path: string, idBaru: string): string {
   if (HALAMAN_INDUK.includes(seg[0])) return `${d}/${seg[0]}`
   if (seg[0] === 'cetak') return `${d}/${INDUK_CETAK[seg[1]] ?? 'laporan'}`
   return d
+}
+
+/** Satu langkah breadcrumb; tanpa `ke` = halaman sekarang. */
+export interface Jejak { label: string; ke?: string }
+
+const LABEL_HALAMAN: Record<string, string> = {
+  info: 'Info proyek', rab: 'RAB', kerusakan: 'Analisis kerusakan', analisa: 'Analisa', jadwal: 'Kurva S', harian: 'Laporan harian',
+  galeri: 'Galeri foto', mc0: 'MC 0%', backup: 'Backup volume', cco: 'Addendum / CCO', keuangan: 'Keuangan', pbj: 'PBJ',
+  logistik: 'Logistik', kebutuhan: 'Kebutuhan material & HOK', laporan: 'Cetak', dokumen: 'Dokumen', riwayat: 'Riwayat',
+}
+const LABEL_CETAK: Record<string, string> = {
+  rab: 'RAB', boq: 'BOQ', rpd: 'RPD', 'rpd-mingguan': 'RPD mingguan', rks: 'RKS', kerusakan: 'Analisis kerusakan', 'kurva-s': 'Kurva S',
+  harian: 'Laporan harian', mingguan: 'Laporan mingguan', mc0: 'MC 0%', cco: 'CCO', backup: 'Backup volume', kebutuhan: 'Kebutuhan material',
+  logistik: 'Logistik', sekolah: 'Dokumen sekolah', bundel: 'Bundel laporan',
+}
+const judul = (s: string) => { const t = decodeURIComponent(s).replace(/-/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1) }
+
+/** Breadcrumb halaman proyek: Semua proyek › nama proyek › halaman › sub-halaman. Di luar proyek kosong. */
+export function jejakNav(path: string, namaProyek: string): Jejak[] {
+  const id = proyekDariPath(path)
+  if (!id) return []
+  const d = `/proyek/${id}`
+  const [a, b, c] = path.slice(d.length).split('/').filter(Boolean)
+  const awal: Jejak[] = [{ label: 'Semua proyek', ke: '/' }]
+  if (!a) return [...awal, { label: namaProyek }]
+  awal.push({ label: namaProyek, ke: d })
+  if (a === 'cetak') {
+    const induk: Jejak = { label: 'Cetak', ke: `${d}/laporan` }
+    return b ? [...awal, induk, { label: LABEL_CETAK[b] ?? judul(b) }] : [...awal, { label: 'Cetak' }]
+  }
+  const label = LABEL_HALAMAN[a] ?? judul(a)
+  if (!b) return [...awal, { label }]
+  const induk: Jejak = { label, ke: `${d}/${a}` }
+  const anak = a === 'rab' && b === 'backup' ? 'Backup volume rencana'
+    : a === 'harian' && b === 'minggu' ? `Minggu ${c ?? ''}`.trim()
+    : a === 'galeri' && b === 'peta' ? 'Peta foto'
+    : a === 'keuangan' && b === 'cetak' ? 'Cetak buku & kuitansi'
+    : a === 'analisa' ? 'Pustaka'
+    : 'Rincian'
+  return [...awal, induk, { label: anak }]
 }

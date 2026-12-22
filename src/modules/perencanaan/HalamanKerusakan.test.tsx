@@ -9,10 +9,11 @@ import * as api from './api-kerusakan'
 import { useSesi } from '../../auth/useSesi'
 
 vi.mock('./api-kerusakan', () => ({ useKerusakan: vi.fn(), simpanKerusakan: vi.fn() }))
+const MENU = [{ id: 'm1', proyek_id: 'p1', urutan: 1, kategori: 'rehabilitasi', nama: 'Ruang Kelas 1', jumlah: 1, satuan: 'Ruang' },
+  { id: 'm2', proyek_id: 'p1', urutan: 2, kategori: 'bangun_baru', nama: 'Ruang Kelas Baru', jumlah: 1, satuan: 'Ruang' }]
+const rabData = vi.hoisted(() => ({ menu: [] as unknown[] }))
 vi.mock('../ahsp-rab/api-rab', () => ({ useRab: () => ({ isLoading: false, data: {
-  proyek: { id: 'p1', nama_sekolah: 'SDN 1', status_rab: 'disahkan' },
-  menu: [{ id: 'm1', proyek_id: 'p1', urutan: 1, kategori: 'rehabilitasi', nama: 'Ruang Kelas 1', jumlah: 1, satuan: 'Ruang' },
-    { id: 'm2', proyek_id: 'p1', urutan: 2, kategori: 'bangun_baru', nama: 'Ruang Kelas Baru', jumlah: 1, satuan: 'Ruang' }], item: [], komponen: [],
+  proyek: { id: 'p1', nama_sekolah: 'SDN 1', status_rab: 'disahkan' }, menu: rabData.menu, item: [], komponen: [],
 } }) }))
 vi.mock('../tim/useJabatan', () => ({ useJabatan: vi.fn(() => ['perencana']) }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: vi.fn() }))
@@ -21,7 +22,7 @@ function tampil() {
   ;(useSesi as Mock).mockReturnValue({ pengguna: { id: 'u', team_leader: false } })
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/proyek/p1/kerusakan']}><ToastProvider><Routes><Route path="/proyek/:id/kerusakan" element={<HalamanKerusakan />} /></Routes></ToastProvider></MemoryRouter></QueryClientProvider>)
 }
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => { vi.clearAllMocks(); rabData.menu = MENU })
 
 test('Perencana mengisi persen rusak; tingkat kerusakan & klasifikasi dihitung; simpan mengirim komponen', async () => {
   ;(api.useKerusakan as Mock).mockReturnValue({ isLoading: false, data: [] })
@@ -106,4 +107,11 @@ test('review: Urungkan mengembalikan angka yang tampil di kolom isian, bukan han
   await waitFor(() => expect(api.simpanKerusakan).toHaveBeenCalledTimes(1), { timeout: 3000 })
   await userEvent.click(screen.getByRole('button', { name: 'Urungkan' }))
   expect(within(kartu).getByLabelText('Rusak Dinding Ruang Kelas 1')).toHaveValue(awal)
+})
+
+test('belum ada ruang rehabilitasi: dijelaskan cara mengisinya, dengan tautan ke RAB', () => {
+  rabData.menu = MENU.filter((m) => m.kategori !== 'rehabilitasi')
+  tampil()
+  expect(screen.getByText(/Tambahkan menu berkategori Rehabilitasi di RAB/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Buka RAB' })).toHaveAttribute('href', '/proyek/p1/rab')
 })
