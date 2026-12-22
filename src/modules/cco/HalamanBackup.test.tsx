@@ -82,24 +82,6 @@ test('isian yang diketik selama menyimpan tidak hilang; isian dikunci saat menyi
   expect(await screen.findByText('1 item tersimpan.')).toBeInTheDocument()
 })
 
-test('backup volume RAB (perencana): simpan sebagai rencana; setelah RAB disahkan hanya baca', async () => {
-  ;(api.simpanBackup as Mock).mockResolvedValue(undefined)
-  ;(useJabatan as Mock).mockReturnValue(['perencana'])
-  rab.proyek.status_rab = 'draf'
-  const halaman = () => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/proyek/p1/rab/backup']}><Routes><Route path="/proyek/:id/rab/backup" element={<HalamanBackup jenis="rencana" />} /></Routes></MemoryRouter></QueryClientProvider>)
-  const { unmount } = halaman()
-  expect(screen.getByRole('heading', { name: /Backup volume RAB/ })).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: `Tambah segmen ${item.uraian}` }))
-  await userEvent.type(screen.getByLabelText(`Panjang segmen 1 ${item.uraian}`), '5')
-  await userEvent.click(screen.getByRole('button', { name: /Simpan perubahan/ }))
-  expect(api.simpanBackup).toHaveBeenCalledWith('p1', item.id, 'rencana', [expect.objectContaining({ p: 5 })])
-  unmount()
-  rab.proyek.status_rab = 'disahkan'
-  halaman()
-  expect(screen.queryByRole('button', { name: /Tambah segmen/ })).toBeNull()
-  expect(screen.getByText(/RAB sudah disahkan/)).toBeInTheDocument()
-})
-
 test('panduan: setelah backup realisasi tersimpan muncul tautan ke CCO', async () => {
   ;(api.simpanBackup as Mock).mockResolvedValue(undefined)
   tampil(['pengawas'])

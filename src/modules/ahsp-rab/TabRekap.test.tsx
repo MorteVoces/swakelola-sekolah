@@ -42,11 +42,14 @@ test('PPN aktif: tarif tampil dan masuk total', () => {
   expect(within(tabel).getByRole('row', { name: /^Total/ })).toHaveTextContent('2.220.000')
 })
 
-test('menyalakan Hitung PPN menyimpan tarif yang tertulis', async () => {
+test('PPN selalu dihitung: tidak ada saklar; mengubah tarif menyimpan PPN aktif', async () => {
   ;(api.simpanPpn as Mock).mockResolvedValue(undefined)
-  tampil(data())
-  await userEvent.click(screen.getByRole('switch', { name: 'Hitung PPN' }))
-  await waitFor(() => expect(api.simpanPpn).toHaveBeenCalledWith('p1', true, '11'))
+  tampil(data({ aktif: true, persen: 11 }))
+  expect(screen.queryByRole('switch')).toBeNull()
+  const tarif = screen.getByLabelText('Tarif PPN (%)')
+  await userEvent.clear(tarif)
+  await userEvent.type(tarif, '12{Enter}')
+  await waitFor(() => expect(api.simpanPpn).toHaveBeenCalledWith('p1', true, '12'))
 })
 
 test('tarif PPN tak terbaca tidak disimpan', async () => {
@@ -60,6 +63,5 @@ test('tarif PPN tak terbaca tidak disimpan', async () => {
 
 test('RAB disahkan: pengaturan PPN terkunci', () => {
   tampil(data(), false)
-  expect(screen.getByRole('switch', { name: 'Hitung PPN' })).toBeDisabled()
   expect(screen.getByLabelText('Tarif PPN (%)')).toBeDisabled()
 })

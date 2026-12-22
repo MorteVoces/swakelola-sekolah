@@ -1,4 +1,4 @@
-// Tab "Rekap + PPN": jumlah per menu, PPN (bisa dimatikan), total, dibulatkan, terbilang.
+// Tab "Rekap + PPN": jumlah per menu, PPN (selalu dihitung; tarif bisa diubah), total, dibulatkan, terbilang.
 import { useState } from 'react'
 import type { HasilRab } from './ahsp-core'
 import { simpanPpn, type DataRab } from './api-rab'
@@ -27,13 +27,8 @@ export function TabRekap(p: { data: DataRab; hasil: HasilRab; bolehUbah: boolean
     const t = bacaTarif(tarif)
     if (t === null) { setGalat('Tarif harus angka 0 sampai 100'); return }
     setGalat(null)
-    if (Number(t) !== persen) void p.jalankan(() => simpanPpn(id, aktif, t))
-  }
-  const alihkan = () => {
-    const t = bacaTarif(tarif)
-    if (t === null) { setGalat('Tarif harus angka 0 sampai 100'); return }
-    setGalat(null)
-    void p.jalankan(() => simpanPpn(id, !aktif, t))
+    // Menyimpan tarif sekaligus memastikan PPN dihitung (RAB lama yang PPN-nya mati ikut menyala).
+    if (Number(t) !== persen || !aktif) void p.jalankan(() => simpanPpn(id, true, t))
   }
 
   return (
@@ -79,13 +74,8 @@ export function TabRekap(p: { data: DataRab; hasil: HasilRab; bolehUbah: boolean
 
       <section className="grup-form space-y-2">
         <h2 className="font-semibold">Pengaturan PPN</h2>
-        <p className="form-ket">Digunakan untuk: menambahkan PPN ke total RAB bila diwajibkan. Bawaannya mati; terkunci setelah RAB disahkan.</p>
+        <p className="form-ket">Digunakan untuk: menentukan tarif PPN yang ditambahkan ke total RAB. Terkunci setelah RAB disahkan.</p>
         <div className="flex flex-wrap items-end gap-4">
-          <div className="flex items-center gap-2">
-            <button type="button" role="switch" aria-checked={aktif} aria-label="Hitung PPN" disabled={!p.bolehUbah}
-              className={`saklar${aktif ? ' is-on' : ''}`} onClick={alihkan}><span aria-hidden="true" /></button>
-            <span className="text-sm">Hitung PPN</span>
-          </div>
           <div>
             <label className="label" htmlFor="rk-tarif">Tarif PPN (%)</label>
             <input id="rk-tarif" className="input num w-24" inputMode="decimal" value={tarif} disabled={!p.bolehUbah} aria-invalid={!!galat}

@@ -61,9 +61,9 @@ describe('PPN di pengaturan RAB', () => {
     expect(r).toEqual({ ppn_aktif: true, ppn_persen: '11.00' })
   })
 
-  test('PPN default mati 11%', async () => {
+  test('PPN bawaan aktif 11% (rekap selalu memakai PPN)', async () => {
     const r = await one<{ ppn_aktif: boolean; ppn_persen: string }>(db.admin('select ppn_aktif, ppn_persen::text as ppn_persen from rab_pengaturan where proyek_id = $1', [p1]))
-    expect(r).toEqual({ ppn_aktif: false, ppn_persen: '11.00' })
+    expect(r).toEqual({ ppn_aktif: true, ppn_persen: '11.00' })
   })
 
   test('setelah RAB disahkan PPN tidak bisa diubah', async () => {
@@ -73,5 +73,13 @@ describe('PPN di pengaturan RAB', () => {
 
   test('pengawas tidak bisa mengubah PPN', async () => {
     expect(await ubahPpn(budi)).toHaveLength(0)
+  })
+})
+
+describe('PPN selalu dihitung (masukan tim)', () => {
+  test('pengaturan RAB baru: PPN aktif secara bawaan', async () => {
+    await db.admin(`insert into rab_pengaturan (proyek_id, daerah, tahun) values ($1, 'Wonogiri', 2026)`, [p2])
+    const r = await one<{ ppn_aktif: boolean }>(db.admin('select ppn_aktif from rab_pengaturan where proyek_id = $1', [p2]))
+    expect(r.ppn_aktif).toBe(true)
   })
 })

@@ -1,5 +1,6 @@
-// Backup data volume ala RumpakaSupervisor: ukuran lapangan per segmen (Jml × P × L × T × Koef) per item RAB.
+// Backup data volume (Pengawas) ala RumpakaSupervisor: ukuran lapangan per segmen (Jml × P × L × T × Koef) per item RAB.
 // Volume realisasi jadi usulan volume CCO; item tanpa segmen memakai volume kontrak.
+// Backup volume rencana (Perencana) ada di HalamanBackupRencana (kolom perhitungan berupa rumus).
 import { usePanduan } from '../../layout/panduan'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -13,7 +14,7 @@ import { volumeKontrak } from '../pengawasan/ringkas'
 import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
-import { segmenPerItem, simpanBackup, useBackup, type JenisBackup } from './api-backup'
+import { segmenPerItem, simpanBackup, useBackup } from './api-backup'
 import { useCco } from './api-cco'
 import { deviasiBackup, volumeBackup, volumeSegmen, type Segmen } from './backup-core'
 
@@ -25,8 +26,8 @@ const keSegmen = (d: Draf): Segmen & { label: string } => ({ label: d.label.trim
 const teks = (n: number | null) => (n == null ? '' : String(n).replace('.', ','))
 const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 3 })
 
-export function HalamanBackup({ jenis = 'realisasi' }: { jenis?: JenisBackup }) {
-  const rencanaMode = jenis === 'rencana'
+export function HalamanBackup() {
+  const jenis = 'realisasi' as const
   const { id } = useParams()
   const proyekId = id!
   const qc = useQueryClient()
@@ -38,8 +39,7 @@ export function HalamanBackup({ jenis = 'realisasi' }: { jenis?: JenisBackup }) 
   const qB = useBackup(proyekId)
   const qF = useFoto(proyekId)
   const tl = !!pengguna?.team_leader
-  const rabDraf = qR.data?.proyek.status_rab === 'draf'
-  const boleh = rencanaMode ? (bisa({ teamLeader: tl, jabatan }, 'kelola_rab') || tl) && rabDraf : bisa({ teamLeader: tl, jabatan }, 'isi_harian') || tl
+  const boleh = bisa({ teamLeader: tl, jabatan }, 'isi_harian') || tl
   const [draf, setDraf] = useState<Record<string, Draf[]>>({})
   const [proses, setProses] = useState(false)
   const [pesan, setPesan] = useState<{ ok: boolean; teks: string } | null>(null)
@@ -79,9 +79,8 @@ export function HalamanBackup({ jenis = 'realisasi' }: { jenis?: JenisBackup }) 
       }
       buang(kotor)
       await qc.invalidateQueries({ queryKey: ['backup', proyekId] })
-      if (rencanaMode) await qc.invalidateQueries({ queryKey: ['rab', proyekId] })
       setPesan({ ok: true, teks: `${ok} item tersimpan.` })
-      if (!rencanaMode) panduan('backup-realisasi', proyekId)
+      panduan('backup-realisasi', proyekId)
     } catch (e) {
       buang(kotor.slice(0, ok))
       await qc.invalidateQueries({ queryKey: ['backup', proyekId] })
@@ -93,9 +92,9 @@ export function HalamanBackup({ jenis = 'realisasi' }: { jenis?: JenisBackup }) 
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">{rencanaMode ? 'Backup volume RAB' : 'Backup data volume'} · {qP.data.proyek.nama_sekolah}</h1>
-        <p className="form-ket w-full order-last">Digunakan untuk: {rencanaMode ? 'menghitung volume RAB per item dari ukuran (panjang × lebar × tinggi) supaya bisa ditelusuri.' : 'mencatat ukuran lapangan per segmen sebagai dasar volume CCO.'}</p>
-        <Link to={`/proyek/${proyekId}/${rencanaMode ? 'rab' : 'cco'}`} className="btn btn-sm">{rencanaMode ? 'Ke RAB' : 'Ke CCO'}</Link>
+        <h1 className="text-lg font-semibold mr-auto">Backup data volume · {qP.data.proyek.nama_sekolah}</h1>
+        <p className="form-ket w-full order-last">Digunakan untuk: mencatat ukuran lapangan per segmen sebagai dasar volume CCO.</p>
+        <Link to={`/proyek/${proyekId}/cco`} className="btn btn-sm">Ke CCO</Link>
         {boleh && (
           <button type="button" className="btn btn-primary btn-sm" disabled={!kotor.length || proses} onClick={() => void simpan()}>
             {proses ? 'Menyimpan…' : `Simpan perubahan (${kotor.length} item)`}
@@ -103,11 +102,8 @@ export function HalamanBackup({ jenis = 'realisasi' }: { jenis?: JenisBackup }) 
         )}
       </div>
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-        {rencanaMode
-          ? 'Hitung volume RAB per segmen: volume = Jml × P × L × T × Koef (isian kosong dihitung 1). Begitu disimpan, volume item RAB mengikuti jumlah segmennya.'
-          : 'Isi ukuran lapangan per segmen/titik: volume = Jml × P × L × T × Koef (isian kosong dihitung 1). Volume realisasi dipakai sebagai usulan volume CCO; item tanpa segmen memakai volume kontrak.'}
+        Isi ukuran lapangan per segmen/titik: volume = Jml × P × L × T × Koef (isian kosong dihitung 1). Volume realisasi dipakai sebagai usulan volume CCO; item tanpa segmen memakai volume kontrak.
       </p>
-      {rencanaMode && !rabDraf && <p className="list-row text-sm" role="status">RAB sudah disahkan; backup volume hanya bisa dilihat. Buka kembali RAB untuk mengubahnya.</p>}
       <div className="grid gap-3 grid-cols-3">
         <div className="card"><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Item</p><p className="angka-sedang num">{qR.data.item.length}</p></div>
         <div className="card"><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Segmen</p><p className="angka-sedang num">{jumlahSegmen}</p></div>
@@ -124,14 +120,14 @@ export function HalamanBackup({ jenis = 'realisasi' }: { jenis?: JenisBackup }) 
         <table className="w-full text-sm">
           <thead>
             <tr><th className="p-2 text-left min-w-[14rem]">Uraian / segmen</th>{KOLOM.map(([k, l]) => <th key={k} className="p-2">{l}</th>)}
-              <th className="p-2 text-right">{rencanaMode ? 'Vol. RAB' : 'Vol. kontrak'}</th><th className="p-2 text-right">{rencanaMode ? 'Vol. backup' : 'Vol. realisasi'}</th><th className="p-2 text-right">Deviasi</th></tr>
+              <th className="p-2 text-right">Vol. kontrak</th><th className="p-2 text-right">Vol. realisasi</th><th className="p-2 text-right">Deviasi</th></tr>
           </thead>
           <tbody>
             {menu.map((m) => [
               <tr key={m.id} className="tbl-group"><td colSpan={9} className="p-2 font-semibold">{m.nama}</td></tr>,
               ...qR.data!.item.filter((i) => i.menu_id === m.id).sort((a, b) => a.urutan - b.urutan).flatMap((i) => {
                 const segs = segmenItem(i.id)
-                const vk = rencanaMode ? Number(i.volume) : kontrak.get(i.id) ?? Number(i.volume)
+                const vk = kontrak.get(i.id) ?? Number(i.volume)
                 const vb = volumeBackup(vk, segs.map(keSegmen))
                 const dev = deviasiBackup(vk, vb.volume)
                 const nFoto = foto.get(i.id) ?? 0

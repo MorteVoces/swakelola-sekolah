@@ -1,4 +1,4 @@
-import { deviasiBackup, statusCco, volumeSegmen, volumeBackup, ringkasCcoTabel } from './backup-core'
+import { deviasiBackup, statusCco, volumeSegmen, volumeBackup, ringkasCcoTabel, hitungRumus, rumusDariSegmen } from './backup-core'
 
 test('volume segmen = Jml × P × L × T × Koef; isian kosong dihitung 1; tanpa Jml/P/L/T = 0', () => {
   expect(volumeSegmen({ qty: 2, p: 3, l: 4, t: null, koef: null })).toBe(24)
@@ -38,4 +38,44 @@ test('peringatan 10% dihitung kumulatif terhadap kontrak awal (sebelum CCO apa p
   expect(r.persen).toBeCloseTo(4.63, 2)
   expect(r.persenKumulatif).toBe(13)
   expect(r.lebih10).toBe(true)
+})
+
+describe('hitungRumus (perhitungan volume ala Excel)', () => {
+  test('koma desimal, × + dan kurung', () => {
+    expect(hitungRumus('6,97 × 8,12 + 0,232 × 3,335')).toEqual({ nilai: 57.3701, salah: false })
+    expect(hitungRumus('(9,461 × 2,495) + (12,131 × 5,625)')).toEqual({ nilai: 91.8421, salah: false })
+  })
+  test('x, *, :, / dan tanda = di depan; titik sebagai desimal bila tanpa koma', () => {
+    expect(hitungRumus('= 2 x 3 * 1.5')).toEqual({ nilai: 9, salah: false })
+    expect(hitungRumus('10 : 4')).toEqual({ nilai: 2.5, salah: false })
+    expect(hitungRumus('10 / 4 - 0,5')).toEqual({ nilai: 2, salah: false })
+  })
+  test('angka dengan pemisah ribuan dan koma: 1.234,5', () => {
+    expect(hitungRumus('1.234,5 × 2')).toEqual({ nilai: 2469, salah: false })
+  })
+  test('kosong = belum dihitung; huruf atau operator menggantung = salah', () => {
+    expect(hitungRumus('  ')).toEqual({ nilai: null, salah: false })
+    expect(hitungRumus('6,97 × abc')).toEqual({ nilai: null, salah: true })
+    expect(hitungRumus('6,97 ×')).toEqual({ nilai: null, salah: true })
+    expect(hitungRumus('(2 + 3')).toEqual({ nilai: null, salah: true })
+    expect(hitungRumus('4 : 0')).toEqual({ nilai: null, salah: true })
+  })
+  test('nilai negatif tidak boleh jadi volume', () => {
+    expect(hitungRumus('2 - 5')).toEqual({ nilai: null, salah: true })
+  })
+})
+
+describe('rumusDariSegmen (data lama Jml × P × L × T × Koef jadi rumus)', () => {
+  test('rumus tersimpan dipakai apa adanya', () => {
+    expect(rumusDariSegmen([{ qty: 57.37, p: null, l: null, t: null, koef: null, rumus: '6,97 × 8,12 + 0,774' }])).toBe('6,97 × 8,12 + 0,774')
+  })
+  test('segmen lama: isian yang ada dikalikan, antar segmen dijumlah', () => {
+    expect(rumusDariSegmen([
+      { qty: 1, p: 10, l: 3, t: null, koef: null },
+      { qty: 2, p: 1.5, l: null, t: null, koef: 0.617 },
+    ])).toBe('1 × 10 × 3 + 2 × 1,5 × 0,617')
+  })
+  test('tanpa segmen = kosong', () => {
+    expect(rumusDariSegmen([])).toBe('')
+  })
 })

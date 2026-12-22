@@ -10,6 +10,7 @@ import { HalamanInfoProyek } from './modules/proyek/HalamanInfoProyek'
 import { HalamanPbj } from './modules/pbj/HalamanPbj'
 import { HalamanLogistik } from './modules/logistik/HalamanLogistik'
 import { HalamanBackup } from './modules/cco/HalamanBackup'
+import { HalamanBackupRencana } from './modules/cco/HalamanBackupRencana'
 import { HalamanKerusakan } from './modules/perencanaan/HalamanKerusakan'
 
 const HalamanPetaFoto = lazy(() => import('./modules/pengawasan/HalamanPetaFoto'))
@@ -52,7 +53,7 @@ export default function App() {
                 <Route path="/proyek/:id/pbj" element={<HalamanPbj />} />
                 <Route path="/proyek/:id/logistik" element={<HalamanLogistik />} />
                 <Route path="/proyek/:id/backup" element={<HalamanBackup />} />
-                <Route path="/proyek/:id/rab/backup" element={<HalamanBackup jenis="rencana" />} />
+                <Route path="/proyek/:id/rab/backup" element={<HalamanBackupRencana />} />
                 <Route path="/proyek/:id/pbj/:pbjId" element={<HalamanPbj />} />
                 <Route path="/proyek/:id/kerusakan" element={<HalamanKerusakan />} />
                 <Route path="/anggota" element={<HalamanAnggota />} />

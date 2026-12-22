@@ -1,0 +1,80 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { vi, type Mock } from 'vitest'
+import { dataRabContoh } from '../ahsp-rab/rab-uji'
+import * as api from './api-backup'
+import { useJabatan } from '../tim/useJabatan'
+import { HalamanBackupRencana } from './HalamanBackupRencana'
+
+const rab = dataRabContoh()
+const item = rab.item[0]
+const segmen = vi.hoisted(() => ({ data: [] as api.SegmenDb[] }))
+vi.mock('./api-backup', async (asli) => ({ ...(await asli<typeof api>()), useBackup: () => ({ isLoading: false, data: segmen.data }), simpanBackup: vi.fn() }))
+vi.mock('../ahsp-rab/api-rab', () => ({ useRab: () => ({ isLoading: false, data: rab }) }))
+vi.mock('../proyek/api', () => ({ useProyek: () => ({ isLoading: false, data: { pejabat: [], proyek: { id: 'p1', nama_sekolah: 'SDN 1' } } }) }))
+vi.mock('../tim/useJabatan', () => ({ useJabatan: vi.fn() }))
+vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u', team_leader: false } }) }))
+
+const tampil = (jabatan = ['perencana']) => {
+  ;(useJabatan as Mock).mockReturnValue(jabatan)
+  return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/proyek/p1/rab/backup']}><Routes><Route path="/proyek/:id/rab/backup" element={<HalamanBackupRencana />} /></Routes></MemoryRouter></QueryClientProvider>)
+}
+beforeEach(() => { vi.clearAllMocks(); segmen.data = []; rab.proyek.status_rab = 'draf' })
+
+test('tanpa foto dan tanpa segmen: tiap item punya satu kolom Perhitungan', () => {
+  tampil()
+  expect(screen.queryByText(/Foto/)).toBeNull()
+  expect(screen.queryByRole('button', { name: /segmen/i })).toBeNull()
+  expect(screen.getByLabelText(`Perhitungan ${item.uraian}`)).toBeInTheDocument()
+})
+
+test('ketik rumus seperti Excel: hasil langsung tampil, lalu disimpan sebagai rumus + volume', async () => {
+  ;(api.simpanBackup as Mock).mockResolvedValue(undefined)
+  tampil()
+  await userEvent.type(screen.getByLabelText(`Perhitungan ${item.uraian}`), '6,97 × 8,12 + 0,232 × 3,335')
+  const baris = screen.getByRole('row', { name: new RegExp(`^${item.uraian}`) })
+  expect(within(baris).getByTestId('vol-backup')).toHaveTextContent('57,37')
+  await userEvent.click(screen.getByRole('button', { name: /Simpan perubahan \(1 item\)/ }))
+  expect(api.simpanBackup).toHaveBeenCalledWith('p1', item.id, 'rencana', [{ label: '', rumus: '6,97 × 8,12 + 0,232 × 3,335', qty: 57.3701, p: null, l: null, t: null, koef: null }])
+})
+
+test('rumus tak terbaca ditandai dan tidak disimpan', async () => {
+  tampil()
+  const r = screen.getByLabelText(`Perhitungan ${item.uraian}`)
+  await userEvent.type(r, '6,97 × abc')
+  expect(r).toHaveAttribute('aria-invalid', 'true')
+  await userEvent.click(screen.getByRole('button', { name: /Simpan perubahan/ }))
+  expect(api.simpanBackup).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert')).toHaveTextContent(/belum benar/)
+})
+
+test('mengosongkan rumus menghapus perhitungan (volume kembali diketik di RAB)', async () => {
+  ;(api.simpanBackup as Mock).mockResolvedValue(undefined)
+  segmen.data = [{ id: 's1', rab_item_id: item.id, jenis: 'rencana', urutan: 1, label: '', qty: 20, p: null, l: null, t: null, koef: null, rumus: '4 × 5' }]
+  tampil()
+  const r = screen.getByLabelText(`Perhitungan ${item.uraian}`)
+  expect(r).toHaveValue('4 × 5')
+  await userEvent.clear(r)
+  await userEvent.click(screen.getByRole('button', { name: /Simpan perubahan/ }))
+  expect(api.simpanBackup).toHaveBeenCalledWith('p1', item.id, 'rencana', [])
+})
+
+test('data lama per segmen tampil sebagai rumus', () => {
+  segmen.data = [
+    { id: 's1', rab_item_id: item.id, jenis: 'rencana', urutan: 1, label: 'A', qty: 1, p: 10, l: 3, t: null, koef: null },
+    { id: 's2', rab_item_id: item.id, jenis: 'rencana', urutan: 2, label: 'B', qty: 2, p: 1.5, l: null, t: null, koef: null },
+  ]
+  tampil()
+  expect(screen.getByLabelText(`Perhitungan ${item.uraian}`)).toHaveValue('1 × 10 × 3 + 2 × 1,5')
+})
+
+test('RAB disahkan: hanya baca', () => {
+  rab.proyek.status_rab = 'disahkan'
+  segmen.data = [{ id: 's1', rab_item_id: item.id, jenis: 'rencana', urutan: 1, label: '', qty: 20, p: null, l: null, t: null, koef: null, rumus: '4 × 5' }]
+  tampil()
+  expect(screen.queryByLabelText(`Perhitungan ${item.uraian}`)).toBeNull()
+  expect(screen.getByText('4 × 5')).toBeInTheDocument()
+  expect(screen.getByText(/RAB sudah disahkan/)).toBeInTheDocument()
+})

@@ -12,7 +12,7 @@ import { keBarisRab } from '../ahsp-rab/rab-data'
 import { susunHierarki } from '../ahsp-rab/kelompok-core'
 import { analisaTerpakai, LABEL_JENIS_ANALISA } from '../ahsp-rab/analisa-core'
 import { segmenPerItem, useBackup, type SegmenDb } from '../cco/api-backup'
-import { volumeBackup, volumeSegmen } from '../cco/backup-core'
+import { rumusDariSegmen, volumeBackup } from '../cco/backup-core'
 import { useAhsp } from '../ahsp-rab/api-pustaka'
 import { useProyek } from '../proyek/api'
 import { BlokTandaTangan } from './BlokTandaTangan'
@@ -128,21 +128,17 @@ export function CetakRabIsi({ proyek, pejabat, data, kodeAhsp, backup }: {
 
       {itemBackup.length > 0 && (
         <div style={{ breakBefore: 'page' }}>
-          <p className="dok-judul">BACKUP PERHITUNGAN VOLUME</p>
+          <p className="dok-judul">PERHITUNGAN VOLUME</p>
           <table className="dok-tabel">
-            <thead><tr><th>Uraian / segmen</th><th>Jml</th><th>P</th><th>L</th><th>T</th><th>Koef</th><th>Volume</th></tr></thead>
+            <thead><tr><th>No</th><th>Uraian pekerjaan</th><th>Perhitungan</th><th>Volume</th></tr></thead>
             <tbody>
-              {itemBackup.flatMap((i) => {
+              {itemBackup.map((i, n) => {
                 const segs = rencana.get(i.id)!
                 const v = volumeBackup(Number(i.volume), segs)
-                return [
-                  <tr key={i.id} className="dok-grup"><td colSpan={6}>{i.uraian}</td><td className="num">{formatAngka(v.volume)} {i.satuan}</td></tr>,
-                  ...segs.map((x) => (
-                    <tr key={x.id}><td>{x.label}</td>
-                      {[x.qty, x.p, x.l, x.t, x.koef].map((n, k) => <td key={k} className="num">{n == null ? '' : formatAngka(n)}</td>)}
-                      <td className="num">{formatAngka(volumeSegmen(x))}</td></tr>
-                  )),
-                ]
+                return (
+                  <tr key={i.id}><td>{n + 1}</td><td>{i.uraian}</td><td className="num" style={{ textAlign: 'left' }}>{rumusDariSegmen(segs)}</td>
+                    <td className="num">{formatAngka(v.volume)} {i.satuan}</td></tr>
+                )
               })}
             </tbody>
           </table>

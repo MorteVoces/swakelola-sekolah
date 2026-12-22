@@ -48,6 +48,14 @@ test('CetakRab perencana: rekap per menu, RAB berjenjang, analisa yang terpakai 
   expect(screen.getByText(/\[A\.4\.4\.1\.10\] - Pasangan bata \(m2\)/)).toBeInTheDocument()
   expect(screen.queryByText(/Papan informasi \(set\)/)).toBeNull()
   expect(screen.getByRole('row', { name: /M\.BATA/ })).toHaveTextContent('52.500')
-  expect(screen.getByText('BACKUP PERHITUNGAN VOLUME')).toBeInTheDocument()
-  expect(screen.getByRole('row', { name: /Dinding depan/ })).toHaveTextContent('12,5')
+  expect(screen.getByText('PERHITUNGAN VOLUME')).toBeInTheDocument()
+  const baris = screen.getByRole('row', { name: /^1 Pasangan bata 1 × 5 × 2,5/ })
+  expect(baris).toHaveTextContent('12,5')
+})
+
+test('CetakRab: perhitungan volume berupa rumus dicetak seperti lembar Excel', () => {
+  const data = dataRabContoh({ status: 'disahkan', lumpsum: true }) as unknown as DataRab
+  render(<CetakRabIsi proyek={proyek} pejabat={pejabat} data={data} kodeAhsp={new Map()}
+    backup={[{ id: 's1', rab_item_id: 'i1', jenis: 'rencana', urutan: 1, label: '', qty: 57.3701, p: null, l: null, t: null, koef: null, rumus: '6,97 × 8,12 + 0,232 × 3,335' }]} />)
+  expect(screen.getByRole('row', { name: /^1 Pasangan bata 6,97 × 8,12 \+ 0,232 × 3,335/ })).toHaveTextContent('57,37')
 })

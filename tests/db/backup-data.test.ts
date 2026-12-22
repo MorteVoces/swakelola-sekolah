@@ -72,3 +72,10 @@ test('backup rencana (perencana) langsung menjadi volume item RAB selama draf; d
   await expect(simpan(perencana, 'rencana', [{ p: 5 }])).rejects.toThrow()
   expect(await db.admin(`select count(*)::int n from backup_segmen where jenis = 'rencana'`)).toEqual([{ n: 0 }])
 })
+
+test('perhitungan rencana berupa rumus: teks rumus tersimpan, volume item = hasilnya; rumus dibatasi 500 karakter', async () => {
+  await simpan(perencana, 'rencana', [{ label: '', rumus: '6,97 × 8,12 + 0,232 × 3,335', qty: 57.3701 }])
+  expect(await db.admin(`select rumus, qty::text q from backup_segmen where rab_item_id = $1`, [item])).toEqual([{ rumus: '6,97 × 8,12 + 0,232 × 3,335', q: '57.3701' }])
+  expect(await db.admin(`select volume::text v from rab_item where id = $1`, [item])).toEqual([{ v: '57.3701' }])
+  await expect(simpan(perencana, 'rencana', [{ rumus: '1+'.repeat(260) + '1', qty: 261 }])).rejects.toThrow()
+})

@@ -18,6 +18,70 @@ export function volumeBackup(kontrak: number, segmen: Segmen[]): { volume: numbe
 
 export const deviasiBackup = (kontrak: number, backup: number) => empat(backup - kontrak)
 
+/**
+ * Perhitungan volume seperti di Excel: angka, + − × : (juga x * /), kurung, boleh diawali "=".
+ * Koma = desimal (titik di angka berkoma = ribuan, "1.234,5"); angka tanpa koma memakai titik sebagai desimal.
+ * Hasil dibulatkan 4 desimal; kosong = belum dihitung; tak terbaca, bagi nol, atau negatif = salah.
+ */
+export function hitungRumus(teks: string): { nilai: number | null; salah: boolean } {
+  const s = teks.trim().replace(/^=/, '').trim()
+  if (!s) return { nilai: null, salah: false }
+  const token = s.match(/\d[\d.,]*|[+\-−–×x*:/÷()]|\S/gi) ?? []
+  let i = 0
+  const lihat = () => token[i]
+  const salah = { nilai: null, salah: true }
+  const angka = (t: string): number | null => {
+    const n = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t
+    return /^\d+(\.\d+)?$/.test(n) ? Number(n) : null
+  }
+  // ekspresi = suku (('+'|'-') suku)* ; suku = faktor (('×'|':') faktor)* ; faktor = angka | '(' ekspresi ')' | '-' faktor
+  function faktor(): number | null {
+    const t = lihat()
+    if (t === undefined) return null
+    if (t === '(') { i++; const v = ekspresi(); if (lihat() !== ')') return null; i++; return v }
+    if (t === '-' || t === '−' || t === '–') { i++; const v = faktor(); return v === null ? null : -v }
+    const n = angka(t)
+    if (n === null) return null
+    i++
+    return n
+  }
+  function suku(): number | null {
+    let v = faktor()
+    while (v !== null && lihat() !== undefined && /^[×x*:/÷]$/i.test(lihat()!)) {
+      const op = lihat()!; i++
+      const b = faktor()
+      if (b === null) return null
+      if (/^[:/÷]$/.test(op)) { if (b === 0) return null; v /= b } else v *= b
+    }
+    return v
+  }
+  function ekspresi(): number | null {
+    let v = suku()
+    while (v !== null && lihat() !== undefined && /^[+\-−–]$/.test(lihat()!)) {
+      const op = lihat()!; i++
+      const b = suku()
+      if (b === null) return null
+      v = op === '+' ? v + b : v - b
+    }
+    return v
+  }
+  const v = ekspresi()
+  if (v === null || i !== token.length || !Number.isFinite(v) || v < 0) return salah
+  return { nilai: empat(v), salah: false }
+}
+
+const angkaId = (n: number) => String(n).replace('.', ',')
+
+/** Rumus untuk ditampilkan: rumus tersimpan, atau segmen lama (Jml × P × L × T × Koef) dikalikan dan dijumlah. */
+export function rumusDariSegmen(segmen: (Segmen & { rumus?: string | null })[]): string {
+  const tersimpan = segmen.find((x) => x.rumus?.trim())?.rumus
+  if (tersimpan) return tersimpan.trim()
+  return segmen
+    .map((x) => [x.qty, x.p, x.l, x.t, x.koef].filter(ada).map(angkaId).join(' × '))
+    .filter(Boolean)
+    .join(' + ')
+}
+
 export type StatusCco = 'tetap' | 'tambah' | 'kurang' | 'dihapus' | 'baru'
 export const LABEL_STATUS_CCO: Record<StatusCco, string> = { tetap: 'Tetap', tambah: 'Tambah', kurang: 'Kurang', dihapus: 'Dihapus', baru: 'Baru' }
 
