@@ -48,6 +48,27 @@ test('pengawas menyimpan laporan harian lengkap dalam satu panggilan; tenaga 0 t
   expect(await db.admin(`select nama from harian_alat`)).toEqual([{ nama: 'Molen' }])
 })
 
+test('laporan harian ala Rumpaka: cuaca malam, jam kerja, rencana besok, tenaga pelaksana & logistik tersimpan; kiriman lama tanpa kolom baru tetap jalan', async () => {
+  await db.sebagai(pengawas, `select simpan_harian($1)`, [harian({
+    cuaca_malam: 'berawan', jam_kerja_siang: '08.00 s/d 16.00', jam_kerja_malam: '19.00 s/d 22.00', rencana_besok: 'Lanjut pasang rangka',
+    tenaga: [{ jenis: 'pelaksana', jumlah: 1 }, { jenis: 'logistik', jumlah: 2 }, { jenis: 'tukang', jumlah: 3 }],
+  })])
+  expect(await db.admin(`select cuaca_malam, jam_kerja_siang, jam_kerja_malam, rencana_besok from laporan_harian`))
+    .toEqual([{ cuaca_malam: 'berawan', jam_kerja_siang: '08.00 s/d 16.00', jam_kerja_malam: '19.00 s/d 22.00', rencana_besok: 'Lanjut pasang rangka' }])
+  expect(await db.admin(`select jenis, jumlah from harian_tenaga order by jenis`))
+    .toEqual([{ jenis: 'logistik', jumlah: 2 }, { jenis: 'pelaksana', jumlah: 1 }, { jenis: 'tukang', jumlah: 3 }])
+  await db.sebagai(pengawas, `select simpan_harian($1)`, [harian()])
+  expect(await db.admin(`select cuaca_malam, jam_kerja_siang, rencana_besok from laporan_harian`)).toEqual([{ cuaca_malam: null, jam_kerja_siang: '', rencana_besok: '' }])
+  await expect(db.sebagai(pengawas, `select simpan_harian($1)`, [harian({ tenaga: [{ jenis: 'satpam', jumlah: 1 }] })])).rejects.toThrow(/check/)
+})
+
+test('pengawas bisa menghapus laporan harian beserta isinya; perencana tidak', async () => {
+  await db.sebagai(pengawas, `select simpan_harian($1)`, [harian()])
+  expect(await db.sebagai(perencana, `delete from laporan_harian returning id`)).toEqual([])
+  await db.sebagai(pengawas, `delete from laporan_harian where id = $1`, ['11111111-1111-4111-8111-111111111111'])
+  expect(await db.admin(`select (select count(*)::int from laporan_harian) h, (select count(*)::int from harian_kegiatan) k, (select count(*)::int from harian_tenaga) t`)).toEqual([{ h: 0, k: 0, t: 0 }])
+})
+
 test('kirim ulang dari antrean (id sama) tidak menggandakan', async () => {
   await db.sebagai(pengawas, `select simpan_harian($1)`, [harian()])
   await db.sebagai(pengawas, `select simpan_harian($1)`, [harian({ catatan: 'Revisi' })])

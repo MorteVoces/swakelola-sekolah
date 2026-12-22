@@ -1,11 +1,11 @@
 import type React from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi, type Mock } from 'vitest'
-import { FormHarian } from './HalamanHarian'
+import { FormHarian } from './FormHarian'
 import * as api from './api-pengawasan'
 
-vi.mock('./api-pengawasan', async (asli) => ({ ...(await asli<typeof api>()), simpanHarian: vi.fn() }))
+vi.mock('./api-pengawasan', async (asli) => ({ ...(await asli<typeof api>()), simpanHarian: vi.fn(), hapusHarian: vi.fn() }))
 vi.mock('./api-foto', () => ({
   useFoto: () => ({ data: [
     { id: 'f1', menu_id: null, tahap: 'progres', keterangan: 'Pasang bata', diambil_pada: '2026-08-05T02:00:00Z', path_thumb: 'p1/f1-t.webp' },
@@ -16,84 +16,187 @@ vi.mock('./api-foto', () => ({
 vi.mock('react-router-dom', async (asli) => ({ ...(await asli<object>()), Link: ({ to, children, className }: { to: string; children: React.ReactNode; className?: string }) => <a href={to} className={className}>{children}</a> }))
 
 const KOSONG: api.DataPengawasan = { harian: [], tenaga: [], alat: [], material: [], kegiatan: [], jadwal: [], mc0: null, mc0Item: [] }
-const ITEM = [{ id: 'i1', uraian: 'Pasangan bata', satuan: 'm2' }]
+const ITEM = [
+  { id: 'i1', menu_id: 'm1', uraian: 'Pasangan bata', satuan: 'm2', volume: 100, bobot: 40 },
+  { id: 'i2', menu_id: 'm1', uraian: 'Plester dinding', satuan: 'm2', volume: 50, bobot: 60 },
+]
+const MENU = [{ id: 'm1', nama: 'Ruang kelas 1', urutan: 1 }]
+const H = (o: Partial<api.LaporanHarian>): api.LaporanHarian => ({
+  id: 'h1', proyek_id: 'p1', tanggal: '2026-08-05', cuaca_pagi: 'cerah', cuaca_siang: 'cerah', cuaca_sore: 'cerah', cuaca_malam: null,
+  catatan: '', kendala: '', jam_kerja_siang: '', jam_kerja_malam: '', rencana_besok: '', dibuat_oleh: null, ...o,
+})
+const tampil = (o: { data?: api.DataPengawasan; tanggal?: string; onSelesai?: Mock; logistik?: Parameters<typeof FormHarian>[0]['logistik'] } = {}) => render(
+  <FormHarian proyekId="p1" namaProyek="SDN 1 Merdeka" tanggal={o.tanggal ?? '2026-08-05'} data={o.data ?? KOSONG} item={ITEM} menu={MENU}
+    logistik={o.logistik} onSelesai={o.onSelesai ?? vi.fn()} />,
+)
+const payload = () => (api.simpanHarian as Mock).mock.calls[0][0] as api.HarianKirim
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => { localStorage.clear(); vi.clearAllMocks() })
 
-test('mengisi tenaga dan kegiatan lalu menyimpan satu laporan', async () => {
+test('tenaga pakai tombol +/−; realisasi volume ↔ persen dua arah dan tombol Sisa; simpan mengirim satu laporan', async () => {
   ;(api.simpanHarian as Mock).mockResolvedValue('terkirim')
   const onSelesai = vi.fn()
-  render(<FormHarian proyekId="p1" tanggal="2026-08-05" data={KOSONG} item={ITEM} onBatal={vi.fn()} onSelesai={onSelesai} />)
+  tampil({ onSelesai })
+  for (let i = 0; i < 3; i++) await userEvent.click(screen.getByRole('button', { name: 'Tambah Tukang' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah Pelaksana' }))
   await userEvent.type(screen.getByLabelText('Pekerja'), '6')
-  await userEvent.type(screen.getByLabelText('Tukang'), '3')
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah kegiatan' }))
-  await userEvent.selectOptions(screen.getByLabelText('Item pekerjaan'), 'i1')
-  await userEvent.type(screen.getByLabelText('Volume'), '12,5')
+  await userEvent.click(screen.getByRole('button', { name: 'Kurangi Pekerja' }))
+  expect(screen.getByLabelText('Tukang')).toHaveValue('3')
+  expect(screen.getByLabelText('Pekerja')).toHaveValue('5')
+  await userEvent.type(screen.getByLabelText('Volume Pasangan bata'), '12,5')
+  expect(screen.getByLabelText('Persen Pasangan bata')).toHaveValue('12.5')
+  await userEvent.type(screen.getByLabelText('Persen Plester dinding'), '50')
+  expect(screen.getByLabelText('Volume Plester dinding')).toHaveValue('25')
+  await userEvent.click(screen.getByRole('button', { name: 'Isi sisa Plester dinding' }))
+  expect(screen.getByLabelText('Volume Plester dinding')).toHaveValue('50')
   await userEvent.click(screen.getByRole('button', { name: 'Simpan laporan' }))
-  await waitFor(() => expect(onSelesai).toHaveBeenCalledWith('terkirim'))
-  const p = (api.simpanHarian as Mock).mock.calls[0][0] as api.HarianKirim
+  await waitFor(() => expect(onSelesai).toHaveBeenCalledWith('terkirim', expect.any(String)))
+  const p = payload()
   expect(p.tanggal).toBe('2026-08-05')
-  expect(p.tenaga.filter((t) => t.jumlah > 0)).toEqual([{ jenis: 'pekerja', jumlah: 6 }, { jenis: 'tukang', jumlah: 3 }])
-  expect(p.kegiatan).toEqual([{ rab_item_id: 'i1', volume: '12.5' }])
-  expect(p.material).toEqual([])
+  expect(p.tenaga.filter((t) => t.jumlah > 0)).toEqual([{ jenis: 'pelaksana', jumlah: 1 }, { jenis: 'tukang', jumlah: 3 }, { jenis: 'pekerja', jumlah: 5 }])
+  expect(p.kegiatan).toEqual([{ rab_item_id: 'i1', volume: '12.5' }, { rab_item_id: 'i2', volume: '50' }])
+  expect(p.jam_kerja_siang).toBe('08.00 s/d 16.00')
 })
 
-test('material lama di laporan tetap dikirim apa adanya; bahan logistik tanggal itu tampil hanya-baca', async () => {
+test('cuaca 4 waktu dengan pilihan cepat; hari sebagian terhambat wajib menulis alasan', async () => {
   ;(api.simpanHarian as Mock).mockResolvedValue('terkirim')
-  const data = { ...KOSONG,
-    harian: [{ id: 'h1', proyek_id: 'p1', tanggal: '2026-08-05', cuaca_pagi: 'cerah' as const, cuaca_siang: 'cerah' as const, cuaca_sore: 'cerah' as const, catatan: '', kendala: '', dibuat_oleh: null }],
-    material: [{ id: 'x1', laporan_id: 'h1', nama: 'Semen', satuan: 'zak', volume: 40, keterangan: '' }] }
-  const logistik = [{ id: 'mm1', proyek_id: 'p1', tanggal: '2026-08-05', nama: 'Bata merah', satuan: 'bh', jenis: 'masuk' as const, volume: 2000, keterangan: '', nomor_bpb: '' }]
-  const onSelesai = vi.fn()
-  render(<FormHarian proyekId="p1" tanggal="2026-08-05" data={data} item={ITEM} logistik={logistik} onBatal={vi.fn()} onSelesai={onSelesai} />)
-  expect(screen.queryByLabelText('Nama material')).toBeNull()
-  expect(screen.getByText(/Bata merah/)).toBeInTheDocument()
-  expect(screen.getByText(/Semen/)).toBeInTheDocument()
-  await userEvent.type(screen.getByLabelText('Pekerja'), '2')
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Hujan siang' }))
+  expect(screen.getByLabelText('Cuaca pagi')).toHaveValue('cerah')
+  expect(screen.getByLabelText('Cuaca siang')).toHaveValue('hujan')
+  expect(screen.getByLabelText('Cuaca sore')).toHaveValue('berawan')
+  expect(screen.getByLabelText('Cuaca malam')).toHaveValue('cerah')
+  await userEvent.selectOptions(screen.getByLabelText('Status hari kerja'), 'sebagian')
   await userEvent.click(screen.getByRole('button', { name: 'Simpan laporan' }))
-  await waitFor(() => expect(onSelesai).toHaveBeenCalled())
-  const p = (api.simpanHarian as Mock).mock.calls[0][0] as api.HarianKirim
-  expect(p.material).toEqual([{ nama: 'Semen', satuan: 'zak', volume: '40', keterangan: '' }])
-})
-
-test('kegiatan tanpa volume ditolak dengan pesan', async () => {
-  render(<FormHarian proyekId="p1" tanggal="2026-08-05" data={KOSONG} item={ITEM} onBatal={vi.fn()} onSelesai={vi.fn()} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah kegiatan' }))
-  await userEvent.selectOptions(screen.getByLabelText('Item pekerjaan'), 'i1')
-  await userEvent.click(screen.getByRole('button', { name: 'Simpan laporan' }))
-  expect(screen.getByText(/perlu item pekerjaan dan volume/)).toBeInTheDocument()
+  expect(screen.getByText('Tulis alasan hambatan hari ini')).toBeInTheDocument()
   expect(api.simpanHarian).not.toHaveBeenCalled()
+  await userEvent.type(screen.getByLabelText('Alasan hambatan'), 'Hujan lebat 14.00–16.00')
+  await userEvent.type(screen.getByLabelText('Jam kerja malam'), '19.00 s/d 22.00')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan laporan' }))
+  await waitFor(() => expect(api.simpanHarian).toHaveBeenCalled())
+  expect(payload()).toMatchObject({ cuaca_malam: 'cerah', kendala: 'Hujan lebat 14.00–16.00', jam_kerja_malam: '19.00 s/d 22.00' })
 })
 
-test('laporan tanggal yang sudah ada terisi dengan data lamanya', () => {
-  const data = { ...KOSONG, harian: [{ id: 'h1', proyek_id: 'p1', tanggal: '2026-08-05', cuaca_pagi: 'hujan' as const, cuaca_siang: null, cuaca_sore: null, catatan: 'Cor kolom', kendala: '', dibuat_oleh: null }],
-    tenaga: [{ laporan_id: 'h1', jenis: 'mandor' as const, jumlah: 1 }] }
-  render(<FormHarian proyekId="p1" tanggal="2026-08-05" data={data} item={ITEM} onBatal={vi.fn()} onSelesai={vi.fn()} />)
-  expect(screen.getByLabelText('Catatan pekerjaan')).toHaveValue('Cor kolom')
+test('instruksi pengawas & rencana besok: tombol cepat menambahkan kalimat', async () => {
+  ;(api.simpanHarian as Mock).mockResolvedValue('terkirim')
+  tampil()
+  await userEvent.type(screen.getByLabelText('Instruksi pengawas / direksi'), 'Cek ukuran.')
+  await userEvent.click(screen.getByRole('button', { name: '+ Wajib APD & K3' }))
+  expect(screen.getByLabelText('Instruksi pengawas / direksi')).toHaveValue('Cek ukuran. Wajib gunakan APD lengkap & jaga K3 area kerja.')
+  await userEvent.click(screen.getByRole('button', { name: '+ Finishing & perapihan' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan laporan' }))
+  await waitFor(() => expect(api.simpanHarian).toHaveBeenCalled())
+  expect(payload()).toMatchObject({ catatan: 'Cek ukuran. Wajib gunakan APD lengkap & jaga K3 area kerja.', rencana_besok: 'Finishing, pengecatan & perapihan area kerja.' })
+})
+
+test('bahan diterima dari Logistik hanya-baca; material lama di laporan tetap dikirim apa adanya', async () => {
+  ;(api.simpanHarian as Mock).mockResolvedValue('terkirim')
+  const data = { ...KOSONG, harian: [H({})], material: [{ id: 'x1', laporan_id: 'h1', nama: 'Semen', satuan: 'zak', volume: 40, keterangan: '' }] }
+  const logistik = [{ id: 'mm1', proyek_id: 'p1', tanggal: '2026-08-05', nama: 'Bata merah', satuan: 'bh', jenis: 'masuk' as const, volume: 2000, keterangan: '', nomor_bpb: '' }]
+  tampil({ data, logistik })
+  const bahan = screen.getByRole('region', { name: '2. Bahan diterima' })
+  expect(within(bahan).getByText(/Bata merah/)).toBeInTheDocument()
+  expect(within(bahan).getByText(/Semen/)).toBeInTheDocument()
+  expect(within(bahan).getByRole('link', { name: 'Catat bahan masuk di Logistik' })).toHaveAttribute('href', '/proyek/p1/logistik')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan laporan' }))
+  await waitFor(() => expect(api.simpanHarian).toHaveBeenCalled())
+  expect(payload().material).toEqual([{ nama: 'Semen', satuan: 'zak', volume: '40', keterangan: '' }])
+})
+
+test('laporan tanggal yang sudah ada terisi dengan data lamanya; ada kendala = hari sebagian terhambat', () => {
+  const data = { ...KOSONG, harian: [H({ cuaca_pagi: 'hujan', catatan: 'Cor kolom', kendala: 'Hujan', jam_kerja_siang: '07.00 s/d 15.00' })],
+    tenaga: [{ laporan_id: 'h1', jenis: 'mandor' as const, jumlah: 1 }], kegiatan: [{ laporan_id: 'h1', rab_item_id: 'i1', volume: '7' }] }
+  tampil({ data })
+  expect(screen.getByLabelText('Instruksi pengawas / direksi')).toHaveValue('Cor kolom')
   expect(screen.getByLabelText('Mandor')).toHaveValue('1')
   expect(screen.getByLabelText('Cuaca pagi')).toHaveValue('hujan')
+  expect(screen.getByLabelText('Status hari kerja')).toHaveValue('sebagian')
+  expect(screen.getByLabelText('Alasan hambatan')).toHaveValue('Hujan')
+  expect(screen.getByLabelText('Jam kerja siang')).toHaveValue('07.00 s/d 15.00')
+  expect(screen.getByLabelText('Volume Pasangan bata')).toHaveValue('7')
 })
 
-test('I4: mengganti tanggal ke hari yang sudah punya laporan memuat laporan itu, bukan form kosong', async () => {
-  const data = { ...KOSONG, harian: [{ id: 'h1', proyek_id: 'p1', tanggal: '2026-08-05', cuaca_pagi: null, cuaca_siang: null, cuaca_sore: null, catatan: 'Cor kolom', kendala: '', dibuat_oleh: null }] }
-  render(<FormHarian proyekId="p1" tanggal="2026-08-06" data={data} item={ITEM} onBatal={vi.fn()} onSelesai={vi.fn()} />)
-  const t = screen.getByLabelText('Tanggal')
-  await userEvent.clear(t)
-  await userEvent.type(t, '2026-08-05')
-  expect(screen.getByLabelText('Catatan pekerjaan')).toHaveValue('Cor kolom')
+test('pindah tanggal dengan tombol sebelum/berikutnya; tanggal yang sudah punya laporan memuat laporan itu', async () => {
+  const data = { ...KOSONG, harian: [H({ catatan: 'Cor kolom' })] }
+  tampil({ data, tanggal: '2026-08-06' })
+  await userEvent.click(screen.getByRole('button', { name: 'Tanggal sebelumnya' }))
+  expect(screen.getByLabelText('Tanggal laporan')).toHaveValue('2026-08-05')
+  expect(screen.getByLabelText('Instruksi pengawas / direksi')).toHaveValue('Cor kolom')
 })
 
-test('foto galeri pada tanggal laporan langsung tampil di form, foto tanggal lain tidak', () => {
-  render(<FormHarian proyekId="p1" tanggal="2026-08-05" data={KOSONG} item={ITEM} onBatal={vi.fn()} onSelesai={vi.fn()} />)
+test('tanggal baru terisi otomatis dari laporan sebelumnya (tenaga, cuaca, jam kerja, alat); bisa dikosongkan', async () => {
+  const data = { ...KOSONG, harian: [H({ id: 'h0', tanggal: '2026-08-04', cuaca_siang: 'hujan', jam_kerja_siang: '07.00 s/d 15.00' })],
+    tenaga: [{ laporan_id: 'h0', jenis: 'tukang' as const, jumlah: 4 }], alat: [{ id: 'a1', laporan_id: 'h0', nama: 'Molen', jumlah: 1 }],
+    kegiatan: [{ laporan_id: 'h0', rab_item_id: 'i1', volume: '9' }] }
+  tampil({ data })
+  expect(screen.getByRole('status')).toHaveTextContent('Terisi otomatis dari laporan 4 Agustus 2026')
+  expect(screen.getByLabelText('Tukang')).toHaveValue('4')
+  expect(screen.getByLabelText('Cuaca siang')).toHaveValue('hujan')
+  expect(screen.getByLabelText('Jam kerja siang')).toHaveValue('07.00 s/d 15.00')
+  expect(screen.getByDisplayValue('Molen')).toBeInTheDocument()
+  expect(screen.getByLabelText('Volume Pasangan bata')).toHaveValue('')
+  await userEvent.click(screen.getByRole('button', { name: 'Kosongkan form' }))
+  expect(screen.getByLabelText('Tukang')).toHaveValue('0')
+  expect(screen.queryByDisplayValue('Molen')).toBeNull()
+})
+
+test('peralatan: isi dari laporan kemarin', async () => {
+  const data = { ...KOSONG, harian: [H({ id: 'h0', tanggal: '2026-08-04' }), H({ id: 'h1', tanggal: '2026-08-05' })],
+    alat: [{ id: 'a1', laporan_id: 'h0', nama: 'Molen', jumlah: 2 }] }
+  tampil({ data })
+  expect(screen.queryByDisplayValue('Molen')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Isi alat dari laporan sebelumnya' }))
+  expect(screen.getByDisplayValue('Molen')).toBeInTheDocument()
+})
+
+test('tabel realisasi: Aktif menyembunyikan item 100%; Semua menampilkannya; cari uraian; melebihi sisa diberi tanda', async () => {
+  const data = { ...KOSONG, harian: [H({ id: 'h0', tanggal: '2026-08-01' })], kegiatan: [{ laporan_id: 'h0', rab_item_id: 'i2', volume: '50' }] }
+  tampil({ data })
+  const tabel = screen.getByRole('table', { name: 'Realisasi volume pekerjaan hari ini' })
+  expect(within(tabel).queryByText('Plester dinding')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Semua (termasuk 100%)' }))
+  expect(within(tabel).getByText('Plester dinding')).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Cari item pekerjaan'), 'bata')
+  expect(within(tabel).queryByText('Plester dinding')).toBeNull()
+  await userEvent.type(screen.getByLabelText('Volume Pasangan bata'), '120')
+  expect(within(tabel).getByText('Melebihi sisa 100')).toBeInTheDocument()
+})
+
+test('Simpan & kirim WA: jendela WhatsApp dibuka saat diklik lalu diarahkan ke ringkasan setelah tersimpan', async () => {
+  ;(api.simpanHarian as Mock).mockResolvedValue('terkirim')
+  const w = { location: { href: '' }, close: vi.fn() }
+  const buka = vi.spyOn(window, 'open').mockReturnValue(w as unknown as Window)
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah Tukang' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan & kirim WA' }))
+  await waitFor(() => expect(w.location.href).toMatch(/^https:\/\/wa\.me\/\?text=/))
+  expect(buka).toHaveBeenCalledTimes(1)
+  expect(decodeURIComponent(w.location.href)).toContain('Tenaga (1 orang): Tukang 1')
+  buka.mockRestore()
+})
+
+test('foto galeri pada tanggal laporan langsung tampil, foto tanggal lain tidak', () => {
+  tampil()
   expect(screen.getByRole('img', { name: /Pasang bata/ })).toBeInTheDocument()
   expect(screen.queryByRole('img', { name: /Kemarin/ })).toBeNull()
   expect(screen.getByRole('link', { name: 'Tambah foto di galeri' })).toHaveAttribute('href', '/proyek/p1/galeri')
 })
 
-test('form harian dikelompokkan dalam lima grup berjudul dengan keterangan kegunaan', () => {
-  render(<FormHarian proyekId="p1" tanggal="2026-08-05" data={KOSONG} item={ITEM} onBatal={vi.fn()} onSelesai={vi.fn()} />)
-  for (const j of ['Tanggal & cuaca', 'Tenaga kerja', 'Kegiatan & volume', 'Bahan & alat', 'Catatan']) {
+test('form dikelompokkan seperti Rumpaka: kartu 1–5 dan tabel realisasi, masing-masing dengan keterangan kegunaan', () => {
+  tampil()
+  for (const j of ['1. Tenaga kerja', '2. Bahan diterima', '3. Peralatan digunakan', '4. Jam kerja & cuaca', '5. Instruksi pengawas & catatan lapangan', 'Realisasi volume pekerjaan hari ini']) {
     expect(screen.getByRole('region', { name: j })).toBeInTheDocument()
   }
-  expect(screen.getAllByText(/^Digunakan untuk:/).length).toBeGreaterThanOrEqual(5)
+  expect(screen.getAllByText(/^Digunakan untuk:/).length).toBeGreaterThanOrEqual(6)
+})
+
+test('hapus laporan yang sudah tersimpan setelah konfirmasi', async () => {
+  ;(api.hapusHarian as Mock).mockResolvedValue(undefined)
+  const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const onSelesai = vi.fn()
+  tampil({ data: { ...KOSONG, harian: [H({})] }, onSelesai })
+  await userEvent.click(screen.getByRole('button', { name: 'Hapus laporan' }))
+  await waitFor(() => expect(api.hapusHarian).toHaveBeenCalledWith('h1'))
+  expect(onSelesai).toHaveBeenCalledWith('dihapus', '2026-08-05')
+  konfirmasi.mockRestore()
 })

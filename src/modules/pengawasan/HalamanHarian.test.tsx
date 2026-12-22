@@ -36,9 +36,27 @@ test('dibuka dari tombol + di dock (?isi=hari-ini): form laporan hari ini langsu
   expect(screen.getByRole('button', { name: 'Simpan laporan' })).toBeInTheDocument()
 })
 
-test('dibuka biasa: daftar laporan dengan tombol isi laporan', () => {
+test('dibuka biasa ala Rumpaka: formulir hari ini langsung tampil di kiri, riwayat & pratinjau di kanan', () => {
   tampil('/proyek/p1/harian')
-  expect(screen.getByRole('button', { name: 'Isi laporan hari ini' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Tanggal laporan')).toHaveValue('2026-08-12')
+  expect(screen.getByRole('heading', { name: 'Riwayat & pratinjau' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Isi laporan hari ini' })).toBeNull()
+})
+
+test('Ubah di riwayat memuat laporan tanggal itu ke formulir; salin dari hari lain mengisi tanggal yang sedang dibuka', async () => {
+  pg.data = { ...pg.data,
+    harian: [{ id: 'h1', proyek_id: 'p1', tanggal: '2026-08-10', cuaca_pagi: 'hujan', cuaca_siang: 'cerah', cuaca_sore: 'cerah', catatan: 'Cor sloof', kendala: '', dibuat_oleh: null }],
+    tenaga: [{ laporan_id: 'h1', jenis: 'mandor', jumlah: 2 }], alat: [], kegiatan: [] }
+  tampil('/proyek/p1/harian')
+  await userEvent.click(within(screen.getByRole('list', { name: 'Riwayat laporan harian' })).getByRole('button', { name: 'Ubah' }))
+  expect(screen.getByLabelText('Tanggal laporan')).toHaveValue('2026-08-10')
+  expect(screen.getByLabelText('Instruksi pengawas / direksi')).toHaveValue('Cor sloof')
+  await userEvent.click(screen.getByRole('button', { name: 'Tanggal berikutnya' }))
+  await userEvent.selectOptions(screen.getByLabelText('Salin dari hari lain'), '2026-08-10')
+  await userEvent.click(screen.getByRole('button', { name: 'Salin' }))
+  expect(screen.getByLabelText('Tanggal laporan')).toHaveValue('2026-08-11')
+  expect(screen.getByLabelText('Mandor')).toHaveValue('2')
+  expect(screen.getByLabelText('Cuaca pagi')).toHaveValue('hujan')
 })
 
 test('riwayat ala Rumpaka: kelengkapan per hari dan salin ke hari ini mengisi tenaga, alat & cuaca', async () => {
@@ -51,7 +69,7 @@ test('riwayat ala Rumpaka: kelengkapan per hari dan salin ke hari ini mengisi te
   expect(hari).toHaveTextContent('11 Agustus 2026')
   expect(within(hari).getByText('Belum: kegiatan, foto')).toBeInTheDocument()
   await userEvent.click(within(hari).getByRole('button', { name: 'Salin ke hari ini' }))
-  expect(screen.getByLabelText('Tanggal')).toHaveValue('2026-08-12')
+  expect(screen.getByLabelText('Tanggal laporan')).toHaveValue('2026-08-12')
   expect(screen.getByLabelText('Tukang')).toHaveValue('4')
   expect(screen.getByLabelText('Cuaca siang')).toHaveValue('hujan')
   expect(screen.getByDisplayValue('Molen')).toBeInTheDocument()
@@ -85,8 +103,7 @@ test('form harian: bahan masuk hari ini dari Logistik hanya-baca, tanpa isian ma
   tampil('/proyek/p1/harian?isi=hari-ini')
   expect(screen.queryByLabelText('Nama material')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Tambah material' })).toBeNull()
-  expect(screen.getByText('Bahan masuk hari ini (dari Logistik)')).toBeInTheDocument()
-  expect(screen.getByText(/Pasir/)).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: '2. Bahan diterima' })).getByText(/Pasir/)).toBeInTheDocument()
 })
 
 test('mode Mingguan memakai volume kontrak setelah CCO disetujui (sama dengan dashboard)', async () => {
@@ -105,7 +122,7 @@ test('form laporan yang sudah diubah dijaga dari muat ulang / tutup tab sampai d
   const tutupHalaman = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented }
   const r = tampil('/proyek/p1/harian?isi=hari-ini')
   expect(tutupHalaman()).toBe(false)
-  await userEvent.type(screen.getByLabelText('Catatan pekerjaan'), 'Pasang bata')
+  await userEvent.type(screen.getByLabelText('Instruksi pengawas / direksi'), 'Pasang bata')
   expect(tutupHalaman()).toBe(true)
   r.unmount()
   expect(tutupHalaman()).toBe(false)
@@ -119,11 +136,11 @@ test('panduan: setelah laporan harian terkirim muncul tautan untuk mengunggah fo
 
 test('review: form laporan yang ditinggalkan lewat menu aplikasi tidak hilang — draf dipulihkan saat dibuka lagi', async () => {
   const r = tampil('/proyek/p1/harian?isi=hari-ini')
-  await userEvent.type(screen.getByLabelText('Catatan pekerjaan'), 'Pasang bata')
+  await userEvent.type(screen.getByLabelText('Instruksi pengawas / direksi'), 'Pasang bata')
   r.unmount()
   tampil('/proyek/p1/harian?isi=hari-ini')
-  expect(screen.getByLabelText('Catatan pekerjaan')).toHaveValue('Pasang bata')
+  expect(screen.getByLabelText('Instruksi pengawas / direksi')).toHaveValue('Pasang bata')
   expect(screen.getByText('Draf yang belum terkirim dipulihkan.')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Buang draf' }))
-  expect(screen.getByLabelText('Catatan pekerjaan')).toHaveValue('')
+  expect(screen.getByLabelText('Instruksi pengawas / direksi')).toHaveValue('')
 })

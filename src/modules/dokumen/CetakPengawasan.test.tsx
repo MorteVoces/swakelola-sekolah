@@ -20,8 +20,9 @@ vi.mock('../ahsp-rab/api-rab', () => ({ useRab: () => ({ isLoading: false, data:
   komponen: [],
 } }) }))
 vi.mock('../pengawasan/api-pengawasan', async (asli) => ({ ...(await asli<object>()), usePengawasan: () => ({ isLoading: false, data: {
-  harian: [{ id: 'h1', proyek_id: 'p1', tanggal: '2026-08-05', cuaca_pagi: 'cerah', cuaca_siang: 'hujan', cuaca_sore: null, catatan: 'Pasang bata', kendala: 'Hujan siang', dibuat_oleh: null }],
-  tenaga: [{ laporan_id: 'h1', jenis: 'pekerja', jumlah: 6 }], alat: [{ id: 'a1', laporan_id: 'h1', nama: 'Molen', jumlah: 1 }],
+  harian: [{ id: 'h1', proyek_id: 'p1', tanggal: '2026-08-05', cuaca_pagi: 'cerah', cuaca_siang: 'hujan', cuaca_sore: null, cuaca_malam: 'berawan', catatan: 'Pasang bata', kendala: 'Hujan siang',
+    jam_kerja_siang: '08.00 s/d 16.00', jam_kerja_malam: '', rencana_besok: 'Plester dinding', dibuat_oleh: null }],
+  tenaga: [{ laporan_id: 'h1', jenis: 'pekerja', jumlah: 6 }, { laporan_id: 'h1', jenis: 'pelaksana', jumlah: 1 }], alat: [{ id: 'a1', laporan_id: 'h1', nama: 'Molen', jumlah: 1 }],
   material: [{ id: 'x1', laporan_id: 'h1', nama: 'Semen', satuan: 'zak', volume: '40', keterangan: '' }],
   kegiatan: [{ laporan_id: 'h1', rab_item_id: 'i1', volume: '25' }],
   jadwal: [{ proyek_id: 'p1', rab_item_id: 'i1', minggu_mulai: 1, minggu_selesai: 2 }],
@@ -54,6 +55,16 @@ test('laporan harian memuat tenaga, kegiatan dengan progres, dan nama pengawas',
   expect(screen.getByText('LAPORAN HARIAN')).toBeInTheDocument()
   expect(screen.getByText('25%')).toBeInTheDocument()
   expect(screen.getByText('Budi Pengawas')).toBeInTheDocument()
+})
+
+test('laporan harian ala Rumpaka: cuaca 4 waktu, jam kerja, pelaksana, instruksi, hambatan, rencana besok', () => {
+  tampil('/proyek/p1/cetak/harian/2026-08-05', '/proyek/:id/cetak/harian/:tanggal', <HalamanCetakHarian />)
+  expect(screen.getByText(/Pagi Cerah, siang Hujan, sore —, malam Berawan/)).toBeInTheDocument()
+  expect(screen.getByText('08.00 s/d 16.00')).toBeInTheDocument()
+  expect(screen.getByRole('cell', { name: 'Pelaksana' })).toBeInTheDocument()
+  expect(screen.getByText('Instruksi pengawas: Pasang bata')).toBeInTheDocument()
+  expect(screen.getByText('Hari sebagian tidak dapat dipergunakan untuk bekerja: Hujan siang')).toBeInTheDocument()
+  expect(screen.getByText('Rencana kerja besok: Plester dinding')).toBeInTheDocument()
 })
 
 test('laporan harian: material masuk = material lama + bahan masuk Logistik tanggal itu', () => {

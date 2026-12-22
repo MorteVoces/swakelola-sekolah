@@ -7,6 +7,10 @@ export const JENIS_TENAGA: readonly JenisTenaga[] = ['pekerja', 'tukang', 'kepal
 export const LABEL_TENAGA: Record<JenisTenaga, string> = {
   pekerja: 'Pekerja', tukang: 'Tukang', kepala_tukang: 'Kepala tukang', mandor: 'Mandor',
 }
+/** Tenaga di laporan harian (ala Rumpaka): ditambah pelaksana dan logistik/gudang. Upah & HOK keuangan tetap 4 jenis di atas. */
+export type JenisTenagaHarian = JenisTenaga | 'pelaksana' | 'logistik'
+export const JENIS_TENAGA_HARIAN: readonly JenisTenagaHarian[] = ['pelaksana', 'mandor', 'kepala_tukang', 'tukang', 'pekerja', 'logistik']
+export const LABEL_TENAGA_HARIAN: Record<JenisTenagaHarian, string> = { ...LABEL_TENAGA, pelaksana: 'Pelaksana', logistik: 'Logistik / gudang' }
 
 const HARI = 86_400_000
 const keUtc = (t: string) => {
@@ -74,9 +78,9 @@ export function kurvaRealisasi(
 }
 
 /** Jumlah orang-hari per jenis tenaga dari beberapa laporan harian. */
-export function rekapTenaga(perHari: { jenis: string; jumlah: number }[][]): Record<JenisTenaga, number> {
-  const r: Record<JenisTenaga, number> = { pekerja: 0, tukang: 0, kepala_tukang: 0, mandor: 0 }
-  for (const hari of perHari) for (const t of hari) if (t.jenis in r) r[t.jenis as JenisTenaga] += t.jumlah
+export function rekapTenaga(perHari: { jenis: string; jumlah: number }[][]): Record<JenisTenagaHarian, number> {
+  const r: Record<JenisTenagaHarian, number> = { pelaksana: 0, mandor: 0, kepala_tukang: 0, tukang: 0, pekerja: 0, logistik: 0 }
+  for (const hari of perHari) for (const t of hari) if (t.jenis in r) r[t.jenis as JenisTenagaHarian] += t.jumlah
   return r
 }
 

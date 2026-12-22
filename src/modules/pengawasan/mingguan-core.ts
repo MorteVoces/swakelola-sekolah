@@ -2,7 +2,7 @@
 // tiap hari kerja (laporan harian tetap satu-satunya sumber data progres).
 import { keTeksDb, parseDes, parseDesKetik, SKALA, type Des } from '../ahsp-rab/desimal'
 import type { Cuaca, HarianKirim } from './api-pengawasan'
-import { rentangMinggu, type JenisTenaga } from './progres-core'
+import { rentangMinggu, type JenisTenagaHarian } from './progres-core'
 
 const HARI = 86_400_000
 const keUtc = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))
@@ -74,7 +74,7 @@ export function susunKirimMingguan(o: {
   ada: Map<string, HarianKirim>
   ubahItem: Map<string, string>
   cuaca: Map<string, Cuaca | null>
-  tenaga: Map<string, { jenis: JenisTenaga; jumlah: number }[]>
+  tenaga: Map<string, { jenis: JenisTenagaHarian; jumlah: number }[]>
   alat: { nama: string; jumlah: number }[] | null
   buatId: () => string
 }): HarianKirim[] {
@@ -95,8 +95,12 @@ export function susunKirimMingguan(o: {
       cuaca_pagi: c !== undefined ? c : lama?.cuaca_pagi ?? null,
       cuaca_siang: c !== undefined ? c : lama?.cuaca_siang ?? null,
       cuaca_sore: c !== undefined ? c : lama?.cuaca_sore ?? null,
+      cuaca_malam: lama?.cuaca_malam ?? null,
       catatan: lama?.catatan ?? '',
       kendala: lama?.kendala ?? '',
+      jam_kerja_siang: lama?.jam_kerja_siang ?? '',
+      jam_kerja_malam: lama?.jam_kerja_malam ?? '',
+      rencana_besok: lama?.rencana_besok ?? '',
       tenaga: o.tenaga.get(tgl) ?? lama?.tenaga ?? [],
       alat: o.alat !== null && kerja.has(tgl) ? o.alat : lama?.alat ?? [],
       material: lama?.material ?? [],

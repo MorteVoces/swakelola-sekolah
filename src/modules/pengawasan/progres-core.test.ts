@@ -41,7 +41,7 @@ test('kurva realisasi kumulatif dari volume kegiatan harian per minggu', () => {
   expect(k).toEqual([25, 62.5, 62.5])
 })
 
-test('rekap tenaga menjumlahkan orang-hari per jenis', () => {
-  expect(rekapTenaga([[{ jenis: 'pekerja', jumlah: 5 }, { jenis: 'tukang', jumlah: 2 }], [{ jenis: 'pekerja', jumlah: 4 }]]))
-    .toEqual({ pekerja: 9, tukang: 2, kepala_tukang: 0, mandor: 0 })
+test('rekap tenaga menjumlahkan orang-hari per jenis, termasuk pelaksana & logistik dari laporan harian', () => {
+  expect(rekapTenaga([[{ jenis: 'pekerja', jumlah: 5 }, { jenis: 'tukang', jumlah: 2 }], [{ jenis: 'pekerja', jumlah: 4 }, { jenis: 'pelaksana', jumlah: 1 }]]))
+    .toEqual({ pelaksana: 1, mandor: 0, kepala_tukang: 0, tukang: 2, pekerja: 9, logistik: 0 })
 })

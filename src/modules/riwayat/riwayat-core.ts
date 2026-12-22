@@ -27,7 +27,7 @@ const LABEL_TABEL: Record<string, string> = {
 const LABEL_KOLOM: Record<string, string> = {
   harga_manual: 'Harga', nama_sekolah: 'Nama sekolah', tanggal_survei: 'Tanggal survei', kondisi_eksisting: 'Kondisi eksisting',
   nomor_bukti: 'Nomor bukti', nomor_bpb: 'Nomor BPB', minggu_mulai: 'Minggu mulai', minggu_selesai: 'Minggu selesai',
-  cuaca_pagi: 'Cuaca pagi', cuaca_siang: 'Cuaca siang', cuaca_sore: 'Cuaca sore', nilai_bantuan: 'Nilai bantuan', tanggal_mulai: 'Tanggal mulai',
+  cuaca_pagi: 'Cuaca pagi', cuaca_siang: 'Cuaca siang', cuaca_sore: 'Cuaca sore', cuaca_malam: 'Cuaca malam', jam_kerja_siang: 'Jam kerja siang', jam_kerja_malam: 'Jam kerja malam', rencana_besok: 'Rencana kerja besok', nilai_bantuan: 'Nilai bantuan', tanggal_mulai: 'Tanggal mulai',
   durasi_hari: 'Durasi (hari)', menu_id: 'Menu', rab_item_id: 'Item RAB', persen_perencanaan: 'Biaya perencanaan (%)',
   persen_pengawasan: 'Biaya pengawasan (%)', persen_pengelolaan: 'Biaya pengelolaan (%)',
 }

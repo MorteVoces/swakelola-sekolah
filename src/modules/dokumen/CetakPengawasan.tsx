@@ -7,13 +7,13 @@ import { formatRupiah, formatTanggal } from '../../lib/format'
 import { terbilang, terbilangAngka } from '../../lib/terbilang'
 import { useRab, type DataRab } from '../ahsp-rab/api-rab'
 import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
-import { LABEL_CUACA, usePengawasan, type DataPengawasan } from '../pengawasan/api-pengawasan'
+import { LABEL_CUACA, usePengawasan, type DataPengawasan, type LaporanHarian } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
 import { SISI_EKSTERIOR, useFotoEksterior } from '../dokumen-proyek/api-berkas'
 import { daftarBangunan } from '../dokumen-proyek/berkas-core'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { useFotoTanggal } from '../pengawasan/FotoTanggal'
-import { JENIS_TENAGA, LABEL_TENAGA, mingguKe, rekapTenaga, rentangMinggu } from '../pengawasan/progres-core'
+import { JENIS_TENAGA, JENIS_TENAGA_HARIAN, LABEL_TENAGA_HARIAN, mingguKe, rekapTenaga, rentangMinggu, type JenisTenaga } from '../pengawasan/progres-core'
 import { formatPersen, hariIniIso, num, rekapPerMenu, ringkasProgres as ringkasDasar, volumeKontrak, type Ringkasan } from '../pengawasan/ringkas'
 import { useCco } from '../cco/api-cco'
 import { useProyek } from '../proyek/api'
@@ -86,14 +86,21 @@ function laporanDalam(pg: DataPengawasan, dari: string, sampai: string) {
   return pg.harian.filter((h) => h.tanggal >= dari && h.tanggal <= sampai).sort((a, b) => a.tanggal.localeCompare(b.tanggal))
 }
 
+/** Cuaca pagi–sore (+ malam bila diisi) satu laporan harian. */
+function teksCuaca(h: LaporanHarian, kapital = false): string {
+  const l = (c: LaporanHarian['cuaca_pagi'] | undefined) => (c ? LABEL_CUACA[c] : '—')
+  const t = `pagi ${l(h.cuaca_pagi)}, siang ${l(h.cuaca_siang)}, sore ${l(h.cuaca_sore)}${h.cuaca_malam ? `, malam ${l(h.cuaca_malam)}` : ''}`
+  return kapital ? t[0].toUpperCase() + t.slice(1) : t
+}
+
 function TabelTenaga({ pg, laporan }: { pg: DataPengawasan; laporan: { id: string }[] }) {
   const r = rekapTenaga(laporan.map((l) => pg.tenaga.filter((t) => t.laporan_id === l.id)))
   return (
     <table className="dok-tabel">
       <thead><tr><th>Tenaga kerja</th><th>Orang-hari</th></tr></thead>
       <tbody>
-        {JENIS_TENAGA.map((j) => <tr key={j}><td>{LABEL_TENAGA[j]}</td><td className="num">{r[j]}</td></tr>)}
-        <tr className="dok-total"><td>Jumlah</td><td className="num">{JENIS_TENAGA.reduce((s, j) => s + r[j], 0)}</td></tr>
+        {JENIS_TENAGA_HARIAN.filter((j) => r[j] || JENIS_TENAGA.includes(j as JenisTenaga)).map((j) => <tr key={j}><td>{LABEL_TENAGA_HARIAN[j]}</td><td className="num">{r[j]}</td></tr>)}
+        <tr className="dok-total"><td>Jumlah</td><td className="num">{JENIS_TENAGA_HARIAN.reduce((s, j) => s + r[j], 0)}</td></tr>
       </tbody>
     </table>
   )
@@ -276,17 +283,18 @@ export function HalamanCetakMingguanFasilitator() {
                   <table className="dok-tabel">
                     <thead><tr><th>Tenaga kerja</th><th>Jumlah</th><th>Alat digunakan</th><th>Material onsite</th></tr></thead>
                     <tbody><tr>
-                      <td>{JENIS_TENAGA.filter((j) => t[j]).map((j) => <div key={j}>{LABEL_TENAGA[j]}</div>)}</td>
-                      <td className="num">{JENIS_TENAGA.filter((j) => t[j]).map((j) => <div key={j}>{t[j]}</div>)}</td>
+                      <td>{JENIS_TENAGA_HARIAN.filter((j) => t[j]).map((j) => <div key={j}>{LABEL_TENAGA_HARIAN[j]}</div>)}</td>
+                      <td className="num">{JENIS_TENAGA_HARIAN.filter((j) => t[j]).map((j) => <div key={j}>{t[j]}</div>)}</td>
                       <td>{alat.map((a) => <div key={a.id}>{a.nama} ({a.jumlah})</div>)}</td>
                       <td>{mat.map((x) => <div key={x.id}>{x.nama} {fmtVol(num(x.volume))} {x.satuan}</div>)}</td>
                     </tr></tbody>
                   </table>
-                  <p>Cuaca: pagi {h.cuaca_pagi ? LABEL_CUACA[h.cuaca_pagi] : '—'}, siang {h.cuaca_siang ? LABEL_CUACA[h.cuaca_siang] : '—'}, sore {h.cuaca_sore ? LABEL_CUACA[h.cuaca_sore] : '—'}</p>
+                  <p>Cuaca: {teksCuaca(h)}{h.jam_kerja_siang ? ` · Jam kerja ${h.jam_kerja_siang}` : ''}</p>
                   <p className="dok-subjudul">Kegiatan</p>
                   {keg.length ? <ul>{keg.map((k) => { const i = ini.item.find((x) => x.id === k.rab_item_id); return <li key={k.rab_item_id}>{i?.uraian ?? 'Item'}: {fmtVol(num(k.volume))} {i?.satuan}</li> })}</ul> : <p>—</p>}
-                  {h.catatan && <p>Catatan: {h.catatan}</p>}
+                  {h.catatan && <p>Instruksi pengawas: {h.catatan}</p>}
                   {h.kendala && <p>Kendala: {h.kendala}</p>}
+                  {h.rencana_besok && <p>Rencana kerja besok: {h.rencana_besok}</p>}
                 </div>
               )
             })}
@@ -327,7 +335,8 @@ export function HalamanCetakHarian() {
             <Identitas proyek={d.proyek} baris={[
               ['Hari/tanggal', formatTanggal(h.tanggal)],
               ['Minggu ke', d.proyek.tanggal_mulai ? mingguKe(d.proyek.tanggal_mulai, h.tanggal) : '—'],
-              ['Cuaca', `Pagi ${h.cuaca_pagi ? LABEL_CUACA[h.cuaca_pagi] : '—'}, siang ${h.cuaca_siang ? LABEL_CUACA[h.cuaca_siang] : '—'}, sore ${h.cuaca_sore ? LABEL_CUACA[h.cuaca_sore] : '—'}`],
+              ['Cuaca', teksCuaca(h, true)],
+              ['Jam kerja', [h.jam_kerja_siang, h.jam_kerja_malam && `malam ${h.jam_kerja_malam}`].filter(Boolean).join(', ') || '—'],
             ]} />
             <p className="dok-subjudul">A. Tenaga kerja</p>
             <TabelTenaga pg={d.pg} laporan={[h]} />
@@ -337,9 +346,10 @@ export function HalamanCetakHarian() {
             <MaterialHarian proyekId={d.proyek.id} pg={d.pg} laporan={h} />
             <p className="dok-subjudul">D. Peralatan</p>
             {alat.length ? <p>{alat.map((a) => `${a.nama} (${a.jumlah})`).join(', ')}</p> : <p>—</p>}
-            <p className="dok-subjudul">E. Catatan dan kendala</p>
-            <p>{h.catatan || '—'}</p>
-            {h.kendala && <p>Kendala: {h.kendala}</p>}
+            <p className="dok-subjudul">E. Instruksi pengawas dan catatan lapangan</p>
+            <p>Instruksi pengawas: {h.catatan || '—'}</p>
+            <p>{h.kendala ? `Hari sebagian tidak dapat dipergunakan untuk bekerja: ${h.kendala}` : 'Hari sepenuhnya dapat dipergunakan untuk bekerja.'}</p>
+            {h.rencana_besok && <p>Rencana kerja besok: {h.rencana_besok}</p>}
             <DokumentasiHarian proyekId={d.proyek.id} tanggal={h.tanggal} />
             <div className="dok-penutup">{ttdLapangan(d, h.tanggal)}</div>
           </div>

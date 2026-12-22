@@ -24,7 +24,7 @@ import {
 import { FormUnggah } from './FormUnggah'
 import { dariBaru, keBaru, porsiMingguan } from './jadwal-core'
 import { peringatanLebih, ringkasItemMinggu, susunKirimMingguan, tanggalMinggu, volumeDariPersen } from './mingguan-core'
-import { JENIS_TENAGA, jumlahMinggu, LABEL_TENAGA, type JenisTenaga } from './progres-core'
+import { JENIS_TENAGA_HARIAN, jumlahMinggu, LABEL_TENAGA_HARIAN, type JenisTenagaHarian } from './progres-core'
 import { formatPersen, num, ringkasProgres, volumeKontrak, type ItemProgres } from './ringkas'
 import type { SumberFoto } from '../../lib/db-types'
 
@@ -41,7 +41,7 @@ interface Draf {
   volume: Record<string, string>
   persen: Record<string, boolean>
   cuaca: Record<string, Cuaca | null>
-  tenaga: Record<string, Record<JenisTenaga, string>>
+  tenaga: Record<string, Record<JenisTenagaHarian, string>>
   alat: { nama: string; jumlah: string }[]
 }
 const kunciDraf = (proyekId: string, n: number) => `rs-draf-mingguan:${proyekId}:${n}`
@@ -61,8 +61,9 @@ function kirimDariLaporan(proyekId: string, data: DataPengawasan, laporanId: str
   const h = data.harian.find((x) => x.id === laporanId)!
   return {
     id: h.id, proyek_id: proyekId, tanggal: h.tanggal, cuaca_pagi: h.cuaca_pagi, cuaca_siang: h.cuaca_siang, cuaca_sore: h.cuaca_sore,
-    catatan: h.catatan, kendala: h.kendala,
-    tenaga: JENIS_TENAGA.map((j) => ({ jenis: j, jumlah: data.tenaga.find((t) => t.laporan_id === h.id && t.jenis === j)?.jumlah ?? 0 })),
+    cuaca_malam: h.cuaca_malam ?? null, catatan: h.catatan, kendala: h.kendala,
+    jam_kerja_siang: h.jam_kerja_siang ?? '', jam_kerja_malam: h.jam_kerja_malam ?? '', rencana_besok: h.rencana_besok ?? '',
+    tenaga: JENIS_TENAGA_HARIAN.map((j) => ({ jenis: j, jumlah: data.tenaga.find((t) => t.laporan_id === h.id && t.jenis === j)?.jumlah ?? 0 })),
     alat: data.alat.filter((a) => a.laporan_id === h.id).map((a) => ({ nama: a.nama, jumlah: a.jumlah })),
     material: data.material.filter((m) => m.laporan_id === h.id).map((m) => ({ nama: m.nama, satuan: m.satuan, volume: String(num(m.volume)), keterangan: m.keterangan })),
     kegiatan: data.kegiatan.filter((k) => k.laporan_id === h.id).map((k) => ({ rab_item_id: k.rab_item_id, volume: keTeksDb(parseDes(k.volume) ?? 0n) })),
@@ -122,12 +123,12 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
   const [awal, setAwal] = useState<Draf>(() => {
     const hariKerja = tanggal.filter((t) => ada.has(t))
     const sebelum = [...pg.harian].filter((h) => h.tanggal < tanggal[0]).sort((a, b) => b.tanggal.localeCompare(a.tanggal))[0]
-    let tenagaLalu = Object.fromEntries(JENIS_TENAGA.map((j) => [j, String(sebelum ? pg.tenaga.find((t) => t.laporan_id === sebelum.id && t.jenis === j)?.jumlah ?? 0 : 0)])) as Record<JenisTenaga, string>
+    let tenagaLalu = Object.fromEntries(JENIS_TENAGA_HARIAN.map((j) => [j, String(sebelum ? pg.tenaga.find((t) => t.laporan_id === sebelum.id && t.jenis === j)?.jumlah ?? 0 : 0)])) as Record<JenisTenagaHarian, string>
     const tenaga: Draf['tenaga'] = {}
     const cuaca: Draf['cuaca'] = {}
     for (const t of tanggal) {
       const l = ada.get(t)
-      if (l) tenagaLalu = Object.fromEntries(JENIS_TENAGA.map((j) => [j, String(l.tenaga.find((x) => x.jenis === j)?.jumlah ?? 0)])) as Record<JenisTenaga, string>
+      if (l) tenagaLalu = Object.fromEntries(JENIS_TENAGA_HARIAN.map((j) => [j, String(l.tenaga.find((x) => x.jenis === j)?.jumlah ?? 0)])) as Record<JenisTenagaHarian, string>
       tenaga[t] = { ...tenagaLalu }
       cuaca[t] = l ? l.cuaca_siang ?? l.cuaca_pagi ?? null : 'cerah'
     }
@@ -180,11 +181,11 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
     }
     const kerja = tanggal.filter((t) => draf.hariKerja.includes(t))
     const cuaca = new Map<string, Cuaca | null>()
-    const tenaga = new Map<string, { jenis: JenisTenaga; jumlah: number }[]>()
+    const tenaga = new Map<string, { jenis: JenisTenagaHarian; jumlah: number }[]>()
     for (const t of kerja) {
       if (!ada.has(t) || draf.cuaca[t] !== awal.cuaca[t]) cuaca.set(t, draf.cuaca[t] ?? null)
       if (!ada.has(t) || JSON.stringify(draf.tenaga[t]) !== JSON.stringify(awal.tenaga[t])) {
-        tenaga.set(t, JENIS_TENAGA.map((j) => ({ jenis: j, jumlah: Math.max(0, Math.floor(Number(draf.tenaga[t]?.[j] ?? 0)) || 0) })))
+        tenaga.set(t, JENIS_TENAGA_HARIAN.map((j) => ({ jenis: j, jumlah: Math.max(0, Math.floor(Number(draf.tenaga[t]?.[j] ?? 0)) || 0) })))
       }
     }
     const alat = JSON.stringify(draf.alat) === JSON.stringify(awal.alat) ? null
@@ -336,11 +337,11 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
                 ))}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {JENIS_TENAGA.map((j) => (
+                {JENIS_TENAGA_HARIAN.map((j) => (
                   <div key={j}>
-                    <label className="label" htmlFor={`tg-${t}-${j}`}>{LABEL_TENAGA[j]}</label>
+                    <label className="label" htmlFor={`tg-${t}-${j}`}>{LABEL_TENAGA_HARIAN[j]}</label>
                     <input id={`tg-${t}-${j}`} className="input num" inputMode="numeric" value={draf.tenaga[t]?.[j] ?? '0'}
-                      onChange={(e) => setDraf((d) => ({ ...d, tenaga: { ...d.tenaga, [t]: { ...(d.tenaga[t] ?? {}), [j]: e.target.value.replace(/\D/g, '') } as Record<JenisTenaga, string> } }))} />
+                      onChange={(e) => setDraf((d) => ({ ...d, tenaga: { ...d.tenaga, [t]: { ...(d.tenaga[t] ?? {}), [j]: e.target.value.replace(/\D/g, '') } as Record<JenisTenagaHarian, string> } }))} />
                   </div>
                 ))}
               </div>

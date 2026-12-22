@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ambilSemua } from '../../lib/ambil-semua'
 import { supabase } from '../../lib/supabase'
-import type { JenisTenaga } from './progres-core'
+import type { JenisTenagaHarian } from './progres-core'
 
 const cek = <T>(r: { data: T | null; error: { message: string } | null }): T => {
   if (r.error) throw new Error(r.error.message)
@@ -19,11 +19,18 @@ export interface LaporanHarian {
   cuaca_pagi: Cuaca | null
   cuaca_siang: Cuaca | null
   cuaca_sore: Cuaca | null
+  /** Kolom ala Rumpaka (migrasi harian_rumpaka); opsional supaya data lama/tes tanpa kolom ini tetap terbaca. */
+  cuaca_malam?: Cuaca | null
+  /** Instruksi pengawas / catatan lapangan. */
   catatan: string
+  /** Alasan hambatan; terisi = hari sebagian tidak dapat dipergunakan untuk bekerja. */
   kendala: string
+  jam_kerja_siang?: string
+  jam_kerja_malam?: string
+  rencana_besok?: string
   dibuat_oleh: string | null
 }
-export interface HarianTenaga { laporan_id: string; jenis: JenisTenaga; jumlah: number }
+export interface HarianTenaga { laporan_id: string; jenis: JenisTenagaHarian; jumlah: number }
 export interface HarianAlat { id: string; laporan_id: string; nama: string; jumlah: number }
 export interface HarianMaterial { id: string; laporan_id: string; nama: string; satuan: string; volume: number | string; keterangan: string }
 export interface HarianKegiatan { laporan_id: string; rab_item_id: string; volume: number | string }
@@ -101,9 +108,13 @@ export interface HarianKirim {
   cuaca_pagi: Cuaca | null
   cuaca_siang: Cuaca | null
   cuaca_sore: Cuaca | null
+  cuaca_malam?: Cuaca | null
   catatan: string
   kendala: string
-  tenaga: { jenis: JenisTenaga; jumlah: number }[]
+  jam_kerja_siang?: string
+  jam_kerja_malam?: string
+  rencana_besok?: string
+  tenaga: { jenis: JenisTenagaHarian; jumlah: number }[]
   alat: { nama: string; jumlah: number }[]
   material: { nama: string; satuan: string; volume: string; keterangan: string }[]
   kegiatan: { rab_item_id: string; volume: string }[]
@@ -180,6 +191,13 @@ export function kirimAntreanHarian(): Promise<number> {
     return n
   })().finally(() => { sedangKirim = null })
   return sedangKirim
+}
+
+/** Hapus satu laporan harian beserta tenaga, alat, material, dan kegiatannya (berantai di database). */
+export async function hapusHarian(id: string) {
+  const r = await supabase.from('laporan_harian').delete().eq('id', id).select('id')
+  if (r.error) throw new Error(r.error.message)
+  if (!r.data?.length) throw new Error('Laporan tidak terhapus. Hanya Pengawas atau Team Leader proyek ini yang bisa menghapus.')
 }
 
 export function hapusGagalHarian(id: string) {

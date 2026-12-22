@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { usePenjagaKeluar } from '../../lib/penjaga-keluar'
 import { usePanduan } from '../../layout/panduan'
 import { useSesi } from '../../auth/useSesi'
 import { formatTanggal } from '../../lib/format'
@@ -9,21 +8,16 @@ import { useRab } from '../ahsp-rab/api-rab'
 import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
-import {
-  bacaAntreanHarian, bacaGagalHarian, hapusGagalHarian, kirimAntreanHarian, LABEL_CUACA, simpanHarian, usePengawasan,
-  type Cuaca, type DataPengawasan, type HarianKirim, type LaporanHarian,
-} from './api-pengawasan'
-import { JENIS_TENAGA, jumlahMinggu, LABEL_TENAGA, mingguKe, type JenisTenaga } from './progres-core'
-import { hariIniIso, num, ringkasProgres, volumeKontrak } from './ringkas'
+import { bacaAntreanHarian, bacaGagalHarian, hapusGagalHarian, kirimAntreanHarian, LABEL_CUACA, usePengawasan } from './api-pengawasan'
+import { jumlahMinggu, mingguKe } from './progres-core'
+import { hariIniIso, ringkasProgres, volumeKontrak } from './ringkas'
 import { useCco } from '../cco/api-cco'
 import { tanggalLokal } from './FotoTanggal'
 import { useFoto } from './api-foto'
 import { daftarMingguHarian, kelengkapanHarian } from './harian-core'
-import { FotoTanggal } from './FotoTanggal'
-import { GrupForm } from '../../layout/GrupForm'
-import { useMaterialMutasi, type MaterialMutasi } from '../keuangan/api-keuangan'
-
-const CUACA: Cuaca[] = ['cerah', 'berawan', 'hujan', 'hujan_lebat']
+import { useMaterialMutasi } from '../keuangan/api-keuangan'
+import { FormHarian, type HasilHarian } from './FormHarian'
+import type { ItemHarian } from './harian-form-core'
 
 /** Jumlah laporan harian yang menunggu sinyal; ikut berubah saat antrean berubah. */
 export function useAntreanHarian(): number {
@@ -64,8 +58,12 @@ export function HalamanHarian() {
   const antre = useAntreanHarian()
   const gagal = bacaGagalHarian().filter((g) => g.laporan.proyek_id === proyekId)
   const [, segarGagal] = useState(0)
-  const [form, setForm] = useState<{ tanggal: string; salinDari?: string } | null>(null)
-  const [pilihTanggal, setPilihTanggal] = useState(hariIniIso())
+  // Formulir selalu tampil (ala Rumpaka); kunci berubah saat dibuka ulang supaya isinya dimuat dari data terbaru.
+  const [form, setForm] = useState<{ tanggal: string; salinDari?: string; n: number }>(() => ({ tanggal: hariIniIso(), n: 0 }))
+  const [salinPilih, setSalinPilih] = useState('')
+  // Tanggal yang sedang dibuka di formulir (bisa berpindah lewat tombol sebelum/berikutnya di dalam formulir).
+  const [aktif, setAktif] = useState(form.tanggal)
+  useEffect(() => setAktif(form.tanggal), [form.tanggal, form.n])
   const [pesan, setPesan] = useState<string | null>(null)
   const [sp, setSp] = useSearchParams()
   const modeUrl = sp.get('mode')
@@ -77,13 +75,14 @@ export function HalamanHarian() {
   }, [modeUrl, proyekId])
   const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'isi_harian') || !!pengguna?.team_leader
   const logistik = useMaterialMutasi(proyekId).data ?? []
+  const qC = useCco(proyekId)
   // Tombol + di dock membuka langsung form laporan hari ini
   const isiDariDock = sp.get('isi') === 'hari-ini'
   useEffect(() => {
     if (!isiDariDock || !boleh) return
     setPesan(null)
     setModeState('harian')
-    setForm({ tanggal: hariIniIso() })
+    setForm((f) => ({ tanggal: hariIniIso(), n: f.n + 1 }))
     setSp({}, { replace: true })
   }, [isiDariDock, boleh, setSp])
 
@@ -97,11 +96,37 @@ export function HalamanHarian() {
   const adaHariIni = data.harian.some((h) => h.tanggal === hariIni)
   const fotoPerTanggal = new Map<string, number>()
   for (const f of qF.data ?? []) { const t = tanggalLokal(f.diambil_pada); if (t) fotoPerTanggal.set(t, (fotoPerTanggal.get(t) ?? 0) + 1) }
-  const buka = (tanggal: string, salinDari?: string) => { setPesan(null); setModeState('harian'); setForm({ tanggal, salinDari }) }
+  const buka = (tanggal: string, salinDari?: string) => { setPesan(null); setModeState('harian'); setForm((f) => ({ tanggal, salinDari, n: f.n + 1 })) }
+  const ring = qR.data?.komponen ? ringkasProgres(qR.data, data, proyek, hariIni, qC.data ? volumeKontrak(qC.data.cco, qC.data.item) : undefined) : null
+  const itemHarian: ItemHarian[] = ring
+    ? ring.item.map((i) => ({ id: i.id, menu_id: i.menu_id, uraian: i.uraian, satuan: i.satuan, volume: i.volume, bobot: i.bobot }))
+    : (qR.data?.item ?? []).map((i) => ({ id: i.id, menu_id: i.menu_id, uraian: i.uraian, satuan: i.satuan, volume: Number(i.volume) || 0, bobot: 0 }))
+  async function selesai(hasil: HasilHarian, tanggal: string) {
+    setPesan(hasil === 'antre' ? 'Tersimpan di HP. Terkirim otomatis begitu ada sinyal.' : hasil === 'dihapus' ? `Laporan ${formatTanggal(tanggal)} dihapus.` : 'Laporan harian tersimpan.')
+    if (hasil === 'terkirim') panduan('harian-tersimpan', proyekId)
+    await segarkan()
+    setForm((f) => ({ tanggal, n: f.n + 1 }))
+  }
 
   const riwayat = (
-    <div className="card space-y-2">
-      <h2 className="font-semibold">Riwayat harian</h2>
+    <aside className="card space-y-2 lg:sticky lg:top-4">
+      <h2 className="font-semibold">Riwayat & pratinjau</h2>
+      {boleh && (
+        <div className="flex flex-wrap items-end gap-2">
+          <button type="button" className="btn btn-sm" onClick={() => buka(hariIni)}>Laporan hari ini</button>
+          {urut.length > 0 && (
+            <>
+              <div className="grow"><label className="label" htmlFor="hr-salin">Salin dari hari lain</label>
+                <select id="hr-salin" className="input" value={salinPilih} onChange={(e) => setSalinPilih(e.target.value)}>
+                  <option value="">Pilih tanggal</option>
+                  {urut.map((h) => <option key={h.id} value={h.tanggal}>{formatTanggal(h.tanggal)}</option>)}
+                </select></div>
+              <button type="button" className="btn btn-sm" disabled={!salinPilih} onClick={() => { buka(aktif, salinPilih); setSalinPilih('') }}>Salin</button>
+            </>
+          )}
+        </div>
+      )}
+      {boleh && <p className="form-ket">Salin mengisi tenaga, cuaca, jam kerja, dan alat ke tanggal yang sedang dibuka (bila belum ada laporannya).</p>}
       {urut.length === 0 ? <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada laporan harian.</p> : (
         <ul className="space-y-2" aria-label="Riwayat laporan harian">
           {urut.map((h) => {
@@ -110,7 +135,8 @@ export function HalamanHarian() {
             const foto = fotoPerTanggal.get(h.tanggal) ?? 0
             const kl = kelengkapanHarian({ tenaga: orang, kegiatan: keg, cuaca: !!(h.cuaca_pagi || h.cuaca_siang || h.cuaca_sore), foto })
             return (
-              <li key={h.id} className="list-row space-y-1">
+              <li key={h.id} className="list-row space-y-1" aria-current={h.tanggal === aktif ? 'date' : undefined}
+                style={h.tanggal === aktif ? { outline: '2px solid var(--accent-primary)' } : undefined}>
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-semibold mr-auto">{formatTanggal(h.tanggal)}</p>
                   {kl.lengkap ? <span className="badge ok">Lengkap</span> : <span className="badge warn">Belum: {kl.kurang.map((k) => LABEL_BAGIAN[k]).join(', ')}</span>}
@@ -130,7 +156,7 @@ export function HalamanHarian() {
           })}
         </ul>
       )}
-    </div>
+    </aside>
   )
 
   return (
@@ -158,28 +184,12 @@ export function HalamanHarian() {
 
       {mode === 'mingguan' ? <DaftarMinggu proyekId={proyekId} boleh={boleh} /> : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] items-start">
-          <div className="space-y-3">
-            {form ? (
-              <FormHarian key={`${form.tanggal}-${form.salinDari ?? ''}`} proyekId={proyekId} tanggal={form.tanggal} salinDari={form.salinDari} data={data} logistik={logistik}
-                item={(qR.data?.item ?? []).map((i) => ({ id: i.id, uraian: i.uraian, satuan: i.satuan }))}
-                onBatal={() => setForm(null)}
-                onSelesai={(hasil) => {
-                  setForm(null)
-                  setPesan(hasil === 'antre' ? 'Tersimpan di HP. Terkirim otomatis begitu ada sinyal.' : 'Laporan harian tersimpan.')
-                  panduan('harian-tersimpan', proyekId)
-                  void segarkan()
-                }} />
-            ) : boleh ? (
-              <div className="card space-y-3">
-                <button type="button" className="btn btn-primary" onClick={() => buka(hariIni)}>Isi laporan hari ini</button>
-                <div className="flex flex-wrap items-end gap-2">
-                  <div><label className="label" htmlFor="hr-pilih">Atau pilih tanggal</label>
-                    <input id="hr-pilih" type="date" className="input" value={pilihTanggal} onChange={(e) => setPilihTanggal(e.target.value)} /></div>
-                  <button type="button" className="btn" disabled={!pilihTanggal} onClick={() => buka(pilihTanggal)}>Buka laporan</button>
-                </div>
-              </div>
-            ) : <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Laporan harian diisi Pengawas. Anda bisa melihat dan mencetaknya.</p>}
-          </div>
+          {boleh ? (
+            <FormHarian key={`${form.tanggal}-${form.salinDari ?? ''}-${form.n}`} proyekId={proyekId} namaProyek={proyek.nama_sekolah}
+              tanggal={form.tanggal} salinDari={form.salinDari} data={data} logistik={logistik} item={itemHarian}
+              menu={(qR.data?.menu ?? []).map((m) => ({ id: m.id, nama: m.nama, urutan: m.urutan }))}
+              onGantiTanggal={setAktif} onSelesai={(h, t) => void selesai(h, t)} />
+          ) : <p className="card text-sm" style={{ color: 'var(--text-secondary)' }}>Laporan harian diisi Pengawas. Anda bisa melihat dan mencetaknya dari riwayat.</p>}
           {riwayat}
         </div>
       )}
@@ -225,274 +235,5 @@ function DaftarMinggu({ proyekId, boleh }: { proyekId: string; boleh: boolean })
         </tbody>
       </table>
     </div>
-  )
-}
-
-type Baris<T> = T & { kunci: number }
-let urutKunci = 0
-const kunci = () => ++urutKunci
-
-function awalForm(proyekId: string, tanggal: string, data: DataPengawasan, salinDari?: string): HarianKirim {
-  const ada: LaporanHarian | undefined = data.harian.find((h) => h.tanggal === tanggal)
-  const sumber = !ada && salinDari ? data.harian.find((h) => h.tanggal === salinDari) : undefined
-  if (sumber) {
-    // Salin harian: tenaga, cuaca & alat dari tanggal sumber; kegiatan ikut tapi volumenya diisi ulang.
-    return {
-      id: crypto.randomUUID(), proyek_id: proyekId, tanggal, cuaca_pagi: sumber.cuaca_pagi, cuaca_siang: sumber.cuaca_siang, cuaca_sore: sumber.cuaca_sore,
-      catatan: '', kendala: '',
-      tenaga: JENIS_TENAGA.map((j) => ({ jenis: j, jumlah: data.tenaga.find((t) => t.laporan_id === sumber.id && t.jenis === j)?.jumlah ?? 0 })),
-      alat: data.alat.filter((a) => a.laporan_id === sumber.id).map((a) => ({ nama: a.nama, jumlah: a.jumlah })),
-      material: [],
-      kegiatan: data.kegiatan.filter((k) => k.laporan_id === sumber.id).map((k) => ({ rab_item_id: k.rab_item_id, volume: '' })),
-    }
-  }
-  if (!ada) {
-    return {
-      id: crypto.randomUUID(), proyek_id: proyekId, tanggal, cuaca_pagi: 'cerah', cuaca_siang: 'cerah', cuaca_sore: 'cerah',
-      catatan: '', kendala: '', tenaga: JENIS_TENAGA.map((j) => ({ jenis: j, jumlah: 0 })), alat: [], material: [], kegiatan: [],
-    }
-  }
-  return {
-    id: ada.id, proyek_id: proyekId, tanggal, cuaca_pagi: ada.cuaca_pagi, cuaca_siang: ada.cuaca_siang, cuaca_sore: ada.cuaca_sore,
-    catatan: ada.catatan, kendala: ada.kendala,
-    tenaga: JENIS_TENAGA.map((j) => ({ jenis: j, jumlah: data.tenaga.find((t) => t.laporan_id === ada.id && t.jenis === j)?.jumlah ?? 0 })),
-    alat: data.alat.filter((a) => a.laporan_id === ada.id).map((a) => ({ nama: a.nama, jumlah: a.jumlah })),
-    material: data.material.filter((m) => m.laporan_id === ada.id).map((m) => ({ nama: m.nama, satuan: m.satuan, volume: String(num(m.volume)), keterangan: m.keterangan })),
-    kegiatan: data.kegiatan.filter((k) => k.laporan_id === ada.id).map((k) => ({ rab_item_id: k.rab_item_id, volume: String(num(k.volume)) })),
-  }
-}
-
-const angka = (t: string) => {
-  const s = t.trim().replace(/\s/g, '').replace(',', '.')
-  return /^\d+(\.\d+)?$/.test(s) ? s : null
-}
-
-type IsiHarian = {
-  f: HarianKirim
-  kegiatan: { rab_item_id: string; volume: string }[]
-  material: { nama: string; satuan: string; volume: string; keterangan: string }[]
-  alat: { nama: string; jumlah: string }[]
-}
-const kunciDrafHarian = (proyekId: string, tanggal: string) => `rs-draf-harian:${proyekId}:${tanggal}`
-function bacaDrafHarian(proyekId: string, tanggal: string): IsiHarian | null {
-  try {
-    const s = localStorage.getItem(kunciDrafHarian(proyekId, tanggal))
-    const d = s ? (JSON.parse(s) as IsiHarian) : null
-    return d && d.f && Array.isArray(d.kegiatan) && Array.isArray(d.material) && Array.isArray(d.alat) ? d : null
-  } catch { return null }
-}
-const isiDariLaporan = (x: HarianKirim): IsiHarian => ({
-  f: x, kegiatan: x.kegiatan.map((k) => ({ ...k })), material: x.material.map((m) => ({ ...m })),
-  alat: x.alat.map((a) => ({ nama: a.nama, jumlah: String(a.jumlah) })),
-})
-
-export function FormHarian({ proyekId, tanggal, salinDari, data, item, logistik = [], onBatal, onSelesai }: {
-  proyekId: string
-  tanggal: string
-  salinDari?: string
-  data: DataPengawasan
-  item: { id: string; uraian: string; satuan: string }[]
-  /** Mutasi Logistik proyek; yang masuk di tanggal laporan ditampilkan hanya-baca. */
-  logistik?: MaterialMutasi[]
-  onBatal: () => void
-  onSelesai: (hasil: 'terkirim' | 'antre') => void
-}) {
-  const awal = useMemo(() => awalForm(proyekId, tanggal, data, salinDari), [proyekId, tanggal, data, salinDari])
-  // Laporan dikirim dengan tombol (ada antrean luring). Selama isian berubah dan belum terkirim: muat ulang/tutup tab dijaga,
-  // dan draf disimpan di HP supaya tidak hilang bila form ditinggalkan lewat menu aplikasi atau aplikasi ditutup sistem.
-  const [draf] = useState(() => bacaDrafHarian(proyekId, tanggal))
-  const isiAwal = draf ?? isiDariLaporan(awal)
-  const [f, setF] = useState(isiAwal.f)
-  const [kegiatan, setKegiatan] = useState<Baris<{ rab_item_id: string; volume: string }>[]>(isiAwal.kegiatan.map((k) => ({ ...k, kunci: kunci() })))
-  const [material, setMaterial] = useState<Baris<{ nama: string; satuan: string; volume: string; keterangan: string }>[]>(isiAwal.material.map((m) => ({ ...m, kunci: kunci() })))
-  const [alat, setAlat] = useState<Baris<{ nama: string; jumlah: string }>[]>(isiAwal.alat.map((a) => ({ ...a, kunci: kunci() })))
-  const [dipulihkan, setDipulihkan] = useState(!!draf)
-  const [galat, setGalat] = useState<string | null>(null)
-  const [proses, setProses] = useState(false)
-  const lepas = <T extends { kunci: number }>(xs: T[]) => xs.map(({ kunci: _, ...x }) => x)
-  const potret = (x: IsiHarian) => JSON.stringify([x.f, x.kegiatan, x.material, x.alat])
-  const [dasar, setDasar] = useState(() => potret(isiDariLaporan(awal)))
-  const kini: IsiHarian = { f, kegiatan: lepas(kegiatan), material: lepas(material), alat: lepas(alat) }
-  const kotor = potret(kini) !== dasar
-  usePenjagaKeluar(!proses && kotor)
-  const kiniJson = JSON.stringify(kini)
-  useEffect(() => {
-    try {
-      if (kotor) localStorage.setItem(kunciDrafHarian(proyekId, f.tanggal), kiniJson)
-      else localStorage.removeItem(kunciDrafHarian(proyekId, f.tanggal))
-    } catch { /* penyimpanan HP penuh/tidak tersedia: tetap dijaga dari tutup tab */ }
-  }, [kotor, kiniJson, proyekId, f.tanggal])
-  const hapusDraf = () => { try { localStorage.removeItem(kunciDrafHarian(proyekId, f.tanggal)) } catch { /* abaikan */ } }
-  function buangDraf() {
-    const isi = isiDariLaporan(awal)
-    hapusDraf()
-    setF(isi.f); setKegiatan(isi.kegiatan.map((k) => ({ ...k, kunci: kunci() })))
-    setMaterial(isi.material.map((m) => ({ ...m, kunci: kunci() }))); setAlat(isi.alat.map((a) => ({ ...a, kunci: kunci() })))
-    setDipulihkan(false)
-  }
-
-  /** Tanggal yang sudah punya laporan lain: muat laporan itu supaya tidak tertimpa form kosong. */
-  function gantiTanggal(t: string) {
-    const ada = data.harian.find((h) => h.tanggal === t)
-    if (!ada || ada.id === f.id) { hapusDraf(); return setF({ ...f, tanggal: t }) }
-    hapusDraf()
-    const isi = isiDariLaporan(awalForm(proyekId, t, data))
-    setF(isi.f); setKegiatan(isi.kegiatan.map((k) => ({ ...k, kunci: kunci() })))
-    setMaterial(isi.material.map((m) => ({ ...m, kunci: kunci() }))); setAlat(isi.alat.map((a) => ({ ...a, kunci: kunci() })))
-    setDasar(potret(isi))
-  }
-
-  async function simpan() {
-    setGalat(null)
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.tanggal)) return setGalat('Tanggal wajib diisi')
-    const kg = kegiatan.filter((k) => k.rab_item_id || k.volume)
-    if (kg.some((k) => !k.rab_item_id || angka(k.volume) === null || Number(angka(k.volume)) <= 0)) return setGalat('Setiap kegiatan perlu item pekerjaan dan volume lebih dari 0')
-    if (new Set(kg.map((k) => k.rab_item_id)).size !== kg.length) return setGalat('Item pekerjaan yang sama ditulis dua kali; gabungkan volumenya')
-    const mt = material.filter((m) => m.nama || m.volume)
-    if (mt.some((m) => !m.nama.trim() || !m.satuan.trim() || angka(m.volume) === null || Number(angka(m.volume)) <= 0)) return setGalat('Setiap material perlu nama, satuan, dan volume')
-    const al = alat.filter((a) => a.nama || a.jumlah)
-    if (al.some((a) => !a.nama.trim() || !/^\d+$/.test(a.jumlah) || Number(a.jumlah) <= 0)) return setGalat('Setiap alat perlu nama dan jumlah')
-    setProses(true)
-    try {
-      const hasil = await simpanHarian({
-        ...f,
-        kegiatan: kg.map((k) => ({ rab_item_id: k.rab_item_id, volume: angka(k.volume)! })),
-        material: mt.map((m) => ({ nama: m.nama.trim(), satuan: m.satuan.trim(), volume: angka(m.volume)!, keterangan: m.keterangan.trim() })),
-        alat: al.map((a) => ({ nama: a.nama.trim(), jumlah: Number(a.jumlah) })),
-      })
-      hapusDraf()
-      onSelesai(hasil)
-    } catch (e) {
-      setGalat(e instanceof Error ? e.message : 'Gagal menyimpan laporan')
-    } finally {
-      setProses(false)
-    }
-  }
-
-  const ubahTenaga = (j: JenisTenaga, v: string) =>
-    setF({ ...f, tenaga: f.tenaga.map((t) => (t.jenis === j ? { ...t, jumlah: Number(v.replace(/\D/g, '')) || 0 } : t)) })
-
-  return (
-    <div className="card space-y-4">
-      <h2 className="font-semibold">Laporan harian</h2>
-      {dipulihkan && (
-        <div className="flex flex-wrap items-center gap-2 text-sm" role="status">
-          <span className="badge info">Draf yang belum terkirim dipulihkan.</span>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={buangDraf}>Buang draf</button>
-        </div>
-      )}
-      <GrupForm judul="Tanggal & cuaca" kegunaan="menentukan hari laporan dan cuaca pagi, siang, sore.">
-        <div className="grid gap-3 sm:grid-cols-4">
-          <div>
-            <label className="label" htmlFor="hr-tanggal">Tanggal</label>
-            <input id="hr-tanggal" type="date" className="input" value={f.tanggal} onChange={(e) => gantiTanggal(e.target.value)} />
-          </div>
-          {(['cuaca_pagi', 'cuaca_siang', 'cuaca_sore'] as const).map((k) => (
-            <div key={k}>
-              <label className="label" htmlFor={`hr-${k}`}>Cuaca {k.replace('cuaca_', '')}</label>
-              <select id={`hr-${k}`} className="input" value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: (e.target.value || null) as Cuaca | null })}>
-                {CUACA.map((c) => <option key={c} value={c}>{LABEL_CUACA[c]}</option>)}
-              </select>
-            </div>
-          ))}
-        </div>
-      </GrupForm>
-
-      <GrupForm judul="Tenaga kerja" kegunaan="mencatat jumlah orang yang bekerja hari ini per jenis tenaga.">
-        <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
-          {f.tenaga.map((t) => (
-            <div key={t.jenis}>
-              <label className="label" htmlFor={`hr-t-${t.jenis}`}>{LABEL_TENAGA[t.jenis]}</label>
-              <input id={`hr-t-${t.jenis}`} className="input num" inputMode="numeric" value={t.jumlah || ''} placeholder="0"
-                onChange={(e) => ubahTenaga(t.jenis, e.target.value)} />
-            </div>
-          ))}
-        </div>
-      </GrupForm>
-
-      <GrupForm judul="Kegiatan & volume" kegunaan="mencatat pekerjaan dan volume terpasang hari ini; progres dan kurva S dihitung dari sini.">
-        {kegiatan.map((k, i) => (
-          <div key={k.kunci} className="grid gap-2 grid-cols-[1fr_8rem_auto] items-end">
-            <div>
-              <label className="label" htmlFor={`hr-k-${k.kunci}`}>Item pekerjaan</label>
-              <select id={`hr-k-${k.kunci}`} className="input" value={k.rab_item_id}
-                onChange={(e) => setKegiatan(kegiatan.map((x, j) => (j === i ? { ...x, rab_item_id: e.target.value } : x)))}>
-                <option value="">Pilih</option>
-                {item.map((it) => <option key={it.id} value={it.id}>{it.uraian} ({it.satuan})</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="label" htmlFor={`hr-kv-${k.kunci}`}>Volume</label>
-              <input id={`hr-kv-${k.kunci}`} className="input num" inputMode="decimal" value={k.volume}
-                onChange={(e) => setKegiatan(kegiatan.map((x, j) => (j === i ? { ...x, volume: e.target.value } : x)))} />
-            </div>
-            <TombolHapus label="Hapus kegiatan" onClick={() => {
-              const nama = item.find((it) => it.id === k.rab_item_id)?.uraian
-              if ((k.rab_item_id || k.volume) && !window.confirm(`Hapus kegiatan "${nama ?? 'tanpa nama'}" dari laporan ini?`)) return
-              setKegiatan(kegiatan.filter((_, j) => j !== i))
-            }} />
-          </div>
-        ))}
-        <button type="button" className="btn btn-sm" onClick={() => setKegiatan([...kegiatan, { rab_item_id: '', volume: '', kunci: kunci() }])}>Tambah kegiatan</button>
-      </GrupForm>
-
-      <GrupForm judul="Bahan & alat" kegunaan="melihat bahan masuk dari Logistik (hanya-baca) dan mencatat alat yang dipakai.">
-        <h4 className="label">Bahan masuk hari ini (dari Logistik)</h4>
-        {(() => {
-          const masuk = logistik.filter((m) => m.jenis === 'masuk' && m.tanggal === f.tanggal)
-          return masuk.length || material.length ? (
-            <ul className="text-sm space-y-1">
-              {masuk.map((m) => <li key={m.id}>{m.nama} · <span className="num">{Number(m.volume).toLocaleString('id-ID')}</span> {m.satuan}</li>)}
-              {material.map((m) => <li key={m.kunci}>{m.nama} · <span className="num">{m.volume}</span> {m.satuan} <span style={{ color: 'var(--text-secondary)' }}>(dicatat di laporan)</span></li>)}
-            </ul>
-          ) : <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada bahan masuk tanggal ini.</p>
-        })()}
-        <h4 className="label">Peralatan</h4>
-        {alat.map((a, i) => (
-          <div key={a.kunci} className="grid gap-2 grid-cols-[1fr_6rem_auto] items-end">
-            <div>
-              <label className="label" htmlFor={`hr-a-${a.kunci}`}>Nama alat</label>
-              <input id={`hr-a-${a.kunci}`} className="input" value={a.nama} onChange={(e) => setAlat(alat.map((x, j) => (j === i ? { ...x, nama: e.target.value } : x)))} />
-            </div>
-            <div>
-              <label className="label" htmlFor={`hr-aj-${a.kunci}`}>Jumlah</label>
-              <input id={`hr-aj-${a.kunci}`} className="input num" inputMode="numeric" value={a.jumlah} onChange={(e) => setAlat(alat.map((x, j) => (j === i ? { ...x, jumlah: e.target.value.replace(/\D/g, '') } : x)))} />
-            </div>
-            <TombolHapus label="Hapus alat" onClick={() => {
-              if (a.nama.trim() && !window.confirm(`Hapus alat "${a.nama.trim()}" dari laporan ini?`)) return
-              setAlat(alat.filter((_, j) => j !== i))
-            }} />
-          </div>
-        ))}
-        <button type="button" className="btn btn-sm" onClick={() => setAlat([...alat, { nama: '', jumlah: '1', kunci: kunci() }])}>Tambah alat</button>
-      </GrupForm>
-
-      <GrupForm judul="Catatan" kegunaan="menulis catatan pekerjaan dan kendala hari ini untuk laporan.">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="label" htmlFor="hr-catatan">Catatan pekerjaan</label>
-            <textarea id="hr-catatan" className="input" rows={3} value={f.catatan} onChange={(e) => setF({ ...f, catatan: e.target.value })} />
-          </div>
-          <div>
-            <label className="label" htmlFor="hr-kendala">Kendala</label>
-            <textarea id="hr-kendala" className="input" rows={3} value={f.kendala} onChange={(e) => setF({ ...f, kendala: e.target.value })} />
-          </div>
-        </div>
-      </GrupForm>
-      <FotoTanggal proyekId={proyekId} tanggal={f.tanggal} />
-      {galat && <p className="field-error" role="alert">{galat}</p>}
-      <div className="flex justify-end gap-2">
-        <button type="button" className="btn" onClick={() => { hapusDraf(); onBatal() }}>Batal</button>
-        <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan laporan'}</button>
-      </div>
-    </div>
-  )
-}
-
-function TombolHapus({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button type="button" className="btn btn-icon btn-ghost btn-danger" aria-label={label} onClick={onClick}>
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-    </button>
   )
 }
