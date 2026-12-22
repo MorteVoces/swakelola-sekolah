@@ -2,6 +2,7 @@
 import { Link } from 'react-router-dom'
 import { useFoto, useUrlTanda } from './api-foto'
 import { LABEL_TAHAP } from './foto-core'
+import { tanggalFoto } from './galeri-grup-core'
 
 /** Tanggal lokal (zona perangkat) dari waktu ambil foto. */
 export function tanggalLokal(iso: string | null): string {
@@ -12,7 +13,7 @@ export function tanggalLokal(iso: string | null): string {
 
 export function useFotoTanggal(proyekId: string, tanggal: string, batas = 12) {
   const f = useFoto(proyekId)
-  const foto = (f.data ?? []).filter((x) => tanggalLokal(x.diambil_pada) === tanggal).slice(0, batas)
+  const foto = (f.data ?? []).filter((x) => tanggalFoto(x) === tanggal).slice(0, batas)
   const url = useUrlTanda(foto.map((x) => x.path_thumb)).data
   return { foto, url }
 }
@@ -21,7 +22,7 @@ export function FotoTanggal({ proyekId, tanggal }: { proyekId: string; tanggal: 
   const { foto, url } = useFotoTanggal(proyekId, tanggal)
   return (
     <fieldset className="space-y-2">
-      <legend className="label">Foto tanggal ini (dari galeri)</legend>
+      <legend className="label">Foto tanggal ini (dari galeri; pindahkan foto ke tanggal lain lewat galeri)</legend>
       {foto.length === 0 ? <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Belum ada foto yang diambil pada tanggal ini.</p> : (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">
           {foto.map((x) => {

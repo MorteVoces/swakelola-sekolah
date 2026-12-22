@@ -194,6 +194,8 @@ export interface Foto {
   arah: number | null
   keterangan: string
   diambil_pada: string | null
+  /** Tanggal laporan harian yang memakai foto (diatur di Smart Gallery); kosong = tanggal diambil. */
+  tanggal_laporan?: string | null
   lat: Numerik | null
   lng: Numerik | null
   sumber: SumberFoto

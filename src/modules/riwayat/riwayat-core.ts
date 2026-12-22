@@ -16,7 +16,7 @@ const LABEL_TABEL: Record<string, string> = {
   proyek: 'Info proyek', pejabat_proyek: 'Pejabat proyek', penugasan: 'Tim proyek', pengguna: 'Pengguna',
   rab_pengaturan: 'Pengaturan RAB', rab_menu: 'Menu RAB', rab_item: 'Item RAB', jadwal_item: 'Jadwal', jadwal_revisi: 'Revisi jadwal', mc0: 'MC 0%', mc0_item: 'Item MC 0%',
   laporan_harian: 'Laporan harian', harian_tenaga: 'Tenaga harian', harian_alat: 'Alat harian', harian_material: 'Material harian', harian_kegiatan: 'Kegiatan harian',
-  foto: 'Foto', foto_eksterior: 'Foto eksterior', berkas_proyek: 'Dokumen proyek', dokumen_sekolah: 'Dokumen sekolah',
+  foto: 'Foto', foto_eksterior: 'Foto eksterior', foto_grup: 'Grup foto', foto_grup_isi: 'Isi grup foto', berkas_proyek: 'Dokumen proyek', dokumen_sekolah: 'Dokumen sekolah',
   transaksi: 'Transaksi', transaksi_pajak: 'Pajak transaksi', pekerja: 'Pekerja', hari_kerja: 'Hari kerja', material_mutasi: 'Logistik material',
   transport: 'Transport', transport_penerima: 'Penerima transport', pelaksana: 'Pelaksana', pengeluaran_aktual: 'Pengeluaran aktual',
   cco: 'CCO', cco_item: 'Item CCO', backup_segmen: 'Backup volume', kerusakan: 'Analisis kerusakan',
@@ -27,7 +27,7 @@ const LABEL_TABEL: Record<string, string> = {
 const LABEL_KOLOM: Record<string, string> = {
   harga_manual: 'Harga', nama_sekolah: 'Nama sekolah', tanggal_survei: 'Tanggal survei', kondisi_eksisting: 'Kondisi eksisting',
   nomor_bukti: 'Nomor bukti', nomor_bpb: 'Nomor BPB', minggu_mulai: 'Minggu mulai', minggu_selesai: 'Minggu selesai',
-  cuaca_pagi: 'Cuaca pagi', cuaca_siang: 'Cuaca siang', cuaca_sore: 'Cuaca sore', cuaca_malam: 'Cuaca malam', jam_kerja_siang: 'Jam kerja siang', jam_kerja_malam: 'Jam kerja malam', rencana_besok: 'Rencana kerja besok', nilai_bantuan: 'Nilai bantuan', tanggal_mulai: 'Tanggal mulai',
+  cuaca_pagi: 'Cuaca pagi', cuaca_siang: 'Cuaca siang', cuaca_sore: 'Cuaca sore', cuaca_malam: 'Cuaca malam', jam_kerja_siang: 'Jam kerja siang', jam_kerja_malam: 'Jam kerja malam', rencana_besok: 'Rencana kerja besok', tanggal_laporan: 'Tanggal laporan', nilai_bantuan: 'Nilai bantuan', tanggal_mulai: 'Tanggal mulai',
   durasi_hari: 'Durasi (hari)', menu_id: 'Menu', rab_item_id: 'Item RAB', persen_perencanaan: 'Biaya perencanaan (%)',
   persen_pengawasan: 'Biaya pengawasan (%)', persen_pengelolaan: 'Biaya pengelolaan (%)',
 }
@@ -103,7 +103,7 @@ export const MODUL_RIWAYAT: { id: string; label: string; tabel: string[] }[] = [
   { id: 'rab', label: 'RAB & jadwal', tabel: ['rab_pengaturan', 'rab_menu', 'rab_item', 'jadwal_item', 'jadwal_revisi', 'mc0', 'mc0_item'] },
   { id: 'lapangan', label: 'Laporan lapangan', tabel: ['laporan_harian', 'harian_tenaga', 'harian_alat', 'harian_material', 'harian_kegiatan', 'backup_segmen'] },
   { id: 'keuangan', label: 'Keuangan & PBJ', tabel: ['transaksi', 'transaksi_pajak', 'pekerja', 'hari_kerja', 'material_mutasi', 'transport', 'transport_penerima', 'pelaksana', 'pengeluaran_aktual', 'pbj', 'pbj_item', 'pbj_penyedia', 'pbj_harga'] },
-  { id: 'dokumen', label: 'Dokumen, foto & CCO', tabel: ['foto', 'foto_eksterior', 'berkas_proyek', 'dokumen_sekolah', 'kerusakan', 'rpd_pengaturan', 'rpd_menu', 'ttd_dokumen', 'cco', 'cco_item'] },
+  { id: 'dokumen', label: 'Dokumen, foto & CCO', tabel: ['foto', 'foto_eksterior', 'foto_grup', 'foto_grup_isi', 'berkas_proyek', 'dokumen_sekolah', 'kerusakan', 'rpd_pengaturan', 'rpd_menu', 'ttd_dokumen', 'cco', 'cco_item'] },
   { id: 'proyek', label: 'Proyek & tim', tabel: ['proyek', 'pejabat_proyek', 'penugasan'] },
 ]
 

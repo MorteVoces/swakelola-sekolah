@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -28,6 +28,8 @@ vi.mock('../ahsp-rab/api-rab', () => ({
   }),
 }))
 vi.mock('../tim/api', () => ({ useAnggotaKantor: () => ({ data: [{ id: 'u1', nama: 'Budi' }] }) }))
+vi.mock('./api-galeri', () => ({ useFotoGrup: () => ({ data: { grup: [], isi: [] } }), buatGrup: vi.fn(), hapusGrup: vi.fn(), masukGrup: vi.fn(), keluarGrup: vi.fn(), aturTanggalLaporan: vi.fn(), aturItemFoto: vi.fn() }))
+vi.mock('../proyek/api', () => ({ useProyek: () => ({ data: { proyek: { id: 'p1', tanggal_mulai: '2026-08-03', durasi_hari: 60 } } }) }))
 vi.mock('../tim/useJabatan', () => ({ useJabatan: vi.fn() }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: vi.fn() }))
 
@@ -225,9 +227,22 @@ test('URL bertanda dibuat dari semua foto, tidak berubah saat filter diganti', a
   expect(new Set(panggilan.filter((x) => x.includes('-t.webp')))).toEqual(new Set(['p1/f1-t.webp,p1/f2-t.webp,p1/f3-t.webp']))
 })
 
-test('tanpa filter: foto tampil per pulau kategori (Eksisting, Mingguan, Akhir) dengan tombol Lihat semua', async () => {
+test('Smart Gallery: tampilan awal Per grup (minggu proyek + panel kirim); pilihan tampilan diingat', async () => {
   siapkan({ antre: [] })
   tampil()
+  expect(screen.getByRole('button', { name: 'Per grup' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('navigation', { name: 'Grup foto' })).toHaveTextContent('Semua foto (3)')
+  await userEvent.click(screen.getByRole('button', { name: 'Semua foto' }))
+  cleanup()
+  tampil()
+  expect(screen.getByRole('button', { name: 'Semua foto' })).toHaveAttribute('aria-pressed', 'true')
+  localStorage.removeItem('rs-galeri-tampilan')
+})
+
+test('Per kategori: foto tampil per pulau kategori (Eksisting, Mingguan, Akhir) dengan tombol Lihat semua', async () => {
+  siapkan({ antre: [] })
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Per kategori' }))
   const eks = screen.getByRole('region', { name: 'Foto eksisting' })
   expect(within(eks).getAllByRole('img').map((g) => g.getAttribute('src'))).toEqual(['https://cdn/p1/f1-t.webp'])
   const ming = screen.getByRole('region', { name: 'Foto mingguan' })

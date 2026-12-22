@@ -170,3 +170,19 @@ test('tahap foto 25% (dua_lima) diterima untuk dokumentasi MC; tahap lain ditola
   await expect(db.sebagai(pengawasA, `insert into foto (id, proyek_id, tahap, sumber, path, path_thumb, ukuran_byte) values ($1, $2, 'tujuh_lima', 'kamera', $3, $4, 1)`,
     [x, pA, `${pA}/${x}.webp`, `${pA}/${x}-t.webp`])).rejects.toThrow()
 })
+
+test('smart gallery: pengawas memindah foto ke tanggal laporan lain dan memasukkannya ke grup sendiri; perencana hanya melihat; foto proyek lain ditolak', async () => {
+  const [{ id: f1 }] = (await sisip(pengawasA, pA)) as { id: string }[]
+  const [{ id: fB }] = (await sisip(pengawasB, pB)) as { id: string }[]
+  await db.sebagai(pengawasA, `update foto set tanggal_laporan = '2026-08-05' where id = $1`, [f1])
+  expect(await db.admin(`select tanggal_laporan::text t from foto where id = $1`, [f1])).toEqual([{ t: '2026-08-05' }])
+  const [{ id: g }] = (await db.sebagai(pengawasA, `insert into foto_grup (proyek_id, nama) values ($1, 'Atap') returning id`, [pA])) as { id: string }[]
+  await db.sebagai(pengawasA, `insert into foto_grup_isi (grup_id, foto_id, proyek_id) values ($1, $2, $3)`, [g, f1, pA])
+  expect(await db.sebagai(perencanaA, `select g.nama, count(i.foto_id)::int n from foto_grup g left join foto_grup_isi i on i.grup_id = g.id group by g.nama`)).toEqual([{ nama: 'Atap', n: 1 }])
+  await expect(db.sebagai(perencanaA, `insert into foto_grup (proyek_id, nama) values ($1, 'X')`, [pA])).rejects.toThrow()
+  await expect(db.sebagai(pengawasA, `insert into foto_grup_isi (grup_id, foto_id, proyek_id) values ($1, $2, $3)`, [g, fB, pA])).rejects.toThrow()
+  await expect(db.sebagai(pengawasA, `insert into foto_grup (proyek_id, nama) values ($1, '  ')`, [pA])).rejects.toThrow()
+  // hapus grup: isinya lepas, fotonya tetap
+  await db.sebagai(pengawasA, `delete from foto_grup where id = $1`, [g])
+  expect(await db.admin(`select (select count(*)::int from foto_grup_isi) i, (select count(*)::int from foto where id = $1) f`, [f1])).toEqual([{ i: 0, f: 1 }])
+})

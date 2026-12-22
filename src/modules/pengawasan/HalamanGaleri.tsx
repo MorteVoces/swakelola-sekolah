@@ -13,6 +13,14 @@ import { DetailFoto } from './DetailFoto'
 import { belumDitag, KATEGORI_FOTO, kategoriFoto, LABEL_TAHAP, saringFoto, URUTAN_TAHAP, type FilterGaleri } from './foto-core'
 import { Dialog } from '../../layout/Dialog'
 import { FormUnggah } from './FormUnggah'
+import { GaleriPintar } from './GaleriPintar'
+import { useFotoGrup } from './api-galeri'
+import { useProyek } from '../proyek/api'
+import { jumlahMinggu } from './progres-core'
+
+type Tampilan = 'grup' | 'semua' | 'kategori'
+const KUNCI_TAMPILAN = 'rs-galeri-tampilan'
+const bacaTampilan = (): Tampilan => { try { const v = localStorage.getItem(KUNCI_TAMPILAN); return v === 'semua' || v === 'kategori' ? v : 'grup' } catch { return 'grup' } }
 
 function useAntreanProyek(proyekId: string): ItemAntrean[] {
   const [xs, setXs] = useState<ItemAntrean[]>([])
@@ -74,6 +82,10 @@ export function HalamanGaleri() {
   const [lihatSemua, setLihatSemua] = useState<(typeof KATEGORI_FOTO)[number] | null>(null)
   const [pilihan, setPilihan] = useState<{ files: File[]; sumber: SumberFoto } | null>(null)
   const [buka, setBuka] = useState<Foto | null>(null)
+  const [tampilan, setTampilanState] = useState<Tampilan>(bacaTampilan)
+  const setTampilan = (t: Tampilan) => { setTampilanState(t); try { localStorage.setItem(KUNCI_TAMPILAN, t) } catch { /* abaikan */ } }
+  const proyek = useProyek(proyekId).data?.proyek
+  const grupFoto = useFotoGrup(proyekId).data ?? { grup: [], isi: [] }
 
   const tl = !!pengguna?.team_leader
   const bolehUnggah = bisa({ teamLeader: tl, jabatan }, 'unggah_foto')
@@ -186,8 +198,26 @@ export function HalamanGaleri() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Tampilan galeri">
+        {([['grup', 'Per grup'], ['semua', 'Semua foto'], ['kategori', 'Per kategori']] as const).map(([k, t]) => (
+          <button key={k} type="button" aria-pressed={tampilan === k} className={`seg-btn${tampilan === k ? ' is-active' : ''}`} onClick={() => setTampilan(k)}>{t}</button>
+        ))}
+      </div>
+
       {qFoto.isLoading ? (
         <div className="card h-40 animate-pulse" aria-label="Memuat foto" />
+      ) : tampilan !== 'kategori' ? (
+        <div className="space-y-4">
+          {antreTampil.length > 0 && (
+            <section className="card space-y-2" aria-label="Foto antrean">
+              <h2 className="font-semibold">Antrean kirim <span className="badge num">{antreTampil.length}</span></h2>
+              <ul className={GRID}>{antreTampil.map(ubinAntre)}</ul>
+            </section>
+          )}
+          <GaleriPintar proyekId={proyekId} foto={tampil} url={url} mulai={proyek?.tanggal_mulai ?? null} nMinggu={jumlahMinggu(proyek?.durasi_hari ?? 120)}
+            menu={menu} item={item} grup={grupFoto} boleh={bolehUnggah} tampilan={tampilan}
+            label={(f) => label(f.tahap, f.menu_id, f.keterangan)} onBuka={setBuka} />
+        </div>
       ) : modePulau ? (
         semua.length === 0 && antre.length === 0 ? (
           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada foto untuk proyek ini.</p>
