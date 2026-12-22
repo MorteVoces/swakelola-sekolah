@@ -120,6 +120,26 @@ export function terapkanPersen(j: JadwalBaru, persen: Map<number, number>): { ja
   return { jadwal: { rab_item_id: j.rab_item_id, minggu: pakai.map(([m]) => m), porsi: pakai.map(([, v]) => v) } }
 }
 
+/**
+ * Mode Edit angka: angka di sel = bobot item yang jatuh di minggu itu (persen dari total proyek), sama dengan yang tampil
+ * di mode Klik minggu. Jumlah baris harus sama dengan bobot item; selisih pembulatan tampilan (3 desimal per sel)
+ * diterima lalu porsinya dinormalkan ke 100%. Nol mematikan minggu itu.
+ */
+export function terapkanBobot(j: JadwalBaru, bobot: number, nilai: Map<number, number>): { jadwal: JadwalBaru } | { galat: string } {
+  const isi = [...nilai].filter(([, v]) => Number.isFinite(v))
+  if (isi.some(([, v]) => v < 0)) return { galat: 'Angka tidak boleh negatif' }
+  const total = isi.reduce((s, [, v]) => s + v, 0)
+  const toleransi = Math.max(0.001, isi.length * 0.0005) + 1e-9
+  if (!(bobot > 0) || total <= 0 || Math.abs(total - bobot) > toleransi) {
+    return { galat: `Jumlah baris harus sama dengan bobot item (${bobot.toLocaleString('id-ID', { maximumFractionDigits: 3 })}%)` }
+  }
+  const pakai = isi.filter(([, v]) => v > 0).sort((a, b) => a[0] - b[0])
+  const r4 = (x: number) => Math.round(x * 1e4) / 1e4
+  const porsi = pakai.map(([, v]) => r4((v / total) * 100))
+  porsi[porsi.length - 1] = r4(100 - porsi.slice(0, -1).reduce((s, v) => s + v, 0))
+  return { jadwal: { rab_item_id: j.rab_item_id, minggu: pakai.map(([m]) => m), porsi } }
+}
+
 export const itemTanpaJadwal = (itemIds: string[], jadwal: { rab_item_id: string }[]): string[] => {
   const ada = new Set(jadwal.map((j) => j.rab_item_id))
   return itemIds.filter((id) => !ada.has(id))

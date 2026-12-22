@@ -90,19 +90,22 @@ test('klik sel minggu menyalakan minggu itu dan menyimpan', async () => {
   ])), { timeout: 3000 })
 })
 
-test('edit angka %: jumlah bukan 100 ditolak dengan pesan, 100 disimpan sebagai porsi', async () => {
+test('edit angka: angka sama dengan mode klik (bobot % proyek); jumlah ≠ bobot item ditolak, = bobot disimpan', async () => {
   siapkan({ peran: 'perencana', jadwal: [J('i1', [1, 2]), J('i2', [3, 4])] })
   tampil()
-  await userEvent.click(screen.getByRole('radio', { name: 'Edit angka %' }))
-  const m3 = screen.getByLabelText('Persen Pasang plafon minggu 3')
+  // Pasang plafon bobot 75%: mode klik menampilkan 37,5 per minggu, mode edit angka juga
+  expect(screen.getByRole('button', { name: 'Pasang plafon minggu 3' })).toHaveTextContent('37,5')
+  await userEvent.click(screen.getByRole('radio', { name: 'Edit angka' }))
+  expect(screen.getByLabelText('Bobot Pasang plafon minggu 3')).toHaveValue('37,5')
+  const m3 = screen.getByLabelText('Bobot Pasang plafon minggu 3')
   await userEvent.clear(m3)
   await userEvent.type(m3, '30{Enter}')
-  expect(screen.getByText('Jumlah persen minggu harus 100%')).toBeInTheDocument()
-  const m4 = screen.getByLabelText('Persen Pasang plafon minggu 4')
+  expect(screen.getByText('Jumlah baris harus sama dengan bobot item (75%)')).toBeInTheDocument()
+  const m4 = screen.getByLabelText('Bobot Pasang plafon minggu 4')
   await userEvent.clear(m4)
-  await userEvent.type(m4, '70{Enter}')
+  await userEvent.type(m4, '45{Enter}')
   await waitFor(() => expect(api.simpanJadwalSemua).toHaveBeenCalledWith('p1', expect.arrayContaining([
-    { rab_item_id: 'i2', minggu: [3, 4], porsi: [30, 70] },
+    { rab_item_id: 'i2', minggu: [3, 4], porsi: [40, 60] },
   ])), { timeout: 3000 })
 })
 
@@ -174,14 +177,14 @@ test('data jadwal dari cache lama yang sedang dimuat ulang: tidak ada usulan oto
   expect(api.simpanJadwalSemua).not.toHaveBeenCalled()
 })
 
-test('edit angka %: masuk-keluar sel tanpa mengubah tidak memunculkan galat pembulatan (3 minggu = 33,33 ×3)', async () => {
+test('edit angka: masuk-keluar sel tanpa mengubah tidak memunculkan galat pembulatan (3 minggu = 25 ×3)', async () => {
   siapkan({ peran: 'perencana', jadwal: [J('i1', [1, 2]), J('i2', [3, 4, 5])] })
   tampil()
-  await userEvent.click(screen.getByRole('radio', { name: 'Edit angka %' }))
-  await userEvent.click(screen.getByLabelText('Persen Pasang plafon minggu 3'))
-  await userEvent.click(screen.getByLabelText('Persen Pasang plafon minggu 4'))
+  await userEvent.click(screen.getByRole('radio', { name: 'Edit angka' }))
+  await userEvent.click(screen.getByLabelText('Bobot Pasang plafon minggu 3'))
+  await userEvent.click(screen.getByLabelText('Bobot Pasang plafon minggu 4'))
   await userEvent.tab()
-  expect(screen.queryByText('Jumlah persen minggu harus 100%')).toBeNull()
+  expect(screen.queryByText(/Jumlah baris harus/)).toBeNull()
   await new Promise((r) => setTimeout(r, 1000))
   expect(api.simpanJadwalSemua).not.toHaveBeenCalled()
 })

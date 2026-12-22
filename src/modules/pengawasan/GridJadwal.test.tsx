@@ -17,7 +17,7 @@ test('klik minggu: pola porsi bisa dipilih rata, naik, atau turun', async () => 
 
 test('edit angka: huruf tidak bisa diketik', async () => {
   render(<GridJadwal item={item} menu={menu} jadwal={[{ rab_item_id: 'i1', minggu: [1], porsi: null }]} nMinggu={4} mode="angka" onUbah={vi.fn()} />)
-  const sel = screen.getByLabelText('Persen Pasang bata minggu 1')
+  const sel = screen.getByLabelText('Bobot Pasang bata minggu 1')
   await userEvent.clear(sel)
   await userEvent.type(sel, 'sada7,5')
   expect(sel).toHaveValue('7,5')

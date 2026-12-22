@@ -178,7 +178,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
       {(bisaUbah || revisi) && (
         <div className="flex flex-wrap items-center gap-2">
           <div role="radiogroup" aria-label="Cara mengisi" className="flex gap-2">
-            {([['klik', 'Klik minggu'], ['angka', 'Edit angka %']] as const).map(([k, t]) => (
+            {([['klik', 'Klik minggu'], ['angka', 'Edit angka']] as const).map(([k, t]) => (
               <label key={k} className={`seg-btn cursor-pointer${mode === k ? ' is-active' : ''}`}>
                 <input type="radio" name="mode-jadwal" className="sr-only" checked={mode === k} onChange={() => setMode(k)} />{t}
               </label>
@@ -192,8 +192,8 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
         {modeGrid === 'baca'
           ? 'Digunakan untuk: melihat minggu kerja tiap item dan rencana kumulatif yang menjadi acuan progres.'
           : mode === 'klik'
-            ? 'Digunakan untuk: menentukan minggu kerja tiap item. Klik sel untuk menyalakan atau mematikan minggu, lalu pilih pola porsinya: rata, naik, atau menurun.'
-            : 'Digunakan untuk: mengatur porsi tiap minggu. Angka di sel = persen dari bobot item itu; jumlah tiap baris harus 100%.'}
+            ? 'Digunakan untuk: menentukan minggu kerja tiap item. Klik sel untuk menyalakan atau mematikan minggu, lalu pilih pola porsinya: rata, naik, atau menurun. Angka di sel = bobot item di minggu itu (persen dari total proyek).'
+            : 'Digunakan untuk: mengatur porsi tiap minggu. Angka di sel sama dengan mode Klik minggu: bobot item di minggu itu (persen dari total proyek); jumlah tiap baris harus sama dengan bobot item. Isi 0 untuk mematikan minggu.'}
       </p>
 
       <GridJadwal item={r.item} menu={rab.menu} jadwal={tampil} nMinggu={nMinggu} mode={modeGrid} onUbah={ganti} onHapus={hapus} />

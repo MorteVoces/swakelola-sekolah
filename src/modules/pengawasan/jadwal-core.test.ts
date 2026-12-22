@@ -1,4 +1,4 @@
-import { dariBaru, itemTanpaJadwal, polaJadwal, polaPorsi, porsiMingguan, terapkanPersen, toggleMinggu, usulanJadwal } from './jadwal-core'
+import { dariBaru, itemTanpaJadwal, polaJadwal, polaPorsi, porsiMingguan, terapkanBobot, terapkanPersen, toggleMinggu, usulanJadwal } from './jadwal-core'
 import { kurvaRencana } from './progres-core'
 import { susunJadwalKlasik } from './jadwal-klasik'
 
@@ -90,5 +90,25 @@ describe('pola porsi (rata / naik / turun) setelah klik minggu', () => {
   })
   test('klik minggu mempertahankan pola naik/turun', () => {
     expect(toggleMinggu({ rab_item_id: 'x', minggu: [1, 2, 3, 4], porsi: [10, 20, 30, 40] }, 4)).toEqual({ rab_item_id: 'x', minggu: [1, 2, 3], porsi: [16.67, 33.33, 50] })
+  })
+})
+
+describe('terapkanBobot: angka di sel = bobot item (persen total proyek), sama dengan mode klik', () => {
+  const j = { rab_item_id: 'x', minggu: [1, 2], porsi: null }
+  test('jumlah baris = bobot item → porsi persen item', () => {
+    expect(terapkanBobot(j, 75, new Map([[1, 22.5], [2, 52.5]]))).toEqual({ jadwal: { rab_item_id: 'x', minggu: [1, 2], porsi: [30, 70] } })
+  })
+  test('jumlah beda dari bobot ditolak dengan pesan berisi bobot', () => {
+    expect(terapkanBobot(j, 75, new Map([[1, 30], [2, 70]]))).toEqual({ galat: 'Jumlah baris harus sama dengan bobot item (75%)' })
+  })
+  test('selisih pembulatan tampilan (3 desimal per sel) diterima lalu dinormalkan ke 100%', () => {
+    // bobot 0,2634 dibagi 3 tampil 0,088 ×3 = 0,264
+    const r = terapkanBobot({ rab_item_id: 'x', minggu: [1, 2, 3], porsi: null }, 0.2634, new Map([[1, 0.088], [2, 0.088], [3, 0.088]]))
+    expect('jadwal' in r && r.jadwal.porsi!.reduce((s, v) => s + v, 0)).toBeCloseTo(100, 6)
+  })
+  test('nol mematikan minggu; negatif ditolak', () => {
+    expect(terapkanBobot({ rab_item_id: 'x', minggu: [1, 2, 3], porsi: null }, 10, new Map([[1, 4], [2, 0], [3, 6]])))
+      .toEqual({ jadwal: { rab_item_id: 'x', minggu: [1, 3], porsi: [40, 60] } })
+    expect(terapkanBobot(j, 10, new Map([[1, -1], [2, 11]]))).toEqual({ galat: 'Angka tidak boleh negatif' })
   })
 })

@@ -1,14 +1,16 @@
-// Grid kurva S rencana ala Rumpaka: baris item × kolom minggu. Klik sel menyalakan/mematikan minggu,
-// atau isi persen per minggu (jumlah tiap baris 100%). Angka di sel = bobot item yang jatuh di minggu itu.
+// Grid kurva S rencana ala Rumpaka: baris item × kolom minggu. Klik sel menyalakan/mematikan minggu, atau ketik angkanya.
+// Di kedua mode angka di sel sama: bobot item yang jatuh di minggu itu (persen dari total proyek); jumlah baris = bobot item.
 import { Fragment, useMemo, useState } from 'react'
 import type { RabMenu } from '../../lib/db-types'
 import type { JadwalBaru } from './api-pengawasan'
-import { dariBaru, polaJadwal, polaPorsi, porsiMingguan, terapkanPersen, toggleMinggu, type Pola } from './jadwal-core'
+import { dariBaru, polaJadwal, polaPorsi, porsiMingguan, terapkanBobot, toggleMinggu, type Pola } from './jadwal-core'
 import { kurvaRencana } from './progres-core'
 import type { ItemProgres } from './ringkas'
 
 const dua = (n: number) => (Math.abs(n) < 0.005 ? '0' : n.toLocaleString('id-ID', { maximumFractionDigits: 2 }))
-const bacaPersen = (t: string) => { const s = t.trim().replace(',', '.'); return s === '' ? 0 : /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN }
+/** Angka sel: 3 desimal supaya bobot kecil (mis. 0,26 dibagi 5 minggu) tetap terbaca. */
+const tiga = (n: number) => (Math.abs(n) < 0.0005 ? '0' : n.toLocaleString('id-ID', { maximumFractionDigits: 3 }))
+const bacaAngka = (t: string) => { const s = t.trim().replace(',', '.'); return s === '' ? 0 : /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN }
 
 export function GridJadwal(p: {
   item: ItemProgres[]
@@ -36,7 +38,7 @@ export function GridJadwal(p: {
     if (baru) p.onUbah(baru)
     else p.onHapus?.(i.id)
   }
-  const nilaiKetik = (id: string, m: number) => ketik[id]?.[m] ?? dua((porsi.get(id)?.get(m) ?? 0) * 100)
+  const nilaiKetik = (i: ItemProgres, m: number) => ketik[i.id]?.[m] ?? tiga(i.bobot * (porsi.get(i.id)?.get(m) ?? 0))
   const terapkan = (i: ItemProgres) => {
     const j = per.get(i.id)
     // Hanya baris yang benar-benar diketik; sel yang tidak disentuh memakai nilai persisnya (bukan tampilan 2 desimal)
@@ -44,11 +46,11 @@ export function GridJadwal(p: {
     const peta = new Map<number, number>()
     for (const m of j.minggu) {
       const t = ketik[i.id]?.[m]
-      const v = t === undefined ? (porsi.get(i.id)?.get(m) ?? 0) * 100 : bacaPersen(t)
+      const v = t === undefined ? i.bobot * (porsi.get(i.id)?.get(m) ?? 0) : bacaAngka(t)
       if (Number.isNaN(v)) return setGalat((g) => ({ ...g, [i.id]: 'Angka tidak terbaca' }))
       peta.set(m, v)
     }
-    const r = terapkanPersen(j, peta)
+    const r = terapkanBobot(j, i.bobot, peta)
     if ('galat' in r) return setGalat((g) => ({ ...g, [i.id]: r.galat }))
     setGalat(({ [i.id]: _, ...g }) => g)
     setKetik(({ [i.id]: _, ...k }) => k)
@@ -81,7 +83,7 @@ export function GridJadwal(p: {
                   <td /><td />
                   {minggu.map((m) => {
                     const v = isi.reduce((s, i) => s + i.bobot * (porsi.get(i.id)?.get(m) ?? 0), 0)
-                    return <td key={m} className="p-1 num text-xs">{v > 0 ? dua(v) : ''}</td>
+                    return <td key={m} className="p-1 num text-xs">{v > 0 ? tiga(v) : ''}</td>
                   })}
                 </tr>
                 {isi.map((i) => {
@@ -108,7 +110,7 @@ export function GridJadwal(p: {
                       <td className="p-2 num text-center">{j ? Math.max(...j.minggu) : '—'}</td>
                       {minggu.map((m) => {
                         const nyala = !!pm?.has(m)
-                        const nilai = nyala ? dua(i.bobot * pm!.get(m)!) : ''
+                        const nilai = nyala ? tiga(i.bobot * pm!.get(m)!) : ''
                         if (p.mode === 'klik') {
                           return (
                             <td key={m} className="p-0">
@@ -120,8 +122,8 @@ export function GridJadwal(p: {
                         if (p.mode === 'angka' && nyala) {
                           return (
                             <td key={m} className="p-0">
-                              <input className="sel-minggu-isian num" inputMode="decimal" aria-label={`Persen ${i.uraian} minggu ${m}`}
-                                value={nilaiKetik(i.id, m)}
+                              <input className="sel-minggu-isian num" inputMode="decimal" aria-label={`Bobot ${i.uraian} minggu ${m}`}
+                                value={nilaiKetik(i, m)}
                                 onChange={(e) => { const v = e.target.value.replace(/[^\d.,]/g, ''); setKetik((k) => ({ ...k, [i.id]: { ...k[i.id], [m]: v } })) }}
                                 onBlur={() => terapkan(i)} onKeyDown={(e) => { if (e.key === 'Enter') terapkan(i) }} />
                             </td>
