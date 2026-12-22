@@ -59,13 +59,26 @@ test('foto eksterior: pengawas memilih satu foto per sisi dari foto proyek ini; 
   const f2 = await foto(p, pengawas)
   const fLain = await foto(q, tl)
   await db.sebagai(pengawas, `insert into foto_eksterior (proyek_id, sisi, foto_id) values ($1, 'depan', $2)`, [p, f1])
-  await db.sebagai(pengawas, `insert into foto_eksterior (proyek_id, sisi, foto_id) values ($1, 'depan', $2) on conflict (proyek_id, sisi) do update set foto_id = excluded.foto_id`, [p, f2])
+  await db.sebagai(pengawas, `insert into foto_eksterior (proyek_id, sisi, foto_id) values ($1, 'depan', $2) on conflict (proyek_id, bangunan, sisi) do update set foto_id = excluded.foto_id`, [p, f2])
   expect(await db.sebagai(perencana, `select sisi, foto_id from foto_eksterior`)).toEqual([{ sisi: 'depan', foto_id: f2 }])
   await expect(db.sebagai(pengawas, `insert into foto_eksterior (proyek_id, sisi, foto_id) values ($1, 'kiri', $2)`, [p, fLain])).rejects.toThrow()
   await expect(db.sebagai(pengawas, `insert into foto_eksterior (proyek_id, sisi, foto_id) values ($1, 'atas', $2)`, [p, f1])).rejects.toThrow()
   await expect(db.sebagai(perencana, `insert into foto_eksterior (proyek_id, sisi, foto_id) values ($1, 'kiri', $2)`, [p, f1])).rejects.toThrow()
   await db.admin(`delete from foto where id = $1`, [f2])
   expect(await db.admin(`select count(*)::int n from foto_eksterior`)).toEqual([{ n: 0 }])
+})
+
+test('foto eksterior per bangunan: tiap bangunan punya empat tampak sendiri; nama bangunan bisa diganti; nama kosong ditolak', async () => {
+  const f1 = await foto(p, pengawas)
+  await db.sebagai(pengawas, `insert into foto_eksterior (proyek_id, sisi, foto_id) values ($1, 'depan', $2)`, [p, f1])
+  await db.sebagai(pengawas, `insert into foto_eksterior (proyek_id, bangunan, sisi, foto_id) values ($1, 'Gedung B', 'depan', $2)`, [p, f1])
+  expect(await db.sebagai(perencana, `select bangunan, sisi from foto_eksterior where proyek_id = $1 order by bangunan`, [p]))
+    .toEqual([{ bangunan: 'Bangunan 1', sisi: 'depan' }, { bangunan: 'Gedung B', sisi: 'depan' }])
+  await db.sebagai(pengawas, `update foto_eksterior set bangunan = 'Gedung A' where proyek_id = $1 and bangunan = 'Bangunan 1'`, [p])
+  expect(await db.admin(`select bangunan from foto_eksterior where proyek_id = $1 order by bangunan`, [p])).toEqual([{ bangunan: 'Gedung A' }, { bangunan: 'Gedung B' }])
+  await expect(db.sebagai(pengawas, `insert into foto_eksterior (proyek_id, bangunan, sisi, foto_id) values ($1, '  ', 'kiri', $2)`, [p, f1])).rejects.toThrow()
+  await expect(db.sebagai(pengawas, `update foto_eksterior set bangunan = 'Gedung B' where proyek_id = $1 and bangunan = 'Gedung A'`, [p])).rejects.toThrow()
+  await db.admin(`delete from foto_eksterior where proyek_id = $1`, [p])
 })
 
 test('review: proyek dihapus — TL kantor itu masih bisa melihat & menghapus berkas dokumennya; penyapu dokumen_yatim menemukannya', async () => {

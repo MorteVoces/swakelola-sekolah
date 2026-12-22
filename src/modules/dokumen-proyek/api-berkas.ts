@@ -57,21 +57,29 @@ export async function urlUnduh(b: Pick<BerkasProyek, 'path' | 'nama'>, unduh = t
 export type SisiEksterior = 'depan' | 'belakang' | 'kanan' | 'kiri'
 export const SISI_EKSTERIOR: [SisiEksterior, string][] = [['depan', 'Tampak depan'], ['belakang', 'Tampak belakang'], ['kanan', 'Tampak kanan'], ['kiri', 'Tampak kiri']]
 
+export interface FotoEksteriorBaris { bangunan: string; sisi: SisiEksterior; foto_id: string }
+
 export const useFotoEksterior = (proyekId: string) => useQuery({
   queryKey: ['foto-eksterior', proyekId],
   queryFn: async () => {
-    const r = await supabase.from('foto_eksterior').select('sisi, foto_id').eq('proyek_id', proyekId)
+    const r = await supabase.from('foto_eksterior').select('bangunan, sisi, foto_id').eq('proyek_id', proyekId).order('dibuat_pada')
     if (r.error) throw new Error(r.error.message)
-    return (r.data ?? []) as { sisi: SisiEksterior; foto_id: string }[]
+    return (r.data ?? []) as FotoEksteriorBaris[]
   },
 })
 
-export async function pasangFotoEksterior(proyekId: string, sisi: SisiEksterior, fotoId: string | null) {
+export async function pasangFotoEksterior(proyekId: string, bangunan: string, sisi: SisiEksterior, fotoId: string | null) {
   const r = fotoId
-    ? await supabase.from('foto_eksterior').upsert({ proyek_id: proyekId, sisi, foto_id: fotoId }, { onConflict: 'proyek_id,sisi' }).select('sisi')
-    : await supabase.from('foto_eksterior').delete().eq('proyek_id', proyekId).eq('sisi', sisi).select('sisi')
+    ? await supabase.from('foto_eksterior').upsert({ proyek_id: proyekId, bangunan, sisi, foto_id: fotoId }, { onConflict: 'proyek_id,bangunan,sisi' }).select('sisi')
+    : await supabase.from('foto_eksterior').delete().eq('proyek_id', proyekId).eq('bangunan', bangunan).eq('sisi', sisi).select('sisi')
   if (r.error) throw new Error(r.error.message)
   if (fotoId && !r.data?.length) throw new Error('Hanya Pengawas atau Team Leader yang bisa mengatur foto eksterior.')
+}
+
+/** Ganti nama bangunan: semua tampaknya ikut pindah nama. */
+export async function ubahNamaBangunan(proyekId: string, lama: string, baru: string) {
+  const r = await supabase.from('foto_eksterior').update({ bangunan: baru }).eq('proyek_id', proyekId).eq('bangunan', lama).select('sisi')
+  if (r.error) throw new Error(r.error.code === '23505' ? `Nama ${baru} sudah dipakai bangunan lain.` : r.error.message)
 }
 
 // ---- Pembersihan (Team Leader) ----

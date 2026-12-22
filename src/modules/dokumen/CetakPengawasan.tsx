@@ -10,6 +10,7 @@ import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
 import { LABEL_CUACA, usePengawasan, type DataPengawasan } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
 import { SISI_EKSTERIOR, useFotoEksterior } from '../dokumen-proyek/api-berkas'
+import { daftarBangunan } from '../dokumen-proyek/berkas-core'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { useFotoTanggal } from '../pengawasan/FotoTanggal'
 import { JENIS_TENAGA, LABEL_TENAGA, mingguKe, rekapTenaga, rentangMinggu } from '../pengawasan/progres-core'
@@ -575,27 +576,38 @@ export function HalamanCetakPendahuluan() {
   )
 }
 
-/** Foto eksterior bangunan (tampak depan, belakang, kanan, kiri) yang dipilih di Dokumen proyek; foto ukuran penuh supaya tajam dicetak. */
+/** Foto eksterior per bangunan (tampak depan, belakang, kanan, kiri) yang dipilih di Dokumen proyek; foto ukuran penuh
+ * supaya tajam dicetak. Satu bangunan dicetak tanpa judul; beberapa bangunan diberi judul namanya. */
 function FotoEksteriorCetak({ proyekId }: { proyekId: string }) {
   const f = useFoto(proyekId).data ?? []
   const pasang = useFotoEksterior(proyekId).data ?? []
-  const per = SISI_EKSTERIOR.map(([sisi, label]) => ({ label, foto: f.find((x) => x.id === pasang.find((p) => p.sisi === sisi)?.foto_id) }))
-  const url = useUrlTanda(per.flatMap((x) => (x.foto ? [x.foto.path] : [])))
+  const bangunan = daftarBangunan(pasang)
+  const banyak = bangunan.length > 1
+  const per = bangunan.map((b) => ({
+    b, sisi: SISI_EKSTERIOR.map(([sisi, label]) => ({ label, foto: f.find((x) => x.id === pasang.find((p) => p.bangunan === b && p.sisi === sisi)?.foto_id) })),
+  }))
+  const url = useUrlTanda(per.flatMap((g) => g.sisi.flatMap((x) => (x.foto ? [x.foto.path] : []))))
   return (
-    <section aria-label="Foto eksterior bangunan" style={{ breakInside: 'avoid', marginBottom: '3mm' }}>
+    <section aria-label="Foto eksterior bangunan" style={{ marginBottom: '3mm' }}>
       <p><strong>Foto eksterior bangunan</strong></p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '2mm' }}>
-        {per.map((x) => {
-          const src = x.foto ? url.data?.get(x.foto.path) : undefined
-          return (
-            <figure key={x.label} style={{ margin: 0 }}>
-              {src ? <img src={src} alt={x.label} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover' }} />
-                : <div style={{ aspectRatio: '4 / 3', border: '1px dashed var(--ink-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '8pt' }}>{x.foto ? '' : 'Foto belum dipilih'}</div>}
-              <figcaption style={{ fontSize: '8.5pt', textAlign: 'center' }}>{x.label}</figcaption>
-            </figure>
-          )
-        })}
-      </div>
+      {per.map((g) => (
+        <div key={g.b} style={{ breakInside: 'avoid', marginBottom: '2mm' }}>
+          {banyak && <p style={{ fontWeight: 600, margin: '1mm 0' }}>{g.b}</p>}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '2mm' }}>
+            {g.sisi.map((x) => {
+              const src = x.foto ? url.data?.get(x.foto.path) : undefined
+              const alt = banyak ? `${g.b} · ${x.label}` : x.label
+              return (
+                <figure key={x.label} style={{ margin: 0 }}>
+                  {src ? <img src={src} alt={alt} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover' }} />
+                    : <div style={{ aspectRatio: '4 / 3', border: '1px dashed var(--ink-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '8pt' }}>{x.foto ? '' : 'Foto belum dipilih'}</div>}
+                  <figcaption style={{ fontSize: '8.5pt', textAlign: 'center' }}>{x.label}</figcaption>
+                </figure>
+              )
+            })}
+          </div>
+        </div>
+      ))}
     </section>
   )
 }

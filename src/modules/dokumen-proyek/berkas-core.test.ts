@@ -1,4 +1,4 @@
-import { BATAS_BERKAS, FOLDER_BERKAS, formatUkuran, namaAman, pathBerkas, tebakFolder, validasiBerkas } from './berkas-core'
+import { BATAS_BERKAS, FOLDER_BERKAS, formatUkuran, namaAman, pathBerkas, tebakFolder, validasiBerkas, daftarBangunan, namaBangunanBaru } from './berkas-core'
 
 test('nama aman untuk kunci storage: huruf, angka, titik, minus; ekstensi dijaga; tidak kosong; maksimal 100 karakter', () => {
   expect(namaAman('Gambar Kerja (rev 2).PDF')).toBe('Gambar-Kerja-rev-2.PDF')
@@ -30,4 +30,15 @@ test('folder ditebak dari jenis berkas; label folder lengkap', () => {
   expect(tebakFolder('foto.jpg', 'image/jpeg')).toBe('foto')
   expect(tebakFolder('RAB.xlsx', '')).toBe('lainnya')
   expect(Object.keys(FOLDER_BERKAS)).toEqual(['kontrak', 'gambar', 'administrasi', 'laporan', 'foto', 'lainnya'])
+})
+
+describe('bangunan foto eksterior', () => {
+  test('daftar bangunan urut kemunculan, tanpa ganda; kosong = satu bangunan bawaan', () => {
+    expect(daftarBangunan([])).toEqual(['Bangunan 1'])
+    expect(daftarBangunan([{ bangunan: 'Gedung A' }, { bangunan: 'Gedung B' }, { bangunan: 'Gedung A' }], ['Bangunan 3'])).toEqual(['Gedung A', 'Gedung B', 'Bangunan 3'])
+  })
+  test('nama bangunan baru tidak bentrok', () => {
+    expect(namaBangunanBaru(['Bangunan 1'])).toBe('Bangunan 2')
+    expect(namaBangunanBaru(['Gedung A', 'Bangunan 2'])).toBe('Bangunan 3')
+  })
 })

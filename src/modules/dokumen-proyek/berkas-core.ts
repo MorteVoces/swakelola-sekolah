@@ -40,3 +40,16 @@ export function tebakFolder(nama: string, mime: string): FolderBerkas {
   if (mime.startsWith('image/')) return 'foto'
   return 'lainnya'
 }
+
+// ---- Bangunan foto eksterior: satu proyek bisa punya beberapa bangunan, masing-masing empat tampak ----
+export const BANGUNAN_AWAL = 'Bangunan 1'
+
+/** Nama bangunan urut kemunculan (baris tersimpan lalu yang baru ditambah di layar); kosong = satu bangunan bawaan. */
+export function daftarBangunan(baris: { bangunan: string }[], tambahan: string[] = []): string[] {
+  const xs = [...new Set([...baris.map((b) => b.bangunan), ...tambahan])]
+  return xs.length ? xs : [BANGUNAN_AWAL]
+}
+
+export function namaBangunanBaru(ada: string[]): string {
+  for (let n = ada.length + 1; ; n++) if (!ada.includes(`Bangunan ${n}`)) return `Bangunan ${n}`
+}

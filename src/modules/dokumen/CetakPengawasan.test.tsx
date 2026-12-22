@@ -33,7 +33,8 @@ vi.mock('../pengawasan/api-foto', () => ({
   useFoto: () => ({ data: FOTO }),
   useUrlTanda: (ps: string[]) => ({ data: new Map(ps.map((x) => [x, `https://foto.test/${x}`])) }),
 }))
-vi.mock('../dokumen-proyek/api-berkas', async (asli) => ({ ...(await asli<object>()), useFotoEksterior: () => ({ data: [{ sisi: 'depan', foto_id: 'f1' }] }) }))
+const eks = { data: [{ bangunan: 'Bangunan 1', sisi: 'depan', foto_id: 'f1' }] as { bangunan: string; sisi: string; foto_id: string }[] }
+vi.mock('../dokumen-proyek/api-berkas', async (asli) => ({ ...(await asli<object>()), useFotoEksterior: () => eks }))
 vi.mock('../keuangan/api-keuangan', () => ({ useMaterialMutasi: () => ({ data: [
   { id: 'mm1', proyek_id: 'p1', tanggal: '2026-08-05', nama: 'Bata merah', satuan: 'bh', jenis: 'masuk', volume: 2000, keterangan: '', nomor_bpb: '' },
   { id: 'mm2', proyek_id: 'p1', tanggal: '2026-08-05', nama: 'Sisa kayu', satuan: 'btg', jenis: 'keluar', volume: 3, keterangan: '', nomor_bpb: '' },
@@ -133,4 +134,16 @@ test('laporan pendahuluan memuat foto eksterior bangunan: tampak depan, belakang
   const sek = screen.getByRole('region', { name: 'Foto eksterior bangunan' })
   expect(within(sek).getByRole('img', { name: 'Tampak depan' })).toHaveAttribute('src', 'https://foto.test/p1/f1.webp')
   for (const s of ['Tampak belakang', 'Tampak kanan', 'Tampak kiri']) expect(within(sek).getByText(s)).toBeInTheDocument()
+})
+
+test('laporan pendahuluan: sekolah dengan beberapa bangunan dicetak per bangunan berjudul namanya', () => {
+  eks.data = [{ bangunan: 'Gedung A', sisi: 'depan', foto_id: 'f1' }, { bangunan: 'Gedung B', sisi: 'kiri', foto_id: 'f1' }]
+  try {
+    tampil('/proyek/p1/cetak/pendahuluan', '/proyek/:id/cetak/pendahuluan', <HalamanCetakPendahuluan />)
+    const sek = screen.getByRole('region', { name: 'Foto eksterior bangunan' })
+    expect(within(sek).getByText('Gedung A')).toBeInTheDocument()
+    expect(within(sek).getByText('Gedung B')).toBeInTheDocument()
+    expect(within(sek).getByRole('img', { name: 'Gedung A · Tampak depan' })).toBeInTheDocument()
+    expect(within(sek).getByRole('img', { name: 'Gedung B · Tampak kiri' })).toBeInTheDocument()
+  } finally { eks.data = [{ bangunan: 'Bangunan 1', sisi: 'depan', foto_id: 'f1' }] }
 })
