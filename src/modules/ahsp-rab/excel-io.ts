@@ -6,7 +6,7 @@ import { hitungRab } from './ahsp-core'
 import { keTeksDb } from './desimal'
 import { keBarisRab } from './rab-data'
 import { susunHierarki } from './kelompok-core'
-import { analisaTerpakai, LABEL_JENIS_ANALISA } from './analisa-core'
+import { analisaTerpakai, HURUF_JENIS, LABEL_JENIS_ANALISA } from './analisa-core'
 import { jumlahMinggu, kurvaRencana } from '../pengawasan/progres-core'
 import { porsiMingguan, type JadwalBentuk } from '../pengawasan/jadwal-core'
 
@@ -137,7 +137,7 @@ export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Pr
     wsAn.addRow(['No', 'Uraian', 'Kode', 'Sat', 'Koefisien', 'Harga Satuan', 'Jumlah']).font = { bold: true }
     let awal = 0
     for (const k of a.kelompok) {
-      wsAn.addRow(['', LABEL_JENIS_ANALISA[k.jenis]]).font = { italic: true, bold: true }
+      wsAn.addRow([HURUF_JENIS[k.jenis], LABEL_JENIS_ANALISA[k.jenis]]).font = { italic: true, bold: true }
       const mulai = wsAn.rowCount + 1
       k.baris.forEach((b, i) => {
         const r = wsAn.addRow([i + 1, b.nama, b.kode, b.satuan, des(b.koefisien), b.harga === null ? null : Number(b.harga), null])
@@ -149,10 +149,16 @@ export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Pr
       sub.font = { bold: true }
     }
     const akhir = wsAn.rowCount
-    const hs = wsAn.addRow(['', 'Harga satuan pekerjaan', null, null, null, null,
-      a.hargaSatuan === null ? 'Harga belum ada'
-        // tanpa baris komponen tidak ada rentang yang sah untuk dijumlah
-        : awal ? { formula: `ROUND(SUMPRODUCT(E${awal}:E${akhir},F${awal}:F${akhir}),0)`, result: Number(a.hargaSatuan) } : Number(a.hargaSatuan)])
+    const lengkap = a.hargaSatuan !== null
+    // D = Σ koefisien × harga (tepat), E = D × O&P, F = ROUND(D + E)
+    const rD = wsAn.addRow(['D', 'Jumlah harga tenaga, material dan peralatan (A + B + C)', null, null, null, null,
+      !lengkap ? 'Harga belum ada' : awal ? { formula: `SUMPRODUCT(E${awal}:E${akhir},F${awal}:F${akhir})`, result: Number(a.jumlahD) } : Number(a.jumlahD)])
+    rD.font = { bold: true }
+    const rE = wsAn.addRow(['E', `Overhead + profit (${String(a.overhead).replace('.', ',')}%)`, null, null, a.overhead / 100, null,
+      !lengkap ? null : { formula: `G${rD.number}*E${wsAn.rowCount + 1}`, result: Number(a.nilaiE) }])
+    rE.getCell(5).numFmt = '0%'
+    const hs = wsAn.addRow(['F', 'Harga satuan pekerjaan (D + E)', null, null, null, null,
+      !lengkap ? 'Harga belum ada' : { formula: `ROUND(G${rD.number}+G${rE.number},0)`, result: Number(a.hargaSatuan) }])
     hs.font = { bold: true }
     if (a.hargaSatuan !== null) for (const id of a.itemIds) selHarga.set(id, { alamat: `Analisa!G${hs.number}`, nilai: Number(a.hargaSatuan) })
     wsAn.addRow([])

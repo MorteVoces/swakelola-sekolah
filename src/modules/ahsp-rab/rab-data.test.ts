@@ -1,3 +1,4 @@
+import { dataRabContoh } from './rab-uji'
 import { keBarisRab } from './rab-data'
 import { parseDes } from './desimal'
 import type { RabItem, RabKomponen } from '../../lib/db-types'
@@ -25,4 +26,10 @@ test('keBarisRab mengelompokkan komponen per baris dan mengubah angka ke desimal
 test('keBarisRab mengurutkan menurut urutan', () => {
   const b = keBarisRab([item({ id: 'b', urutan: 2 }), item({ id: 'a', urutan: 1 })], [])
   expect(b.map((x) => x.id)).toEqual(['a', 'b'])
+})
+
+test('O&P item ikut ke baris hitung RAB', () => {
+  const d = dataRabContoh()
+  const b = keBarisRab(d.item.map((i) => ({ ...i, overhead_persen: '10.00' })) as never, d.komponen as never)
+  expect(b[0].overhead).toBe(10)
 })

@@ -21,6 +21,8 @@ vi.mock('./api-pustaka', () => ({
   simpanAhsp: vi.fn(),
   imporSumberDaya: vi.fn(),
   imporAhsp: vi.fn(),
+  daftarAhsp: vi.fn(),
+  daftarSumberDaya: vi.fn(),
 }))
 
 const sd = (id: string, kode: string, jenis: 'bahan' | 'upah', satuan: string) => ({
@@ -117,7 +119,7 @@ test('impor sumber daya menyimpan ke daerah dan tahun terpilih', async () => {
   ;(io.bacaSheet as Mock).mockResolvedValue([['Kode', 'Uraian', 'Jenis', 'Satuan', 'Harga'], ['M.KAYU', 'Kayu', 'bahan', 'm3', '4.500.000']])
   ;(api.imporSumberDaya as Mock).mockResolvedValue(undefined)
   tampil()
-  await userEvent.upload(screen.getByLabelText('Pilih file Excel sumber daya'), new File(['x'], 'sd.xlsx'))
+  await userEvent.upload(screen.getByLabelText('Pilih file Excel material dan upah'), new File(['x'], 'sd.xlsx'))
   await userEvent.click(await screen.findByRole('button', { name: 'Simpan hasil impor' }))
   await waitFor(() => expect(api.imporSumberDaya).toHaveBeenCalled())
   const [data, daerah, tahun, pustaka] = (api.imporSumberDaya as Mock).mock.calls[0]
@@ -129,7 +131,7 @@ test('impor sumber daya menyimpan ke daerah dan tahun terpilih', async () => {
 test('tanpa hak kelola, tombol tambah dan impor tidak tampil', () => {
   siapkan({ boleh: false })
   tampil()
-  expect(screen.queryByLabelText('Pilih file Excel sumber daya')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Pilih file Excel material dan upah')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Tambah/ })).not.toBeInTheDocument()
 })
 
@@ -212,22 +214,72 @@ test('pustaka Custom tidak menampilkan AHSP acuan', async () => {
   expect(screen.queryByRole('row', { name: /A\.1/ })).not.toBeInTheDocument()
 })
 
-test('AHSP baru di pustaka Custom memakai sumber daya pustaka acuan (dirujuk dengan id)', async () => {
+test('AHSP baru di pustaka Custom: jendela analisa A–F, sumber daya acuan dirujuk dengan id, O&P maks 10%', async () => {
   siapkan()
   ;(api.simpanAhsp as Mock).mockResolvedValue(undefined)
+  ;(api.daftarSumberDaya as Mock).mockResolvedValue(SD)
+  ;(api.daftarAhsp as Mock).mockResolvedValueOnce(AHSP).mockResolvedValue([...AHSP, { ...AHSP[0], id: 'a9', pustaka_id: 'pCustom', kode: 'KST-0001', komponen: [] }])
   tampil('/pustaka/pCustom')
   await userEvent.click(screen.getByRole('tab', { name: 'AHSP' }))
   await userEvent.click(screen.getByRole('button', { name: 'Tambah AHSP' }))
-  await userEvent.type(screen.getByLabelText('Kode'), 'C.01')
-  await userEvent.type(screen.getByLabelText('Uraian'), 'Pekerjaan khusus')
-  await userEvent.type(screen.getByLabelText('Satuan'), 'ls')
-  await userEvent.selectOptions(screen.getByLabelText('Sumber daya'), 's')
-  await userEvent.type(screen.getByLabelText('Koefisien'), '2')
-  await userEvent.click(screen.getByRole('button', { name: 'Simpan AHSP' }))
+  const d = screen.getByRole('dialog', { name: 'Analisa baru' })
+  expect(within(d).getByLabelText('Kode')).toHaveValue('KST-0001')
+  await userEvent.type(within(d).getByLabelText('Uraian analisa'), 'Pekerjaan khusus')
+  await userEvent.type(within(d).getByLabelText('Satuan analisa'), 'ls')
+  await userEvent.type(within(d).getByLabelText('Cari material'), 'semen')
+  await userEvent.click(within(d).getByRole('button', { name: /M\.SEMEN · M\.SEMEN/ }))
+  await userEvent.type(within(d).getByLabelText('Koefisien M.SEMEN'), '2')
+  const op = within(d).getByLabelText('Overhead + profit (%)')
+  await userEvent.clear(op)
+  await userEvent.type(op, '12')
+  expect(within(d).getByText('Overhead + profit 0 sampai 10%')).toBeInTheDocument()
+  expect(within(d).getByRole('button', { name: 'Simpan AHSP' })).toBeDisabled()
+  await userEvent.clear(op)
+  await userEvent.type(op, '10')
+  expect(within(d).getByTestId('analisa-E')).toHaveTextContent('260')
+  expect(within(d).getByTestId('analisa-F')).toHaveTextContent('2.860')
+  await userEvent.click(within(d).getByRole('button', { name: 'Simpan AHSP' }))
   await waitFor(() => expect(api.simpanAhsp).toHaveBeenCalled())
   const [a, pustaka] = (api.simpanAhsp as Mock).mock.calls[0]
   expect(pustaka).toBe('pCustom')
-  expect(a.komponen).toEqual([{ sumber_daya_id: 's', koefisien: '2' }])
+  expect(a).toMatchObject({ kode: 'KST-0001', uraian: 'Pekerjaan khusus', satuan: 'ls', overhead_persen: 10, komponen: [{ sumber_daya_id: 's', koefisien: '2' }] })
+})
+
+test('tab AHSP: kolom O&P dan harga satuan F; rincian A–F saat baris dibuka', async () => {
+  siapkan()
+  ;(api.useAhsp as Mock).mockReturnValue({ data: [{ ...AHSP[0], overhead_persen: '10.00' }], isLoading: false })
+  tampil()
+  await userEvent.click(screen.getByRole('tab', { name: 'AHSP' }))
+  const baris = screen.getByRole('row', { name: /A\.1/ })
+  expect(within(baris).getByText('10%')).toBeInTheDocument()
+  expect(within(baris).getByText('Rp 138.474')).toBeInTheDocument()
+  await userEvent.click(baris)
+  const t = screen.getByRole('table', { name: 'Analisa A.1' })
+  expect(within(t).getByRole('row', { name: /^A Tenaga kerja/ })).toBeInTheDocument()
+  expect(within(t).getByRole('row', { name: /^B Material/ })).toBeInTheDocument()
+  expect(within(t).getByRole('row', { name: /^D Jumlah/ })).toHaveTextContent('125.885')
+  expect(within(t).getByRole('row', { name: /^E Overhead \+ profit \(10%\)/ })).toHaveTextContent('12.589')
+  expect(within(t).getByRole('row', { name: /^F Harga satuan pekerjaan/ })).toHaveTextContent('138.474')
+})
+
+test('Ubah AHSP membuka jendela analisa berisi komponen lama; kode tetap', async () => {
+  siapkan()
+  ;(api.simpanAhsp as Mock).mockResolvedValue(undefined)
+  ;(api.daftarSumberDaya as Mock).mockResolvedValue(SD)
+  ;(api.daftarAhsp as Mock).mockResolvedValue(AHSP)
+  tampil()
+  await userEvent.click(screen.getByRole('tab', { name: 'AHSP' }))
+  await userEvent.click(screen.getByRole('row', { name: /A\.1/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Ubah AHSP' }))
+  const d = screen.getByRole('dialog', { name: 'Ubah analisa' })
+  expect(within(d).getByLabelText('Kode')).toHaveAttribute('readonly')
+  expect(within(d).getByLabelText('Koefisien L.PEKERJA')).toHaveValue('0,3')
+  await userEvent.click(within(d).getByRole('button', { name: 'Simpan AHSP' }))
+  await waitFor(() => expect(api.simpanAhsp).toHaveBeenCalled())
+  const [a, pustaka] = (api.simpanAhsp as Mock).mock.calls[0]
+  expect(pustaka).toBe('pJabar')
+  expect(a).toMatchObject({ kode: 'A.1', overhead_persen: 0 })
+  expect(a.komponen).toHaveLength(7)
 })
 
 test('membuat pustaka acuan baru', async () => {
@@ -238,4 +290,51 @@ test('membuat pustaka acuan baru', async () => {
   await userEvent.type(screen.getByLabelText('Nama pustaka acuan'), 'HSPK DKI 2025')
   await userEvent.click(screen.getByRole('button', { name: 'Simpan pustaka' }))
   await waitFor(() => expect(api.buatPustaka).toHaveBeenCalledWith('k1', 'HSPK DKI 2025'))
+})
+
+describe('Material dan Upah (bug report Morte)', () => {
+  const SD_KAT = [
+    { ...sd('l1', 'L.01', 'upah', 'OH'), nama: 'Pekerja' },
+    { ...sd('b', 'M.01', 'bahan', 'bh'), nama: 'Bata merah', kategori: 'Pasangan & perekat' },
+    { ...sd('s', 'M.02', 'bahan', 'kg'), nama: 'Semen PC', kategori: 'Pasangan & perekat' },
+    { ...sd('k', 'M.03', 'bahan', 'm2'), nama: 'Keramik 30x30', kategori: 'Penutup lantai' },
+  ]
+  const siapkanKat = () => { siapkan(); (api.useSumberDaya as Mock).mockReturnValue({ data: SD_KAT, isLoading: false }) }
+
+  test('tab bernama Material dan Upah; daftar dikelompokkan per kategori dengan jumlah item', () => {
+    siapkanKat()
+    tampil()
+    expect(screen.getByRole('tab', { name: 'Material dan Upah' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('row', { name: /^Upah tenaga kerja · 1 item/ })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /^Pasangan & perekat · 2 item/ })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /^Penutup lantai · 1 item/ })).toBeInTheDocument()
+  })
+
+  test('saring jenis dan kategori', async () => {
+    siapkanKat()
+    tampil()
+    await userEvent.click(screen.getByRole('radio', { name: 'Upah' }))
+    expect(screen.getByRole('row', { name: /Pekerja/ })).toBeInTheDocument()
+    expect(screen.queryByRole('row', { name: /Bata merah/ })).toBeNull()
+    await userEvent.click(screen.getByRole('radio', { name: 'Semua' }))
+    await userEvent.selectOptions(screen.getByLabelText('Kategori'), 'Penutup lantai')
+    expect(screen.getByRole('row', { name: /Keramik 30x30/ })).toBeInTheDocument()
+    expect(screen.queryByRole('row', { name: /Semen PC/ })).toBeNull()
+  })
+
+  test('tambah item di kategori: jenis, kategori, dan kode berikutnya terisi; tersimpan dengan kategori', async () => {
+    siapkanKat()
+    ;(api.imporSumberDaya as Mock).mockResolvedValue(undefined)
+    tampil()
+    await userEvent.click(screen.getByRole('button', { name: 'Tambah di Pasangan & perekat' }))
+    expect(screen.getByLabelText('Jenis')).toHaveValue('bahan')
+    expect(screen.getByLabelText('Kategori item')).toHaveValue('Pasangan & perekat')
+    expect(screen.getByLabelText('Kode')).toHaveValue('M.04')
+    await userEvent.type(screen.getByLabelText('Uraian'), 'Pasir pasang')
+    await userEvent.type(screen.getByLabelText('Satuan'), 'm3')
+    await userEvent.type(screen.getByLabelText('Harga'), '270.000')
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan item' }))
+    await waitFor(() => expect(api.imporSumberDaya).toHaveBeenCalledWith(
+      [{ kode: 'M.04', nama: 'Pasir pasang', jenis: 'bahan', satuan: 'm3', harga: 270000n, kategori: 'Pasangan & perekat' }], 'Wonogiri', 2026, 'pJabar'))
+  })
 })

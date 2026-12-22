@@ -29,15 +29,19 @@ export async function ambilRab(proyekId: string): Promise<DataRab> {
     supabase.from('proyek').select('id, nama_sekolah, status_rab, nilai_bantuan').eq('id', proyekId).single(),
     supabase.from('rab_pengaturan').select('*').eq('proyek_id', proyekId).maybeSingle(),
     supabase.from('rab_menu').select('*').eq('proyek_id', proyekId).order('urutan'),
-    ambilSemua<RabItem>((a, z) => supabase.from('rab_item').select('*').eq('proyek_id', proyekId).order('urutan').order('id').range(a, z)),
+    ambilSemua<RabItem & { ahsp?: { overhead_persen: number | string } | null }>((a, z) =>
+      supabase.from('rab_item').select('*, ahsp:ahsp_id(overhead_persen)').eq('proyek_id', proyekId).order('urutan').order('id').range(a, z)),
     ambilSemua<RabKomponen>((a, z) =>
       supabase.from('v_rab_komponen').select('*').eq('proyek_id', proyekId).order('rab_item_id').order('sumber_daya_id').range(a, z)),
   ])
+  const proyek = cek(p) as DataRab['proyek']
+  // O&P yang berlaku: nilai AHSP terkini selama draf, nilai beku di rab_item setelah RAB disahkan.
+  const item: RabItem[] = i.map(({ ahsp, ...x }) => ({ ...x, overhead_persen: proyek.status_rab === 'draf' ? (ahsp?.overhead_persen ?? 0) : (x.overhead_persen ?? 0) }))
   return {
-    proyek: cek(p) as DataRab['proyek'],
+    proyek,
     pengaturan: cek(g) as RabPengaturan | null,
     menu: cek(m) as RabMenu[],
-    item: i,
+    item,
     komponen: k,
   }
 }

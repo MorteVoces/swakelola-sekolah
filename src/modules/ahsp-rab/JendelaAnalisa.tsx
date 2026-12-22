@@ -1,4 +1,5 @@
-// Jendela "Analisa baru": membuat analisa harga satuan di AHSP custom kantor tanpa meninggalkan RAB.
+// Jendela analisa harga satuan format A–F (A tenaga, B material, C alat, D, E overhead + profit, F): membuat analisa
+// baru di AHSP custom tanpa meninggalkan RAB, atau membuat/mengubah AHSP di pustaka mana pun dari halaman Pustaka.
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
@@ -6,12 +7,12 @@ import type { JenisSumberDaya, SumberDaya } from '../../lib/db-types'
 import { formatRupiah, parseRupiah } from '../../lib/format'
 import { Dialog } from '../../layout/Dialog'
 import { hitungAnalisa, kodeBerikut, kodeCustomBerikut } from './analisa-baru-core'
-import { daftarAhsp, daftarSumberDaya, imporSumberDaya, simpanAhspCustom, useHargaDasar, usePustaka, useSumberDaya, type AhspLengkap, type KomponenSimpan } from './api-pustaka'
-import { keTeksDb, parseDesKetik } from './desimal'
+import { daftarAhsp, daftarSumberDaya, imporSumberDaya, simpanAhsp, useHargaDasar, usePustaka, useSumberDaya, type AhspLengkap, type KomponenSimpan } from './api-pustaka'
+import { formatDes, keTeksDb, parseDes, parseDesKetik } from './desimal'
 
 const BAGIAN: { jenis: JenisSumberDaya; huruf: 'A' | 'B' | 'C'; judul: string; cari: string; baru: string }[] = [
   { jenis: 'upah', huruf: 'A', judul: 'Tenaga kerja', cari: 'Cari tenaga kerja', baru: 'Tenaga baru' },
-  { jenis: 'bahan', huruf: 'B', judul: 'Bahan', cari: 'Cari bahan', baru: 'Bahan baru' },
+  { jenis: 'bahan', huruf: 'B', judul: 'Material', cari: 'Cari material', baru: 'Material baru' },
   { jenis: 'alat', huruf: 'C', judul: 'Peralatan', cari: 'Cari peralatan', baru: 'Alat baru' },
 ]
 const IKON = { 'aria-hidden': true, strokeWidth: 1.75, size: 15 } as const
@@ -34,30 +35,47 @@ export function JendelaAnalisa(p: {
   tahun: number
   /** Pustaka acuan RAB; sumber daya yang ditawarkan hanya dari pustaka ini dan pustaka Custom. */
   pustakaAcuan: string | null
-  /** Kode analisa yang sudah ada di pustaka Custom (untuk usulan kode dan cegah tabrakan). */
+  /** Kode analisa yang sudah ada di pustaka tujuan (untuk usulan kode dan cegah tabrakan). */
   kodeCustom: string[]
+  /** Pustaka tujuan; kosong = pustaka Custom kantor. Pustaka acuan hanya memakai sumber dayanya sendiri. */
+  pustakaTujuan?: string
+  /** AHSP yang diubah (kode tetap); kosong = analisa baru. */
+  awal?: AhspLengkap
+  /** Teks tombol simpan, mis. "Simpan AHSP" dari halaman Pustaka. */
+  labelSimpan?: string
   onSimpan: (a: AhspLengkap) => void
   onTutup: () => void
 }) {
   const qc = useQueryClient()
-  const custom = (usePustaka().data ?? []).find((x) => x.jenis === 'custom')
+  const semuaPustaka = usePustaka().data ?? []
+  const custom = p.pustakaTujuan ? semuaPustaka.find((x) => x.id === p.pustakaTujuan) : semuaPustaka.find((x) => x.jenis === 'custom')
   const semuaSd = useSumberDaya().data ?? []
   const hargaDasar = useHargaDasar(p.daerah, p.tahun).data
   const harga = useMemo(() => new Map((hargaDasar ?? []).map((h) => [h.sumber_daya_id, BigInt(h.harga)])), [hargaDasar])
-  const sdBoleh = semuaSd.filter((s) => s.pustaka_id === p.pustakaAcuan || s.pustaka_id === custom?.id || !p.pustakaAcuan)
-  const [kodeUsulan] = useState(() => kodeCustomBerikut(p.kodeCustom))
+  const sdBoleh = custom?.jenis === 'acuan'
+    ? semuaSd.filter((s) => s.pustaka_id === custom.id)
+    : semuaSd.filter((s) => s.pustaka_id === p.pustakaAcuan || s.pustaka_id === custom?.id || !p.pustakaAcuan)
+  const ubahan = !!p.awal
+  const [kodeUsulan] = useState(() => p.awal?.kode ?? (custom?.jenis === 'acuan' ? '' : kodeCustomBerikut(p.kodeCustom)))
   const [kode, setKode] = useState(kodeUsulan)
-  const [uraian, setUraian] = useState(p.uraianAwal)
-  const [satuan, setSatuan] = useState('')
-  const [baris, setBaris] = useState<Baris[]>([])
+  const [uraian, setUraian] = useState(p.awal?.uraian ?? p.uraianAwal)
+  const [satuan, setSatuan] = useState(p.awal?.satuan ?? '')
+  const [opTeks, setOpTeks] = useState(() => formatDes(parseDes(String(p.awal?.overhead_persen ?? 0)) ?? 0n, 2))
+  const [baris, setBaris] = useState<Baris[]>(() => (p.awal?.komponen ?? []).flatMap((k, i) => {
+    const sd = semuaSd.find((s) => s.id === k.sumber_daya_id)
+    return sd ? [{ kunci: -1 - i, jenis: sd.jenis, sd, nama: sd.nama, satuan: sd.satuan, hargaTeks: '', koefisien: formatDes(parseDes(String(k.koefisien)) ?? 0n, 6) }] : []
+  }))
   const [cari, setCari] = useState<Record<JenisSumberDaya, string>>({ upah: '', bahan: '', alat: '' })
   const [proses, setProses] = useState(false)
   const [galat, setGalat] = useState<string | null>(null)
   const [nomor, setNomor] = useState(1)
 
   const hargaBaris = (b: Baris): bigint | null => (b.sd ? harga.get(b.sd.id) ?? null : (() => { const n = parseRupiah(b.hargaTeks); return n === null ? null : BigInt(n) })())
-  const hasil = hitungAnalisa(baris.map((b) => ({ jenis: b.jenis, koefisien: b.koefisien, harga: hargaBaris(b) })))
-  const kodeDipakai = p.kodeCustom.some((k) => k.toLowerCase() === kode.trim().toLowerCase())
+  const op = parseDesKetik(opTeks.trim() || '0')
+  const opSalah = op === null || op < 0n || op > 10_000_000n
+  const opAngka = opSalah ? 0 : Number(op) / 1e6
+  const hasil = hitungAnalisa(baris.map((b) => ({ jenis: b.jenis, koefisien: b.koefisien, harga: hargaBaris(b) })), opAngka)
+  const kodeDipakai = !ubahan && p.kodeCustom.some((k) => k.toLowerCase() === kode.trim().toLowerCase())
   const kurang = (b: Baris) => {
     const k = parseDesKetik(b.koefisien)
     if (k === null || k <= 0n) return 'Koefisien harus angka lebih dari 0'
@@ -65,8 +83,8 @@ export function JendelaAnalisa(p: {
     if (!b.sd && parseRupiah(b.hargaTeks) === null) return 'Harga dasar tidak terbaca'
     return null
   }
-  const siap = !!custom && !!kode.trim() && !kodeDipakai && !!uraian.trim() && !!satuan.trim() && baris.length > 0 && baris.every((b) => !kurang(b))
-  const terisi = baris.length > 0 || !!satuan.trim() || uraian !== p.uraianAwal
+  const siap = !!custom && !!kode.trim() && !kodeDipakai && !opSalah && !!uraian.trim() && !!satuan.trim() && baris.length > 0 && baris.every((b) => !kurang(b))
+  const terisi = ubahan || baris.length > 0 || !!satuan.trim() || uraian !== p.uraianAwal
 
   const tambahBaris = (jenis: JenisSumberDaya, sd: SumberDaya | null) => {
     setBaris((x) => [...x, { kunci: nomor, jenis, sd, nama: sd?.nama ?? '', satuan: sd?.satuan ?? '', hargaTeks: '', koefisien: '' }])
@@ -89,7 +107,7 @@ export function JendelaAnalisa(p: {
       ])
       const kodeCustomSegar = ahspSegar.filter((a) => a.pustaka_id === custom.id).map((a) => a.kode)
       let k = kode.trim()
-      if (kodeCustomSegar.some((x) => x.toLowerCase() === k.toLowerCase())) {
+      if (!ubahan && kodeCustomSegar.some((x) => x.toLowerCase() === k.toLowerCase())) {
         if (k !== kodeUsulan) throw new Error(`Kode ${k} sudah dipakai di AHSP custom. Ganti kodenya.`)
         k = kodeCustomBerikut(kodeCustomSegar)
         setKode(k)
@@ -105,11 +123,11 @@ export function JendelaAnalisa(p: {
         komponen.push({ kode_sumber_daya: k, koefisien: koef })
       }
       if (baru.length) await imporSumberDaya(baru, p.daerah, p.tahun, custom.id)
-      await simpanAhspCustom({ kode: k, uraian: uraian.trim(), satuan: satuan.trim(), komponen }, custom.id)
+      await simpanAhsp({ kode: k, uraian: uraian.trim(), satuan: satuan.trim(), overhead_persen: opAngka, komponen }, custom.id)
       await Promise.all([qc.invalidateQueries({ queryKey: ['sumber_daya'] }), qc.invalidateQueries({ queryKey: ['harga_dasar'] })])
       const semua = await qc.fetchQuery({ queryKey: ['ahsp'], queryFn: daftarAhsp, staleTime: 0 })
       const a = semua.find((x) => x.pustaka_id === custom.id && x.kode === k)
-      if (!a) throw new Error('Analisa tersimpan tetapi belum termuat. Muat ulang halaman lalu pilih dari AHSP custom.')
+      if (!a) throw new Error('Analisa tersimpan tetapi belum termuat. Muat ulang halaman lalu pilih dari daftar AHSP.')
       p.onSimpan(a)
     } catch (e) {
       setGalat(e instanceof Error ? e.message : 'Gagal menyimpan analisa')
@@ -119,12 +137,14 @@ export function JendelaAnalisa(p: {
   }
 
   return (
-    <Dialog judul="Analisa baru" onTutup={tutup} lebar="max-w-4xl">
-      <p className="form-ket">Digunakan untuk: membuat analisa harga satuan baru di AHSP custom kantor, lalu langsung dipakai untuk item RAB ini.</p>
+    <Dialog judul={ubahan ? 'Ubah analisa' : 'Analisa baru'} onTutup={tutup} lebar="max-w-4xl">
+      <p className="form-ket">{p.pustakaTujuan
+        ? 'Digunakan untuk: menyusun analisa harga satuan pekerjaan: A tenaga kerja, B material, C peralatan, D jumlah, E overhead + profit, F harga satuan.'
+        : 'Digunakan untuk: membuat analisa harga satuan baru di AHSP custom kantor, lalu langsung dipakai untuk item RAB ini.'}</p>
       {!custom && <p className="field-error" role="alert">Pustaka AHSP custom kantor belum tersedia. Hubungi Team Leader.</p>}
       <div className="grup-form grid gap-2 sm:grid-cols-4">
         <div><label className="label" htmlFor="an-kode">Kode</label>
-          <input id="an-kode" className="input" value={kode} onChange={(e) => setKode(e.target.value)} aria-invalid={kodeDipakai} />
+          <input id="an-kode" className="input" value={kode} readOnly={ubahan} onChange={(e) => setKode(e.target.value)} aria-invalid={kodeDipakai} />
           {kodeDipakai && <p className="field-error">Kode sudah dipakai di AHSP custom</p>}</div>
         <div className="sm:col-span-2"><label className="label" htmlFor="an-uraian">Uraian analisa</label>
           <input id="an-uraian" className="input" value={uraian} onChange={(e) => setUraian(e.target.value)} /></div>
@@ -204,15 +224,31 @@ export function JendelaAnalisa(p: {
           </section>
         )
       })}
-      <div className="grup-form flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="text-sm">D = A + B + C · harga satuan</span>
-        <span className="num font-semibold" data-testid="analisa-D">{rp(hasil.D)}{satuan.trim() ? ` / ${satuan.trim()}` : ''}</span>
+      <div className="grup-form space-y-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span className="text-sm mr-auto">D · Jumlah harga tenaga, material dan peralatan (A + B + C)</span>
+          <span className="num font-semibold" data-testid="analisa-D">{rp(hasil.D)}</span>
+        </div>
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
+          <div className="mr-auto">
+            <label className="label" htmlFor="an-op">Overhead + profit (%)</label>
+            <input id="an-op" className="input num w-24" inputMode="decimal" value={opTeks} aria-invalid={opSalah || undefined}
+              onChange={(e) => setOpTeks(e.target.value.replace(/[^\d.,]/g, ''))} />
+            {opSalah && <p className="field-error">Overhead + profit 0 sampai 10%</p>}
+          </div>
+          <span className="text-sm">E · Overhead + profit</span>
+          <span className="num" data-testid="analisa-E">{rp(hasil.E)}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span className="text-sm font-semibold mr-auto">F · Harga satuan pekerjaan (D + E)</span>
+          <span className="num font-semibold" data-testid="analisa-F">{rp(hasil.F)}{satuan.trim() ? ` / ${satuan.trim()}` : ''}</span>
+        </div>
         {!hasil.lengkap && <span className="badge warn">Ada harga dasar yang belum ada</span>}
       </div>
       {galat && <p className="field-error" role="alert">{galat}</p>}
       <div className="flex gap-2 justify-end">
         <button type="button" className="btn" onClick={tutup}>Batal</button>
-        <button type="button" className="btn btn-primary" disabled={!siap || proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan & pakai di RAB'}</button>
+        <button type="button" className="btn btn-primary" disabled={!siap || proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : p.labelSimpan ?? 'Simpan & pakai di RAB'}</button>
       </div>
     </Dialog>
   )

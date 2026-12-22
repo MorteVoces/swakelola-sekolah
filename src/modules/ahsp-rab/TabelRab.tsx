@@ -6,12 +6,13 @@ import type { RabItem } from '../../lib/db-types'
 import { formatRupiah } from '../../lib/format'
 import { SelAngka } from '../../lib/SelAngka'
 import type { HasilRab } from './ahsp-core'
-import { analisaTerpakai, LABEL_JENIS_ANALISA } from './analisa-core'
+import { analisaTerpakai } from './analisa-core'
 import type { AhspLengkap } from './api-pustaka'
 import { hapusItem, hapusMenu, pindahUrutan, type DataRab } from './api-rab'
 import { formatDes } from './desimal'
 import { JENIS_PEKERJAAN, kelompokItem } from './kelompok-core'
 import { PilihAhsp } from './PilihAhsp'
+import { TabelAnalisa } from './TabelAnalisa'
 import { desKeAngka, susunTabelRab } from './rab-tabel-core'
 
 const rp = (n: bigint | null) => (n === null ? '—' : formatRupiah(Number(n)).replace(/^Rp\s?/, ''))
@@ -210,7 +211,7 @@ function PanelUbah(p: {
   )
 }
 
-/** Analisa lengkap satu pekerjaan (hanya baca): komponen × koefisien × harga; ubah analisanya di Pustaka. */
+/** Analisa lengkap satu pekerjaan (hanya baca, format A–F); ubah analisanya di Pustaka. */
 export function PanelAnalisa({ a, judul, kode, ubahKe }: { a: ReturnType<typeof analisaTerpakai>[number]; judul: string; kode?: string; ubahKe?: string }) {
   return (
     <div className="space-y-2">
@@ -218,21 +219,7 @@ export function PanelAnalisa({ a, judul, kode, ubahKe }: { a: ReturnType<typeof 
         <p className="text-sm font-semibold mr-auto">{kode ? `[${kode}] - ` : ''}{a.uraian} ({a.satuan})</p>
         {ubahKe && <Link to={ubahKe} className="btn btn-sm btn-ghost">Ubah di Pustaka AHSP</Link>}
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm" aria-label={`Analisa ${judul}`}>
-          <thead><tr><th className="p-1 text-left">Komponen</th><th className="p-1 text-left">Kode</th><th className="p-1">Sat</th><th className="p-1 text-right">Koef</th><th className="p-1 text-right">Harga</th><th className="p-1 text-right">Jumlah</th></tr></thead>
-          <tbody>
-            {a.kelompok.flatMap((k) => [
-              <tr key={k.jenis}><td colSpan={6} className="p-1 font-semibold">{LABEL_JENIS_ANALISA[k.jenis]}</td></tr>,
-              ...k.baris.map((x) => (
-                <tr key={x.kode}><td className="p-1">{x.nama}</td><td className="p-1">{x.kode}</td><td className="p-1 text-center">{x.satuan}</td>
-                  <td className="p-1 num">{formatDes(x.koefisien, 4)}</td><td className="p-1 num">{rp(x.harga)}</td><td className="p-1 num">{rp(x.jumlah)}</td></tr>
-              )),
-            ])}
-            <tr><td colSpan={5} className="p-1 font-semibold">Harga satuan pekerjaan</td><td className="p-1 num font-semibold">{rp(a.hargaSatuan)}</td></tr>
-          </tbody>
-        </table>
-      </div>
+      <TabelAnalisa a={a} judul={judul} />
     </div>
   )
 }

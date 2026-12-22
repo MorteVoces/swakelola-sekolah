@@ -78,7 +78,12 @@ test('ekspor Excel lengkap: Rekap, RAB berjenjang, Analisa tertaut, Kurva S, HSP
   rab.eachRow((r) => { const v = r.getCell(5).value as ExcelJS.CellFormulaValue; if (v && typeof v === 'object' && 'formula' in v) tautan.push(`${v.formula}=${v.result}`) })
   expect(tautan.some((t) => /^Analisa!G\d+=125885$/.test(t))).toBe(true)
   const an = wb.getWorksheet('Analisa')!
-  expect(teksSemua(an)).toEqual(expect.arrayContaining(['[A.4.4.1.10] - Pasangan bata (m2)', 'Tenaga kerja', 'Bahan', 'M.BATA']))
+  expect(teksSemua(an)).toEqual(expect.arrayContaining(['[A.4.4.1.10] - Pasangan bata (m2)', 'Tenaga kerja', 'Material', 'M.BATA',
+    'Jumlah harga tenaga, material dan peralatan (A + B + C)', 'Overhead + profit (0%)', 'Harga satuan pekerjaan (D + E)']))
+  // F (harga satuan) = ROUND(D + E): kolom huruf A–F di kolom pertama
+  const huruf: string[] = []
+  an.eachRow((r) => { const v = r.getCell(1).value; if (typeof v === 'string' && /^[A-F]$/.test(v)) huruf.push(v) })
+  expect(huruf).toEqual(expect.arrayContaining(['A', 'B', 'D', 'E', 'F']))
   const ks = wb.getWorksheet('Kurva S')!
   expect(teksSemua(ks)).toEqual(expect.arrayContaining(['Rencana mingguan (%)', 'Rencana kumulatif (%)', 'M1', 'M2']))
   let kumAkhir: unknown

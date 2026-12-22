@@ -1,4 +1,4 @@
-import { hargaSatuanAhsp, hitungRab, kebutuhanSumberDaya, type BarisRab, type Komponen } from './ahsp-core'
+import { hargaSatuanAhsp, hitungRab, kebutuhanSumberDaya, rincianAhsp, type BarisRab, type Komponen } from './ahsp-core'
 import { dariRupiah, formatDes, parseDes } from './desimal'
 import type { JenisSumberDaya } from '../../lib/db-types'
 
@@ -81,4 +81,21 @@ test('baris AHSP tanpa komponen ditandai dan membuat RAB tidak lengkap', () => {
   expect(h.baris[0]).toMatchObject({ hargaSatuan: null, jumlah: null, kurang: ['(AHSP tanpa komponen)'] })
   expect(h.lengkap).toBe(false)
   expect(h.total).toBe(1000n)
+})
+
+describe('overhead + profit (format A–F)', () => {
+  const PLESTER: typeof BATA = [['M.SEMEN', 'bahan', '10', 1300], ['L.PEKERJA', 'upah', '0,1', 100000]]
+  test('D = Σ koef × harga, E = D × O&P, F = D + E (dibulatkan rupiah)', () => {
+    expect(rincianAhsp(komponen(PLESTER), 10)).toEqual({ d: 23000n, e: 2300n, f: 25300n, kurang: [] })
+    expect(rincianAhsp(komponen(PLESTER), 7.5)).toEqual({ d: 23000n, e: 1725n, f: 24725n, kurang: [] })
+    expect(hargaSatuanAhsp(komponen(PLESTER), 10)).toEqual({ harga: 25300n, kurang: [] })
+    expect(hargaSatuanAhsp(komponen(PLESTER))).toEqual({ harga: 23000n, kurang: [] })
+  })
+  test('harga kurang: semua null', () => {
+    expect(rincianAhsp(komponen(PLESTER, 'M.SEMEN'), 10)).toEqual({ d: null, e: null, f: null, kurang: ['M.SEMEN'] })
+  })
+  test('RAB memakai O&P baris', () => {
+    const b: BarisRab = { id: 'p', menu_id: 'm1', uraian: 'Plester', satuan: 'm2', volume: parseDes('2')!, harga_manual: null, komponen: komponen(PLESTER), overhead: 10 }
+    expect(hitungRab([b]).baris[0]).toMatchObject({ hargaSatuan: 25300n, jumlah: 50600n })
+  })
 })

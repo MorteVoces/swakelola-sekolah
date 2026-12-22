@@ -42,14 +42,14 @@ export type KomponenSimpan = { sumber_daya_id: string; koefisien: string } | { k
 
 /** Simpan satu AHSP beserta komponennya (satu transaksi lewat impor_ahsp). */
 export async function simpanAhsp(
-  a: { kode: string; uraian: string; satuan: string; komponen: KomponenSimpan[] },
+  a: { kode: string; uraian: string; satuan: string; overhead_persen?: number; komponen: KomponenSimpan[] },
   pustakaId: string,
 ) {
   cek(await supabase.rpc('impor_ahsp', { p: [a], p_pustaka: pustakaId }))
 }
 
 /** Simpan analisa buatan perencana ke pustaka Custom kantor (dipakai dari RAB lewat "Tambah analisa baru"). */
-export const simpanAhspCustom = (a: { kode: string; uraian: string; satuan: string; komponen: KomponenSimpan[] }, pustakaCustomId: string) =>
+export const simpanAhspCustom = (a: { kode: string; uraian: string; satuan: string; overhead_persen?: number; komponen: KomponenSimpan[] }, pustakaCustomId: string) =>
   simpanAhsp(a, pustakaCustomId)
 
 export async function imporSumberDaya(data: SumberDayaImpor[], daerah: string, tahun: number, pustakaId: string) {

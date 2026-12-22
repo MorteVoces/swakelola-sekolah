@@ -10,7 +10,7 @@ import { JUDUL_JENIS, kelompokKebutuhan } from '../ahsp-rab/HalamanKebutuhan'
 import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
 import { keBarisRab } from '../ahsp-rab/rab-data'
 import { susunHierarki } from '../ahsp-rab/kelompok-core'
-import { analisaTerpakai, LABEL_JENIS_ANALISA } from '../ahsp-rab/analisa-core'
+import { analisaTerpakai, HURUF_JENIS, LABEL_JENIS_ANALISA } from '../ahsp-rab/analisa-core'
 import { segmenPerItem, useBackup, type SegmenDb } from '../cco/api-backup'
 import { rumusDariSegmen, volumeBackup } from '../cco/backup-core'
 import { useAhsp } from '../ahsp-rab/api-pustaka'
@@ -111,14 +111,16 @@ export function CetakRabIsi({ proyek, pejabat, data, kodeAhsp, backup }: {
                 <thead><tr><th>No</th><th>Uraian</th><th>Kode</th><th>Sat</th><th>Koefisien</th><th>Harga Satuan (Rp)</th><th>Jumlah (Rp)</th></tr></thead>
                 <tbody>
                   {a.kelompok.flatMap((k) => [
-                    <tr key={k.jenis} className="dok-grup"><td colSpan={7}>{LABEL_JENIS_ANALISA[k.jenis]}</td></tr>,
+                    <tr key={k.jenis} className="dok-grup"><td className="dok-tengah">{HURUF_JENIS[k.jenis]}</td><td colSpan={6}>{LABEL_JENIS_ANALISA[k.jenis]}</td></tr>,
                     ...k.baris.map((x, i) => (
                       <tr key={x.kode}><td className="dok-tengah">{i + 1}</td><td>{x.nama}</td><td>{x.kode}</td><td className="dok-tengah">{x.satuan}</td>
                         <td className="num">{formatDes(x.koefisien, 4)}</td><td className="num">{rp(x.harga)}</td><td className="num">{rp(x.jumlah)}</td></tr>
                     )),
                     <tr key={`${k.jenis}-s`} className="dok-sub"><td colSpan={6}>Jumlah {LABEL_JENIS_ANALISA[k.jenis].toLowerCase()}</td><td className="num">{rp(k.subtotal)}</td></tr>,
                   ])}
-                  <tr className="dok-total"><td colSpan={6}>Harga satuan pekerjaan</td><td className="num">{rp(a.hargaSatuan)}</td></tr>
+                  <tr className="dok-sub"><td className="dok-tengah">D</td><td colSpan={5}>Jumlah harga tenaga, material dan peralatan (A + B + C)</td><td className="num">{rp(a.jumlahD)}</td></tr>
+                  <tr><td className="dok-tengah">E</td><td colSpan={5}>Overhead + profit ({String(a.overhead).replace('.', ',')}%)</td><td className="num">{rp(a.nilaiE)}</td></tr>
+                  <tr className="dok-total"><td className="dok-tengah">F</td><td colSpan={5}>Harga satuan pekerjaan (D + E)</td><td className="num">{rp(a.hargaSatuan)}</td></tr>
                 </tbody>
               </table>
             </div>

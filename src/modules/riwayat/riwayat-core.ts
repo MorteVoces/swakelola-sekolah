@@ -37,7 +37,7 @@ export const labelKolom = (k: string) => LABEL_KOLOM[k] ?? rapikan(k)
 
 /** Kolom sistem: tidak ditampilkan dan tidak pernah ditulis ulang saat urungkan. */
 const SISTEM = new Set(['id', 'proyek_id', 'kantor_id', 'dibuat_oleh', 'dibuat_pada', 'diubah_oleh', 'diubah_pada', 'path', 'path_thumb',
-  'status_rab', 'status_jadwal', 'disahkan_oleh', 'disahkan_pada', 'status', 'disetujui_oleh', 'disetujui_pada'])
+  'status_rab', 'status_jadwal', 'disahkan_oleh', 'disahkan_pada', 'status', 'disetujui_oleh', 'disetujui_pada', 'overhead_persen'])
 
 function teks(v: unknown): string {
   if (v === null || v === undefined || v === '') return '—'

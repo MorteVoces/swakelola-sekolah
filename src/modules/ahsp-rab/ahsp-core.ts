@@ -1,6 +1,6 @@
 // Mesin hitung AHSP & RAB — murni (tanpa React/Supabase), aritmetika desimal tepat. Spec §5 modul ahsp-rab.
 import type { JenisSumberDaya } from '../../lib/db-types'
-import { dariRupiah, jumlah, kali, keRupiah, persen, type Des } from './desimal'
+import { dariRupiah, jumlah, kali, keRupiah, parseDes, persen, type Des } from './desimal'
 
 export interface Komponen {
   sumber_daya_id: string
@@ -12,11 +12,23 @@ export interface Komponen {
   harga: bigint | null
 }
 
-/** Harga satuan = round(Σ koefisien × harga dasar). Tanpa overhead/keuntungan (swakelola) dan tanpa PPN. */
-export function hargaSatuanAhsp(k: Komponen[]): { harga: bigint | null; kurang: string[] } {
+/**
+ * Rincian analisa format A–F: D = Σ koefisien × harga dasar (A tenaga + B material + C alat),
+ * E = D × overhead + profit (%, maks 10), F = D + E. Semua dibulatkan ke rupiah; F dihitung dari nilai tepat. Tanpa PPN.
+ */
+export function rincianAhsp(k: Komponen[], overheadPersen = 0): { d: bigint | null; e: bigint | null; f: bigint | null; kurang: string[] } {
   const kurang = k.filter((x) => x.harga === null).map((x) => x.kode)
-  if (kurang.length) return { harga: null, kurang }
-  return { harga: keRupiah(jumlah(k.map((x) => kali(x.koefisien, dariRupiah(x.harga!))))), kurang: [] }
+  if (kurang.length) return { d: null, e: null, f: null, kurang }
+  const d = jumlah(k.map((x) => kali(x.koefisien, dariRupiah(x.harga!))))
+  const op = (parseDes(overheadPersen) ?? 0n) / 100n
+  const e = kali(d, op)
+  return { d: keRupiah(d), e: keRupiah(e), f: keRupiah(d + e), kurang: [] }
+}
+
+/** Harga satuan pekerjaan (F) = round(D × (1 + O&P)). */
+export function hargaSatuanAhsp(k: Komponen[], overheadPersen = 0): { harga: bigint | null; kurang: string[] } {
+  const r = rincianAhsp(k, overheadPersen)
+  return { harga: r.f, kurang: r.kurang }
 }
 
 export interface BarisRab {
@@ -27,6 +39,8 @@ export interface BarisRab {
   volume: Des
   harga_manual: bigint | null
   komponen: Komponen[]
+  /** Overhead + profit (%) analisa baris ini; kosong = 0. */
+  overhead?: number
 }
 
 export interface HasilBaris {
@@ -52,7 +66,7 @@ export function hitungRab(baris: BarisRab[]): HasilRab {
         ? { harga: b.harga_manual, kurang: [] }
         : b.komponen.length === 0
           ? { harga: null, kurang: ['(AHSP tanpa komponen)'] }
-          : hargaSatuanAhsp(b.komponen)
+          : hargaSatuanAhsp(b.komponen, b.overhead ?? 0)
     return {
       id: b.id,
       hargaSatuan: harga,

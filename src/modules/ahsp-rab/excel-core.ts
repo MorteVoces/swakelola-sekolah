@@ -59,6 +59,8 @@ export interface SumberDayaImpor {
   jenis: JenisSumberDaya
   satuan: string
   harga: bigint
+  /** Kelompok tampilan Material dan Upah (opsional; kolom "Kategori" di template). */
+  kategori?: string
 }
 
 export function parseSumberDaya(rows: readonly (readonly unknown[])[]): Hasil<SumberDayaImpor[]> {
@@ -66,6 +68,7 @@ export function parseSumberDaya(rows: readonly (readonly unknown[])[]): Hasil<Su
   if (galat.length) return { data: [], galat }
   const data: SumberDayaImpor[] = []
   const lihat = new Set<string>()
+  const iKategori = (rows[0] ?? []).map(norm).indexOf(norm('Kategori'))
   for (const { r, no } of barisIsi(rows)) {
     const kode = teks(r[idx.Kode])
     const jenisTeks = teks(r[idx.Jenis])
@@ -81,7 +84,8 @@ export function parseSumberDaya(rows: readonly (readonly unknown[])[]): Hasil<Su
     if (harga === null || harga < 0n) galat.push({ baris: no, pesan: `Harga '${teks(hargaMentah)}' tidak terbaca` })
     if (kode) lihat.add(kode)
     if (galat.length === g0) {
-      data.push({ kode, nama: teks(r[idx.Uraian]), jenis: jenis!, satuan: teks(r[idx.Satuan]), harga: keRupiah(harga!) })
+      const kategori = iKategori >= 0 ? teks(r[iKategori]).slice(0, 80) : ''
+      data.push({ kode, nama: teks(r[idx.Uraian]), jenis: jenis!, satuan: teks(r[idx.Satuan]), harga: keRupiah(harga!), ...(kategori ? { kategori } : {}) })
     }
   }
   return { data, galat }

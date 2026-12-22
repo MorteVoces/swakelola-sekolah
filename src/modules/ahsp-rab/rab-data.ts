@@ -24,6 +24,7 @@ export function keBarisRab(item: RabItem[], komponen: RabKomponen[]): BarisRab[]
       volume: parseDes(i.volume) ?? 0n,
       harga_manual: i.harga_manual === null ? null : BigInt(i.harga_manual),
       komponen: per.get(i.id) ?? [],
+      overhead: Number(i.overhead_persen ?? 0) || 0,
     }))
 }
 

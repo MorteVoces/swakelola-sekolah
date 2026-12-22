@@ -19,7 +19,7 @@ test('hitung analisa lisplang: A tenaga, B bahan, C alat, D = A + B + C', () => 
     { jenis: 'bahan', koefisien: '0,350', harga: 95_000n },
     { jenis: 'bahan', koefisien: '0,020', harga: 30_090n },
   ])
-  expect(r).toEqual({ A: 43_500n, B: 33_852n, C: 0n, D: 77_352n, lengkap: true })
+  expect(r).toEqual({ A: 43_500n, B: 33_852n, C: 0n, D: 77_352n, E: 0n, F: 77_352n, lengkap: true })
 })
 
 test('harga dasar yang belum ada membuat analisa belum lengkap; koefisien tak terbaca dihitung 0', () => {
@@ -29,4 +29,9 @@ test('harga dasar yang belum ada membuat analisa belum lengkap; koefisien tak te
   ])
   expect(r.lengkap).toBe(false)
   expect(r.D).toBe(0n)
+})
+
+test('E = overhead + profit dari D, F = D + E', () => {
+  const r = hitungAnalisa([{ jenis: 'upah', koefisien: '0,5', harga: 160_000n }, { jenis: 'bahan', koefisien: '1,2', harga: 440_000n }], 10)
+  expect(r).toMatchObject({ D: 608_000n, E: 60_800n, F: 668_800n })
 })

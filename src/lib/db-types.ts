@@ -98,6 +98,8 @@ export interface SumberDaya {
   nama: string
   jenis: JenisSumberDaya
   satuan: string
+  /** Kelompok tampilan "Material dan Upah" (mis. Agregat & perekat); kosong = bawaan per jenis. */
+  kategori?: string | null
   dibuat_oleh: string | null
   dibuat_pada: string
 }
@@ -116,6 +118,8 @@ export interface Ahsp {
   kode: string
   uraian: string
   satuan: string
+  /** Overhead + profit (%) 0–10; harga satuan F = D × (1 + O&P). */
+  overhead_persen?: Numerik
   dibuat_oleh: string | null
   dibuat_pada: string
 }
@@ -160,6 +164,8 @@ export interface RabItem {
   harga_manual: number | null
   /** Sub-judul (kelompok pekerjaan); kosong = ditebak dari uraian. */
   kelompok?: string
+  /** O&P (%) yang berlaku: dari AHSP selama draf, nilai beku setelah RAB disahkan (diisi ambilRab). */
+  overhead_persen?: Numerik | null
   dibuat_oleh: string | null
 }
 

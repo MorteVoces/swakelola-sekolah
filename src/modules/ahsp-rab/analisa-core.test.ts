@@ -12,3 +12,10 @@ test('analisa terpakai: satu per AHSP (bukan lumpsum), komponen per jenis dengan
   expect(bata).toMatchObject({ satuan: expect.any(String), harga: 750n, jumlah: 52_500n })
   expect(a[0].kelompok.reduce((s, k) => s + k.subtotal, 0n)).toBeGreaterThan(0n)
 })
+
+test('analisa format A–F: D, overhead + profit dari item, F = harga satuan', () => {
+  const d = dataRabContoh() as unknown as DataRab
+  const item = d.item.map((i) => ({ ...i, overhead_persen: 10 }))
+  const [a] = analisaTerpakai(item, d.komponen)
+  expect(a).toMatchObject({ jumlahD: 125_885n, overhead: 10, nilaiE: 12_589n, hargaSatuan: 138_474n })
+})

@@ -1,6 +1,6 @@
-// Logika murni jendela "Tambah analisa baru": kode usulan dan hitung harga satuan A + B + C.
+// Logika murni jendela analisa: kode usulan dan hitung format A–F (A tenaga, B material, C alat, D, E O&P, F).
 import type { JenisSumberDaya } from '../../lib/db-types'
-import { dariRupiah, kali, keRupiah, parseDesKetik } from './desimal'
+import { dariRupiah, kali, keRupiah, parseDes, parseDesKetik } from './desimal'
 
 /** Kode berikutnya untuk awalan tertentu, mis. KST-0004 setelah KST-0003 (4 digit, abaikan kode lain). */
 export function kodeBerikut(awalan: string, kodeAda: string[]): string {
@@ -11,9 +11,12 @@ export function kodeBerikut(awalan: string, kodeAda: string[]): string {
 
 export const kodeCustomBerikut = (kodeAda: string[]) => kodeBerikut('KST', kodeAda)
 
-/** Jumlah per bagian: A tenaga kerja (upah), B bahan, C peralatan (alat); tiap baris = round(koefisien × harga). */
-export function hitungAnalisa(baris: { jenis: JenisSumberDaya; koefisien: string; harga: bigint | null }[]): {
-  A: bigint; B: bigint; C: bigint; D: bigint; lengkap: boolean
+/**
+ * Jumlah per bagian: A tenaga kerja (upah), B material, C peralatan (alat); tiap baris = round(koefisien × harga).
+ * D = A + B + C, E = round(D × overhead + profit %), F = D + E.
+ */
+export function hitungAnalisa(baris: { jenis: JenisSumberDaya; koefisien: string; harga: bigint | null }[], overheadPersen = 0): {
+  A: bigint; B: bigint; C: bigint; D: bigint; E: bigint; F: bigint; lengkap: boolean
 } {
   const jml = { upah: 0n, bahan: 0n, alat: 0n }
   let lengkap = true
@@ -23,5 +26,7 @@ export function hitungAnalisa(baris: { jenis: JenisSumberDaya; koefisien: string
     if (k === null || k < 0n) continue
     jml[b.jenis] += keRupiah(kali(k, dariRupiah(b.harga)))
   }
-  return { A: jml.upah, B: jml.bahan, C: jml.alat, D: jml.upah + jml.bahan + jml.alat, lengkap }
+  const D = jml.upah + jml.bahan + jml.alat
+  const E = keRupiah(kali(dariRupiah(D), (parseDes(overheadPersen) ?? 0n) / 100n))
+  return { A: jml.upah, B: jml.bahan, C: jml.alat, D, E, F: D + E, lengkap }
 }

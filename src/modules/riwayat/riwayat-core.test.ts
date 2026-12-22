@@ -1,4 +1,4 @@
-import { bolehUrungkan, KUNCI_URUNGKAN, labelTabel, rencanaUrungkan, ringkasPerubahan, type Riwayat } from './riwayat-core'
+import { bolehUrungkan, KUNCI_URUNGKAN, labelTabel, rencanaUrungkan, ringkasPerubahan, tampilkanRiwayat, type Riwayat } from './riwayat-core'
 
 const R = (x: Partial<Riwayat>): Riwayat => ({
   id: 1, proyek_id: 'p1', tabel: 'rab_item', baris_id: 'i1', aksi: 'ubah', oleh: 'u1', jabatan_saat_input: ['perencana'],
@@ -69,4 +69,8 @@ test('review: transaksi tidak bisa diurungkan dari riwayat (pajak ikut baris lai
 
 test('status kurva S (sahkan/buka kunci) tidak bisa diurungkan dari riwayat', () => {
   expect(bolehUrungkan(R({ data_lama: { status_jadwal: 'draf' }, data_baru: { status_jadwal: 'disahkan' }, tabel: 'proyek' }))).toBe(false)
+})
+
+test('O&P yang dibekukan saat RAB disahkan tidak memenuhi riwayat', () => {
+  expect(tampilkanRiwayat(R({ tabel: 'rab_item', data_lama: { overhead_persen: null }, data_baru: { overhead_persen: 10 } }))).toBe(false)
 })
