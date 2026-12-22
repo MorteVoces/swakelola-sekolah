@@ -22,6 +22,12 @@
   /* Bundel: tiap dokumen mulai di halaman baru; di layar diberi garis pemisah */
   .bundel-dok + .bundel-dok { break-before: page; margin-top: 12mm; padding-top: 12mm; border-top: 1px dashed var(--ink-line); }
   .halaman-a4:has(> .bundel-dok[data-orientasi="landscape"]) { width: 297mm; }
+  /* Halaman Cetak dokumen ala Rumpaka: kepala lembar (tidak tercetak) + isi; lembar yang ikut dicetak mulai di halaman baru */
+  .lembar-kepala { margin: 0 -12mm 4mm; padding: 2mm 4mm; border-radius: var(--radius-control); background: var(--paper-shade); font-family: inherit; }
+  .lembar-cetak ~ .lembar-kepala { margin-top: 12mm; }
+  .lembar-cetak ~ .lembar-cetak { break-before: page; }
+  .lembar-lewat { opacity: .45; }
+  .halaman-a4:has(.lembar-cetak .bundel-dok[data-orientasi="landscape"]) { width: 297mm; }
   .halaman-a4.landscape { width: 297mm; min-height: 210mm; }
 
   .kop { text-align: center; margin-bottom: 8mm; position: relative; }
@@ -96,6 +102,7 @@
   .pratinjau-a4 { padding: 0; background: none; }
   .no-print { display: none !important; }
   .bundel-dok + .bundel-dok { margin-top: 0; padding-top: 0; border-top: 0; }
+  .lembar-lewat { display: none !important; }
   /* Dokumen lanskap (BA MC, BKU, kurva S, ...) di dalam bundel memakai halaman lanskap sendiri */
   .bundel-dok[data-orientasi="landscape"] { page: lanskap; }
 }

@@ -21,25 +21,51 @@ const tampil = (jabatan: string[]) => {
 }
 beforeEach(() => localStorage.clear())
 
-test('perencana hanya melihat tab Perencanaan dengan dokumen tercentang & tautan bundel', () => {
+test('ala Rumpaka: tab per jenis, chip isi bundel, pratinjau lembar langsung tampil, satu tombol Cetak PDF', async () => {
+  const cetak = vi.spyOn(window, 'print').mockImplementation(() => undefined)
   tampil(['perencana'])
   expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Perencanaan'])
-  expect(screen.getByRole('checkbox', { name: 'RPD (penggunaan dana)' })).toBeChecked()
-  expect(screen.getByRole('link', { name: /Cetak bundel \(8 dokumen\)/ })).toHaveAttribute('href', expect.stringContaining('/proyek/p1/cetak/bundel?judul=Perencanaan&d=cetak%2Frab'))
+  const isi = screen.getByRole('group', { name: 'Isi bundel PDF' })
+  expect(within(isi).getByRole('checkbox', { name: 'RPD (penggunaan dana)' })).toBeChecked()
+  expect(screen.getByText('8/8 dipilih')).toBeInTheDocument()
+  // pratinjau langsung tampil tanpa pindah halaman, satu lembar per dokumen
+  expect(screen.getByText('Lembar 1/8')).toBeInTheDocument()
+  expect(screen.getByText('Pratinjau cetak/rab')).toBeInTheDocument()
+  expect(screen.getByText('8 dari 8 lembar ikut dicetak')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Ekspor Excel RAB lengkap' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Cetak PDF' }))
+  expect(cetak).toHaveBeenCalledTimes(1)
+  cetak.mockRestore()
 })
 
-test('pengawas: tab harian memakai tanggal terpilih; hilangkan centang mengurangi bundel; pratinjau langsung', async () => {
+test('chip mengurangi isi bundel; Ikut cetak per lembar; Kosongkan / Centang semua', async () => {
+  tampil(['perencana'])
+  const isi = screen.getByRole('group', { name: 'Isi bundel PDF' })
+  await userEvent.click(within(isi).getByRole('checkbox', { name: 'BOQ' }))
+  expect(screen.getByText('7/8 dipilih')).toBeInTheDocument()
+  expect(screen.queryByText('Pratinjau cetak/boq')).toBeNull()
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Ikut cetak RKS' }))
+  expect(screen.getByText('6 dari 7 lembar ikut dicetak')).toBeInTheDocument()
+  expect(screen.getByText('Pratinjau cetak/rks').closest('.lembar-lewat')).toHaveClass('no-print')
+  await userEvent.click(screen.getByRole('button', { name: 'Centang semua lembar' }))
+  expect(screen.getByText('7 dari 7 lembar ikut dicetak')).toBeInTheDocument()
+  await userEvent.click(within(isi).getByRole('button', { name: 'Kosongkan' }))
+  expect(screen.getByText('0/8 dipilih')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Cetak PDF' })).toBeDisabled()
+  await userEvent.click(within(isi).getByRole('button', { name: 'Centang semua' }))
+  expect(screen.getByText('8/8 dipilih')).toBeInTheDocument()
+})
+
+test('pengawas: tab harian memakai tanggal terpilih; tab mingguan memakai minggu terpilih', async () => {
   tampil(['pengawas'])
   expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Harian', 'Mingguan', 'Bulanan', 'Akhir', 'Surat & BA'])
   expect(screen.getByLabelText('Tanggal')).toHaveValue('2026-08-05')
   await userEvent.selectOptions(screen.getByLabelText('Tanggal'), '2026-08-04')
+  expect(screen.getByText('Pratinjau cetak/harian/2026-08-04')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Buka Laporan harian' })).toHaveAttribute('href', '/proyek/p1/cetak/harian/2026-08-04')
   await userEvent.click(screen.getByRole('tab', { name: 'Mingguan' }))
-  await userEvent.click(screen.getByRole('checkbox', { name: /fasilitator/ }))
-  expect(screen.getByRole('link', { name: /Cetak bundel \(1 dokumen\)/ })).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('checkbox', { name: 'Pratinjau langsung' }))
-  expect(screen.getByText(/^Pratinjau cetak\/mingguan\/\d+$/)).toBeInTheDocument()
+  await userEvent.click(within(screen.getByRole('group', { name: 'Isi bundel PDF' })).getByRole('checkbox', { name: /fasilitator/ }))
+  expect(screen.getAllByText(/^Pratinjau cetak\/mingguan\/\d+$/)).toHaveLength(1)
 })
 
 test('admin: tab Surat & BA memuat panel nomor surat dan BA CCO; tab Keuangan per bulan', async () => {
@@ -47,7 +73,7 @@ test('admin: tab Surat & BA memuat panel nomor surat dan BA CCO; tab Keuangan pe
   expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Bulanan', 'Surat & BA', 'Keuangan'])
   await userEvent.click(screen.getByRole('tab', { name: 'Surat & BA' }))
   expect(screen.getByText('Panel nomor surat')).toBeInTheDocument()
-  expect(screen.getByRole('checkbox', { name: 'BA CCO CCO-01' })).toBeInTheDocument()
+  expect(within(screen.getByRole('group', { name: 'Isi bundel PDF' })).getByRole('checkbox', { name: 'BA CCO CCO-01' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('tab', { name: 'Keuangan' }))
   const daftar = screen.getByRole('group', { name: 'Isi bundel PDF' })
   expect(within(daftar).getByRole('checkbox', { name: 'Buku bank' })).toBeChecked()
