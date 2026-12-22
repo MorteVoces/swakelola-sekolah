@@ -392,6 +392,9 @@ test('RAB kosong: kartu Mulai RAB dengan isian menu pertama langsung terbuka', (
   tampil()
   expect(screen.getByRole('heading', { name: 'Mulai RAB' })).toBeInTheDocument()
   expect(screen.getByLabelText('Nama menu')).toBeInTheDocument()
+  // Excel tim (Bahan + Analisa Harga + sheet RAB per ruang) bisa langsung diimpor lengkap
+  expect(screen.getByRole('heading', { name: 'Impor RAB lengkap dari Excel tim' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Pilih file Excel RAB tim')).toBeInTheDocument()
 })
 
 test('tab Rekap + PPN menampilkan rekapitulasi; tab RAB kembali ke tabel', async () => {

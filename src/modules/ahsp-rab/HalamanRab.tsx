@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
@@ -12,6 +12,7 @@ import { bulatkan, keTeksDb, parseDesKetik } from './desimal'
 import { useAhsp, useDaerahTahun, usePustaka, type AhspLengkap } from './api-pustaka'
 import { bukaKembaliRab, imporRab, sahkanRab, simpanItem, simpanMenu, simpanPengaturan, useRab, type DataRab } from './api-rab'
 import { BarisTambahItem } from './BarisTambahItem'
+import { ImporWorkbook } from './ImporWorkbook'
 import { kelompokItem } from './kelompok-core'
 import { PanelImpor } from './PanelImpor'
 import { parseRab } from './excel-core'
@@ -106,7 +107,11 @@ export function HalamanRab() {
       ) : data.menu.length === 0 ? (
         <MulaiRab bolehUbah={bolehUbah} ahsp={ahsp} siapAhsp={!qAhsp.isLoading && !!qAhsp.data}
           onMenu={(m) => jalankan(() => simpanMenu({ ...m, proyek_id: proyekId, urutan: 1 }))}
-          onImpor={async (d) => { await imporRab(proyekId, d); await segarkan() }} />
+          onImpor={async (d) => { await imporRab(proyekId, d); await segarkan() }}
+          imporTim={(
+            <ImporWorkbook proyekId={proyekId} kantorId={pengguna?.kantor_id ?? ''} daerah={data.pengaturan.daerah} tahun={data.pengaturan.tahun}
+              pustaka={daftarPustaka} onSelesai={segarkan} />
+          )} />
       ) : (
         <IsiRab data={data} ahsp={ahsp} sumber={(a) => (custom.has(a.pustaka_id) ? 'custom' : 'resmi')} bolehUbah={bolehUbah}
           dariBackup={new Set((qBackup.data ?? []).filter((x) => x.jenis === 'rencana').map((x) => x.rab_item_id))} bolehSahkan={hak && draf} jalankan={jalankan}
@@ -125,10 +130,17 @@ function MulaiRab(p: {
   bolehUbah: boolean; ahsp: AhspLengkap[]; siapAhsp: boolean
   onMenu: (m: Pick<RabMenu, 'kategori' | 'nama' | 'jumlah' | 'satuan'>) => Promise<unknown>
   onImpor: (d: Parameters<typeof imporRab>[1]) => Promise<void>
+  /** Impor lengkap file Excel tim (harga, AHSP, RAB). */
+  imporTim: ReactNode
 }) {
   if (!p.bolehUbah) return <p className="card text-sm" style={{ color: 'var(--text-secondary)' }}>RAB belum diisi perencana.</p>
   return (
     <div className="space-y-3">
+      <div className="card space-y-2">
+        <h2 className="font-semibold">Impor RAB lengkap dari Excel tim</h2>
+        <p className="form-ket">Digunakan untuk: membaca file RAB tim sekaligus (sheet Bahan, Analisa Harga, dan sheet RAB per ruang): harga material dan upah per kategori, AHSP, lalu RAB-nya.</p>
+        {p.imporTim}
+      </div>
       <div className="card space-y-3">
         <div className="space-y-1">
           <h2 className="font-semibold">Mulai RAB</h2>

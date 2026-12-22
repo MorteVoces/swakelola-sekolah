@@ -40,6 +40,22 @@ export async function bacaSheetPintar(file: File | Blob, cocok: (rows: unknown[]
   return barisSheet(wb.worksheets[0])
 }
 
+/** Semua sheet (nilai; rumus hanya untuk sheet rekap) — untuk impor workbook RAB tim. */
+export async function bacaWorkbook(file: File | Blob): Promise<{ nama: string; rows: unknown[][]; rumus?: (string | null)[][] }[]> {
+  const Excel = await muatExcel()
+  const wb = new Excel.Workbook()
+  await wb.xlsx.load(await file.arrayBuffer())
+  return wb.worksheets.map((ws) => {
+    const rows = barisSheet(ws)
+    if (!/rekap|recap/i.test(ws.name)) return { nama: ws.name, rows }
+    const rumus: (string | null)[][] = []
+    ws.eachRow((row, no) => {
+      rumus[no - 1] = (row.values as ExcelJS.CellValue[]).slice(1).map((v) => (v && typeof v === 'object' && 'formula' in v ? `=${(v as ExcelJS.CellFormulaValue).formula}` : null))
+    })
+    return { nama: ws.name, rows, rumus: Array.from(rumus, (r) => r ?? []) }
+  })
+}
+
 /** Baris sheet sebagai array nilai (baris 1 = judul). */
 export async function bacaSheet(file: File | Blob, namaSheet: string): Promise<unknown[][]> {
   const Excel = await muatExcel()

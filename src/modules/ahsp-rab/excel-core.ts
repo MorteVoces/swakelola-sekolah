@@ -95,6 +95,8 @@ export interface AhspImpor {
   kode: string
   uraian: string
   satuan: string
+  /** Overhead + profit (%), 0–10; kosong = nilai lama dipertahankan */
+  overhead_persen?: number
   komponen: { kode_sumber_daya: string; koefisien: Des }[]
 }
 
