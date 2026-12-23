@@ -10,12 +10,12 @@ import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { segmenPerItem, simpanBackup, useBackup } from './api-backup'
-import { barisDariSegmen, barisTerisi, deviasiBackup, hitungSemuaBaris, segmenDariBaris, teksBaris, type BarisHitung } from './backup-core'
+import { barisDariSegmen, barisTerisi, deviasiBackup, hitungSemuaBaris, perluNama, segmenDariBaris, teksBaris, type BarisHitung } from './backup-core'
 import { IsianPerhitungan } from './IsianPerhitungan'
 
 const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 3 })
 /** Isi yang berarti saja, supaya menambah baris kosong tidak dianggap perubahan. */
-const sidik = (b: BarisHitung[]) => JSON.stringify(b.filter(barisTerisi).map((x) => [x.rumus.trim(), x.koef?.trim() ?? null]))
+const sidik = (b: BarisHitung[]) => JSON.stringify(b.filter(barisTerisi).map((x) => [x.nama.trim(), x.rumus.trim(), x.koef?.trim() ?? null]))
 
 export function HalamanBackupRencana() {
   const { id } = useParams()
@@ -85,7 +85,7 @@ export function HalamanBackupRencana() {
         )}
       </div>
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-        Ketik perhitungan dengan angka, + − × : dan kurung, mis. <span className="num">6,97 × 8,12 + 0,232 × 3,335</span>. Tombol + menambah baris di bawahnya; semua baris dijumlahkan. Untuk besi, tekan Besi, isi panjang total dalam meter, lalu pilih atau ketik koefisiennya. Begitu disimpan, volume item RAB mengikuti hasilnya. Kosongkan bila volume diketik langsung di RAB.
+        Ketik perhitungan dengan angka, + − × : dan kurung, mis. <span className="num">6,97 × 8,12 + 0,232 × 3,335</span>. Tombol + menambah baris di bawahnya; semua baris dijumlahkan. Nama baris terisi otomatis dan bisa diganti, mis. L1 atau P1. Untuk besi, tekan Besi, isi panjang total dalam meter, lalu pilih atau ketik koefisiennya. Begitu disimpan, volume item RAB mengikuti hasilnya. Kosongkan bila volume diketik langsung di RAB.
       </p>
       {!rabDraf && <p className="list-row text-sm" role="status">{qR.data.proyek.status_rab === 'draf' ? 'RAB sedang menunggu dicek; backup volume hanya bisa dilihat. Tarik kembali RAB di halaman RAB untuk mengubahnya.' : 'RAB sudah terkunci; backup volume hanya bisa dilihat. Buka kunci RAB dulu untuk mengubahnya.'}</p>}
       <div className="grid gap-3 grid-cols-2">
@@ -94,11 +94,11 @@ export function HalamanBackupRencana() {
       </div>
       {pesan && <p className={pesan.ok ? 'text-sm' : 'field-error'} role={pesan.ok ? 'status' : 'alert'}>{pesan.teks}</p>}
       <div className="card overflow-x-auto p-0">
-        <table className="tabel tabel-rupiah tabel-isian w-full text-sm" style={{ minWidth: 900 }}>
+        <table className="tabel tabel-rupiah tabel-isian w-full text-sm" style={{ minWidth: 980 }}>
           <thead>
             <tr>
               <th className="kiri" style={{ width: '28%' }}>Uraian pekerjaan</th>
-              <th className="kiri">Perhitungan</th>
+              <th className="kiri">Nama dan perhitungan</th>
               <th style={{ width: '6%' }}>Satuan</th>
               <th style={{ width: '10%' }}>Volume RAB</th>
               <th style={{ width: '10%' }}>Volume backup</th>
@@ -120,7 +120,7 @@ export function HalamanBackupRencana() {
                     <td className="kiri">
                       {boleh
                         ? <IsianPerhitungan uraian={i.uraian} satuan={satuanTampil(i.satuan)} baris={baris} disabled={proses} onUbah={(b) => setDraf({ ...draf, [i.id]: b })} />
-                        : baris.length ? baris.map((b, n) => <span key={n} className="num block py-1">{teksBaris(b)}</span>) : '—'}
+                        : baris.length ? baris.map((b, n) => <span key={n} className="num block py-1">{perluNama(baris) && `${b.nama}: `}{teksBaris(b)}</span>) : '—'}
                     </td>
                     <td>{satuanTampil(i.satuan)}</td>
                     <td>{fmt(vRab)}</td>

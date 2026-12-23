@@ -1,4 +1,4 @@
-import { deviasiBackup, statusCco, volumeSegmen, volumeBackup, ringkasCcoTabel, hitungRumus, barisDariSegmen, hitungBaris, hitungSemuaBaris, KOEFISIEN_BESI, segmenDariBaris, teksBaris } from './backup-core'
+import { deviasiBackup, statusCco, volumeSegmen, volumeBackup, ringkasCcoTabel, hitungRumus, barisDariSegmen, hitungBaris, hitungSemuaBaris, KOEFISIEN_BESI, namaBerikut, segmenDariBaris, teksBaris } from './backup-core'
 
 test('volume segmen = Jml × P × L × T × Koef; isian kosong dihitung 1; tanpa Jml/P/L/T = 0', () => {
   expect(volumeSegmen({ qty: 2, p: 3, l: 4, t: null, koef: null })).toBe(24)
@@ -68,26 +68,34 @@ describe('hitungRumus (perhitungan volume ala Excel)', () => {
 describe('baris perhitungan', () => {
   const lama = { qty: null, p: null, l: null, t: null, koef: null }
   test('segmen tersimpan jadi baris; segmen lama jadi satu rumus per segmen; tanpa segmen = kosong', () => {
-    expect(barisDariSegmen([{ ...lama, qty: 57.37, rumus: '6,97 × 8,12 + 0,774' }, { ...lama, qty: 54, koef: 0.617, rumus: '12 × 4,5' }]))
-      .toEqual([{ rumus: '6,97 × 8,12 + 0,774', koef: null }, { rumus: '12 × 4,5', koef: '0,617' }])
+    expect(barisDariSegmen([{ ...lama, qty: 57.37, rumus: '6,97 × 8,12 + 0,774' }, { ...lama, label: 'L2', qty: 54, koef: 0.617, rumus: '12 × 4,5' }]))
+      .toEqual([{ nama: 'B1', rumus: '6,97 × 8,12 + 0,774', koef: null }, { nama: 'L2', rumus: '12 × 4,5', koef: '0,617' }])
     expect(barisDariSegmen([{ ...lama, qty: 1, p: 10, l: 3 }, { ...lama, qty: 2, p: 1.5, koef: 0.617 }]))
-      .toEqual([{ rumus: '1 × 10 × 3', koef: null }, { rumus: '2 × 1,5 × 0,617', koef: null }])
+      .toEqual([{ nama: 'B1', rumus: '1 × 10 × 3', koef: null }, { nama: 'B2', rumus: '2 × 1,5 × 0,617', koef: null }])
     expect(barisDariSegmen([])).toEqual([])
   })
   test('total = jumlah baris; baris kosong dilewati; semua kosong = belum dihitung', () => {
-    expect(hitungSemuaBaris([{ rumus: '10 × 2', koef: null }, { rumus: '', koef: null }, { rumus: '12 × 4,5', koef: '0,617' }])).toEqual({ nilai: 53.318, salah: false })
-    expect(hitungSemuaBaris([{ rumus: '', koef: null }, { rumus: '', koef: '' }])).toEqual({ nilai: null, salah: false })
-    expect(hitungSemuaBaris([{ rumus: '10', koef: null }, { rumus: '2 ×', koef: null }])).toEqual({ nilai: null, salah: true })
+    expect(hitungSemuaBaris([{ nama: '', rumus: '10 × 2', koef: null }, { nama: '', rumus: '', koef: null }, { nama: '', rumus: '12 × 4,5', koef: '0,617' }])).toEqual({ nilai: 53.318, salah: false })
+    expect(hitungSemuaBaris([{ nama: '', rumus: '', koef: null }, { nama: '', rumus: '', koef: '' }])).toEqual({ nilai: null, salah: false })
+    expect(hitungSemuaBaris([{ nama: '', rumus: '10', koef: null }, { nama: '', rumus: '2 ×', koef: null }])).toEqual({ nilai: null, salah: true })
   })
   test('besi: koefisien kosong, nol, atau panjang kosong ditandai', () => {
-    expect(hitungBaris({ rumus: '12', koef: '' }).galatKoef).toMatch(/Pilih besi/)
-    expect(hitungBaris({ rumus: '12', koef: '0' }).galatKoef).toMatch(/lebih dari 0/)
-    expect(hitungBaris({ rumus: '', koef: '0,617' }).galatRumus).toMatch(/panjang besi/)
+    expect(hitungBaris({ nama: '', rumus: '12', koef: '' }).galatKoef).toMatch(/Pilih besi/)
+    expect(hitungBaris({ nama: '', rumus: '12', koef: '0' }).galatKoef).toMatch(/lebih dari 0/)
+    expect(hitungBaris({ nama: '', rumus: '', koef: '0,617' }).galatRumus).toMatch(/panjang besi/)
   })
   test('simpan lalu muat lagi menghasilkan baris yang sama', () => {
-    const b = [{ rumus: '10 × 2', koef: null }, { rumus: '12 × 4,5 + 3', koef: '1,042' }]
+    const b = [{ nama: 'L1', rumus: '10 × 2', koef: null }, { nama: 'P1', rumus: '12 × 4,5 + 3', koef: '1,042' }]
     expect(barisDariSegmen(segmenDariBaris(b))).toEqual(b)
     expect(teksBaris(b[1])).toBe('(12 × 4,5 + 3) m × 1,042 kg/m')
+  })
+  test('nama baris baru melanjutkan nama terakhir dan tidak kembar', () => {
+    const b = (...nama: string[]) => nama.map((n) => ({ nama: n, rumus: '1', koef: null }))
+    expect(namaBerikut(b('B1'))).toBe('B2')
+    expect(namaBerikut(b('B1', 'L1'))).toBe('L2')
+    expect(namaBerikut(b('P1', 'P2', 'P1'))).toBe('P3')
+    expect(namaBerikut(b('Dinding depan'))).toBe('B1')
+    expect(namaBerikut(b('B1', 'Dinding depan'))).toBe('B2')
   })
   test('koefisien besi = 0,006165 × diameter² (berat jenis baja 7.850 kg/m³)', () => {
     for (const { nama, koef } of KOEFISIEN_BESI) expect(Math.abs(koef - 0.006165 * Number(nama.match(/\d+/)![0]) ** 2)).toBeLessThan(0.002)

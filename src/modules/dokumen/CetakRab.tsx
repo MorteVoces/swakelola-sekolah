@@ -12,7 +12,7 @@ import { susunBerjenjang } from '../ahsp-rab/rab-tabel-core'
 import { keBarisRab } from '../ahsp-rab/rab-data'
 import { analisaTerpakai, HURUF_JENIS, LABEL_JENIS_ANALISA } from '../ahsp-rab/analisa-core'
 import { segmenPerItem, useBackup, type SegmenDb } from '../cco/api-backup'
-import { barisDariSegmen, hitungBaris, teksBaris, volumeBackup } from '../cco/backup-core'
+import { barisDariSegmen, hitungBaris, perluNama, teksBaris, volumeBackup } from '../cco/backup-core'
 import { useAhsp } from '../ahsp-rab/api-pustaka'
 import { useProyek } from '../proyek/api'
 import { BlokTandaTangan } from './BlokTandaTangan'
@@ -143,7 +143,7 @@ export function CetakRabIsi({ proyek, pejabat, data, kodeAhsp, backup }: {
                 const baris = barisDariSegmen(segs)
                 return (
                   <tr key={i.id}><td>{n + 1}</td><td>{i.uraian}</td><td className="num" style={{ textAlign: 'left' }}>
-                    {baris.map((b, k) => <div key={k}>{teksBaris(b)}{baris.length > 1 && ` = ${formatAngka(hitungBaris(b).nilai ?? 0)}`}</div>)}
+                    {baris.map((b, k) => <div key={k}>{perluNama(baris) && `${b.nama}: `}{teksBaris(b)}{baris.length > 1 && ` = ${formatAngka(hitungBaris(b).nilai ?? 0)}`}</div>)}
                   </td>
                     <td className="num">{formatAngka(v.volume)} {satuanTampil(i.satuan)}</td></tr>
                 )

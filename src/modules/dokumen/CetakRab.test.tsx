@@ -53,7 +53,7 @@ test('CetakRab perencana: rekap per menu, RAB berjenjang, analisa yang terpakai 
   expect(screen.getByRole('row', { name: /^E Overhead dan keuntungan \(0%\)/ })).toBeInTheDocument()
   expect(screen.getByRole('row', { name: /^F Harga satuan pekerjaan/ })).toHaveTextContent('125.885')
   expect(screen.getByText('PERHITUNGAN VOLUME')).toBeInTheDocument()
-  const baris = screen.getByRole('row', { name: /^1 Pasangan bata 1 × 5 × 2,5/ })
+  const baris = screen.getByRole('row', { name: /^1 Pasangan bata Dinding depan: 1 × 5 × 2,5/ })
   expect(baris).toHaveTextContent('12,5')
 })
 
@@ -68,10 +68,10 @@ test('CetakRab: beberapa baris perhitungan dan koefisien besi dicetak per baris 
   const data = dataRabContoh({ status: 'disahkan', lumpsum: true }) as unknown as DataRab
   const s = { rab_item_id: 'i1', jenis: 'rencana' as const, label: '', p: null, l: null, t: null }
   render(<CetakRabIsi proyek={proyek} pejabat={pejabat} data={data} kodeAhsp={new Map()}
-    backup={[{ ...s, id: 's1', urutan: 1, qty: 20, koef: null, rumus: '10 × 2' }, { ...s, id: 's2', urutan: 2, qty: 54, koef: 0.617, rumus: '12 × 4,5' }]} />)
-  expect(screen.getByText(/^10 × 2 = 20/)).toBeInTheDocument()
-  expect(screen.getByText(/^12 × 4,5 m × 0,617 kg\/m = 33,3/)).toBeInTheDocument()
-  expect(screen.getByRole('row', { name: /^1 Pasangan bata 10/ })).toHaveTextContent('53,3')
+    backup={[{ ...s, id: 's1', label: 'L1', urutan: 1, qty: 20, koef: null, rumus: '10 × 2' }, { ...s, id: 's2', urutan: 2, qty: 54, koef: 0.617, rumus: '12 × 4,5' }]} />)
+  expect(screen.getByText(/^L1: 10 × 2 = 20/)).toBeInTheDocument()
+  expect(screen.getByText(/^B2: 12 × 4,5 m × 0,617 kg\/m = 33,3/)).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: /^1 Pasangan bata L1: 10/ })).toHaveTextContent('53,3')
 })
 
 test('CetakRab berjenjang: judul (I) › sub judul (a) dari tombol + di tabel RAB tercetak bertingkat dengan subtotal', () => {

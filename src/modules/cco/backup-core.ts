@@ -94,9 +94,22 @@ export const KOEFISIEN_BESI: { nama: string; koef: number }[] = [
 ]
 
 /** Satu baris Perhitungan yang diketik. koef null = hitungan biasa; teks = hitungan besi (rumus = panjang total m, hasil kg). */
-export interface BarisHitung { rumus: string; koef: string | null }
+export interface BarisHitung { nama: string; rumus: string; koef: string | null }
 
-export const BARIS_KOSONG: BarisHitung = { rumus: '', koef: null }
+export const BARIS_KOSONG: BarisHitung = { nama: 'B1', rumus: '', koef: null }
+
+/** Nama untuk baris baru: melanjutkan nama terakhir (L1 → L2, P2 → P3); tanpa angka di belakang memakai B1, B2, …; tidak pernah kembar. */
+export function namaBerikut(baris: BarisHitung[]): string {
+  const dipakai = new Set(baris.map((b) => b.nama.trim().toLowerCase()))
+  const m = /^(.*?)(\d{1,4})$/.exec(baris.at(-1)?.nama.trim() ?? '')
+  const awalan = m ? m[1] : 'B'
+  let n = m ? Number(m[2]) + 1 : 1
+  while (dipakai.has(`${awalan}${n}`.toLowerCase())) n++
+  return `${awalan}${n}`
+}
+
+/** Nama perlu dibaca bila barisnya lebih dari satu atau namanya diganti; satu baris bernama bawaan cukup rumusnya. */
+export const perluNama = (baris: BarisHitung[]) => baris.length > 1 || (!!baris[0] && baris[0].nama !== BARIS_KOSONG.nama)
 export const barisTerisi = (b: BarisHitung) => !!b.rumus.trim() || !!b.koef?.trim()
 
 /** Koefisien yang diketik; harus lebih dari 0. */
@@ -125,7 +138,7 @@ export function segmenDariBaris(baris: BarisHitung[]): (Segmen & { label: string
   return baris.flatMap((b) => {
     const qty = hitungBaris(b).nilai === null ? null : hitungRumus(b.rumus).nilai
     if (qty === null) return []
-    return [{ label: '', rumus: b.rumus.trim(), qty, p: null, l: null, t: null, koef: b.koef === null ? null : bacaKoef(b.koef) }]
+    return [{ label: b.nama.trim(), rumus: b.rumus.trim(), qty, p: null, l: null, t: null, koef: b.koef === null ? null : bacaKoef(b.koef) }]
   })
 }
 
@@ -136,11 +149,11 @@ export function hitungSemuaBaris(baris: BarisHitung[]): { nilai: number | null; 
   return { nilai: segmen.length ? volumeBackup(0, segmen).volume : null, salah: false }
 }
 
-/** Segmen tersimpan jadi baris perhitungan; segmen lama (Jml × P × L × T × Koef) jadi satu rumus per segmen. */
-export function barisDariSegmen(segmen: (Segmen & { rumus?: string | null })[]): BarisHitung[] {
-  return segmen.map((x) => x.rumus?.trim()
+/** Segmen tersimpan jadi baris perhitungan (tanpa nama = B1, B2, … menurut urutan); segmen lama (Jml × P × L × T × Koef) jadi satu rumus per segmen. */
+export function barisDariSegmen(segmen: (Segmen & { label?: string; rumus?: string | null })[]): BarisHitung[] {
+  return segmen.map((x, n) => ({ nama: x.label?.trim() || `B${n + 1}`, ...(x.rumus?.trim()
     ? { rumus: x.rumus.trim(), koef: ada(x.koef) ? angkaId(x.koef) : null }
-    : { rumus: [x.qty, x.p, x.l, x.t, x.koef].filter(ada).map(angkaId).join(' × '), koef: null },
+    : { rumus: [x.qty, x.p, x.l, x.t, x.koef].filter(ada).map(angkaId).join(' × '), koef: null }) }),
   ).filter(barisTerisi)
 }
 
