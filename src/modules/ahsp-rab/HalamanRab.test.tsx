@@ -112,10 +112,10 @@ test('baris dengan harga kurang ditandai dan total diberi peringatan', () => {
   expect(screen.getByText('Belum lengkap')).toBeInTheDocument()
 })
 
-test('memilih AHSP mengisi uraian dan satuan dari AHSP', async () => {
+test('memilih kode analisa mengisi uraian dan satuan dari AHSP', async () => {
   siapkan()
   tampil()
-  await userEvent.type(screen.getByRole('combobox', { name: 'Uraian item baru di Ruang Kelas' }), 'bata')
+  await userEvent.type(screen.getByRole('combobox', { name: 'Kode analisa item baru di Ruang Kelas' }), 'bata')
   await userEvent.click(screen.getByRole('option', { name: /\[A\.1\] - Pasangan bata/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Tambah item ke Ruang Kelas' }))
   await waitFor(() =>
@@ -230,7 +230,7 @@ test('impor RAB menunggu pustaka AHSP termuat supaya kode tidak dianggap tak dik
 test('pencarian AHSP hanya dari pustaka acuan proyek dan pustaka Custom', async () => {
   siapkan()
   tampil()
-  await userEvent.type(screen.getByRole('combobox', { name: 'Uraian item baru di Ruang Kelas' }), 'bata')
+  await userEvent.type(screen.getByRole('combobox', { name: 'Kode analisa item baru di Ruang Kelas' }), 'bata')
   expect(screen.getByRole('option', { name: /\[A\.1\] - Pasangan bata/ })).toBeInTheDocument()
   expect(screen.getByRole('option', { name: /\[C\.1\] - Pasangan bata ekspos/ })).toBeInTheDocument()
   expect(screen.queryByRole('option', { name: /\[A\.2\]/ })).not.toBeInTheDocument()
@@ -305,7 +305,7 @@ test('sumber analisa: pilihan AHSP bertanda Resmi/Custom; baris RAB berlencana s
   const an = screen.getByRole('table', { name: 'Analisa Pasangan bata' })
   expect(within(an).getByRole('row', { name: /M\.BATA/ })).toHaveTextContent('52.500')
   expect(within(an).getByText('Harga satuan pekerjaan')).toBeInTheDocument()
-  await userEvent.type(screen.getByRole('combobox', { name: 'Uraian item baru di Ruang Kelas' }), 'bata')
+  await userEvent.type(screen.getByRole('combobox', { name: 'Kode analisa item baru di Ruang Kelas' }), 'bata')
   expect(screen.getByRole('option', { name: /\[A\.1\].*Resmi/ })).toBeInTheDocument()
   expect(screen.getByRole('option', { name: /\[C\.1\] - Pasangan bata ekspos.*Custom/ })).toBeInTheDocument()
 })
@@ -332,14 +332,14 @@ test('ubah volume sebaris: toast "tersimpan" dengan Urungkan mengembalikan volum
   expect(screen.getByRole('button', { name: 'Ubah volume Pasangan bata' })).toHaveTextContent('10')
 })
 
-test('panduan: setelah RAB disahkan muncul tautan ke langkah berikutnya (atur jadwal)', async () => {
+test('panduan: setelah RAB dikunci muncul tautan ke langkah berikutnya (atur jadwal)', async () => {
   siapkan({ tl: true, jabatan: [] })
   const d = dataRab()
   ;(api.useRab as Mock).mockReturnValue({ data: d, isLoading: false, refetch: vi.fn().mockResolvedValue({ data: d }) })
   ;(api.sahkanRab as Mock).mockResolvedValue(undefined)
   const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
   tampil()
-  await userEvent.click(screen.getByRole('button', { name: 'Sahkan RAB' }))
+  await userEvent.click(screen.getByRole('button', { name: 'RAB sudah dicek, kunci RAB' }))
   await waitFor(() => expect(api.sahkanRab).toHaveBeenCalledWith('p1', expect.any(Number)))
   expect(await screen.findByRole('link', { name: 'Buka kurva S' })).toHaveAttribute('href', '/proyek/p1/jadwal')
   konfirmasi.mockRestore()
@@ -359,7 +359,7 @@ test('satu tabel: menu A dan kelompok I dalam satu daftar; tombol non-RAB tidak 
 test('RAB disahkan: pita kunci tampil dan angka tidak bisa diklik', () => {
   siapkan({ status: 'disahkan' })
   tampil()
-  expect(screen.getByText('RAB terkunci karena sudah disahkan')).toBeInTheDocument()
+  expect(screen.getByText('RAB terkunci karena sudah dicek pengawas')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Lihat CCO' })).toHaveAttribute('href', '/proyek/p1/cco')
   expect(screen.queryByRole('button', { name: 'Ubah volume Pasangan bata' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Buka kunci' })).toBeNull()
@@ -385,16 +385,31 @@ test('hapus item minta konfirmasi dengan nama item; batal tidak menghapus', asyn
   konfirmasi.mockRestore()
 })
 
-test('RAB kosong: kartu Mulai RAB dengan isian menu pertama langsung terbuka', () => {
+test('RAB kosong: tabel RAB langsung tampil dengan kolomnya; menu pertama ditambah dari baris di tabel, tanpa kartu Simpan menu', () => {
   ;(api.useRab as Mock).mockReturnValue({ data: { ...dataRab(), menu: [], item: [], komponen: [] }, isLoading: false, refetch: vi.fn() })
   ;(useJabatan as Mock).mockReturnValue(['perencana'])
   ;(useSesi as Mock).mockReturnValue({ pengguna: { id: 'u1', team_leader: false }, status: 'masuk' })
   tampil()
-  expect(screen.getByRole('heading', { name: 'Mulai RAB' })).toBeInTheDocument()
-  expect(screen.getByLabelText('Nama menu')).toBeInTheDocument()
-  // Excel tim (Bahan + Analisa Harga + sheet RAB per ruang) bisa langsung diimpor lengkap
+  expect(screen.queryByRole('heading', { name: 'Mulai RAB' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Simpan menu' })).toBeNull()
+  const tabel = screen.getByRole('table', { name: 'Tabel RAB' })
+  for (const k of ['No', 'Kode', 'Uraian pekerjaan', 'Sat', 'Volume', 'Harga satuan', 'Jumlah']) {
+    expect(within(tabel).getByRole('columnheader', { name: k })).toBeInTheDocument()
+  }
+  expect(within(tabel).getByLabelText('Nama menu baru')).toBeInTheDocument()
+  // Excel tim (Bahan + Analisa Harga + sheet RAB per ruang) tetap bisa langsung diimpor lengkap
   expect(screen.getByRole('heading', { name: 'Impor RAB lengkap dari Excel tim' })).toBeInTheDocument()
   expect(screen.getByLabelText('Pilih file Excel RAB tim')).toBeInTheDocument()
+})
+
+test('RAB kosong tanpa hak ubah: tabel tampil tanpa baris isian', () => {
+  ;(api.useRab as Mock).mockReturnValue({ data: { ...dataRab(), menu: [], item: [], komponen: [] }, isLoading: false, refetch: vi.fn() })
+  ;(useJabatan as Mock).mockReturnValue(['pengawas'])
+  ;(useSesi as Mock).mockReturnValue({ pengguna: { id: 'u1', team_leader: false }, status: 'masuk' })
+  tampil()
+  expect(screen.getByRole('table', { name: 'Tabel RAB' })).toBeInTheDocument()
+  expect(screen.getByText('RAB belum diisi perencana.')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Nama menu baru')).toBeNull()
 })
 
 test('tab Rekap + PPN menampilkan rekapitulasi; tab RAB kembali ke tabel', async () => {
@@ -408,16 +423,64 @@ test('tab Rekap + PPN menampilkan rekapitulasi; tab RAB kembali ke tabel', async
   expect(screen.getByRole('button', { name: 'Ubah volume Pasangan bata' })).toBeInTheDocument()
 })
 
-test('Mulai RAB: ketuk ganda Simpan menu hanya membuat satu menu', async () => {
+test('menu baru dari baris tabel: ketuk ganda Tambah menu hanya membuat satu menu', async () => {
   ;(api.useRab as Mock).mockReturnValue({ data: { ...dataRab(), menu: [], item: [], komponen: [] }, isLoading: false, refetch: vi.fn() })
   ;(useJabatan as Mock).mockReturnValue(['perencana'])
   ;(useSesi as Mock).mockReturnValue({ pengguna: { id: 'u1', team_leader: false }, status: 'masuk' })
   ;(api.simpanMenu as Mock).mockReturnValue(new Promise(() => undefined))
   tampil()
-  await userEvent.type(screen.getByLabelText('Nama menu'), 'Ruang Kelas 1')
-  await userEvent.dblClick(screen.getByRole('button', { name: 'Simpan menu' }))
+  await userEvent.type(screen.getByLabelText('Nama menu baru'), 'Ruang Kelas 1')
+  await userEvent.dblClick(screen.getByRole('button', { name: 'Tambah menu' }))
   expect(api.simpanMenu).toHaveBeenCalledTimes(1)
+  expect(api.simpanMenu).toHaveBeenCalledWith(expect.objectContaining({ proyek_id: 'p1', nama: 'Ruang Kelas 1', kategori: 'rehabilitasi', jumlah: 1, satuan: 'Ruang', urutan: 1 }))
   expect(screen.getByRole('button', { name: 'Menyimpan…' })).toBeDisabled()
+})
+
+test('menu kedua: tombol + Menu di bawah tabel membuka baris menu baru', async () => {
+  siapkan()
+  ;(api.simpanMenu as Mock).mockResolvedValue(undefined)
+  tampil()
+  expect(screen.queryByLabelText('Nama menu baru')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Menu baru' }))
+  await userEvent.type(screen.getByLabelText('Nama menu baru'), 'Toilet')
+  await userEvent.selectOptions(screen.getByLabelText('Kategori menu baru'), 'bangun_baru')
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah menu' }))
+  await waitFor(() => expect(api.simpanMenu).toHaveBeenCalledWith(expect.objectContaining({ nama: 'Toilet', kategori: 'bangun_baru', urutan: 2 })))
+})
+
+test('kode analisa tampil di kolom sendiri', () => {
+  siapkan({ lumpsum: true })
+  tampil()
+  const bata = screen.getByRole('row', { name: /Pasangan bata/ })
+  expect(within(bata).getAllByRole('cell')[1]).toHaveTextContent('A.1')
+  const papan = screen.getByRole('row', { name: /Papan informasi/ })
+  expect(within(papan).getAllByRole('cell')[1]).toHaveTextContent('—')
+})
+
+test('tombol + di tiap tingkat: + Judul di menu, item baru masuk ke judul itu', async () => {
+  siapkan()
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah judul di Ruang Kelas' }))
+  await userEvent.type(screen.getByLabelText('Nama judul baru di Ruang Kelas'), 'Pekerjaan beton{Enter}')
+  expect(screen.getByRole('row', { name: 'II Pekerjaan beton' })).toBeInTheDocument()
+  expect(screen.getByText('Masuk ke Pekerjaan beton')).toBeInTheDocument()
+  await userEvent.type(screen.getByRole('textbox', { name: 'Uraian item baru di Pekerjaan beton' }), 'Bekisting')
+  await userEvent.type(screen.getByLabelText('Harga satuan item baru di Pekerjaan beton'), '50000')
+  await userEvent.type(screen.getByLabelText('Volume item baru di Pekerjaan beton'), '2{Enter}')
+  await waitFor(() => expect(api.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ uraian: 'Bekisting', kelompok: 'Pekerjaan beton', menu_id: 'm1' })))
+})
+
+test('tombol + di tiap tingkat: + Sub judul di judul, + Item di judul', async () => {
+  siapkan()
+  tampil()
+  const judul = screen.getByRole('row', { name: /^I / })
+  const nama = judul.querySelector('th')!.firstChild!.textContent!
+  await userEvent.click(within(judul).getByRole('button', { name: `Tambah sub judul di ${nama}` }))
+  await userEvent.type(screen.getByLabelText(`Nama sub judul baru di ${nama}`), 'Dinding kelas{Enter}')
+  expect(screen.getByRole('row', { name: 'a Dinding kelas' })).toBeInTheDocument()
+  expect(screen.getByText(`Masuk ke ${nama} › Dinding kelas`)).toBeInTheDocument()
+  await userEvent.click(within(judul).getByRole('button', { name: `Tambah item di ${nama}` }))
+  expect(screen.getByText(`Masuk ke ${nama}`)).toBeInTheDocument()
 })
 
 test('nilai kontrak proyek mengikuti total RAB (PPN, dibulatkan) selama RAB terbuka; tidak dikirim bila sudah sama atau RAB terkunci', async () => {

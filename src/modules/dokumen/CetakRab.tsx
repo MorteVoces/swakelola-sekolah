@@ -8,8 +8,8 @@ import { useRab } from '../ahsp-rab/api-rab'
 import { formatDes } from '../ahsp-rab/desimal'
 import { JUDUL_JENIS, kelompokKebutuhan } from '../ahsp-rab/HalamanKebutuhan'
 import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
+import { susunBerjenjang } from '../ahsp-rab/rab-tabel-core'
 import { keBarisRab } from '../ahsp-rab/rab-data'
-import { susunHierarki } from '../ahsp-rab/kelompok-core'
 import { analisaTerpakai, HURUF_JENIS, LABEL_JENIS_ANALISA } from '../ahsp-rab/analisa-core'
 import { segmenPerItem, useBackup, type SegmenDb } from '../cco/api-backup'
 import { rumusDariSegmen, volumeBackup } from '../cco/backup-core'
@@ -48,7 +48,7 @@ export function CetakRabIsi({ proyek, pejabat, data, kodeAhsp, backup }: {
   const hasil = hitungRab(baris)
   const hasilPer = new Map(hasil.baris.map((h) => [h.id, h]))
   const barisPer = new Map(baris.map((b) => [b.id, b]))
-  const hierarki = susunHierarki(data.menu, data.item)
+  const hierarki = susunBerjenjang(data.menu, data.item)
   const analisa = analisaTerpakai(data.item, data.komponen)
   const rencana = segmenPerItem(backup ?? [], 'rencana')
   const itemBackup = [...data.item].sort((a, b) => a.urutan - b.urutan).filter((i) => (rencana.get(i.id) ?? []).length)
@@ -75,10 +75,13 @@ export function CetakRabIsi({ proyek, pejabat, data, kodeAhsp, backup }: {
           <tbody>
             {hierarki.map((h, i) => [
               <tr key={h.menu.id} className="dok-grup"><td className="dok-tengah">{huruf(i)}</td><td colSpan={5}>{LABEL_KATEGORI[h.menu.kategori]} · {h.menu.nama} ({h.menu.jumlah} {h.menu.satuan})</td></tr>,
-              ...h.kelompok.flatMap((k) => [
-                <tr key={`${h.menu.id}-${k.nama}`} className="dok-subgrup"><td className="dok-tengah">{k.nomor}</td><td colSpan={4}>{k.nama}</td>
-                  <td className="num">{rp(k.baris.reduce((s, x) => s + (hasilPer.get(x.id)?.jumlah ?? 0n), 0n))}</td></tr>,
-                ...k.baris.map((it, n) => {
+              ...h.grup.flatMap((g) => [
+                ...g.kepala.map((k) => (
+                  <tr key={`${h.menu.id}-${k.jalur}`} className="dok-subgrup"><td className="dok-tengah">{k.nomor}</td>
+                    <td colSpan={4} style={k.tingkat > 1 ? { paddingLeft: `${(k.tingkat - 1) * 4}mm`, fontWeight: 500 } : undefined}>{k.nama}</td>
+                    <td className="num">{rp(k.anggota.reduce((s, x) => s + (hasilPer.get(x.id)?.jumlah ?? 0n), 0n))}</td></tr>
+                )),
+                ...g.item.map((it, n) => {
                   const b = barisPer.get(it.id)!
                   const hh = hasilPer.get(it.id)!
                   return (

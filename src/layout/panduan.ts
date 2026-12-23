@@ -4,7 +4,7 @@ import { useCallback, useSyncExternalStore } from 'react'
 import { useToast } from './Toast'
 
 export const LANGKAH_BERIKUT = {
-  'rab-disahkan': { teks: 'RAB disahkan. Berikutnya: susun dan sahkan kurva S rencana.', label: 'Buka kurva S', ke: (p: string) => `/proyek/${p}/jadwal` },
+  'rab-disahkan': { teks: 'RAB dikunci. Berikutnya: susun dan sahkan kurva S rencana.', label: 'Buka kurva S', ke: (p: string) => `/proyek/${p}/jadwal` },
   'harian-tersimpan': { teks: 'Laporan harian tersimpan. Berikutnya: unggah foto pekerjaan hari ini.', label: 'Buka galeri', ke: (p: string) => `/proyek/${p}/galeri` },
   'foto-eksisting': { teks: 'Foto kondisi eksisting terunggah. Berikutnya: pilih foto tampak depan, belakang, kanan, kiri.', label: 'Foto eksterior', ke: (p: string) => `/proyek/${p}/dokumen` },
   'transaksi-tersimpan': { teks: 'Transaksi tersimpan. Berikutnya: cetak kuitansinya.', label: 'Cetak kuitansi', ke: (p: string, id?: string) => `/proyek/${p}/keuangan/cetak/kuitansi/${id ?? ''}` },

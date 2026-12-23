@@ -42,6 +42,33 @@ describe('susunTabelRab', () => {
   })
 })
 
+describe('susunTabelRab: judul › sub judul › judul kecil', () => {
+  const k = (id: string, kelompok: string, urutan: number): RabItem => ({ ...item(id, id, urutan), kelompok })
+  const xs = [k('a', 'Pekerjaan beton › Sloof', 1), k('b', 'Pekerjaan tanah', 2), k('c', 'Pekerjaan beton › Kolom › Kolom utama', 3), k('d', 'Pekerjaan beton › Sloof', 4)]
+  const h: HasilRab = { baris: xs.map((i) => ({ id: i.id, hargaSatuan: 10n, jumlah: 10n, kurang: [] })), perMenu: { m1: 40n }, total: 40n, lengkap: true, bobot: {} }
+
+  test('judul yang sama tetap berkumpul walau item berselang; nomor I / a / a.1, item bernomor per kelompok terdalam', () => {
+    const t = susunTabelRab([menu], xs, h, false)
+    const kep = t.filter((b) => b.jenis === 'kelompok') as Extract<ReturnType<typeof susunTabelRab>[number], { jenis: 'kelompok' }>[]
+    expect(kep.map((b) => [b.tingkat, b.nomor, b.nama, b.jumlah])).toEqual([
+      [1, 'I', 'Pekerjaan beton', 30n], [2, 'a', 'Sloof', 20n], [2, 'b', 'Kolom', 10n], [3, 'b.1', 'Kolom utama', 10n],
+      [1, 'II', 'Pekerjaan tanah', 10n],
+    ])
+    expect(t.filter((b) => b.jenis === 'item').map((b) => (b as { id: string; nomor: string }).id + b.nomor)).toEqual(['a1', 'd2', 'c1', 'b1'])
+  })
+
+  test('judul baru yang belum berisi item tampil dengan baris tambah di bawahnya; baris tambah di kelompok yang dipilih', () => {
+    const t = susunTabelRab([menu], xs, h, true, { bakal: [{ menuId: 'm1', jalur: 'Pekerjaan beton › Balok' }, { menuId: 'm1', jalur: 'Pekerjaan atap' }], tambahDi: { menuId: 'm1', jalur: 'Pekerjaan tanah' } })
+    const urut = t.map((b) => (b.jenis === 'kelompok' ? `K:${b.jalur}` : b.jenis === 'tambah' ? `T:${b.kelompok ?? ''}` : b.jenis))
+    expect(urut).toEqual(['menu',
+      'K:Pekerjaan beton', 'K:Pekerjaan beton › Sloof', 'item', 'item', 'K:Pekerjaan beton › Kolom', 'K:Pekerjaan beton › Kolom › Kolom utama', 'item',
+      'K:Pekerjaan beton › Balok', 'T:Pekerjaan beton › Balok',
+      'K:Pekerjaan tanah', 'item', 'T:Pekerjaan tanah',
+      'K:Pekerjaan atap', 'T:Pekerjaan atap',
+      'T:'])
+  })
+})
+
 describe('judulMenu', () => {
   test('kategori · nama (jumlah satuan)', () => {
     expect(judulMenu(menu)).toBe('Rehabilitasi · Ruang Kelas 1 (1 ruang)')

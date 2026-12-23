@@ -1,7 +1,8 @@
-// RAB satu tabel ala RumpakaSupervisor: menu (A) → kelompok (I) → item (1). Angka diubah langsung di sel.
+// RAB satu tabel ala RumpakaSupervisor: menu (A) → judul (I) → sub judul (a) → judul kecil (a.1) → item (1).
+// Tombol + di tiap tingkat menambah judul/sub judul/item langsung di tabel; angka diubah langsung di sel; kode analisa di kolom sendiri.
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowUp, Pencil, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { RabItem } from '../../lib/db-types'
 import { formatRupiah } from '../../lib/format'
 import { SelAngka } from '../../lib/SelAngka'
@@ -13,7 +14,7 @@ import { formatDes } from './desimal'
 import { JENIS_PEKERJAAN, kelompokItem } from './kelompok-core'
 import { PilihAhsp } from './PilihAhsp'
 import { TabelAnalisa } from './TabelAnalisa'
-import { desKeAngka, susunTabelRab } from './rab-tabel-core'
+import { desKeAngka, jalurKelompok, PEMISAH_KELOMPOK, susunTabelRab } from './rab-tabel-core'
 
 const rp = (n: bigint | null) => (n === null ? '—' : formatRupiah(Number(n)).replace(/^Rp\s?/, ''))
 const persen = (n: number) => `${n.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`
@@ -32,13 +33,38 @@ export function TabelRab(p: {
   simpanSebaris: (i: RabItem, label: string, ubah: Partial<RabItem>) => Promise<boolean>
   onUbahVolume: (i: RabItem, teks: string) => Promise<boolean>
   onUbahHarga: (i: RabItem, teks: string) => Promise<boolean>
-  /** Baris isian item baru di akhir menu (seperti baris kosong di Excel). */
-  barisTambah?: (menuId: string, namaMenu: string, kolom: number) => ReactNode
+  /** Baris isian item baru: di akhir menu, atau di judul/sub judul tertentu (`kelompok` = jalurnya). */
+  barisTambah?: (menuId: string, namaMenu: string, kolom: number, kelompok?: string) => ReactNode
+  /** Baris tambahan di akhir tabel (mis. isian menu baru). */
+  barisAkhir?: (kolom: number) => ReactNode
 }) {
   const { data, hasil, bolehUbah } = p
   const [lihat, setLihat] = useState<string | null>(null)
   const [ubah, setUbah] = useState<string | null>(null)
-  const baris = useMemo(() => susunTabelRab(data.menu, data.item, hasil, bolehUbah), [data.menu, data.item, hasil, bolehUbah])
+  // Judul/sub judul baru yang belum berisi item, dan kelompok yang sedang dibuka baris tambahnya.
+  const [bakal, setBakal] = useState<{ menuId: string; jalur: string }[]>([])
+  const [tambahDi, setTambahDi] = useState<{ menuId: string; jalur: string } | null>(null)
+  const [judulBaru, setJudulBaru] = useState<{ menuId: string; induk: string | null; tingkat: 1 | 2 | 3 } | null>(null)
+  const baris = useMemo(() => susunTabelRab(data.menu, data.item, hasil, bolehUbah, { bakal, tambahDi }), [data.menu, data.item, hasil, bolehUbah, bakal, tambahDi])
+  const tambahJudul = (menuId: string, induk: string | null, nama: string) => {
+    const t = nama.trim().replace(/›/g, '-')
+    if (!t) return
+    // Kolom kelompok di database maksimal 80 huruf untuk seluruh jalur "Judul › Sub judul › Judul kecil"
+    const jalur = (induk ? `${induk}${PEMISAH_KELOMPOK}${t}` : t).slice(0, 80)
+    setBakal((xs) => [...xs, { menuId, jalur }])
+    setTambahDi({ menuId, jalur })
+    setJudulBaru(null)
+  }
+  const isianJudul = (menuId: string, induk: string | null, tingkat: 1 | 2 | 3) => judulBaru?.menuId === menuId && judulBaru.induk === induk && (
+    <tr className="baris-tambah">
+      <td className="p-2"><Plus {...IKON} /></td><td />
+      <td className="p-2" colSpan={kolom - 2}>
+        <IsianJudul label={tingkat === 1 ? `Nama judul baru di ${menuPer.get(menuId)?.nama ?? ''}` : `Nama ${tingkat === 2 ? 'sub judul' : 'judul kecil'} baru di ${jalurKelompok(induk ?? '').at(-1)}`}
+          maks={80 - (induk ? induk.length + PEMISAH_KELOMPOK.length : 0)}
+          onSimpan={(n) => tambahJudul(menuId, induk, n)} onBatal={() => setJudulBaru(null)} />
+      </td>
+    </tr>
+  )
   const itemPer = new Map(data.item.map((i) => [i.id, i]))
   const hasilPer = new Map(hasil.baris.map((h) => [h.id, h]))
   const ahspPer = new Map(p.ahsp.map((a) => [a.id, a]))
@@ -47,15 +73,16 @@ export function TabelRab(p: {
     for (const a of analisaTerpakai(data.item, data.komponen)) for (const id of a.itemIds) m.set(id, a)
     return m
   }, [data.item, data.komponen])
-  const kolom = bolehUbah ? 8 : 7
+  const kolom = bolehUbah ? 9 : 8
   const menuPer = new Map(data.menu.map((m) => [m.id, m]))
 
   return (
     <div className="card p-0 overflow-x-auto">
-      <table className="tabel-rab w-full text-sm" style={{ minWidth: 900 }}>
+      <table className="tabel-rab w-full text-sm" style={{ minWidth: 900 }} aria-label="Tabel RAB">
         <thead>
           <tr style={{ background: 'var(--bg-table-head)' }}>
             <th scope="col" className="p-2 text-left" style={{ width: '5%' }}>No</th>
+            <th scope="col" className="p-2 text-left" style={{ width: '9%' }}>Kode</th>
             <th scope="col" className="p-2 text-left">Uraian pekerjaan</th>
             <th scope="col" className="p-2 text-left" style={{ width: '6%' }}>Sat</th>
             <th scope="col" className="p-2 text-right" style={{ width: '10%' }}>Volume</th>
@@ -70,9 +97,14 @@ export function TabelRab(p: {
             if (b.jenis === 'menu') {
               const m = menuPer.get(b.id)!
               return (
-                <tr key={`m-${b.id}`} className="baris-menu" aria-label={b.judul}>
+                <Fragment key={`m-${b.id}`}>
+                <tr className="baris-menu" aria-label={b.judul}>
                   <td className="p-2 font-semibold">{b.nomor}</td>
-                  <th scope="row" className="p-2 text-left font-semibold">{b.judul}</th>
+                  <td />
+                  <th scope="row" className="p-2 text-left font-semibold">
+                    {b.judul}
+                    {bolehUbah && <button type="button" className="btn btn-sm btn-ghost ml-2" aria-label={`Tambah judul di ${m.nama}`} onClick={() => setJudulBaru({ menuId: m.id, induk: null, tingkat: 1 })}><Plus {...IKON} /> Judul</button>}
+                  </th>
                   <td /><td /><td />
                   <td className="p-2 num font-semibold" data-testid={`subtotal-${b.id}`}>{rp(b.jumlah)}</td>
                   <td className="p-2 num font-semibold">{persen(b.bobot)}</td>
@@ -85,21 +117,37 @@ export function TabelRab(p: {
                     </td>
                   )}
                 </tr>
+                {isianJudul(m.id, null, 1)}
+                </Fragment>
               )
             }
             if (b.jenis === 'kelompok') {
+              const anak = b.tingkat === 1 ? 'sub judul' : 'judul kecil'
               return (
-                <tr key={`k-${b.kunci}`} className="baris-kelompok" aria-label={`${b.nomor} ${b.nama}`}>
+                <Fragment key={`k-${b.kunci}`}>
+                <tr className="baris-kelompok" aria-label={`${b.nomor} ${b.nama}`} data-tingkat={b.tingkat}>
                   <td className="p-2 font-semibold">{b.nomor}</td>
-                  <th scope="row" className="p-2 text-left font-semibold">{b.nama}</th>
+                  <td />
+                  <th scope="row" className="p-2 text-left" style={{ paddingLeft: `${0.5 + (b.tingkat - 1) * 1.25}rem`, fontWeight: b.tingkat === 1 ? 600 : 500 }}>
+                    {b.nama}
+                    {bolehUbah && (
+                      <span className="inline-flex flex-wrap gap-1 ml-2">
+                        <button type="button" className="btn btn-sm btn-ghost" aria-label={`Tambah item di ${b.nama}`} onClick={() => setTambahDi({ menuId: b.menuId, jalur: b.jalur })}><Plus {...IKON} /> Item</button>
+                        {b.tingkat < 3 && b.jalur.length <= 74 && <button type="button" className="btn btn-sm btn-ghost" aria-label={`Tambah ${anak} di ${b.nama}`}
+                          onClick={() => setJudulBaru({ menuId: b.menuId, induk: b.jalur, tingkat: (b.tingkat + 1) as 2 | 3 })}><Plus {...IKON} /> {anak[0].toUpperCase() + anak.slice(1)}</button>}
+                      </span>
+                    )}
+                  </th>
                   <td /><td /><td />
                   <td className="p-2 num font-semibold">{rp(b.jumlah)}</td>
                   <td />{bolehUbah && <td />}
                 </tr>
+                {isianJudul(b.menuId, b.jalur, (b.tingkat + 1) as 2 | 3)}
+                </Fragment>
               )
             }
             if (b.jenis === 'tambah') {
-              return <Fragment key={`t-${b.menuId}`}>{p.barisTambah?.(b.menuId, menuPer.get(b.menuId)?.nama ?? '', kolom)}</Fragment>
+              return <Fragment key={`t-${b.menuId}-${b.kelompok ?? ''}`}>{p.barisTambah?.(b.menuId, menuPer.get(b.menuId)?.nama ?? '', kolom, b.kelompok)}</Fragment>
             }
             const it = itemPer.get(b.id)!
             const h = hasilPer.get(b.id)!
@@ -110,6 +158,7 @@ export function TabelRab(p: {
               <Fragment key={b.id}>
                 <tr aria-label={it.uraian} className={ubah === b.id ? 'is-sorot' : undefined}>
                   <td className="p-2">{b.nomor}</td>
+                  <td className="p-2 num text-xs" style={{ color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{a?.kode ?? '—'}</td>
                   <td className="p-2" style={{ overflowWrap: 'anywhere' }}>
                     {it.uraian}
                     {h.kurang.length > 0 && <div><span className="badge warn">Harga belum ada: {h.kurang.join(', ')}</span></div>}
@@ -165,14 +214,30 @@ export function TabelRab(p: {
               </Fragment>
             )
           })}
+          {p.barisAkhir?.(kolom)}
         </tbody>
         <tfoot>
           <tr style={{ background: 'var(--bg-table-group)' }}>
-            <td /><th scope="row" className="p-2 text-left">Total RAB</th><td /><td /><td />
+            <td /><td /><th scope="row" className="p-2 text-left">Total RAB</th><td /><td /><td />
             <td className="p-2 num font-semibold">{rp(hasil.total)}</td><td className="p-2 num font-semibold">100%</td>{bolehUbah && <td />}
           </tr>
         </tfoot>
       </table>
+    </div>
+  )
+}
+
+/** Isian nama judul/sub judul baru (Enter = simpan, Esc = batal). Tersimpan bersama item pertamanya. */
+function IsianJudul({ label, maks, onSimpan, onBatal }: { label: string; maks: number; onSimpan: (n: string) => void; onBatal: () => void }) {
+  const [v, setV] = useState('')
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input className="input" style={{ maxWidth: '28rem' }} aria-label={label} placeholder="Misal: Pekerjaan beton" autoFocus value={v} maxLength={Math.max(1, Math.min(60, maks))}
+        onChange={(e) => setV(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onSimpan(v) } if (e.key === 'Escape') { e.preventDefault(); onBatal() } }} />
+      <button type="button" className="btn btn-sm" disabled={!v.trim()} onClick={() => onSimpan(v)}>Buat</button>
+      <button type="button" className="btn btn-sm btn-ghost" onClick={onBatal}>Batal</button>
+      <span className="form-ket">Judul tersimpan bersama item pertamanya.</span>
     </div>
   )
 }

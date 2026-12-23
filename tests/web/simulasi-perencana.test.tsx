@@ -1,5 +1,5 @@
 // Simulasi alur perencana dari proyek kosong sampai kurva S disahkan, dengan "server" di memori (sim-server.ts).
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -35,21 +35,23 @@ const buka = (url: string) => render(
 
 beforeEach(() => { S.sim = simBaru({ peran: ['perencana'] }); localStorage.clear() })
 
-test('perencana: RAB kosong → menu → item AHSP → analisa baru → volume di sel → rekap → sahkan', async () => {
+test('perencana: RAB kosong → menu di tabel → item AHSP → judul + analisa baru → volume di sel → rekap → pengawas mengunci', async () => {
   const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
   buka('/proyek/p1/rab')
-  // 1. Proyek kosong: kartu Mulai RAB, isi menu pertama
-  expect(await screen.findByRole('heading', { name: 'Mulai RAB' })).toBeInTheDocument()
-  await userEvent.type(screen.getByLabelText('Nama menu'), 'Ruang Kelas 1')
-  await userEvent.click(screen.getByRole('button', { name: 'Simpan menu' }))
-  // 2. Tambah item dari AHSP resmi di baris "tambah" menu itu
-  await userEvent.type(await screen.findByRole('combobox', { name: 'Uraian item baru di Ruang Kelas 1' }), 'plafon')
+  // 1. Proyek kosong: tabel RAB langsung tampil; menu pertama diisi di baris terakhir tabel
+  expect(await screen.findByRole('table', { name: 'Tabel RAB' })).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Nama menu baru'), 'Ruang Kelas 1')
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah menu' }))
+  // 2. Tambah item dari AHSP resmi: kode analisa di kolom sendiri
+  await userEvent.type(await screen.findByRole('combobox', { name: 'Kode analisa item baru di Ruang Kelas 1' }), 'plafon')
   await userEvent.click(screen.getByRole('option', { name: /\[A\.4\.4\] - Pasang plafon gypsum/ }))
   await userEvent.type(screen.getByLabelText('Volume item baru di Ruang Kelas 1'), '20{Enter}')
   expect(await screen.findByRole('button', { name: 'Ubah volume Pasang plafon gypsum' })).toHaveTextContent('20')
   expect(S.sim.item[0]).toMatchObject({ ahsp_id: 'aPlafon', volume: '20' })
-  // 3. Item kedua tanpa analisa di pustaka → buat analisa baru di tempat
-  await userEvent.type(screen.getByRole('combobox', { name: 'Uraian item baru di Ruang Kelas 1' }), 'Lisplang GRC')
+  // 3. Judul baru lewat tombol +, lalu item tanpa analisa di pustaka → buat analisa baru di tempat
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah judul di Ruang Kelas 1' }))
+  await userEvent.type(screen.getByLabelText('Nama judul baru di Ruang Kelas 1'), 'Pekerjaan lisplang{Enter}')
+  await userEvent.type(screen.getByRole('combobox', { name: 'Kode analisa item baru di Pekerjaan lisplang' }), 'Lisplang GRC')
   await userEvent.click(screen.getByRole('option', { name: 'Buat analisa baru "Lisplang GRC"' }))
   const d = screen.getByRole('dialog', { name: 'Analisa baru' })
   await userEvent.type(within(d).getByLabelText('Satuan analisa'), 'm1')
@@ -58,8 +60,9 @@ test('perencana: RAB kosong → menu → item AHSP → analisa baru → volume d
   await userEvent.type(within(d).getByLabelText('Koefisien Tukang kayu'), '0,2')
   await userEvent.click(within(d).getByRole('button', { name: 'Simpan & pakai di RAB' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah item ke Ruang Kelas 1' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah item ke Pekerjaan lisplang' }))
   expect(await screen.findByRole('button', { name: 'Ubah volume Lisplang GRC' })).toBeInTheDocument()
+  expect(S.sim.item.find((i) => i.uraian === 'Lisplang GRC')).toMatchObject({ kelompok: 'Pekerjaan lisplang' })
   expect(S.sim.ahsp.find((a) => a.kode === 'KST-0001')?.pustaka_id).toBe('pCustom')
   // 4. Volume di sel: Esc membatalkan, Enter menyimpan
   await userEvent.click(screen.getByRole('button', { name: 'Ubah volume Lisplang GRC' }))
@@ -75,9 +78,13 @@ test('perencana: RAB kosong → menu → item AHSP → analisa baru → volume d
   const rekap = await screen.findByRole('table', { name: 'Rekapitulasi RAB' })
   expect(within(rekap).getByRole('row', { name: 'Dibulatkan' })).toHaveTextContent('2.489.000')
   await userEvent.click(screen.getByRole('tab', { name: 'RAB' }))
-  // 6. Sahkan → terkunci, angka tidak bisa diklik
-  await userEvent.click(screen.getByRole('button', { name: 'Sahkan RAB' }))
-  expect(await screen.findByText('RAB terkunci karena sudah disahkan')).toBeInTheDocument()
+  // 6. Perencana tidak mengesahkan; pengawas mengecek lalu mengunci → terkunci, angka tidak bisa diklik
+  expect(screen.queryByRole('button', { name: /Sahkan RAB|kunci RAB/ })).toBeNull()
+  cleanup()
+  S.sim.peran = ['pengawas']
+  buka('/proyek/p1/rab')
+  await userEvent.click(await screen.findByRole('button', { name: 'RAB sudah dicek, kunci RAB' }))
+  expect(await screen.findByText('RAB terkunci karena sudah dicek pengawas')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^Ubah volume/ })).toBeNull()
   expect(S.sim.proyek.status_rab).toBe('disahkan')
   konfirmasi.mockRestore()

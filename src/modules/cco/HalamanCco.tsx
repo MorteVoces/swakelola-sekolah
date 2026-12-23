@@ -57,7 +57,7 @@ export function HalamanCco() {
         <h1 className="text-lg font-semibold mr-auto">CCO / adendum · {proyek.nama_sekolah}</h1>
         <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
-      <p className="form-ket">Digunakan untuk: mengusulkan perubahan volume atau pekerjaan setelah RAB disahkan; Team Leader yang menyetujui.</p>
+      <p className="form-ket">Digunakan untuk: mengusulkan perubahan volume atau pekerjaan setelah RAB dikunci pengawas; Team Leader yang menyetujui.</p>
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
         Pengawas mengusulkan perubahan volume (bisa diambil dari <Link to={`/proyek/${proyekId}/backup`} className="underline">Backup data volume</Link>); Team Leader menyetujui. CCO yang disetujui terkunci dan volume &amp; bobotnya langsung dipakai di dashboard, kurva S, dan laporan.
       </p>

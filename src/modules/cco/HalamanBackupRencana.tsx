@@ -84,7 +84,7 @@ export function HalamanBackupRencana() {
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
         Ketik perhitungan dengan angka, + − × : dan kurung, mis. <span className="num">6,97 × 8,12 + 0,232 × 3,335</span>. Begitu disimpan, volume item RAB mengikuti hasilnya. Kosongkan bila volume diketik langsung di RAB.
       </p>
-      {!rabDraf && <p className="list-row text-sm" role="status">RAB sudah disahkan; backup volume hanya bisa dilihat. Buka kembali RAB untuk mengubahnya.</p>}
+      {!rabDraf && <p className="list-row text-sm" role="status">RAB sudah dikunci pengawas; backup volume hanya bisa dilihat. Team Leader bisa membuka kunci RAB untuk mengubahnya.</p>}
       <div className="grid gap-3 grid-cols-2">
         <div className="card"><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Item</p><p className="angka-sedang num">{items.length}</p></div>
         <div className="card"><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Sudah dihitung</p><p className="angka-sedang num">{sudah}</p></div>

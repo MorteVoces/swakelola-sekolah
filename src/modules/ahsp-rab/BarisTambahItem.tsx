@@ -1,6 +1,6 @@
-// Tambah item RAB langsung di tabel, seperti mengetik baris baru di Excel: uraian (sekaligus cari AHSP), satuan,
-// volume, harga. Pilih AHSP = satuan & harga ikut analisa; tanpa AHSP = harga diketik (lumpsum). Enter = simpan.
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+// Tambah item RAB langsung di tabel, seperti mengetik baris baru di Excel: kode analisa (cari AHSP, kolom sendiri),
+// uraian bebas, satuan, volume, harga. Pilih AHSP = satuan & harga ikut analisa; tanpa AHSP = harga diketik. Enter = simpan.
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { InputRupiah } from '../../layout/InputRupiah'
 import { Plus, X } from 'lucide-react'
 import { formatRupiah, parseRupiah } from '../../lib/format'
@@ -8,6 +8,7 @@ import type { AhspLengkap } from './api-pustaka'
 import { simpanItem } from './api-rab'
 import { bulatkan, keTeksDb, parseDesKetik, SKALA } from './desimal'
 import { JENIS_PEKERJAAN, kelompokOtomatis } from './kelompok-core'
+import { jalurKelompok } from './rab-tabel-core'
 import { JendelaAnalisa } from './JendelaAnalisa'
 
 const IKON = { 'aria-hidden': true, strokeWidth: 1.75, size: 15 } as const
@@ -18,6 +19,15 @@ export function cocokAhsp(ahsp: AhspLengkap[], teks: string, maks = 8): AhspLeng
   const kata = teks.toLowerCase().split(/\s+/).filter(Boolean)
   if (!kata.length || teks.trim().length < 2) return []
   return ahsp.filter((a) => { const s = `${a.kode} ${a.uraian}`.toLowerCase(); return kata.every((k) => s.includes(k)) }).slice(0, maks)
+}
+
+/** Saran analisa dari uraian bebas: urut menurut banyaknya kata yang cocok (minimal 2 kata, atau 1 bila uraian sekata). */
+export function saranDariUraian(ahsp: AhspLengkap[], uraian: string, maks = 8): AhspLengkap[] {
+  const kata = [...new Set(uraian.toLowerCase().split(/[^a-z0-9.]+/).filter((k) => k.length >= 3))]
+  if (!kata.length) return []
+  const ambang = Math.min(2, kata.length)
+  return ahsp.map((a) => { const s = `${a.kode} ${a.uraian}`.toLowerCase(); return { a, n: kata.filter((k) => s.includes(k)).length } })
+    .filter((x) => x.n >= ambang).sort((x, y) => y.n - x.n).slice(0, maks).map((x) => x.a)
 }
 
 export function BarisTambahItem(p: {
@@ -33,8 +43,12 @@ export function BarisTambahItem(p: {
   ahsp: AhspLengkap[]
   sumber: (a: AhspLengkap) => 'resmi' | 'custom'
   kelompokAda: string[]
+  /** Ditambah dari judul/sub judul: kelompok tetap (jalur "Judul › Sub judul"), tanpa isian kelompok. */
+  kelompok?: string
   onSelesai: () => unknown
 }) {
+  const [kodeTeks, setKodeTeks] = useState('')
+  const [fokusKode, setFokusKode] = useState(false)
   const [uraian, setUraian] = useState('')
   const [analisa, setAnalisa] = useState<AhspLengkap | null>(null)
   const [satuanTeks, setSatuanTeks] = useState('')
@@ -46,33 +60,38 @@ export function BarisTambahItem(p: {
   const [jendela, setJendela] = useState<string | null>(null)
   const [proses, setProses] = useState(false)
   const [galat, setGalat] = useState<string | null>(null)
-  const refUraian = useRef<HTMLInputElement>(null)
+  const refKode = useRef<HTMLInputElement>(null)
   const refVolume = useRef<HTMLInputElement>(null)
-  // Fokus kembali ke uraian setelah tersimpan (input baru bisa difokus setelah tidak disabled lagi)
-  const fokusUraian = useRef(false)
+  // Fokus kembali ke kolom kode setelah tersimpan (input baru bisa difokus setelah tidak disabled lagi)
+  const fokusAwal = useRef(false)
   useEffect(() => {
-    if (!proses && fokusUraian.current) { fokusUraian.current = false; refUraian.current?.focus() }
+    if (!proses && fokusAwal.current) { fokusAwal.current = false; refKode.current?.focus() }
   }, [proses])
 
-  const di = `di ${p.namaMenu}`
-  const idSaran = `saran-ahsp-${p.menuId}`
-  const saran = analisa || tutupSaran ? [] : cocokAhsp(p.ahsp, uraian)
-  const tawarBaru = !analisa && !tutupSaran && uraian.trim().length >= 2
-  const buka = saran.length > 0 || tawarBaru
+  const tetap = p.kelompok?.trim() || ''
+  const di = `di ${tetap ? jalurKelompok(tetap).at(-1) : p.namaMenu}`
+  const idSaran = `saran-ahsp-${useId().replace(/:/g, '')}`
+  // Cari dari yang diketik di kolom kode; kolom kode masih kosong = cari dari uraian
+  const cari = kodeTeks.trim() ? kodeTeks : fokusKode ? uraian : ''
+  const saran = analisa || tutupSaran ? [] : kodeTeks.trim() ? cocokAhsp(p.ahsp, kodeTeks) : saranDariUraian(p.ahsp, cari)
+  const namaBaru = uraian.trim() || kodeTeks.trim()
+  const tawarBaru = !analisa && !tutupSaran && cari.trim().length >= 2 && namaBaru.length >= 2
+  const buka = (fokusKode || !!kodeTeks.trim()) && (saran.length > 0 || tawarBaru)
   const volume = volumeTeks.trim() ? parseDesKetik(volumeTeks) : 0n
   const harga = hargaTeks.trim() ? parseRupiah(hargaTeks) : null
   const jumlah = !analisa && harga !== null && volume !== null ? Math.round(harga * (Number(volume) / Number(SKALA))) : null
   const pilihanKelompok = [...new Set([...JENIS_PEKERJAAN.map(([n]) => n), ...p.kelompokAda])]
 
   const kosongkan = () => {
-    setUraian(''); setAnalisa(null); setSatuanTeks(''); setVolumeTeks(''); setHargaTeks(''); setKelompok('')
+    setKodeTeks(''); setUraian(''); setAnalisa(null); setSatuanTeks(''); setVolumeTeks(''); setHargaTeks(''); setKelompok('')
     setAktif(-1); setTutupSaran(false); setGalat(null)
   }
   const pilih = (a: AhspLengkap) => {
-    setAnalisa(a); setUraian(a.uraian); setAktif(-1); setGalat(null)
+    // Uraian bebas: nama dari analisa hanya mengisi bila uraian masih kosong
+    setAnalisa(a); setKodeTeks(''); setUraian((u) => (u.trim() ? u : a.uraian)); setAktif(-1); setGalat(null)
     requestAnimationFrame(() => refVolume.current?.focus())
   }
-  const lepas = () => { setAnalisa(null); setTutupSaran(false); refUraian.current?.focus() }
+  const lepas = () => { setAnalisa(null); setTutupSaran(false); requestAnimationFrame(() => refKode.current?.focus()) }
 
   async function simpan() {
     if (proses) return
@@ -80,7 +99,7 @@ export function BarisTambahItem(p: {
     if (!u) return setGalat('Isi uraian pekerjaan dulu')
     if (volume === null || volume < 0n) return setGalat('Volume tidak terbaca')
     if (!analisa) {
-      if (!hargaTeks.trim()) return setGalat('Pilih analisa dari daftar atau isi harga satuan')
+      if (!hargaTeks.trim()) return setGalat('Isi harga satuan atau pilih kode analisa')
       if (harga === null || harga < 0) return setGalat('Harga satuan tidak terbaca')
     }
     setProses(true)
@@ -92,10 +111,10 @@ export function BarisTambahItem(p: {
         uraian: u, satuan: analisa ? analisa.satuan : satuanTeks.trim() || 'ls',
         volume: keTeksDb(bulatkan(volume, 4)),
         harga_manual: analisa ? null : harga,
-        ...(kelompok.trim() ? { kelompok: kelompok.trim().slice(0, 80) } : {}),
+        ...(tetap ? { kelompok: tetap.slice(0, 80) } : kelompok.trim() ? { kelompok: kelompok.trim().slice(0, 80) } : {}),
       })
       kosongkan()
-      fokusUraian.current = true
+      fokusAwal.current = true
       await p.onSelesai()
     } catch (e) {
       setGalat(e instanceof Error ? e.message : 'Gagal menambah item')
@@ -106,9 +125,9 @@ export function BarisTambahItem(p: {
 
   const tombol = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') { e.preventDefault(); void simpan() }
-    if (e.key === 'Escape') { e.preventDefault(); kosongkan(); refUraian.current?.focus() }
+    if (e.key === 'Escape') { e.preventDefault(); kosongkan(); refKode.current?.focus() }
   }
-  const tombolUraian = (e: KeyboardEvent<HTMLInputElement>) => {
+  const tombolKode = (e: KeyboardEvent<HTMLInputElement>) => {
     if (buka && e.key === 'ArrowDown') { e.preventDefault(); setAktif((i) => Math.min(i + 1, saran.length - 1)) }
     else if (buka && e.key === 'ArrowUp') { e.preventDefault(); setAktif((i) => Math.max(i - 1, -1)) }
     else if (buka && e.key === 'Enter' && aktif >= 0) { e.preventDefault(); pilih(saran[aktif]) }
@@ -120,19 +139,25 @@ export function BarisTambahItem(p: {
     <>
       <tr className="baris-tambah" aria-label={`Item baru ${di}`}>
         <td className="p-2 align-top"><Plus {...IKON} /></td>
-        <td className="p-2 align-top">
-          <input ref={refUraian} className="input" role="combobox" aria-label={`Uraian item baru ${di}`} aria-expanded={buka}
-            aria-controls={idSaran} aria-autocomplete="list" aria-activedescendant={aktif >= 0 ? `${idSaran}-${aktif}` : undefined}
-            placeholder="Ketik pekerjaan atau kode AHSP" value={uraian} disabled={proses}
-            onChange={(e) => { setUraian(e.target.value); setTutupSaran(false); setAktif(-1); setGalat(null) }} onKeyDown={tombolUraian} />
-          {analisa && (
-            <div className="flex flex-wrap items-center gap-1 mt-1">
-              <span className={`badge ${p.sumber(analisa) === 'custom' ? 'warn' : 'ok'}`}>{analisa.kode} · {p.sumber(analisa) === 'custom' ? 'AHSP custom' : 'AHSP resmi'}</span>
+        <td className="p-2 align-top" style={{ minWidth: '7rem' }}>
+          {analisa ? (
+            <div className="flex flex-wrap items-center gap-1 py-1">
+              <span className={`badge ${p.sumber(analisa) === 'custom' ? 'warn' : 'ok'}`} title={p.sumber(analisa) === 'custom' ? 'AHSP custom' : 'AHSP resmi'}>{analisa.kode}</span>
               <button type="button" className="btn btn-icon btn-sm btn-ghost" aria-label="Lepas analisa" onClick={lepas}><X {...IKON} /></button>
             </div>
+          ) : (
+            <input ref={refKode} className="input num" role="combobox" aria-label={`Kode analisa item baru ${di}`} aria-expanded={buka}
+              aria-controls={idSaran} aria-autocomplete="list" aria-activedescendant={aktif >= 0 ? `${idSaran}-${aktif}` : undefined}
+              placeholder="Cari kode" value={kodeTeks} disabled={proses}
+              onFocus={() => setFokusKode(true)} onBlur={() => setFokusKode(false)}
+              onChange={(e) => { setKodeTeks(e.target.value); setTutupSaran(false); setAktif(-1); setGalat(null) }} onKeyDown={tombolKode} />
           )}
+        </td>
+        <td className="p-2 align-top">
+          <input className="input" aria-label={`Uraian item baru ${di}`} placeholder="Nama pekerjaan (bebas)" value={uraian} disabled={proses}
+            onChange={(e) => { setUraian(e.target.value); setGalat(null) }} onKeyDown={tombol} />
           {buka && (
-            <div role="listbox" id={idSaran} aria-label="Pilihan AHSP" className="list-row mt-1 flex flex-col gap-0.5">
+            <div role="listbox" id={idSaran} aria-label="Pilihan analisa" className="list-row mt-1 flex flex-col gap-0.5">
               {saran.map((a, i) => (
                 <button key={a.id} id={`${idSaran}-${i}`} type="button" role="option" aria-selected={i === aktif}
                   className={`btn btn-ghost justify-start text-left${i === aktif ? ' is-active' : ''}`}
@@ -144,14 +169,18 @@ export function BarisTambahItem(p: {
               ))}
               {tawarBaru && (
                 <button type="button" role="option" aria-selected={false} className="btn btn-sm justify-start"
-                  onMouseDown={(e) => e.preventDefault()} onClick={() => setJendela(uraian.trim())}>{`Buat analisa baru "${uraian.trim()}"`}</button>
+                  onMouseDown={(e) => e.preventDefault()} onClick={() => setJendela(namaBaru)}>{`Buat analisa baru "${namaBaru}"`}</button>
               )}
             </div>
           )}
-          <input className="input mt-1" aria-label={`Kelompok item baru ${di}`} list={`kel-baru-${p.menuId}`} value={kelompok} disabled={proses}
-            placeholder={uraian.trim() ? `Kelompok: ${kelompokOtomatis(uraian)}` : 'Kelompok (ditebak dari uraian)'}
-            onChange={(e) => setKelompok(e.target.value)} onKeyDown={tombol} />
-          <datalist id={`kel-baru-${p.menuId}`}>{pilihanKelompok.map((n) => <option key={n} value={n} />)}</datalist>
+          {tetap ? <p className="form-ket mt-1">Masuk ke {tetap}</p> : (
+            <>
+              <input className="input mt-1" aria-label={`Kelompok item baru ${di}`} list={`kel-${idSaran}`} value={kelompok} disabled={proses}
+                placeholder={uraian.trim() ? `Kelompok: ${kelompokOtomatis(uraian)}` : 'Kelompok (ditebak dari uraian)'}
+                onChange={(e) => setKelompok(e.target.value)} onKeyDown={tombol} />
+              <datalist id={`kel-${idSaran}`}>{pilihanKelompok.map((n) => <option key={n} value={n} />)}</datalist>
+            </>
+          )}
           {jendela !== null && (
             <JendelaAnalisa uraianAwal={jendela} daerah={p.daerah} tahun={p.tahun} pustakaAcuan={p.pustakaAcuan}
               kodeCustom={p.ahsp.filter((a) => p.sumber(a) === 'custom').map((a) => a.kode)}
@@ -178,7 +207,7 @@ export function BarisTambahItem(p: {
         <td className="p-2 num align-top" data-testid={`jumlah-baru-${p.menuId}`}>{jumlah === null ? '—' : rp(jumlah)}</td>
         <td />
         <td className="p-2 align-top">
-          <button type="button" className="btn btn-sm" aria-label={`Tambah item ke ${p.namaMenu}`} disabled={proses || !uraian.trim()} onClick={() => void simpan()}>
+          <button type="button" className="btn btn-sm" aria-label={`Tambah item ke ${tetap ? jalurKelompok(tetap).at(-1) : p.namaMenu}`} disabled={proses || !uraian.trim()} onClick={() => void simpan()}>
             {proses ? 'Menyimpan…' : 'Tambah'}
           </button>
         </td>

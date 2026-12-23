@@ -136,7 +136,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
     const ok = await jalankan(() => ajukanRevisiJadwal(proyekId, alasan, revisi ?? []))
     if (ok) { setRevisi(null); setAlasan('') }
   }
-  const alasanSahkan = proyek.status_rab !== 'disahkan' ? 'Sahkan RAB dulu' : tanpa.length ? `${tanpa.length} item belum dijadwalkan` : null
+  const alasanSahkan = proyek.status_rab !== 'disahkan' ? 'RAB belum dicek & dikunci pengawas' : tanpa.length ? `${tanpa.length} item belum dijadwalkan` : null
   const status = !draf ? (usulanRevisi.length ? 'Revisi diajukan' : 'Disahkan') : 'Draf'
 
   return (

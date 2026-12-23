@@ -21,7 +21,7 @@ test('setiap langkah berikutnya punya teks, label tombol, dan tujuan di proyek i
 test('panduan tampil sebagai toast bertautan; bisa dimatikan dari saklar (diingat per perangkat)', () => {
   tampil()
   act(() => { screen.getByText('picu').click() })
-  expect(screen.getByRole('status')).toHaveTextContent('RAB disahkan')
+  expect(screen.getByRole('status')).toHaveTextContent('RAB dikunci')
   expect(screen.getByRole('link', { name: 'Buka kurva S' })).toHaveAttribute('href', '/proyek/p1/jadwal')
   act(() => { pasangPanduan(false) })
   expect(localStorage.getItem('rs-panduan')).toBe('0')

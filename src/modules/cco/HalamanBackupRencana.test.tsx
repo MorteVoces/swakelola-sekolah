@@ -76,5 +76,5 @@ test('RAB disahkan: hanya baca', () => {
   tampil()
   expect(screen.queryByLabelText(`Perhitungan ${item.uraian}`)).toBeNull()
   expect(screen.getByText('4 × 5')).toBeInTheDocument()
-  expect(screen.getByText(/RAB sudah disahkan/)).toBeInTheDocument()
+  expect(screen.getByText(/RAB sudah dikunci pengawas/)).toBeInTheDocument()
 })

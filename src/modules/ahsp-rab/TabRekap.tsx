@@ -74,7 +74,7 @@ export function TabRekap(p: { data: DataRab; hasil: HasilRab; bolehUbah: boolean
 
       <section className="grup-form space-y-2">
         <h2 className="font-semibold">Pengaturan PPN</h2>
-        <p className="form-ket">Digunakan untuk: menentukan tarif PPN yang ditambahkan ke total RAB. Terkunci setelah RAB disahkan.</p>
+        <p className="form-ket">Digunakan untuk: menentukan tarif PPN yang ditambahkan ke total RAB. Terkunci setelah RAB dikunci pengawas.</p>
         <div className="flex flex-wrap items-end gap-4">
           <div>
             <label className="label" htmlFor="rk-tarif">Tarif PPN (%)</label>

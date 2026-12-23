@@ -11,7 +11,7 @@ import { dataRabContoh } from './rab-uji'
 
 vi.mock('./api-rab', () => ({
   useRab: vi.fn(), simpanPengaturan: vi.fn(), simpanMenu: vi.fn(), hapusMenu: vi.fn(),
-  simpanItem: vi.fn(), hapusItem: vi.fn(), pindahUrutan: vi.fn(), sahkanRab: vi.fn(), bukaKembaliRab: vi.fn(),
+  simpanItem: vi.fn(), hapusItem: vi.fn(), pindahUrutan: vi.fn(), sahkanRab: vi.fn(), bukaKembaliRab: vi.fn(), sinkronNilaiKontrak: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('./api-pustaka', () => ({ useAhsp: () => ({ data: [] }), useDaerahTahun: () => ({ data: [] }), usePustaka: () => ({ data: [] }) }))
 vi.mock('../tim/useJabatan', () => ({ useJabatan: vi.fn() }))
@@ -40,50 +40,67 @@ beforeEach(() => {
   vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
 
-test('tombol Sahkan RAB nonaktif bila RAB belum lengkap, dengan alasan tertulis', () => {
-  siapkan({ tanpaHarga: 'M.SEMEN' })
+const KUNCI = 'RAB sudah dicek, kunci RAB'
+
+test('perencana tidak punya tombol Sahkan/kunci: RAB tetap bisa diedit sampai pengawas mengecek', () => {
+  siapkan()
   tampil()
-  expect(screen.getByRole('button', { name: 'Sahkan RAB' })).toBeDisabled()
-  expect(screen.getByText('Belum bisa disahkan: masih ada harga dasar yang belum ada.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Sahkan RAB' })).toBeNull()
+  expect(screen.queryByRole('button', { name: KUNCI })).toBeNull()
+  expect(screen.getByText('RAB masih bisa diedit perencana sampai pengawas mengecek dan menguncinya.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Ubah volume Pasangan bata' })).toBeInTheDocument()
 })
 
-test('Sahkan RAB meminta konfirmasi yang menyebut total dan penguncian', async () => {
-  siapkan()
+test('pengawas melihat RAB hanya-baca dengan tombol kunci setelah dicek', () => {
+  siapkan({ jabatan: ['pengawas'] })
+  tampil()
+  expect(screen.getByRole('heading', { name: 'RAB belum dicek pengawas' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: KUNCI })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: 'Ubah volume Pasangan bata' })).toBeNull()
+})
+
+test('tombol kunci nonaktif bila RAB belum lengkap, dengan alasan tertulis', () => {
+  siapkan({ tanpaHarga: 'M.SEMEN', jabatan: ['pengawas'] })
+  tampil()
+  expect(screen.getByRole('button', { name: KUNCI })).toBeDisabled()
+  expect(screen.getByText('Belum bisa dikunci: masih ada harga dasar yang belum ada.')).toBeInTheDocument()
+})
+
+test('kunci RAB meminta konfirmasi yang menyebut total, penguncian, dan nilai kontrak', async () => {
+  siapkan({ jabatan: ['pengawas'] })
   ;(api.sahkanRab as Mock).mockResolvedValue(undefined)
   tampil()
-  await userEvent.click(screen.getByRole('button', { name: 'Sahkan RAB' }))
+  await userEvent.click(screen.getByRole('button', { name: KUNCI }))
   expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Rp 1.573.563'))
   expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('dikunci'))
-  await waitFor(() => expect(api.sahkanRab).toHaveBeenCalledWith('p1', 1573000))
+  expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Nilai kontrak proyek menjadi Rp 1.746.000'))
+  await waitFor(() => expect(api.sahkanRab).toHaveBeenCalledWith('p1', 1746000))
 })
 
-test('nilai bantuan proyek masih kosong: konfirmasi menyebut nilai bantuan akan diisi dari RAB', async () => {
-  siapkan()
-  const d = dataRabContoh()
-  ;(api.useRab as Mock).mockReturnValue({ data: { ...d, proyek: { ...d.proyek, nilai_bantuan: 0 } }, isLoading: false, refetch: vi.fn().mockResolvedValue({ data: d }) })
-  ;(api.sahkanRab as Mock).mockResolvedValue(undefined)
-  tampil()
-  await userEvent.click(screen.getByRole('button', { name: 'Sahkan RAB' }))
-  expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Nilai bantuan proyek belum diisi; akan diisi Rp 1.573.000 dari RAB ini.'))
-})
-
-test('batal konfirmasi tidak mengesahkan', async () => {
-  siapkan()
+test('batal konfirmasi tidak mengunci', async () => {
+  siapkan({ jabatan: ['pengawas'] })
   ;(window.confirm as Mock).mockReturnValue(false)
   tampil()
-  await userEvent.click(screen.getByRole('button', { name: 'Sahkan RAB' }))
+  await userEvent.click(screen.getByRole('button', { name: KUNCI }))
   expect(api.sahkanRab).not.toHaveBeenCalled()
 })
 
-test('setelah disahkan, editor hanya-baca dan badge Disahkan tampil', () => {
-  siapkan({ status: 'disahkan' })
+test('Team Leader juga bisa mengunci', () => {
+  siapkan({ tl: true, jabatan: [] })
   tampil()
-  expect(screen.getByText('Disahkan')).toBeInTheDocument()
-  expect(screen.queryByLabelText('Volume Pasangan bata')).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Sahkan RAB' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: KUNCI })).toBeInTheDocument()
 })
 
-test('Buka kembali hanya untuk Team Leader dan meminta konfirmasi', async () => {
+test('setelah dikunci, editor hanya-baca dan badge Terkunci tampil', () => {
+  siapkan({ status: 'disahkan' })
+  tampil()
+  expect(screen.getByText('Terkunci')).toBeInTheDocument()
+  expect(screen.getByText('RAB terkunci karena sudah dicek pengawas')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Volume Pasangan bata')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: KUNCI })).not.toBeInTheDocument()
+})
+
+test('Buka kembali hanya untuk Team Leader', async () => {
   siapkan({ status: 'disahkan' })
   tampil()
   expect(screen.queryByRole('button', { name: 'Buka kunci' })).not.toBeInTheDocument()
@@ -99,28 +116,28 @@ test('Team Leader membuka kembali RAB', async () => {
 })
 
 test('galat dari database ditampilkan', async () => {
-  siapkan()
+  siapkan({ jabatan: ['pengawas'] })
   ;(api.sahkanRab as Mock).mockRejectedValue(new Error('Ada sumber daya tanpa harga dasar: L.01'))
   tampil()
-  await userEvent.click(screen.getByRole('button', { name: 'Sahkan RAB' }))
+  await userEvent.click(screen.getByRole('button', { name: KUNCI }))
   expect(await screen.findByText('Ada sumber daya tanpa harga dasar: L.01')).toBeInTheDocument()
 })
 
-test('konfirmasi Sahkan memakai total terbaru dari server, bukan cache', async () => {
-  siapkan({ terbaru: dataRabContoh({ volume: '10' }) })
+test('konfirmasi kunci memakai total terbaru dari server, bukan cache', async () => {
+  siapkan({ terbaru: dataRabContoh({ volume: '10' }), jabatan: ['pengawas'] })
   tampil()
-  await userEvent.click(screen.getByRole('button', { name: 'Sahkan RAB' }))
+  await userEvent.click(screen.getByRole('button', { name: KUNCI }))
   await waitFor(() => expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Rp 1.258.850')))
 })
 
-test('bila RAB terbaru gagal dimuat, tidak mengesahkan dengan angka lama', async () => {
-  siapkan()
+test('bila RAB terbaru gagal dimuat, tidak mengunci dengan angka lama', async () => {
+  siapkan({ jabatan: ['pengawas'] })
   ;(api.useRab as Mock).mockReturnValue({
     data: dataRabContoh({}), isLoading: false,
     refetch: vi.fn().mockResolvedValue({ data: undefined, error: new Error('Failed to fetch') }),
   })
   tampil()
-  await userEvent.click(screen.getByRole('button', { name: 'Sahkan RAB' }))
+  await userEvent.click(screen.getByRole('button', { name: KUNCI }))
   expect(await screen.findByText('Tidak bisa memuat RAB terbaru. Periksa sinyal lalu coba lagi.')).toBeInTheDocument()
   expect(window.confirm).not.toHaveBeenCalled()
 })

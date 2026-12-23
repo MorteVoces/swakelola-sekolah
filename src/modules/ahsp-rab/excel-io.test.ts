@@ -99,6 +99,16 @@ test('ekspor Excel lengkap: Rekap, RAB berjenjang, Analisa tertaut, Kurva S, HSP
   expect(teksSemua(rk)).toContain('REKAPITULASI RENCANA ANGGARAN BIAYA')
 })
 
+test('ekspor Excel RAB berjenjang: judul I › sub judul a dari kolom kelompok, tidak ditulis dengan tanda ›', async () => {
+  const d = dataRabContoh({ lumpsum: true, status: 'disahkan' }) as unknown as DataRab
+  const data = { ...d, item: d.item.map((i) => ({ ...i, kelompok: i.id === 'i1' ? 'Pekerjaan dinding › Dinding kelas' : 'Pekerjaan dinding › Papan' })) } as DataRab
+  const rab = (await buka(await tulisRabXlsx(data))).getWorksheet('RAB')!
+  const kepala: string[] = []
+  rab.eachRow((r) => { const a = r.getCell(1).value; if (typeof a === 'string' && /^(I|a|b)$/.test(a)) kepala.push(`${a} ${r.getCell(2).value}`) })
+  expect(kepala).toEqual(['I Pekerjaan dinding', 'a Dinding kelas', 'b Papan'])
+  expect(teksSemua(rab).some((t) => t.includes('›'))).toBe(false)
+})
+
 test('review: AHSP tanpa komponen tidak menghasilkan rumus rusak (E0:E…) di lembar Analisa', async () => {
   const data = { ...dataRabContoh({ status: 'disahkan' }), komponen: [] } as unknown as DataRab
   const an = (await buka(await tulisRabXlsx(data, { kodeAhsp: new Map([['a1', 'A.1']]) }))).getWorksheet('Analisa')!

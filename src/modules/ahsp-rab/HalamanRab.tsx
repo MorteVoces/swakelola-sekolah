@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
 import { useSesi } from '../../auth/useSesi'
-import { KATEGORI_MENU, type KategoriMenu, type RabItem, type RabMenu } from '../../lib/db-types'
+import type { RabItem } from '../../lib/db-types'
 import { formatRupiah, parseRupiah } from '../../lib/format'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
@@ -11,6 +10,7 @@ import { hitungRab } from './ahsp-core'
 import { bulatkan, keTeksDb, parseDesKetik } from './desimal'
 import { useAhsp, useDaerahTahun, usePustaka, type AhspLengkap } from './api-pustaka'
 import { bukaKembaliRab, imporRab, sahkanRab, simpanItem, simpanMenu, simpanPengaturan, sinkronNilaiKontrak, useRab, type DataRab } from './api-rab'
+import { BarisMenuBaru } from './BarisMenuBaru'
 import { BarisTambahItem } from './BarisTambahItem'
 import { ImporWorkbook } from './ImporWorkbook'
 import { kelompokItem } from './kelompok-core'
@@ -49,6 +49,8 @@ export function HalamanRab() {
   const tl = !!pengguna?.team_leader
   const hak = bisa({ teamLeader: tl, jabatan }, 'kelola_rab') || tl
   const bolehUbah = hak && draf
+  // Perencana mengedit sampai pengawas mengecek; pengawas (atau Team Leader) yang mengunci RAB.
+  const bolehKunci = draf && (tl || jabatan.includes('pengawas'))
   const segarkan = () => qc.invalidateQueries({ queryKey: ['rab', proyekId] })
   // AHSP yang boleh dipakai proyek: pustaka acuannya + pustaka Custom (RAB lama tanpa acuan: semua)
   const acuan = data.pengaturan?.pustaka_id ?? null
@@ -74,7 +76,7 @@ export function HalamanRab() {
         <div className="mr-auto min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg font-semibold">RAB · {data.proyek.nama_sekolah}</h1>
-            <span className={`badge ${draf ? 'warn' : 'ok'}`}>{draf ? 'Draf' : 'Disahkan'}</span>
+            <span className={`badge ${draf ? 'warn' : 'ok'}`}>{draf ? 'Draf' : 'Terkunci'}</span>
           </div>
           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
             {data.pengaturan && <>Harga {data.pengaturan.daerah} {data.pengaturan.tahun}</>}
@@ -104,49 +106,40 @@ export function HalamanRab() {
       )}
       {!data.pengaturan ? (
         <Pengaturan proyekId={proyekId} boleh={bolehUbah} onSimpan={(d, t, pk) => jalankan(() => simpanPengaturan(proyekId, d, t, pk))} />
-      ) : data.menu.length === 0 ? (
-        <MulaiRab bolehUbah={bolehUbah} ahsp={ahsp} siapAhsp={!qAhsp.isLoading && !!qAhsp.data}
-          onMenu={(m) => jalankan(() => simpanMenu({ ...m, proyek_id: proyekId, urutan: 1 }))}
-          onImpor={async (d) => { await imporRab(proyekId, d); await segarkan() }}
-          imporTim={(
-            <ImporWorkbook proyekId={proyekId} kantorId={pengguna?.kantor_id ?? ''} daerah={data.pengaturan.daerah} tahun={data.pengaturan.tahun}
-              pustaka={daftarPustaka} onSelesai={segarkan} />
-          )} />
       ) : (
         <IsiRab data={data} ahsp={ahsp} sumber={(a) => (custom.has(a.pustaka_id) ? 'custom' : 'resmi')} bolehUbah={bolehUbah}
-          dariBackup={new Set((qBackup.data ?? []).filter((x) => x.jenis === 'rencana').map((x) => x.rab_item_id))} bolehSahkan={hak && draf} jalankan={jalankan}
+          dariBackup={new Set((qBackup.data ?? []).filter((x) => x.jenis === 'rencana').map((x) => x.rab_item_id))} bolehKunci={bolehKunci} jalankan={jalankan}
           ambilTerbaru={async () => {
             const r = await q.refetch()
             if (r.error || !r.data) throw new Error('Tidak bisa memuat RAB terbaru. Periksa sinyal lalu coba lagi.')
             return r.data
-          }} />
+          }}
+          imporKosong={(
+            <ImporKosong ahsp={ahsp} siapAhsp={!qAhsp.isLoading && !!qAhsp.data}
+              onImpor={async (d) => { await imporRab(proyekId, d); await segarkan() }}
+              imporTim={(
+                <ImporWorkbook proyekId={proyekId} kantorId={pengguna?.kantor_id ?? ''} daerah={data.pengaturan.daerah} tahun={data.pengaturan.tahun}
+                  pustaka={daftarPustaka} onSelesai={segarkan} />
+              )} />
+          )} />
       )}
     </section>
   )
 }
 
-/** RAB kosong: isi menu pertama langsung, atau impor dari Excel. */
-function MulaiRab(p: {
-  bolehUbah: boolean; ahsp: AhspLengkap[]; siapAhsp: boolean
-  onMenu: (m: Pick<RabMenu, 'kategori' | 'nama' | 'jumlah' | 'satuan'>) => Promise<unknown>
+/** RAB kosong: selain mengisi langsung di tabel, RAB bisa diimpor dari Excel. */
+function ImporKosong(p: {
+  ahsp: AhspLengkap[]; siapAhsp: boolean
   onImpor: (d: Parameters<typeof imporRab>[1]) => Promise<void>
   /** Impor lengkap file Excel tim (harga, AHSP, RAB). */
   imporTim: ReactNode
 }) {
-  if (!p.bolehUbah) return <p className="card text-sm" style={{ color: 'var(--text-secondary)' }}>RAB belum diisi perencana.</p>
   return (
     <div className="space-y-3">
       <div className="card space-y-2">
         <h2 className="font-semibold">Impor RAB lengkap dari Excel tim</h2>
         <p className="form-ket">Digunakan untuk: membaca file RAB tim sekaligus (sheet Bahan, Analisa Harga, dan sheet RAB per ruang): harga material dan upah per kategori, AHSP, lalu RAB-nya.</p>
         {p.imporTim}
-      </div>
-      <div className="card space-y-3">
-        <div className="space-y-1">
-          <h2 className="font-semibold">Mulai RAB</h2>
-          <p className="form-ket">Digunakan untuk: membuat menu pertama, misalnya Rehabilitasi · Ruang Kelas 1. Item pekerjaan ditambahkan di dalam menu.</p>
-        </div>
-        <FormMenu tanpaBatal onSimpan={p.onMenu} onBatal={() => undefined} />
       </div>
       <div className="card space-y-2">
         <p className="text-sm">Atau impor dari template Excel, atau impor pintar dari file RAB perencana (judul A/B, sub-judul I/II, kolom Uraian–Volume–Satuan–Harga).</p>
@@ -238,16 +231,19 @@ function Pengaturan({ boleh, awal, onSimpan, onBatal }: {
   )
 }
 
-function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, jalankan, ambilTerbaru }: {
+function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehKunci, jalankan, ambilTerbaru, imporKosong }: {
   data: DataRab
   dariBackup: Set<string>
   ahsp: AhspLengkap[]
   sumber: (a: AhspLengkap) => 'resmi' | 'custom'
   bolehUbah: boolean
-  bolehSahkan: boolean
+  /** Pengawas/Team Leader: mengunci RAB setelah dicek. */
+  bolehKunci: boolean
   jalankan: (f: () => Promise<void>) => Promise<boolean>
-  /** Data RAB langsung dari server, untuk konfirmasi pengesahan dengan total terbaru. */
+  /** Data RAB langsung dari server, untuk konfirmasi penguncian dengan total terbaru. */
   ambilTerbaru: () => Promise<DataRab>
+  /** Kartu impor Excel, tampil di bawah tabel selama RAB masih kosong. */
+  imporKosong: ReactNode
 }) {
   const qc = useQueryClient()
   const toast = useToast()
@@ -255,7 +251,6 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, jalank
   const [sp, setSp] = useSearchParams()
   const bagian: 'rab' | 'rekap' = sp.get('tab') === 'rekap' ? 'rekap' : 'rab'
   const keBagian = (b: 'rab' | 'rekap') => setSp((x) => { const y = new URLSearchParams(x); if (b === 'rekap') y.set('tab', 'rekap'); else y.delete('tab'); return y }, { replace: true })
-  const [menuBaru, setMenuBaru] = useState(false)
   const hasil = useMemo(() => hitungRab(keBarisRab(data.item, data.komponen)), [data])
   // Nilai kontrak proyek mengikuti total RAB (PPN, dibulatkan) selama RAB terbuka; dikirim sekali per perubahan.
   const nilaiKontrak = hasil.lengkap
@@ -290,9 +285,40 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, jalank
       ))}
     </div>
   )
+  const draf = data.proyek.status_rab === 'draf'
+  const kunci = async () => {
+    let baru: DataRab
+    try {
+      baru = await ambilTerbaru()
+    } catch (e) {
+      return void jalankan(async () => { throw e })
+    }
+    const h = hitungRab(keBarisRab(baru.item, baru.komponen))
+    if (!h.lengkap) {
+      return void jalankan(async () => { throw new Error('Pustaka berubah: masih ada harga dasar yang belum ada. Periksa RAB lagi.') })
+    }
+    const nilai = Number(rekapRab(baru.menu, h, { aktif: baru.pengaturan?.ppn_aktif ?? true, persen: Number(baru.pengaturan?.ppn_persen ?? 11) }).dibulatkan)
+    const pesan = `Kunci RAB senilai ${formatRupiah(Number(h.total))}? Setelah dikunci, perencana tidak bisa mengedit lagi: koefisien dan harga dibekukan, perubahan hanya lewat CCO oleh pengawas atau dibuka kunci oleh Team Leader. Nilai kontrak proyek menjadi ${formatRupiah(nilai)} (termasuk PPN, dibulatkan).`
+    if (window.confirm(pesan)) {
+      const ok = await jalankan(async () => { await sahkanRab(data.proyek.id, nilai); void qc.invalidateQueries({ queryKey: ['proyek'] }) })
+      if (ok) panduan('rab-disahkan', data.proyek.id)
+    }
+  }
+  const kartuKunci = draf && (bolehKunci ? (
+    <div className="card flex flex-wrap items-center gap-3">
+      <div className="grow min-w-0 space-y-1">
+        <h2 className="font-semibold">RAB belum dicek pengawas</h2>
+        <p className="form-ket">Cek volume, harga, dan analisa. Setelah dikunci, perencana tidak bisa mengedit lagi dan nilai kontrak mengikuti RAB ini.</p>
+        {!hasil.lengkap && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum bisa dikunci: masih ada harga dasar yang belum ada.</p>}
+      </div>
+      <button type="button" className="btn btn-primary" disabled={!hasil.lengkap || data.item.length === 0} onClick={() => void kunci()}>RAB sudah dicek, kunci RAB</button>
+    </div>
+  ) : <p className="form-ket">RAB masih bisa diedit perencana sampai pengawas mengecek dan menguncinya.</p>)
+
   if (bagian === 'rekap') {
     return (
       <div className="space-y-3">
+        {kartuKunci}
         {tablist}
         <TabRekap data={data} hasil={hasil} bolehUbah={bolehUbah} jalankan={jalankan} />
       </div>
@@ -301,9 +327,10 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, jalank
 
   return (
     <div className="space-y-3">
+      {kartuKunci}
       {tablist}
       {!hasil.lengkap && <p className="text-sm"><span className="badge warn">Belum lengkap</span> Ada harga dasar yang belum tersedia di pustaka.</p>}
-      <p className="form-ket">Digunakan untuk: menyusun daftar pekerjaan, volume, dan harga. Klik angka bergaris putus-putus untuk mengubah langsung. Enter = simpan, Esc = batal.</p>
+      {bolehUbah && <p className="form-ket">Digunakan untuk: menyusun daftar pekerjaan, volume, dan harga. Tombol + di baris menu dan judul menambah judul, sub judul, atau item. Klik angka bergaris putus-putus untuk mengubah langsung. Enter = simpan, Esc = batal.</p>}
       <TabelRab data={data} hasil={hasil} bolehUbah={bolehUbah} dariBackup={dariBackup} ahsp={ahsp} sumber={sumber} jalankan={jalankan}
         simpanSebaris={simpanSebaris}
         onUbahVolume={async (i, teks) => {
@@ -316,70 +343,18 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, jalank
           if (n === null || n < 0) return false
           return simpanSebaris(i, 'Harga', { harga_manual: n })
         }}
-        barisTambah={data.pengaturan ? (menuId, namaMenu, kolom) => (
-          <BarisTambahItem key={menuId} proyekId={data.proyek.id} menuId={menuId} namaMenu={namaMenu} kolom={kolom}
+        barisTambah={data.pengaturan ? (menuId, namaMenu, kolom, kelompok) => (
+          <BarisTambahItem key={`${menuId}-${kelompok ?? ''}`} proyekId={data.proyek.id} menuId={menuId} namaMenu={namaMenu} kolom={kolom}
             urutan={urutanBerikut(menuId)} daerah={data.pengaturan!.daerah} tahun={data.pengaturan!.tahun}
             pustakaAcuan={data.pengaturan!.pustaka_id ?? null} ahsp={ahsp} sumber={sumber}
-            kelompokAda={[...new Set(data.item.map((x) => kelompokItem(x)))]}
+            kelompokAda={[...new Set(data.item.map((x) => kelompokItem(x)))]} kelompok={kelompok}
             onSelesai={() => jalankan(async () => undefined)} />
+        ) : undefined}
+        barisAkhir={bolehUbah ? (kolom) => (
+          <BarisMenuBaru kolom={kolom} awalTerbuka={data.menu.length === 0}
+            onSimpan={async (m) => { await jalankan(() => simpanMenu({ ...m, proyek_id: data.proyek.id, urutan: Math.max(0, ...data.menu.map((x) => x.urutan)) + 1 })) }} />
         ) : undefined} />
-      <div className="flex flex-wrap items-center gap-2">
-        {bolehUbah && !menuBaru && <button type="button" className="btn" onClick={() => setMenuBaru(true)}><Plus aria-hidden="true" strokeWidth={1.75} size={15} /> Tambah menu</button>}
-        <span className="grow" />
-        {bolehSahkan && !hasil.lengkap && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum bisa disahkan: masih ada harga dasar yang belum ada.</p>}
-        {bolehSahkan && (
-          <button type="button" className="btn btn-primary" disabled={!hasil.lengkap || data.item.length === 0}
-            onClick={() => void (async () => {
-              let baru: DataRab
-              try {
-                baru = await ambilTerbaru()
-              } catch (e) {
-                return void jalankan(async () => { throw e })
-              }
-              const h = hitungRab(keBarisRab(baru.item, baru.komponen))
-              if (!h.lengkap) {
-                return void jalankan(async () => { throw new Error('Pustaka berubah: masih ada harga dasar yang belum ada. Periksa RAB lagi.') })
-              }
-              const nilai = Number(rekapRab(baru.menu, h, { aktif: !!baru.pengaturan?.ppn_aktif, persen: Number(baru.pengaturan?.ppn_persen ?? 11) }).dibulatkan)
-              const isiNilai = Number(data.proyek.nilai_bantuan ?? -1) === 0 ? ` Nilai bantuan proyek belum diisi; akan diisi ${formatRupiah(nilai)} dari RAB ini.` : ''
-              const pesan = `Sahkan RAB senilai ${formatRupiah(Number(h.total))}? Setelah disahkan, RAB dikunci: koefisien dan harga dibekukan, perubahan hanya lewat CCO oleh pengawas atau dibuka kunci oleh Team Leader.${isiNilai}`
-              if (window.confirm(pesan)) void jalankan(async () => { await sahkanRab(data.proyek.id, nilai); void qc.invalidateQueries({ queryKey: ['proyek'] }) }).then((ok) => { if (ok) panduan('rab-disahkan', data.proyek.id) })
-            })()}>Sahkan RAB</button>
-        )}
-      </div>
-      {bolehUbah && menuBaru && (
-        <FormMenu onBatal={() => setMenuBaru(false)}
-          onSimpan={(m) => { setMenuBaru(false); void jalankan(() => simpanMenu({ ...m, proyek_id: data.proyek.id, urutan: Math.max(0, ...data.menu.map((x) => x.urutan)) + 1 })) }} />
-      )}
-    </div>
-  )
-}
-
-function FormMenu({ onSimpan, onBatal, tanpaBatal }: { onSimpan: (m: Pick<RabMenu, 'kategori' | 'nama' | 'jumlah' | 'satuan'>) => unknown; onBatal: () => void; tanpaBatal?: boolean }) {
-  const [proses, setProses] = useState(false)
-  const [kategori, setKategori] = useState<KategoriMenu>('rehabilitasi')
-  const [nama, setNama] = useState('')
-  const [jumlah, setJumlah] = useState('1')
-  const [satuan, setSatuan] = useState('Ruang')
-  const ok = nama.trim() && /^[1-9]\d*$/.test(jumlah) && satuan.trim()
-  return (
-    <div className={`${tanpaBatal ? '' : 'card '}grid gap-2 sm:grid-cols-4 items-end`}>
-      <div><label className="label" htmlFor="mn-kat">Kategori</label>
-        <select id="mn-kat" className="input" value={kategori} onChange={(e) => setKategori(e.target.value as KategoriMenu)}>
-          {KATEGORI_MENU.map((k) => <option key={k} value={k}>{LABEL_KATEGORI[k]}</option>)}
-        </select></div>
-      <div><label className="label" htmlFor="mn-nama">Nama menu</label><input id="mn-nama" className="input" value={nama} onChange={(e) => setNama(e.target.value)} placeholder="Ruang Kelas" /></div>
-      <div><label className="label" htmlFor="mn-jumlah">Jumlah</label><input id="mn-jumlah" className="input num" inputMode="numeric" value={jumlah} onChange={(e) => setJumlah(e.target.value)} /></div>
-      <div><label className="label" htmlFor="mn-satuan">Satuan</label><input id="mn-satuan" className="input" value={satuan} onChange={(e) => setSatuan(e.target.value)} /></div>
-      <div className="sm:col-span-4 flex gap-2 justify-end">
-        {!tanpaBatal && <button type="button" className="btn" onClick={onBatal}>Batal</button>}
-        <button type="button" className="btn btn-primary" disabled={!ok || proses}
-          onClick={() => {
-            if (proses) return
-            setProses(true)
-            void Promise.resolve(onSimpan({ kategori, nama: nama.trim(), jumlah: Number(jumlah), satuan: satuan.trim() })).finally(() => setProses(false))
-          }}>{proses ? 'Menyimpan…' : 'Simpan menu'}</button>
-      </div>
+      {data.menu.length === 0 && (bolehUbah ? imporKosong : <p className="card text-sm" style={{ color: 'var(--text-secondary)' }}>RAB belum diisi perencana.</p>)}
     </div>
   )
 }

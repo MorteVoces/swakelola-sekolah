@@ -1,10 +1,10 @@
-// Pita "terkunci" untuk RAB / kurva S yang sudah disahkan: menjelaskan kenapa tidak bisa diubah dan jalurnya.
+// Pita "terkunci" untuk RAB yang sudah dicek & dikunci pengawas / kurva S yang sudah disahkan: menjelaskan kenapa tidak bisa diubah dan jalurnya.
 import { Link } from 'react-router-dom'
 import { Lock } from 'lucide-react'
 
 const TEKS = {
   rab: {
-    judul: 'RAB terkunci karena sudah disahkan',
+    judul: 'RAB terkunci karena sudah dicek pengawas',
     isi: 'Perubahan volume atau item hanya lewat CCO oleh pengawas. Kurva S rencana disusun dan disahkan terpisah; setelah sah, perubahan jadwal lewat revisi jadwal oleh pengawas. Mendesak? Minta izin Team Leader untuk membuka kunci.',
   },
   jadwal: {

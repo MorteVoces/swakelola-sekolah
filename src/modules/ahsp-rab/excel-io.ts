@@ -5,7 +5,7 @@ import type { DataRab } from './api-rab'
 import { hitungRab } from './ahsp-core'
 import { keTeksDb } from './desimal'
 import { keBarisRab } from './rab-data'
-import { susunHierarki } from './kelompok-core'
+import { susunBerjenjang } from './rab-tabel-core'
 import { analisaTerpakai, HURUF_JENIS, LABEL_JENIS_ANALISA } from './analisa-core'
 import { jumlahMinggu, kurvaRencana } from '../pengawasan/progres-core'
 import { porsiMingguan, type JadwalBentuk } from '../pengawasan/jadwal-core'
@@ -126,7 +126,7 @@ export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Pr
   const hasil = hitungRab(baris)
   const hasilPer = new Map(hasil.baris.map((h) => [h.id, h]))
   const barisPer = new Map(baris.map((b) => [b.id, b]))
-  const hierarki = susunHierarki(data.menu, data.item)
+  const hierarki = susunBerjenjang(data.menu, data.item)
   const analisa = analisaTerpakai(data.item, data.komponen)
   const wb = new Excel.Workbook()
   const halaman = { paperSize: 9, orientation: 'landscape' as const, fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
@@ -190,9 +190,13 @@ export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Pr
   hierarki.forEach((h, mi) => {
     ws.addRow([huruf(mi), `${LABEL_KAT[h.menu.kategori]} · ${h.menu.nama} (${h.menu.jumlah} ${h.menu.satuan})`]).font = { bold: true }
     const awal = ws.rowCount + 1
-    for (const k of h.kelompok) {
-      ws.addRow([k.nomor, k.nama]).font = { bold: true, italic: true }
-      k.baris.forEach((it, n) => {
+    for (const g of h.grup) {
+      for (const k of g.kepala) {
+        const r = ws.addRow([k.nomor, k.tingkat > 1 ? `${'  '.repeat(k.tingkat - 1)}${k.nama}`.trimStart() : k.nama])
+        r.font = { bold: k.tingkat < 3, italic: true }
+        if (k.tingkat > 1) r.getCell(2).alignment = { indent: k.tingkat - 1 }
+      }
+      g.item.forEach((it, n) => {
         const b = barisPer.get(it.id)!
         const hh = hasilPer.get(it.id)!
         const vol = Number(keTeksDb(b.volume))
@@ -246,7 +250,7 @@ export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Pr
   const awalKs = wsKs.rowCount + 1
   const jadwalPer = new Map(jadwal.map((j) => [j.rab_item_id, j]))
   let no = 0
-  for (const h of hierarki) for (const k of h.kelompok) for (const it of k.baris) {
+  for (const h of hierarki) for (const g of h.grup) for (const it of g.item) {
     const hh = hasilPer.get(it.id)!
     const bobot = des(hasil.bobot[it.id] ?? 0n)
     const j = jadwalPer.get(it.id)

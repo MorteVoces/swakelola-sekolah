@@ -63,3 +63,14 @@ test('CetakRab: perhitungan volume berupa rumus dicetak seperti lembar Excel', (
     backup={[{ id: 's1', rab_item_id: 'i1', jenis: 'rencana', urutan: 1, label: '', qty: 57.3701, p: null, l: null, t: null, koef: null, rumus: '6,97 × 8,12 + 0,232 × 3,335' }]} />)
   expect(screen.getByRole('row', { name: /^1 Pasangan bata 6,97 × 8,12 \+ 0,232 × 3,335/ })).toHaveTextContent('57,37')
 })
+
+test('CetakRab berjenjang: judul (I) › sub judul (a) dari tombol + di tabel RAB tercetak bertingkat dengan subtotal', () => {
+  const d = dataRabContoh({ status: 'disahkan', lumpsum: true }) as unknown as DataRab
+  const data = { ...d, item: d.item.map((i) => ({ ...i, kelompok: i.id === 'i1' ? 'Pekerjaan dinding › Dinding kelas' : 'Pekerjaan dinding › Papan' })) } as DataRab
+  render(<CetakRabIsi proyek={proyek} pejabat={pejabat} data={data} />)
+  const judul = screen.getByText('Pekerjaan dinding').closest('tr')!
+  expect(judul).toHaveTextContent(/^IPekerjaan dindingRp 2\.773\.563$/)
+  expect(screen.getByText('Dinding kelas').closest('tr')).toHaveTextContent(/^aDinding kelasRp 1\.573\.563$/)
+  expect(screen.getByText('Papan').closest('tr')).toHaveTextContent(/^bPapanRp 1\.200\.000$/)
+  expect(screen.queryByText('Pekerjaan dinding › Dinding kelas')).toBeNull()
+})
