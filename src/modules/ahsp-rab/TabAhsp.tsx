@@ -39,7 +39,8 @@ export function TabAhsp(p: {
   return (
     <div className="card space-y-3">
       {p.boleh && (
-        <PanelImpor label="analisa" sheet="AHSP" parse={(rows) => parseAhsp(rows, kodeSd)} ringkasan={(d) => `${d.length} analisa`}
+        <PanelImpor label="analisa" sheet="AHSP" acuan={() => ({ kode: p.sd.filter((s) => s.pustaka_id === p.pustaka.id).map((s) => ({ kode: s.kode, uraian: s.nama, satuan: s.satuan })) })}
+          parse={(rows) => parseAhsp(rows, kodeSd)} ringkasan={(d) => `${d.length} analisa`}
           simpan={async (d) => { await imporAhsp(d, p.pustaka.id); p.segarkan() }} />
       )}
       <div className="flex flex-wrap gap-2 items-end">

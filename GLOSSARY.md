@@ -51,3 +51,9 @@ _Avoid_: AHSP (kecuali saat menyebut dokumen resminya)
 
 **Harga satuan**:
 Harga jadi untuk satu satuan pekerjaan, hasil hitungan **Analisa** dengan **Harga dasar**, termasuk overhead dan keuntungan. Tidak pernah diketik langsung pada **Item**.
+
+**Kategori material**:
+Kelompok material sejenis di daftar **Harga dasar**, misalnya Semen dan agregat. Ditebak dari nama material dan bisa dipindah.
+
+**Perlu dirapikan**:
+Material yang belum punya kategori, belum punya harga, atau namanya sama dengan material lain bersatuan sama.

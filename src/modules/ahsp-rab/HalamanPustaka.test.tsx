@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -16,7 +16,9 @@ vi.mock('./api-pustaka', () => ({
   useBolehKelolaPustaka: vi.fn(),
   usePustaka: vi.fn(),
   buatPustaka: vi.fn(),
-  simpanSumberDaya: vi.fn(),
+  ubahSumberDaya: vi.fn(),
+  hapusSumberDaya: vi.fn(),
+  gabungSumberDaya: vi.fn(),
   simpanHargaDasar: vi.fn(),
   simpanAhsp: vi.fn(),
   imporSumberDaya: vi.fn(),
@@ -92,7 +94,7 @@ test('impor Excel dengan galat menampilkan galat per baris dan tidak menyimpan',
   tampil()
   await userEvent.click(screen.getByRole('tab', { name: 'Analisa' }))
   await userEvent.upload(screen.getByLabelText('Pilih file Excel analisa'), new File(['x'], 'ahsp.xlsx'))
-  expect(await screen.findByText('Baris 3: Kode sumber daya X.99 tidak ada di pustaka')).toBeInTheDocument()
+  expect(await screen.findByText('Baris 3: Kode harga dasar X.99 tidak ada di web')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Simpan hasil impor' })).not.toBeInTheDocument()
   expect(api.imporAhsp).not.toHaveBeenCalled()
 })
@@ -337,5 +339,122 @@ describe('Material dan Upah (bug report Morte)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Simpan item' }))
     await waitFor(() => expect(api.imporSumberDaya).toHaveBeenCalledWith(
       [{ kode: 'M.04', nama: 'Pasir pasang', jenis: 'bahan', satuan: 'm3', harga: 270000n, kategori: 'Pasangan & perekat' }], 'Wonogiri', 2026, 'pJabar'))
+  })
+})
+
+describe('Merapikan harga dasar', () => {
+  const custom = (id: string, kode: string, nama: string, u: object = {}) => ({ ...sd(id, kode, 'bahan', 'kg'), pustaka_id: 'pCustom', nama, kategori: null, ...u })
+  const ISI = [custom('c1', 'M.01', 'Semen'), custom('c2', 'SDK-0001', 'Macan'), custom('c3', 'M.02', 'Cat tembok'), { ...sd('r1', 'M.0100', 'bahan', 'kg'), nama: 'Semen', kategori: null }]
+  const siapkanIsi = () => {
+    siapkan()
+    ;(api.useSumberDaya as Mock).mockReturnValue({ data: ISI, isLoading: false })
+    ;(api.useHargaDasar as Mock).mockReturnValue({ data: ISI.map((x) => ({ sumber_daya_id: x.id, daerah: 'Wonogiri', tahun: 2026, harga: x.id === 'r1' ? 1300 : 1000 })), isLoading: false })
+    ;(api.useAhsp as Mock).mockReturnValue({ data: [{ ...AHSP[0], pustaka_id: 'pCustom', komponen: [{ ahsp_id: 'a1', sumber_daya_id: 'c1', koefisien: '2' }] }], isLoading: false })
+    ;(api.ubahSumberDaya as Mock).mockResolvedValue(undefined)
+  }
+  const seret = async (baris: HTMLElement) => {
+    const e = createEvent.dragStart(baris)
+    Object.defineProperty(e, 'dataTransfer', { value: { setData: vi.fn(), effectAllowed: '' } })
+    fireEvent(baris, e)
+    return screen.findByRole('group', { name: 'Pindahkan ke kategori' })
+  }
+
+  test('baris digeser ke kategori yang tampil maupun yang belum punya isi', async () => {
+    siapkanIsi()
+    tampil('/pustaka/pCustom')
+    await seret(screen.getByRole('row', { name: 'SDK-0001 Macan' }))
+    fireEvent.drop(screen.getByRole('row', { name: /^Cat dan pelapis ·/ }))
+    await waitFor(() => expect(api.ubahSumberDaya).toHaveBeenCalledWith('c2', { kategori: 'Cat dan pelapis' }))
+    const papan = await seret(screen.getByRole('row', { name: 'M.01 Semen' }))
+    fireEvent.drop(within(papan).getByText('Besi dan baja'))
+    await waitFor(() => expect(api.ubahSumberDaya).toHaveBeenCalledWith('c1', { kategori: 'Besi dan baja' }))
+    expect(screen.queryByRole('group', { name: 'Pindahkan ke kategori' })).toBeNull()
+  })
+
+  test('gagal menggeser: pesan tampil dan baris kembali ke kategori semula', async () => {
+    siapkanIsi()
+    ;(api.ubahSumberDaya as Mock).mockRejectedValue(new Error('Tidak tersimpan'))
+    tampil('/pustaka/pCustom')
+    await seret(screen.getByRole('row', { name: 'SDK-0001 Macan' }))
+    fireEvent.drop(screen.getByRole('row', { name: /^Cat dan pelapis ·/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tidak tersimpan')
+    expect(screen.getByRole('row', { name: /^Material lain-lain · 1 item/ })).toBeInTheDocument()
+  })
+
+  test('tanpa hak kelola: baris tidak bisa digeser atau diubah', () => {
+    siapkanIsi()
+    ;(api.useBolehKelolaPustaka as Mock).mockReturnValue(false)
+    tampil('/pustaka/pCustom')
+    expect(screen.getByRole('row', { name: 'M.01 Semen' })).not.toHaveAttribute('draggable')
+    expect(screen.queryByRole('button', { name: /^Ubah/ })).toBeNull()
+  })
+
+  test('yang perlu dirapikan ditandai dan bisa disaring', async () => {
+    siapkanIsi()
+    tampil('/pustaka/pCustom')
+    expect(within(screen.getByRole('row', { name: 'M.01 Semen' })).getByText('Mirip M.0100')).toBeInTheDocument()
+    expect(within(screen.getByRole('row', { name: 'SDK-0001 Macan' })).getByText('Belum ada kategori')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Lihat yang perlu dirapikan' }))
+    expect(screen.queryByRole('row', { name: 'M.02 Cat tembok' })).toBeNull()
+  })
+
+  test('gabung: jelas analisa dan harga yang berubah; yang dipakai tidak bisa dihapus', async () => {
+    siapkanIsi()
+    ;(api.gabungSumberDaya as Mock).mockResolvedValue(undefined)
+    tampil('/pustaka/pCustom')
+    await userEvent.click(screen.getByRole('button', { name: 'Ubah M.01 Semen' }))
+    const d = screen.getByRole('dialog', { name: 'Ubah M.01' })
+    expect(within(d).getByRole('button', { name: 'Hapus' })).toBeDisabled()
+    await userEvent.click(within(d).getByRole('button', { name: 'Gabungkan dengan yang lain' }))
+    await userEvent.click(within(d).getByRole('button', { name: /^Semen M\.0100/ }))
+    expect(d).toHaveTextContent('1 analisa yang memakai Semen beralih ke M.0100 Semen')
+    expect(d).toHaveTextContent('Rp 1.000,00 menjadi Rp 1.300,00')
+    await userEvent.click(within(d).getByRole('button', { name: 'Gabungkan' }))
+    await waitFor(() => expect(api.gabungSumberDaya).toHaveBeenCalledWith('c1', 'r1'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  test('ubah nama dan kategori; hapus yang tidak dipakai setelah konfirmasi', async () => {
+    siapkanIsi()
+    tampil('/pustaka/pCustom')
+    await userEvent.click(screen.getByRole('button', { name: 'Ubah SDK-0001 Macan' }))
+    const nama = screen.getByLabelText('Uraian')
+    await userEvent.clear(nama)
+    await userEvent.type(nama, 'kayu  kamper')
+    await userEvent.selectOptions(within(screen.getByRole('dialog')).getByLabelText('Kategori'), 'Kayu dan bekisting')
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(api.ubahSumberDaya).toHaveBeenCalledWith('c2', { nama: 'Kayu kamper', satuan: 'kg', kategori: 'Kayu dan bekisting' }))
+    const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await userEvent.click(screen.getByRole('button', { name: 'Ubah SDK-0001 Macan' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Hapus' }))
+    await waitFor(() => expect(api.hapusSumberDaya).toHaveBeenCalledWith('c2'))
+    konfirmasi.mockRestore()
+  })
+
+  test('kumpulan resmi: hanya kategori yang bisa diubah', async () => {
+    siapkanIsi()
+    tampil('/pustaka/pJabar')
+    await userEvent.click(screen.getByRole('button', { name: 'Ubah M.0100 Semen' }))
+    expect(screen.getByLabelText('Uraian')).toHaveAttribute('readonly')
+    expect(screen.queryByRole('button', { name: 'Hapus' })).toBeNull()
+    await userEvent.selectOptions(within(screen.getByRole('dialog')).getByLabelText('Kategori'), 'Plafon')
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(api.ubahSumberDaya).toHaveBeenCalledWith('r1', { kategori: 'Plafon' }))
+  })
+
+  test('tambah item: kategori ditebak dari nama; nama mirip harus dipastikan dulu', async () => {
+    siapkanIsi()
+    ;(api.imporSumberDaya as Mock).mockResolvedValue(undefined)
+    tampil('/pustaka/pCustom')
+    await userEvent.click(screen.getByRole('button', { name: 'Tambah item' }))
+    await userEvent.type(screen.getByLabelText('Uraian'), 'semen putih')
+    expect(screen.getByLabelText('Kategori item')).toHaveValue('Semen dan agregat')
+    await userEvent.selectOptions(screen.getByLabelText('Satuan'), 'kg')
+    await userEvent.type(screen.getByLabelText('Harga dasar', { selector: 'input' }), '3000')
+    expect(screen.getByRole('button', { name: 'Simpan item' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Tetap buat baru' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan item' }))
+    await waitFor(() => expect((api.imporSumberDaya as Mock).mock.calls[0][0]).toEqual([{ kode: 'M.03', nama: 'Semen putih', jenis: 'bahan', satuan: 'kg', harga: 3000n, kategori: 'Semen dan agregat' }]))
   })
 })

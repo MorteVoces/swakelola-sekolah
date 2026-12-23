@@ -9,6 +9,8 @@ import { angkaRupiah, parseRupiah, satuanTampil } from '../../lib/format'
 import { Dialog } from '../../layout/Dialog'
 import { hitungAnalisa, KATEGORI_KODE, kategoriKode, kodeBerikut, kodeKategoriBerikut, tenagaBawaan } from './analisa-baru-core'
 import { cocokAhsp, saranDariUraian } from './cari-analisa-core'
+import { cariMirip, CONTOH_NAMA, rapikanNama } from './material-core'
+import { SudahAda } from './SudahAda'
 import { PilihSatuan } from './PilihSatuan'
 import { KepalaAnalisa } from './TabelAnalisa'
 import { daftarAhsp, daftarSumberDaya, imporSumberDaya, simpanAhsp, simpanHargaDasar, useHargaDasar, usePustaka, useSumberDaya, type AhspLengkap, type KomponenSimpan } from './api-pustaka'
@@ -31,6 +33,8 @@ interface Baris {
   /** Harga dasar yang diketik: untuk sumber daya baru, atau yang belum punya harga di daerah dan tahun ini. */
   hargaTeks: string
   koefisien: string
+  /** Nama yang sudah dipastikan memang baru walau mirip dengan yang ada. */
+  tetapBaru?: string
 }
 
 export function JendelaAnalisa(p: {
@@ -115,6 +119,7 @@ export function JendelaAnalisa(p: {
   const dipakai = baris.filter((b) => b.koefisien.trim() !== '')
   const hasil = hitungAnalisa(dipakai.map((b) => ({ jenis: b.jenis, koefisien: b.koefisien, harga: hargaBaris(b) })), opAngka)
   const kodeDipakai = !ubahan && !kodeOtomatis && p.kodeCustom.some((k) => k.toLowerCase() === kode.trim().toLowerCase())
+  const mirip = (b: Baris) => (b.sd || b.tetapBaru === b.nama.trim() ? [] : cariMirip(b.nama, b.jenis, sdBoleh))
   const kurang = (b: Baris) => {
     const k = parseDesKetik(b.koefisien)
     if (k === null || k <= 0n) return 'Koefisien harus angka lebih dari 0'
@@ -123,7 +128,7 @@ export function JendelaAnalisa(p: {
     return null
   }
   const barisBaruKosong = baris.some((b) => !b.sd && !b.koefisien.trim() && (b.nama.trim() || b.hargaTeks.trim()))
-  const siap = !!custom && !!kode.trim() && !kodeDipakai && !opSalah && !!uraian.trim() && !!satuan.trim() && dipakai.length > 0 && dipakai.every((b) => !kurang(b)) && !barisBaruKosong
+  const siap = !!custom && !!kode.trim() && !kodeDipakai && !opSalah && !!uraian.trim() && !!satuan.trim() && dipakai.length > 0 && dipakai.every((b) => !kurang(b) && !mirip(b).length) && !barisBaruKosong
   const terisi = disentuh || uraian !== p.uraianAwal
 
   const tambahBaris = (jenis: JenisSumberDaya, sd: SumberDaya | null, nama = '') => {
@@ -144,6 +149,11 @@ export function JendelaAnalisa(p: {
     fokusBaris.current = null
   })
   const ubahBaris = (kunci: number, u: Partial<Baris>) => { setDisentuh(true); setBaris((x) => x.map((b) => (b.kunci === kunci ? { ...b, ...u } : b))) }
+  /** Ganti baris baru dengan sumber daya yang sudah ada; bila sudah tercantum di analisa, baris barunya dibuang. */
+  const pakaiYangAda = (b: Baris, sd: SumberDaya) => {
+    if (baris.some((x) => x.sd?.id === sd.id)) { setDisentuh(true); setBaris((x) => x.filter((y) => y.kunci !== b.kunci)) }
+    else ubahBaris(b.kunci, { sd, nama: sd.nama, satuan: sd.satuan, hargaTeks: '' })
+  }
   const tutup = () => { if (!terisi || window.confirm('Buang analisa yang sedang diisi?')) p.onTutup() }
 
   async function simpan() {
@@ -170,7 +180,7 @@ export function JendelaAnalisa(p: {
         const koef = keTeksDb(parseDesKetik(b.koefisien)!)
         if (b.sd) { komponen.push({ sumber_daya_id: b.sd.id, koefisien: koef }); continue }
         const k = kodeBerikut('SDK', [...kodeSdAda, ...baru.map((x) => x.kode)])
-        baru.push({ kode: k, nama: b.nama.trim(), jenis: b.jenis, satuan: b.satuan.trim(), harga: BigInt(parseRupiah(b.hargaTeks)!) })
+        baru.push({ kode: k, nama: rapikanNama(b.nama), jenis: b.jenis, satuan: b.satuan.trim(), harga: BigInt(parseRupiah(b.hargaTeks)!) })
         komponen.push({ kode_sumber_daya: k, koefisien: koef })
       }
       // Harga dasar yang tadinya kosong tersimpan untuk daerah dan tahun ini; yang sudah ada hanya diubah di tab Harga dasar
@@ -250,13 +260,15 @@ export function JendelaAnalisa(p: {
                     const label = b.nama.trim() || `${g.sebut} baru`
                     const j = h !== null && k !== null && k >= 0n ? hitungAnalisa([{ jenis: b.jenis, koefisien: b.koefisien, harga: h }]).D : null
                     const salah = b.koefisien.trim() ? kurang(b) : null
+                    const miripBaris = mirip(b)
                     const hargaTetap = b.sd && harga.has(b.sd.id)
                     return (
                       <tr key={b.kunci}>
                         <td>{i + 1}</td>
                         <td className="kiri">
                           {b.sd ? <>{b.sd.nama} <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{b.sd.kode}</span></>
-                            : <input className="input" aria-label={`Nama ${g.sebut} baru`} value={b.nama} onChange={(e) => ubahBaris(b.kunci, { nama: e.target.value })} />}
+                            : <input className="input" aria-label={`Nama ${g.sebut} baru`} value={b.nama} placeholder={b.jenis === 'bahan' ? `Mis. ${CONTOH_NAMA}` : undefined} onChange={(e) => ubahBaris(b.kunci, { nama: e.target.value })} />}
+                          {miripBaris.length > 0 && <SudahAda daftar={miripBaris} label={label} onPakai={(sd) => pakaiYangAda(b, sd)} onTetapBaru={() => ubahBaris(b.kunci, { tetapBaru: b.nama.trim() })} />}
                           {salah && <p className="field-error">{salah}</p>}
                         </td>
                         <td>{b.sd ? satuanTampil(b.sd.satuan) : <PilihSatuan jenis={b.jenis} aria-label={`Satuan ${g.sebut} baru`} value={b.satuan} onChange={(v) => ubahBaris(b.kunci, { satuan: v })} />}</td>

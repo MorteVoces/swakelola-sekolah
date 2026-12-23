@@ -91,7 +91,8 @@ function DetailPustaka({ pustakaId }: { pustakaId: string }) {
   const qA = useAhsp()
   const harga = useMemo(() => new Map((qH.data ?? []).map((h) => [h.sumber_daya_id, BigInt(h.harga)])), [qH.data])
   const semuaSd = qSd.data ?? []
-  const sdPustaka = semuaSd.filter((x) => x.pustaka_id === pustaka?.id)
+  const sdPustaka = useMemo(() => (qSd.data ?? []).filter((x) => x.pustaka_id === pustakaId), [qSd.data, pustakaId])
+  const resmiId = useMemo(() => new Set((qP.data ?? []).filter((x) => x.jenis === 'acuan').map((x) => x.id)), [qP.data])
   const ahspPustaka = (qA.data ?? []).filter((x) => x.pustaka_id === pustaka?.id)
   const segarkan = () => segarkanPustaka(qc)
 
@@ -141,7 +142,7 @@ function DetailPustaka({ pustakaId }: { pustakaId: string }) {
       {!pustaka ? (
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Memuat analisa</p>
       ) : tab === 'sd' ? (
-        <TabMaterialUpah pustaka={pustaka} sd={sdPustaka} harga={harga} boleh={boleh} daerah={daerah} tahun={tahun} segarkan={segarkan} />
+        <TabMaterialUpah pustaka={pustaka} sd={sdPustaka} semuaSd={semuaSd} resmiId={resmiId} ahsp={qA.data ?? []} harga={harga} hargaSiap={!!qH.data && !qH.isPlaceholderData} boleh={boleh} daerah={daerah} tahun={tahun} segarkan={segarkan} />
       ) : (
         <TabAhsp pustaka={pustaka} ahsp={ahspPustaka} sd={semuaSd} harga={harga} boleh={boleh} daerah={daerah.trim()} tahun={tahun} segarkan={segarkan} />
       )}
