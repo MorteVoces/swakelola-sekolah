@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { JABATAN, type Jabatan, type Pengguna } from '../../lib/db-types'
+import { JudulLipat, useLipat } from '../../layout/KartuLipat'
 import { LABEL_JABATAN } from './akses-core'
 import { setJabatan, useAnggotaKantor, usePenugasan } from './api'
 
@@ -70,6 +71,7 @@ export function TabelPenugasan({ anggota, penugasan, bisaUbah, setJabatan: simpa
 }
 
 export function PanelPenugasan({ proyekId, bisaUbah }: { proyekId: string; bisaUbah: boolean }) {
+  const l = useLipat('data-sekolah-tim')
   const qc = useQueryClient()
   const qa = useAnggotaKantor()
   const qp = usePenugasan(proyekId)
@@ -83,19 +85,23 @@ export function PanelPenugasan({ proyekId, bisaUbah }: { proyekId: string; bisaU
   const anggota = (qa.data ?? []).filter((o) => !o.team_leader && (bisaUbah || peta[o.id]?.length))
 
   return (
-    <section className="card space-y-3">
-      <h2 className="font-semibold">Tim proyek</h2>
-      {anggota.length === 0 ? (
-        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-          {bisaUbah ? 'Belum ada anggota di kantor. Tambahkan lewat menu Anggota.' : 'Belum ada anggota yang ditugaskan.'}
-        </p>
-      ) : (
-        <TabelPenugasan anggota={anggota} penugasan={peta} bisaUbah={bisaUbah}
-          setJabatan={async (id, j) => {
-            await setJabatan(proyekId, id, j)
-            await qc.invalidateQueries({ queryKey: ['penugasan'] })
-          }} />
-      )}
+    <section className={l.kelas} aria-label="Tim proyek">
+      <div className="panel-kepala"><JudulLipat judul="Tim proyek" l={l} /></div>
+      <div id={l.idIsi} hidden={l.lipat}>
+        <div className="panel-isi">
+          {anggota.length === 0 ? (
+            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+              {bisaUbah ? 'Belum ada anggota di kantor. Tambahkan lewat menu Anggota.' : 'Belum ada anggota yang ditugaskan.'}
+            </p>
+          ) : (
+            <TabelPenugasan anggota={anggota} penugasan={peta} bisaUbah={bisaUbah}
+              setJabatan={async (id, j) => {
+                await setJabatan(proyekId, id, j)
+                await qc.invalidateQueries({ queryKey: ['penugasan'] })
+              }} />
+          )}
+        </div>
+      </div>
     </section>
   )
 }

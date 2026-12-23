@@ -8,6 +8,7 @@ import { PanelPenugasan } from '../tim/PanelPenugasan'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { GambarBerkas } from '../dokumen/GambarBerkas'
+import { JudulLipat, useLipat } from '../../layout/KartuLipat'
 import { DataSekolah, jumlahLengkap } from './DataSekolah'
 import { ambilProyek, keProyekInput, simpanProyek, useProyek } from './api'
 import { gantiLogo, simpanKop } from './api-berkas'
@@ -47,55 +48,62 @@ function PanelKop({ proyek, bisaUbah, segarkan }: { proyek: Proyek; bisaUbah: bo
   const [galat, setGalat] = useState<string | null>(null)
   const [pesan, setPesan] = useState<string | null>(null)
   const [proses, setProses] = useState(false)
+  const l = useLipat('data-sekolah-kop')
+  const berubah = k.kop_instansi !== (proyek.kop_instansi ?? '') || k.telepon !== (proyek.telepon ?? '') || k.email !== (proyek.email ?? '')
   const simpan = async () => {
     setGalat(null); setPesan(null); setProses(true)
     try { await simpanKop(proyek.id, k); await segarkan(); setPesan('Kop tersimpan.') } catch (e) { setGalat(e instanceof Error ? e.message : 'Gagal menyimpan') } finally { setProses(false) }
   }
   return (
-    <section className="card space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold mr-auto">Kop surat</h2>
-        <Link to={`/proyek/${proyek.id}/cetak/papan-nama`} className="btn btn-sm">Cetak papan nama</Link>
+    <section className={l.kelas} aria-label="Kop surat">
+      <div className="panel-kepala">
+        <JudulLipat judul="Kop surat" l={l} />
+        {berubah && l.lipat && <span className="badge warn">Belum disimpan</span>}
+        <Link to={`/proyek/${proyek.id}/cetak/papan-nama`} className="btn btn-sm ml-auto">Cetak papan nama</Link>
       </div>
-      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Dipakai di surat sekolah (mis. surat dana masuk) dan sebagai logo di kepala laporan.</p>
-      <div className="flex flex-wrap items-start gap-4">
-        <div className="space-y-2" style={{ minWidth: 220 }}>
-          <div className="flex items-center justify-center" style={{ width: 96, height: 96, border: '1px dashed var(--border-subtle)', borderRadius: 'var(--radius-control)' }}>
-            {proyek.logo_path ? <GambarBerkas path={proyek.logo_path} alt={`Logo ${proyek.nama_sekolah}`} className="max-w-full max-h-full" />
-              : <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Belum ada logo</span>}
-          </div>
-          {bisaUbah && (
-            <>
-              <PilihGambar id="logo" label="Logo sekolah" onPilih={async (f) => { await gantiLogo(proyek.id, f, proyek.logo_path); await segarkan() }} />
-              {proyek.logo_path && (
-                <button type="button" className="btn btn-sm btn-ghost" onClick={async () => { await gantiLogo(proyek.id, null, proyek.logo_path); await segarkan() }}>Hapus logo</button>
+      <div id={l.idIsi} hidden={l.lipat}>
+        <div className="panel-isi space-y-3">
+          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Dipakai di surat sekolah (mis. surat dana masuk) dan sebagai logo di kepala laporan.</p>
+          <div className="flex flex-wrap items-start gap-4">
+            <div className="space-y-2" style={{ minWidth: 220 }}>
+              <div className="flex items-center justify-center" style={{ width: 96, height: 96, border: '1px dashed var(--border-subtle)', borderRadius: 'var(--radius-control)' }}>
+                {proyek.logo_path ? <GambarBerkas path={proyek.logo_path} alt={`Logo ${proyek.nama_sekolah}`} className="max-w-full max-h-full" />
+                  : <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Belum ada logo</span>}
+              </div>
+              {bisaUbah && (
+                <>
+                  <PilihGambar id="logo" label="Logo sekolah" onPilih={async (f) => { await gantiLogo(proyek.id, f, proyek.logo_path); await segarkan() }} />
+                  {proyek.logo_path && (
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={async () => { await gantiLogo(proyek.id, null, proyek.logo_path); await segarkan() }}>Hapus logo</button>
+                  )}
+                </>
               )}
-            </>
-          )}
-        </div>
-        <div className="grid gap-3 flex-1" style={{ minWidth: 260 }}>
-          <div>
-            <label className="label" htmlFor="kop-instansi">Instansi (satu baris per baris kop)</label>
-            <textarea id="kop-instansi" className="input" rows={2} disabled={!bisaUbah} value={k.kop_instansi}
-              placeholder={'PEMERINTAH KOTA BOGOR\nDINAS PENDIDIKAN'} onChange={(e) => setK({ ...k, kop_instansi: e.target.value })} />
+            </div>
+            <div className="grid gap-3 flex-1" style={{ minWidth: 260 }}>
+              <div>
+                <label className="label" htmlFor="kop-instansi">Instansi (satu baris per baris kop)</label>
+                <textarea id="kop-instansi" className="input" rows={2} disabled={!bisaUbah} value={k.kop_instansi}
+                  placeholder={'PEMERINTAH KOTA BOGOR\nDINAS PENDIDIKAN'} onChange={(e) => setK({ ...k, kop_instansi: e.target.value })} />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor="kop-telepon">Telepon</label>
+                  <input id="kop-telepon" className="input" inputMode="tel" disabled={!bisaUbah} value={k.telepon} onChange={(e) => setK({ ...k, telepon: e.target.value })} />
+                </div>
+                <div>
+                  <label className="label" htmlFor="kop-email">Email</label>
+                  <input id="kop-email" className="input" type="email" disabled={!bisaUbah} value={k.email} onChange={(e) => setK({ ...k, email: e.target.value })} />
+                </div>
+              </div>
+              {bisaUbah && (
+                <div className="flex items-center gap-2">
+                  <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan kop'}</button>
+                  {pesan && <span className="text-xs" role="status">{pesan}</span>}
+                </div>
+              )}
+              {galat && <p className="field-error" role="alert">{galat}</p>}
+            </div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label" htmlFor="kop-telepon">Telepon</label>
-              <input id="kop-telepon" className="input" inputMode="tel" disabled={!bisaUbah} value={k.telepon} onChange={(e) => setK({ ...k, telepon: e.target.value })} />
-            </div>
-            <div>
-              <label className="label" htmlFor="kop-email">Email</label>
-              <input id="kop-email" className="input" type="email" disabled={!bisaUbah} value={k.email} onChange={(e) => setK({ ...k, email: e.target.value })} />
-            </div>
-          </div>
-          {bisaUbah && (
-            <div className="flex items-center gap-2">
-              <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan kop'}</button>
-              {pesan && <span className="text-xs" role="status">{pesan}</span>}
-            </div>
-          )}
-          {galat && <p className="field-error" role="alert">{galat}</p>}
         </div>
       </div>
     </section>

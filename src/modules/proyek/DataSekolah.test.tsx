@@ -10,7 +10,7 @@ const data = (o: Partial<ProyekInput> = {}): ProyekInput => {
   return { ...i, nama_sekolah: 'SDN Contoh', npsn: '20201234', jenjang: 'SD', tahun_anggaran: 2026, nilai_bantuan: 392426700, ...o }
 }
 const onSimpan = vi.fn()
-beforeEach(() => { onSimpan.mockReset().mockResolvedValue(undefined) })
+beforeEach(() => { localStorage.clear(); onSimpan.mockReset().mockResolvedValue(undefined) })
 const kartu = (nama: string) => screen.getByRole('region', { name: nama })
 
 test('kartu menandai yang lengkap dan yang kurang; nilai kontrak hanya dibaca', () => {
@@ -72,5 +72,38 @@ test('pejabat: enam baris; nama kepala sekolah tidak boleh kosong; galat server 
 test('tanpa hak ubah: hanya dibaca, tanpa isian dan tombol', () => {
   render(<DataSekolah data={data()} bisaUbah={false} onSimpan={onSimpan} />)
   expect(screen.queryByRole('textbox')).toBeNull()
-  expect(screen.queryByRole('button')).toBeNull()
+  expect(screen.queryByRole('button', { name: /ubah|lengkapi|simpan/i })).toBeNull()
+})
+
+test('kartu bisa ditutup dan dibuka lewat judul, status tetap terlihat, dan pilihannya diingat', async () => {
+  const u = userEvent.setup()
+  const { unmount } = render(<DataSekolah data={data()} bisaUbah onSimpan={onSimpan} />)
+  const judul = within(kartu('Alamat')).getByRole('button', { name: 'Alamat' })
+  expect(judul).toHaveAttribute('aria-expanded', 'true')
+  await u.click(judul)
+  expect(judul).toHaveAttribute('aria-expanded', 'false')
+  expect(within(kartu('Alamat')).getByText('Provinsi')).not.toBeVisible()
+  expect(within(kartu('Alamat')).getByText('Kurang 5')).toBeVisible()
+  expect(within(kartu('Kontrak')).getByText('Nomor SK')).toBeVisible()
+  unmount()
+  render(<DataSekolah data={data()} bisaUbah onSimpan={onSimpan} />)
+  expect(within(kartu('Alamat')).getByRole('button', { name: 'Alamat' })).toHaveAttribute('aria-expanded', 'false')
+  await u.click(screen.getByRole('button', { name: 'Lengkapi alamat' }))
+  expect(screen.getByLabelText('Provinsi')).toBeVisible()
+})
+
+test('menutup kartu tidak membuang ketikan yang belum disimpan', async () => {
+  const u = userEvent.setup()
+  render(<DataSekolah data={data()} bisaUbah onSimpan={onSimpan} />)
+  await u.type(screen.getByLabelText('Nama Bendahara'), 'Sari')
+  await u.click(screen.getByRole('button', { name: 'Pejabat sekolah' }))
+  expect(screen.getByText('Belum disimpan')).toBeVisible()
+  await u.click(screen.getByRole('button', { name: 'Pejabat sekolah' }))
+  expect(screen.getByLabelText('Nama Bendahara')).toHaveValue('Sari')
+  await u.click(screen.getByRole('button', { name: 'Lengkapi alamat' }))
+  await u.type(screen.getByLabelText('Provinsi'), 'Jawa Barat')
+  await u.click(within(kartu('Alamat')).getByRole('button', { name: 'Alamat' }))
+  expect(screen.getByText('Sedang diubah')).toBeVisible()
+  await u.click(within(kartu('Alamat')).getByRole('button', { name: 'Alamat' }))
+  expect(screen.getByLabelText('Provinsi')).toHaveValue('Jawa Barat')
 })
