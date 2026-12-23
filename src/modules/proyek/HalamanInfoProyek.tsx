@@ -1,4 +1,4 @@
-// Kop & info proyek: kop surat (logo, instansi, kontak), tim, data sekolah & bantuan. Tanda tangan pejabat basah.
+// Data sekolah: identitas, alamat, kontrak, pejabat, kop surat (logo, instansi, kontak), dan tim. Tanda tangan pejabat basah.
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -8,10 +8,10 @@ import { PanelPenugasan } from '../tim/PanelPenugasan'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { GambarBerkas } from '../dokumen/GambarBerkas'
-import { FormProyek } from './FormProyek'
-import { keProyekInput, simpanProyek, useProyek } from './api'
+import { DataSekolah, jumlahLengkap } from './DataSekolah'
+import { ambilProyek, keProyekInput, simpanProyek, useProyek } from './api'
 import { gantiLogo, simpanKop } from './api-berkas'
-import { cekBerkasGambar, type ProyekInput } from './proyek-core'
+import { cekBerkasGambar, gabungKartu, type KartuData, type ProyekInput } from './proyek-core'
 
 const TERIMA = 'image/png,image/jpeg,image/webp'
 
@@ -116,16 +116,24 @@ export function HalamanInfoProyek() {
   const { proyek, pejabat } = q.data
   const ubah = bisa(hak, 'ubah_proyek')
   const segarkan = async () => { await qc.invalidateQueries({ queryKey: ['proyek'] }) }
-  const simpan = async (i: ProyekInput) => { await simpanProyek(i, proyek.id); await segarkan() }
+  const data = keProyekInput(proyek, pejabat)
+  const lengkap = jumlahLengkap(data)
+  // simpan_proyek menulis semua kolom dan semua pejabat: ambil data terbaru dulu, lalu timpa yang diubah saja
+  const simpan = async (kartu: KartuData, isian: ProyekInput, awal: ProyekInput) => {
+    const t = await ambilProyek(proyek.id)
+    await simpanProyek(gabungKartu(keProyekInput(t.proyek, t.pejabat), kartu, isian, awal), proyek.id)
+    await segarkan()
+  }
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto" style={{ overflowWrap: 'anywhere' }}>Kop &amp; info proyek · {proyek.nama_sekolah}</h1>
-        <Link to={`/proyek/${proyek.id}`} className="btn btn-sm">Kembali ke menu</Link>
+        <h1 className="text-xl font-semibold">Data sekolah</h1>
+        <span className={`badge ${lengkap === 4 ? 'ok' : 'warn'}`}>{lengkap} dari 4 lengkap</span>
+        <Link to={`/proyek/${proyek.id}`} className="btn btn-sm ml-auto">Kembali ke dashboard</Link>
       </div>
-      <PanelKop key={proyek.diubah_pada} proyek={proyek} bisaUbah={ubah} segarkan={segarkan} />
+      <DataSekolah data={data} bisaUbah={ubah} onSimpan={simpan} />
+      <PanelKop proyek={proyek} bisaUbah={ubah} segarkan={segarkan} />
       <PanelPenugasan proyekId={proyek.id} bisaUbah={bisa(hak, 'atur_penugasan')} />
-      <FormProyek key={`f-${proyek.diubah_pada}`} awal={keProyekInput(proyek, pejabat)} bisaUbah={ubah} onSimpan={simpan} />
     </section>
   )
 }

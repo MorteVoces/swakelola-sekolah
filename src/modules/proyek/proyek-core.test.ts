@@ -1,4 +1,4 @@
-import { cekBerkasGambar, durasiDariTanggal, LABEL_PERAN, pathBerkas, proyekInputKosong, tanggalSelesai, validasiProyek, type ProyekInput } from './proyek-core'
+import { cekBerkasGambar, durasiDariTanggal, gabungKartu, galatKartu, kekuranganKartu, LABEL_PERAN, pathBerkas, proyekInputKosong, tanggalSelesai, validasiProyek, type ProyekInput } from './proyek-core'
 
 const valid = (o: Partial<ProyekInput> = {}): ProyekInput => {
   const i = proyekInputKosong()
@@ -84,4 +84,31 @@ describe('berkas kop & tanda tangan', () => {
     expect(a).toMatch(/^p1\/logo-[a-z0-9-]+\.png$/)
     expect(pathBerkas('p1', 'logo', 'image/png')).not.toBe(a)
   })
+})
+
+test('kekurangan kartu menyebut isian yang kosong; pejabat dihitung per nama', () => {
+  const i = valid({ alamat: 'Jl. Contoh', kecamatan: 'Contoh', nomor_sk: '1/SK' })
+  expect(kekuranganKartu(i, 'identitas')).toEqual([])
+  expect(kekuranganKartu(i, 'alamat')).toEqual(['Desa/kelurahan', 'Kabupaten/kota', 'Provinsi'])
+  expect(kekuranganKartu(i, 'kontrak')).toEqual(['Nomor PKS', 'Tanggal PKS', 'Tanggal mulai', 'Tanggal selesai'])
+  expect(kekuranganKartu(i, 'pejabat')).toHaveLength(5)
+})
+
+test('menyimpan satu kartu hanya menimpa isian yang diubah, bukan perubahan orang lain', () => {
+  const awal = valid({ nama_sekolah: 'Nama basi', kabupaten: 'Lama', provinsi: 'Lama' })
+  const terbaru = valid({ nama_sekolah: 'Nama baru dari server', kabupaten: 'Lama', provinsi: 'Jawa Barat', nomor_pks: '9/PKS' })
+  terbaru.pejabat = { ...terbaru.pejabat, bendahara: { nama: 'Bendahara server', nip: '' } }
+  const hasil = gabungKartu(terbaru, 'alamat', { ...awal, kabupaten: 'Kota Bogor' }, awal)
+  expect(hasil).toMatchObject({ nama_sekolah: 'Nama baru dari server', kabupaten: 'Kota Bogor', provinsi: 'Jawa Barat', nomor_pks: '9/PKS' })
+  const isian = { ...awal, pejabat: { ...awal.pejabat, ppk: { nama: 'Diketik', nip: '1' } } }
+  const pj = gabungKartu(terbaru, 'pejabat', isian, awal).pejabat
+  expect([pj.bendahara.nama, pj.ppk.nama]).toEqual(['Bendahara server', 'Diketik'])
+})
+
+test('galat kartu hanya milik kartu itu', () => {
+  const i = valid({ npsn: '1', durasi_hari: 0 })
+  expect(Object.keys(galatKartu(i, 'identitas'))).toEqual(['npsn'])
+  expect(Object.keys(galatKartu(i, 'kontrak'))).toEqual(['durasi_hari'])
+  i.pejabat.kepala_sekolah.nama = ''
+  expect(Object.keys(galatKartu(i, 'pejabat'))).toEqual(['pejabat.kepala_sekolah'])
 })

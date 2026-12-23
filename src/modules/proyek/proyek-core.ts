@@ -28,6 +28,16 @@ export const LABEL_PERAN: Record<PeranPejabat, string> = {
   ppk: 'PPK pemberi bantuan',
 }
 
+/** Tugas tiap pejabat, ditampilkan di tabel pejabat supaya jelas siapa mengisi apa. */
+export const TUGAS_PERAN: Record<PeranPejabat, string> = {
+  kepala_sekolah: 'Menyetujui dokumen',
+  bendahara: 'Buku kas dan pembayaran',
+  ketua_p2sp: 'Pelaksana swakelola',
+  pelaksana: 'Memimpin pekerjaan',
+  sekretaris: 'Surat dan material',
+  ppk: 'Pihak pemberi dana',
+}
+
 export function proyekInputKosong(): ProyekInput {
   const pejabat = Object.fromEntries(PERAN_PEJABAT.map((p) => [p, { nama: '', nip: '' }])) as ProyekInput['pejabat']
   return {
@@ -54,6 +64,56 @@ export function validasiProyek(i: ProyekInput): Record<string, string> {
   }
   if (!i.pejabat.kepala_sekolah.nama.trim()) g['pejabat.kepala_sekolah'] = 'Nama kepala sekolah wajib diisi'
   return g
+}
+
+// ---------- Kartu data sekolah: tiap kartu diisi dan disimpan sendiri ----------
+export type KartuIsian = 'identitas' | 'alamat' | 'kontrak'
+export type KartuData = KartuIsian | 'pejabat'
+type FieldKartu = Exclude<keyof ProyekInput, 'pejabat' | 'nilai_bantuan'>
+
+export const KARTU_DATA: Record<KartuIsian, { judul: string; field: { kunci: FieldKartu; label: string }[] }> = {
+  identitas: { judul: 'Identitas', field: [
+    { kunci: 'nama_sekolah', label: 'Nama sekolah' }, { kunci: 'npsn', label: 'NPSN' },
+    { kunci: 'jenjang', label: 'Jenjang' }, { kunci: 'tahun_anggaran', label: 'Tahun anggaran' },
+  ] },
+  alamat: { judul: 'Alamat', field: [
+    { kunci: 'alamat', label: 'Jalan' }, { kunci: 'desa', label: 'Desa/kelurahan' }, { kunci: 'kecamatan', label: 'Kecamatan' },
+    { kunci: 'kabupaten', label: 'Kabupaten/kota' }, { kunci: 'provinsi', label: 'Provinsi' },
+  ] },
+  kontrak: { judul: 'Kontrak', field: [
+    { kunci: 'nomor_sk', label: 'Nomor SK' }, { kunci: 'nomor_pks', label: 'Nomor PKS' }, { kunci: 'tanggal_pks', label: 'Tanggal PKS' },
+    { kunci: 'tanggal_mulai', label: 'Tanggal mulai' }, { kunci: 'durasi_hari', label: 'Tanggal selesai' },
+  ] },
+}
+
+/** Nama isian yang masih kosong di satu kartu; daftar kosong = kartu lengkap. */
+export function kekuranganKartu(i: ProyekInput, kartu: KartuData): string[] {
+  if (kartu === 'pejabat') return PERAN_PEJABAT.filter((p) => !i.pejabat[p].nama.trim()).map((p) => LABEL_PERAN[p])
+  return KARTU_DATA[kartu].field.filter(({ kunci }) => !String(i[kunci] ?? '').trim()).map((f) => f.label)
+}
+
+/**
+ * Data terbaru dari server ditimpa hanya oleh isian yang benar-benar diubah (isian dibanding awal) di satu kartu.
+ * Penyimpanan proyek menulis semua kolom dan semua pejabat sekaligus, jadi tanpa ini form yang dibuka lebih dulu
+ * bisa mengembalikan perubahan orang lain.
+ */
+export function gabungKartu(terbaru: ProyekInput, kartu: KartuData, isian: ProyekInput, awal: ProyekInput): ProyekInput {
+  if (kartu === 'pejabat') {
+    const pejabat = { ...terbaru.pejabat }
+    for (const p of PERAN_PEJABAT) {
+      const [a, b] = [awal.pejabat[p], isian.pejabat[p]]
+      if (a.nama !== b.nama || a.nip !== b.nip) pejabat[p] = b
+    }
+    return { ...terbaru, pejabat }
+  }
+  const diubah = KARTU_DATA[kartu].field.filter(({ kunci }) => isian[kunci] !== awal[kunci]).map(({ kunci }) => [kunci, isian[kunci]])
+  return { ...terbaru, ...(Object.fromEntries(diubah) as Partial<ProyekInput>) }
+}
+
+/** Galat validasi yang menjadi urusan satu kartu saja. */
+export function galatKartu(i: ProyekInput, kartu: KartuData): Record<string, string> {
+  const milik = kartu === 'pejabat' ? PERAN_PEJABAT.map((p) => `pejabat.${p}`) : KARTU_DATA[kartu].field.map((f) => f.kunci as string)
+  return Object.fromEntries(Object.entries(validasiProyek(i)).filter(([k]) => milik.includes(k)))
 }
 
 /** Hari kalender, hari mulai dihitung hari ke-1: 2026-08-03 + 120 hari → 2026-11-30. */

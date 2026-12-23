@@ -1,19 +1,22 @@
-/* Token warna & ukuran — disalin apa adanya dari RumpakaSupervisor src/styles/tailwind.css (baris 6–104). Satu-satunya tempat nilai warna boleh ditulis. */
+/* Token warna & ukuran — berasal dari RumpakaSupervisor, dibuat lebih tegas (sudut 4–6px, garis jelas, kepala tabel biru tua, tanpa bayangan kartu). Satu-satunya tempat nilai warna boleh ditulis. */
 @layer base {
   :root {
     --bg-canvas: #F8FAFC;
-    --bg-surface: rgba(255, 255, 255, 0.92);
+    --bg-surface: #FFFFFF;
     --bg-surface-solid: #FFFFFF;
     --bg-hover: rgba(151, 202, 219, 0.16);
     --overlay: rgba(8, 18, 30, 0.55);
     --bg-table-head: rgba(219, 236, 246, 0.78);
     --bg-table-group: rgba(235, 244, 250, 0.90);
+    --kepala-tabel: #02457A;
+    --kepala-tabel-teks: #FFFFFF;
+    --kepala-tabel-garis: rgba(255, 255, 255, 0.28);
     --bg-grid-line: rgba(15, 23, 42, 0.055);
     --bg-glow-top: rgba(220, 230, 248, 0.28);
     --bg-glow-mid: rgba(108, 143, 216, 0.24);
     --bg-glow-deep: rgba(30, 58, 138, 0.34);
     --bg-glow-orb: rgba(59, 130, 246, 0.26);
-    --border-subtle: rgba(2, 69, 122, 0.14);
+    --border-subtle: rgba(2, 69, 122, 0.24);
     --text-primary: #0F2338;
     --text-secondary: #3B556E;
     --text-muted: #526B84;
@@ -43,10 +46,10 @@
     --warning-bg: rgba(250, 193, 114, 0.15);
     --danger: #B83A26;
     --danger-bg: rgba(226, 91, 69, 0.11);
-    --radius-card: 16px;
-    --radius-control: 10px;
-    --radius-badge: 9999px;
-    --shadow-card: 0 8px 24px -6px rgba(15, 23, 42, 0.09), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
+    --radius-card: 6px;
+    --radius-control: 4px;
+    --radius-badge: 4px;
+    --shadow-card: none;
     --tour-scrim: rgba(8, 18, 30, 0.58);
     --space-1: 4px;
     --space-2: 8px;
@@ -57,18 +60,21 @@
 
   [data-theme="dark"] {
     --bg-canvas: #08121E;
-    --bg-surface: rgba(14, 28, 46, 0.78);
+    --bg-surface: #0E1C2E;
     --bg-surface-solid: #0E1C2E;
     --bg-hover: rgba(151, 202, 219, 0.12);
     --overlay: rgba(0, 0, 0, 0.65);
     --bg-table-head: rgba(18, 40, 66, 0.88);
     --bg-table-group: rgba(14, 30, 50, 0.92);
+    --kepala-tabel: #14466F;
+    --kepala-tabel-teks: #F0F6FA;
+    --kepala-tabel-garis: rgba(240, 246, 250, 0.22);
     --bg-grid-line: rgba(148, 163, 184, 0.07);
     --bg-glow-top: rgba(30, 58, 138, 0.08);
     --bg-glow-mid: rgba(30, 58, 138, 0.22);
     --bg-glow-deep: rgba(59, 130, 246, 0.24);
     --bg-glow-orb: rgba(59, 130, 246, 0.20);
-    --border-subtle: rgba(151, 202, 219, 0.16);
+    --border-subtle: rgba(151, 202, 219, 0.28);
     --text-primary: #F0F6FA;
     --text-secondary: #B4C8DC;
     --text-muted: #7F99B2;
@@ -98,7 +104,7 @@
     --warning-bg: rgba(250, 193, 114, 0.14);
     --danger: #E25B45;
     --danger-bg: rgba(226, 91, 69, 0.14);
-    --shadow-card: 0 10px 28px -6px rgba(0, 0, 0, 0.38);
+    --shadow-card: none;
     --tour-scrim: rgba(0, 0, 0, 0.66);
   }
 

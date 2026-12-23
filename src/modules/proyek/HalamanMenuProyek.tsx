@@ -88,7 +88,7 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
             {proyek.nama_sekolah} · NPSN {proyek.npsn} · {proyek.jenjang}{proyek.kabupaten ? ` · ${proyek.kabupaten}` : ''}
           </p>
         </div>
-        <Link to={`/proyek/${proyek.id}/info`} className="btn btn-ghost">Kop &amp; info proyek</Link>
+        <Link to={`/proyek/${proyek.id}/info`} className="btn btn-ghost">Data sekolah</Link>
       </div>
 
       <div className="grid gap-3 sm:gap-4 grid-cols-2 xl:grid-cols-4">

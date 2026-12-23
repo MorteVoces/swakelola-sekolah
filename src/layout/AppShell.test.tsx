@@ -92,7 +92,7 @@ test('Esc menutup submenu dock dan fokus kembali ke tombolnya', async () => {
   expect(document.activeElement).toBe(rab)
 })
 
-test('tab dock yang aktif diumumkan ke pembaca layar (aria-current), juga di Kop & info', () => {
+test('tab dock yang aktif diumumkan ke pembaca layar (aria-current), juga di Data sekolah', () => {
   tampil('/proyek/p1/info')
   expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
 })

@@ -91,7 +91,7 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
               <PemilihProyek />
               {proyek && <p className="text-[10.5px] truncate px-0.5" style={{ color: 'var(--text-muted)' }}>NPSN {proyek.npsn}{proyek.kabupaten ? ` · ${proyek.kabupaten}` : ''}</p>}
             </div>
-            <Item ke={`/proyek/${proyekId}/info`} label="Kop & info proyek" Ikon={Settings} onPilih={onTutup} />
+            <Item ke={`/proyek/${proyekId}/info`} label="Data sekolah" Ikon={Settings} onPilih={onTutup} />
           </div>
         )}
       </div>

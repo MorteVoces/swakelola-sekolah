@@ -6,6 +6,7 @@ import { vi, type Mock } from 'vitest'
 import { HalamanMenuProyek } from './HalamanMenuProyek'
 import { HalamanInfoProyek } from './HalamanInfoProyek'
 import * as berkas from './api-berkas'
+import { simpanProyek } from './api'
 import { useSesi } from '../../auth/useSesi'
 
 const proyek = {
@@ -15,6 +16,8 @@ const proyek = {
 }
 vi.mock('./api', async (asli) => ({
   ...(await asli<typeof import('./api')>()),
+  ambilProyek: vi.fn(async () => ({ proyek: { ...proyek, provinsi: 'Diubah orang lain' }, pejabat: [{ id: 'j1', proyek_id: 'p1', peran: 'kepala_sekolah', nama: 'Hj. Nining', nip: null }] })),
+  simpanProyek: vi.fn(async () => 'p1'),
   useProyek: () => ({ isLoading: false, data: { proyek, pejabat: [{ id: 'j1', proyek_id: 'p1', peran: 'kepala_sekolah', nama: 'Hj. Nining', nip: null }] } }),
 }))
 const ringkasan = vi.hoisted(() => ({ data: undefined as unknown }))
@@ -85,6 +88,15 @@ test('info proyek: TL menyimpan kop surat; tidak ada unggah tanda tangan (tanda 
   await waitFor(() => expect(berkas.simpanKop).toHaveBeenCalledWith('p1', { kop_instansi: 'PEMERINTAH KOTA BOGOR', telepon: '0251-8321', email: '' }))
   expect(screen.queryByLabelText(/^Tanda tangan/)).toBeNull()
   expect(screen.queryByRole('heading', { name: /Tanda tangan/ })).toBeNull()
+})
+
+test('data sekolah: menyimpan alamat memakai data terbaru dari server, hanya isian yang diubah yang ditimpa', async () => {
+  tampil(<HalamanInfoProyek />, '/proyek/p1/info', '/proyek/:id/info')
+  expect(screen.getByText('1 dari 4 lengkap')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Lengkapi alamat' }))
+  await userEvent.type(screen.getByLabelText('Kecamatan'), 'Bogor Tengah')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+  await waitFor(() => expect(simpanProyek).toHaveBeenCalledWith(expect.objectContaining({ kecamatan: 'Bogor Tengah', kabupaten: 'Kota Bogor', provinsi: 'Diubah orang lain' }), 'p1'))
 })
 
 test('info proyek: berkas bukan gambar ditolak dengan pesan di bawah field, tanpa unggah', async () => {

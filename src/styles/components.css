@@ -94,8 +94,6 @@
 
   .card {
     background: var(--bg-surface);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-card);
@@ -423,21 +421,40 @@
     .app-main, .app-main.ada-dock { padding: 0; max-width: none; }
   }
 
-  /* Tabel layar ala Rumpaka: kepala biru muda, baris bergaris tipis (dokumen cetak memakai .dok-tabel sendiri) */
-  .tabel, .app-main table.w-full { border-collapse: separate; border-spacing: 0; }
+  /* Kartu berkepala: judul + badge di atas, isi, lalu tombol di kaki */
+  .panel { padding: 0; overflow: hidden; }
+  .panel-kepala, .panel-kaki { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: 10px var(--space-4); background: var(--bg-canvas); }
+  .panel-kepala { border-bottom: 1px solid var(--border-subtle); }
+  .panel-kaki { border-top: 1px solid var(--border-subtle); }
+  .panel-isi { padding: var(--space-4); }
+  .daftar-data { display: grid; gap: 8px; font-size: 13px; }
+  .daftar-data > div { display: grid; grid-template-columns: minmax(96px, 2fr) 3fr; gap: var(--space-2); }
+  .daftar-data dt { color: var(--text-secondary); }
+  .daftar-data dd { overflow-wrap: anywhere; }
+  .belum-diisi { color: var(--warning); font-weight: 600; }
+
+  /* Tabel layar: kepala biru tua, garis sel tegas (dokumen cetak memakai .dok-tabel sendiri) */
+  .tabel, .app-main table.w-full { border-collapse: separate; border-spacing: 0; border-top: 1px solid var(--border-subtle); border-left: 1px solid var(--border-subtle); }
+  .panel .tabel { border: 0; }
   .tabel th, .app-main table.w-full th {
-    background: var(--bg-table-head);
-    color: var(--text-secondary);
+    background: var(--kepala-tabel);
+    color: var(--kepala-tabel-teks);
     font-size: 12px;
     font-weight: 600;
     text-align: left;
     padding: 8px 10px;
+    border-right: 1px solid var(--kepala-tabel-garis);
     border-bottom: 1px solid var(--border-subtle);
   }
-  .tabel th:first-child, .app-main table.w-full th:first-child { border-top-left-radius: var(--radius-control); }
-  .tabel th:last-child, .app-main table.w-full th:last-child { border-top-right-radius: var(--radius-control); }
-  .tabel td, .app-main table.w-full td { padding: 8px 10px; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+  .tabel td, .app-main table.w-full td { padding: 8px 10px; border-right: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+  .panel .tabel td:last-child, .panel .tabel th:last-child { border-right: 0; }
+  .panel > :last-child .tabel tr:last-child td { border-bottom: 0; }
   .tabel tbody tr:hover td, .app-main table.w-full tbody tr:hover td { background: var(--bg-hover); }
+  .tabel .tengah, .app-main table.w-full .tengah { text-align: center; }
+  /* Tabel berisi rupiah: semua kolom rata tengah, uraian rata kiri (.kiri), harga dasar dan jumlah rata kanan (.kanan) */
+  .tabel-rupiah th, .tabel-rupiah td, .app-main table.w-full.tabel-rupiah th, .app-main table.w-full.tabel-rupiah td { text-align: center; }
+  .tabel-rupiah td.kiri, .app-main table.w-full.tabel-rupiah td.kiri { text-align: left; }
+  .tabel-rupiah td.kanan, .app-main table.w-full.tabel-rupiah td.kanan { text-align: right; }
 
   .angka-besar { font-size: 22px; line-height: 1.15; }
   @media (min-width: 640px) { .angka-besar { font-size: 28px; line-height: 1.1; } }

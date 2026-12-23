@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useSesi } from '../../auth/useSesi'
-import { FormProyek } from './FormProyek'
+import { FormProyekBaru } from './FormProyekBaru'
 import { bolehBuatProyek } from '../tim/akses-core'
 import { usePenugasanSaya } from '../tim/useJabatan'
 import { simpanProyek } from './api'
@@ -20,8 +20,8 @@ export function HalamanProyekBaru() {
   }
   return (
     <section className="space-y-4">
-      <h1 className="text-lg font-semibold">Proyek baru</h1>
-      <FormProyek bisaUbah onSimpan={simpan} onBatal={() => nav('/')} />
+      <h1 className="text-xl font-semibold">Proyek baru</h1>
+      <FormProyekBaru onSimpan={simpan} onBatal={() => nav('/')} />
     </section>
   )
 }
