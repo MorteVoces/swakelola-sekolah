@@ -38,7 +38,7 @@ function DaftarPustaka() {
   const hitung = (id: string, xs: { pustaka_id: string }[] | undefined) => (xs ?? []).filter((x) => x.pustaka_id === id).length
   return (
     <section className="space-y-4">
-      <h1 className="text-lg font-semibold">Analisa</h1>
+      <h1 className="text-lg font-semibold">{dasar === '/pustaka' ? 'Master Analisa & Harga Satuan' : 'Analisa'}</h1>
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
         Harga dasar upah, material, dan alat serta analisa harga satuannya. Setiap proyek memakai satu kumpulan analisa resmi; pekerjaan yang tidak ada di sana dibuatkan analisa custom.
       </p>

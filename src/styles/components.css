@@ -226,8 +226,9 @@
     align-items: center;
     gap: 10px;
     width: 100%;
-    height: 36px;
-    padding: 0 10px;
+    min-height: 36px;
+    padding: 6px 10px;
+    line-height: 1.35;
     border-radius: var(--radius-control);
     font-size: 13px;
     font-weight: 500;
@@ -244,6 +245,7 @@
   .app-sidebar .sidebar-item.is-active { background: var(--bg-hover); box-shadow: inset 2px 0 0 var(--accent-line); }
   .app-sidebar .sidebar-item.is-active svg { color: var(--accent-primary); }
   .app-sidebar .sidebar-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app-sidebar .sidebar-item .sidebar-label { white-space: normal; }
   .sidebar-backdrop { position: fixed; inset: 0; z-index: 35; background: var(--scrim); backdrop-filter: blur(2px); }
 
   .app-topbar {
