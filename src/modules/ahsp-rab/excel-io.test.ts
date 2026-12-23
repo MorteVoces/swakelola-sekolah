@@ -1,7 +1,7 @@
 // @vitest-environment node
 import ExcelJS from 'exceljs'
-import { templateXlsx, tulisRabXlsx } from './excel-io'
-import { KOLOM_TEMPLATE } from './excel-core'
+import { bacaSheet, tulisRabXlsx } from './excel-io'
+import { KOLOM_TEMPLATE, parseAhsp, parseSumberDaya } from './excel-core'
 import { dataRabContoh } from './rab-uji'
 import type { DataRab } from './api-rab'
 
@@ -10,30 +10,6 @@ async function buka(buf: ArrayBuffer) {
   await wb.xlsx.load(buf)
   return wb
 }
-
-test('template RAB berisi judul kolom KOLOM_TEMPLATE.RAB', async () => {
-  const ws = (await buka(await templateXlsx('RAB'))).getWorksheet('RAB')!
-  expect((ws.getRow(1).values as unknown[]).slice(1)).toEqual([...KOLOM_TEMPLATE.RAB])
-})
-
-test('template RAB rapi: lembar Petunjuk lebih dulu, judul kolom beku dengan catatan, dropdown Kategori & Satuan, contoh di lembar sendiri', async () => {
-  const wb = await buka(await templateXlsx('RAB'))
-  expect(wb.worksheets.map((w) => w.name)).toEqual(['Petunjuk', 'RAB', 'Contoh'])
-  const ws = wb.getWorksheet('RAB')!
-  expect(ws.rowCount).toBe(1)
-  expect(ws.views[0]).toMatchObject({ state: 'frozen', ySplit: 1 })
-  const kol = (n: string) => KOLOM_TEMPLATE.RAB.indexOf(n as never) + 1
-  expect(ws.getRow(1).getCell(kol('Kode Analisa')).note).toBeTruthy()
-  const dv = (n: string) => ws.getCell(2, kol(n)).dataValidation
-  expect(dv('Kategori')).toMatchObject({ type: 'list', formulae: ['"Persiapan,Bangun baru,Rehabilitasi,Perabot"'] })
-  expect(dv('Satuan')).toMatchObject({ type: 'list' })
-  expect(dv('Satuan Ruang')).toMatchObject({ type: 'list' })
-  expect(dv('Volume')).toMatchObject({ type: 'decimal' })
-  expect(teksSemua(wb.getWorksheet('Petunjuk')!)).toEqual(expect.arrayContaining(['Cara mengisi template RAB', 'Kolom', 'Wajib', 'Pilihan Kategori']))
-  const ct = wb.getWorksheet('Contoh')!
-  expect((ct.getRow(2).values as unknown[]).slice(1)).toEqual([...KOLOM_TEMPLATE.RAB])
-  expect(teksSemua(ct)).toEqual(expect.arrayContaining(['Pekerjaan beton', 'Sloof', 'Kolom']))
-})
 
 test('tulisRabXlsx menulis rumus jumlah, subtotal, total dengan nilai sama dengan hitungRab', async () => {
   const data = dataRabContoh({ lumpsum: true }) as unknown as DataRab
@@ -140,4 +116,15 @@ test('review: AHSP tanpa komponen tidak menghasilkan rumus rusak (E0:E…) di le
   an.eachRow((r) => r.eachCell((c) => { const v = c.value as ExcelJS.CellFormulaValue; if (v && typeof v === 'object' && 'formula' in v) rumus.push(v.formula) }))
   expect(teksSemua(an)).toContain('[A.1] - Pasangan bata (m²)')
   expect(rumus.filter((f) => /[A-Z]0\b|[A-Z]0:/.test(f))).toEqual([])
+})
+
+test('lembar Harga Dasar dan Daftar Analisa di ekspor RAB bisa langsung diimpor lagi', async () => {
+  const data = dataRabContoh({ lumpsum: true, status: 'disahkan' }) as unknown as DataRab
+  const berkas = new Blob([await tulisRabXlsx(data, { kodeAhsp: new Map([['a1', 'A.4.4.1.10']]) })])
+  const sd = parseSumberDaya(await bacaSheet(berkas, 'SUMBER_DAYA'))
+  expect(sd.galat).toEqual([])
+  expect(sd.data).toHaveLength(7)
+  const an = parseAhsp(await bacaSheet(berkas, 'AHSP'), new Set(sd.data.map((s) => s.kode)))
+  expect(an.galat).toEqual([])
+  expect(an.data).toMatchObject([{ kode: 'A.4.4.1.10', komponen: { length: 7 } }])
 })

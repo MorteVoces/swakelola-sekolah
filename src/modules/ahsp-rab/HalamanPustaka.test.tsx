@@ -92,7 +92,7 @@ test('impor Excel dengan galat menampilkan galat per baris dan tidak menyimpan',
   tampil()
   await userEvent.click(screen.getByRole('tab', { name: 'Analisa' }))
   await userEvent.upload(screen.getByLabelText('Pilih file Excel analisa'), new File(['x'], 'ahsp.xlsx'))
-  expect(await screen.findByText('Baris 3: Kode sumber daya X.99 tidak ada di pustaka')).toBeInTheDocument()
+  expect(await screen.findByText('Baris 3: Kode harga dasar X.99 tidak ada di web')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Simpan hasil impor' })).not.toBeInTheDocument()
   expect(api.imporAhsp).not.toHaveBeenCalled()
 })

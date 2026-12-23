@@ -72,7 +72,7 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
     <div className="card space-y-3">
       <p className="form-ket">Digunakan untuk: daftar harga upah tenaga kerja, material, dan sewa alat di {p.daerah || "daerah"} tahun {p.tahun}, dikelompokkan per kategori.</p>
       {p.boleh && siapDaerah && (
-        <PanelImpor label="harga dasar" sheet="SUMBER_DAYA" parse={parseSumberDaya}
+        <PanelImpor label="harga dasar" sheet="SUMBER_DAYA" acuan={() => ({ kategori: semuaKategori })} parse={parseSumberDaya}
           ringkasan={(d) => `${d.length} item (${p.daerah} ${p.tahun})`}
           simpan={async (d) => { await imporSumberDaya(d, p.daerah.trim(), p.tahun, p.pustaka.id); p.segarkan() }} />
       )}
