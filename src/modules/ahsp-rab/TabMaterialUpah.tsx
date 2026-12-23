@@ -1,6 +1,7 @@
 // Tab "Material dan Upah" di halaman Pustaka: harga upah, material, dan alat per daerah/tahun, dikelompokkan per kategori
 // (seperti lembar Daftar Harga Bahan/Upah Excel tim), bisa disaring per jenis/kategori dan ditambah per kategori.
 import { Fragment, useMemo, useState } from 'react'
+import { InputRupiah } from '../../layout/InputRupiah'
 import { Plus } from 'lucide-react'
 import type { JenisSumberDaya, Pustaka, SumberDaya } from '../../lib/db-types'
 import { formatRupiah, parseRupiah } from '../../lib/format'
@@ -12,7 +13,6 @@ import { PanelImpor } from './PanelImpor'
 /** Daftar panjang dipotong supaya HP tetap ringan; saring atau cari untuk mempersempit. */
 const BATAS_TAMPIL = 300
 const IKON = { 'aria-hidden': true, strokeWidth: 1.75, size: 14 } as const
-const ribuan = (n: bigint) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 
 interface Baru { kode: string; nama: string; jenis: JenisSumberDaya; kategori: string; satuan: string; harga: string; kodeDiubah: boolean }
 
@@ -121,7 +121,7 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
             <div><label className="label" htmlFor="sd-satuan">Satuan</label>
               <input id="sd-satuan" className="input" value={baru.satuan} onChange={(e) => setBaru({ ...baru, satuan: e.target.value })} /></div>
             <div><label className="label" htmlFor="sd-harga">Harga</label>
-              <input id="sd-harga" className="input num" inputMode="numeric" value={baru.harga} onChange={(e) => setBaru({ ...baru, harga: e.target.value })} /></div>
+              <InputRupiah id="sd-harga" value={baru.harga} onChange={(e) => setBaru({ ...baru, harga: e.target.value })} /></div>
           </div>
           <div className="flex gap-2 justify-end">
             <button type="button" className="btn" onClick={() => setBaru(null)}>Batal</button>
@@ -170,9 +170,7 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
                         <td className="p-2 text-center">{s.satuan}</td>
                         <td className="p-2 num">
                           {p.boleh && siapDaerah ? (
-                            <input key={`${s.id}|${p.daerah}|${p.tahun}|${h ?? ''}`} aria-label={`Harga ${s.kode}`} className="input num w-36" inputMode="numeric"
-                              defaultValue={h === undefined ? '' : ribuan(h)} placeholder="Belum ada"
-                              onBlur={(e) => { if (e.target.value.trim() && e.target.value !== e.target.defaultValue) void ubahHarga(s, e.target.value) }} />
+                            <SelHarga key={`${s.id}|${p.daerah}|${p.tahun}|${h ?? ''}`} label={`Harga ${s.kode}`} awal={h === undefined ? '' : String(h)} onSimpan={(t) => void ubahHarga(s, t)} />
                           ) : h === undefined ? <span className="badge warn">Belum ada</span> : formatRupiah(Number(h))}
                         </td>
                       </tr>
@@ -186,4 +184,11 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
       </div>
     </div>
   )
+}
+
+/** Harga dasar di tabel: tampil rupiah, disimpan saat keluar sel bila berubah. */
+function SelHarga({ label, awal, onSimpan }: { label: string; awal: string; onSimpan: (teks: string) => void }) {
+  const [v, setV] = useState(awal)
+  return <InputRupiah aria-label={label} className="input w-40" placeholder="Belum ada" value={v} onChange={(e) => setV(e.target.value)}
+    onBlur={() => { if (v.trim() && v !== awal) onSimpan(v) }} />
 }

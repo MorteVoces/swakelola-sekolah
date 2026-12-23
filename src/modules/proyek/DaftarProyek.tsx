@@ -12,6 +12,7 @@ import { formatPersen, hariIniIso } from '../pengawasan/ringkas'
 import { useDaftarProyek } from './api'
 import { SekolahSaya } from './SekolahSaya'
 import { usePenugasanSaya } from '../tim/useJabatan'
+import { bolehBuatProyek } from '../tim/akses-core'
 
 function Angka({ judul, children }: { judul: string; children: ReactNode }) {
   return (
@@ -29,6 +30,7 @@ export function DaftarProyek() {
   const semua = q.data ?? []
   const ringkas = useRingkasanSemua(semua)
   const penugasan = usePenugasanSaya()
+  const bolehBuat = bolehBuatProyek(tl, penugasan)
   const diawasi = tl ? [] : semua.filter((p) => penugasan.get(p.id)?.includes('pengawas'))
   const [cari, setCari] = useState('')
   const [saring, setSaring] = useState('semua')
@@ -50,9 +52,9 @@ export function DaftarProyek() {
       <div className="flex flex-wrap items-start gap-3 pb-4" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
         <div className="mr-auto min-w-0">
           <h1 className="text-xl font-semibold">Daftar proyek revitalisasi</h1>
-          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Klik kartu proyek untuk membuka ruang kerja{tl ? ', atau tambah proyek baru' : ''}.</p>
+          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Klik kartu proyek untuk membuka ruang kerja{bolehBuat ? ', atau tambah proyek baru' : ''}.</p>
         </div>
-        {tl && <Link to="/proyek/baru" className="btn btn-primary"><Plus aria-hidden="true" /> Proyek baru</Link>}
+        {bolehBuat && <Link to="/proyek/baru" className="btn btn-primary"><Plus aria-hidden="true" /> Proyek baru</Link>}
       </div>
 
       {diawasi.length > 0 && <SekolahSaya proyek={diawasi} ringkas={ringkas} hariIni={hariIniIso()} />}
@@ -60,7 +62,7 @@ export function DaftarProyek() {
       {semua.length > 0 && (
         <div className="grid gap-3 sm:gap-4 grid-cols-2 xl:grid-cols-4">
           <Angka judul="Total paket proyek"><p className="num font-semibold text-left angka-sedang">{semua.length} proyek</p></Angka>
-          <Angka judul="Total nilai bantuan"><p className="num font-semibold text-left angka-sedang">{formatRupiah(semua.reduce((s, p) => s + Number(p.nilai_bantuan), 0))}</p></Angka>
+          <Angka judul="Total nilai kontrak"><p className="num font-semibold text-left angka-sedang">{formatRupiah(semua.reduce((s, p) => s + Number(p.nilai_bantuan), 0))}</p></Angka>
           <Angka judul="Rata-rata realisasi fisik"><p className="num font-semibold text-left angka-sedang" style={{ color: 'var(--accent-primary)' }}>{formatPersen(rata)}</p></Angka>
           <Angka judul="Status portofolio">
             <span className={`badge ${perhatian ? 'warn' : 'ok'}`}>{perhatian ? `${perhatian} perlu perhatian` : 'Semua terpantau'}</span>

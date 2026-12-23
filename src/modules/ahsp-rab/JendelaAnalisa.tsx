@@ -1,6 +1,7 @@
 // Jendela analisa harga satuan format A–F (A tenaga, B material, C alat, D, E overhead + profit, F): membuat analisa
 // baru di AHSP custom tanpa meninggalkan RAB, atau membuat/mengubah AHSP di pustaka mana pun dari halaman Pustaka.
 import { useMemo, useState } from 'react'
+import { InputRupiah } from '../../layout/InputRupiah'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import type { JenisSumberDaya, SumberDaya } from '../../lib/db-types'
@@ -190,7 +191,7 @@ export function JendelaAnalisa(p: {
                           </td>
                           <td className="p-1 text-right">
                             {b.sd ? (h === null ? <span className="badge warn">Belum ada harga</span> : <span className="num">{rp(h)}</span>) : (
-                              <input className="input num w-28" inputMode="numeric" aria-label={`Harga dasar ${g.baru.toLowerCase()}`} value={b.hargaTeks} onChange={(e) => ubahBaris(b.kunci, { hargaTeks: e.target.value })} />
+                              <InputRupiah className="input w-32" aria-label={`Harga dasar ${g.baru.toLowerCase()}`} value={b.hargaTeks} onChange={(e) => ubahBaris(b.kunci, { hargaTeks: e.target.value })} />
                             )}
                           </td>
                           <td className="p-1 num">{rp(j)}</td>

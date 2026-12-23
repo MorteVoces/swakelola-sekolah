@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { InputRupiah } from '../../layout/InputRupiah'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSesi } from '../../auth/useSesi'
@@ -208,7 +209,7 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
                   <td className="p-1"><input aria-label={`Satuan pekerjaan baru ${i + 1}`} className="input" style={{ minWidth: '4rem' }} value={b.satuan} onChange={(e) => setBarisBaru(i, { satuan: e.target.value })} /></td>
                   <td className="p-2 num">0</td><td className="p-2 num">—</td>
                   <td className="p-1"><input aria-label={`Volume pekerjaan baru ${i + 1}`} className="input num" style={{ minWidth: '5.5rem' }} inputMode="decimal" value={b.volume} onChange={(e) => setBarisBaru(i, { volume: e.target.value })} /></td>
-                  <td className="p-1"><input aria-label={`Harga satuan pekerjaan baru ${i + 1}`} className="input num" style={{ minWidth: '7rem' }} inputMode="numeric" value={b.harga} onChange={(e) => setBarisBaru(i, { harga: e.target.value })} /></td>
+                  <td className="p-1"><InputRupiah aria-label={`Harga satuan pekerjaan baru ${i + 1}`} style={{ minWidth: '8rem' }} value={b.harga} onChange={(e) => setBarisBaru(i, { harga: e.target.value })} /></td>
                   <td className="p-2 num">{formatRupiah(0)}</td><td className="p-2 num">{formatRupiah(Math.round(v * h))}</td><td className="p-2 num">+{formatRupiah(Math.round(v * h))}</td>
                   <td className="p-2 text-center">
                     <span className="badge ok">Baru</span>
@@ -229,7 +230,7 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
         <p><span className={`badge ${ring.jenis === 'cco' ? 'ok' : 'warn'}`}>{ring.jenis === 'cco' ? 'CCO (nilai kontrak tetap)' : 'Addendum (nilai kontrak berubah)'}</span></p>
         <p>Nilai kontrak {formatRupiah(ring.nilaiKontrak)} → nilai CCO {formatRupiah(ring.nilaiCco)} · Tambah {formatRupiah(ring.tambah)} · Kurang {formatRupiah(ring.kurang)} · Perubahan {ring.persen.toLocaleString('id-ID')}%</p>
         {ring.lebih10 && <p><span className="badge bad">Perubahan kumulatif {ring.persenKumulatif.toLocaleString('id-ID')}% dari kontrak awal (lebih dari 10%)</span></p>}
-        {pagu.melebihi && <p><span className="badge bad">Nilai baru {formatRupiah(pagu.baru)} melebihi nilai bantuan {formatRupiah(nilaiBantuan)}</span></p>}
+        {pagu.melebihi && <p><span className="badge bad">Nilai baru {formatRupiah(pagu.baru)} melebihi nilai kontrak {formatRupiah(nilaiBantuan)}</span></p>}
       </div>
       {galat && <p className="field-error" role="alert">{galat}</p>}
       <div className="flex justify-end gap-2">

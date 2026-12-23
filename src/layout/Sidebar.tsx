@@ -7,7 +7,8 @@ import { useSesi } from '../auth/useSesi'
 import { ChipAntrean } from '../modules/pengawasan/ChipAntrean'
 import { useAntreanHarian } from '../modules/pengawasan/HalamanHarian'
 import { useDaftarProyek } from '../modules/proyek/api'
-import { labelPeran } from '../modules/tim/akses-core'
+import { bolehBuatProyek, labelPeran } from '../modules/tim/akses-core'
+import { usePenugasanSaya } from '../modules/tim/useJabatan'
 import { gantiModeDemo, useJabatanSaya, type ModeDemo } from '../modules/tim/api'
 import { useIntip } from './intip'
 import { usePanduanNyala } from './panduan'
@@ -54,6 +55,7 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
   const [intip, setIntip] = useIntip()
   const [panduan, setPanduan] = usePanduanNyala()
   const tl = !!pengguna?.team_leader
+  const bolehBuat = bolehBuatProyek(tl, usePenugasanSaya())
   const modeSekarang: ModeDemo = tl ? 'team_leader' : (jabatan[0] ?? 'perencana')
   const lawan: Tema = tema === 'dark' ? 'light' : 'dark'
 
@@ -97,7 +99,7 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
       <nav className="sidebar-zone flex-1 overflow-y-auto space-y-1" aria-label="Navigasi utama">
         <p className="sidebar-title">Proyek</p>
         <Item ke="/" akhir label="Semua proyek" Ikon={FolderKanban} onPilih={onTutup} />
-        {tl && <Item ke="/proyek/baru" label="Proyek baru" Ikon={FolderPlus} onPilih={onTutup} />}
+        {bolehBuat && <Item ke="/proyek/baru" label="Proyek baru" Ikon={FolderPlus} onPilih={onTutup} />}
         {proyekId && <>
           <p className="sidebar-title pt-2">Proyek ini</p>
           <Item ke={`/proyek/${proyekId}/dokumen`} label="Dokumen proyek" Ikon={FolderOpen} onPilih={onTutup} />

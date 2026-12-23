@@ -29,29 +29,23 @@ test('galat tidak muncul selagi mengetik sebelum pindah field', async () => {
   expect(screen.queryByText('NPSN harus 8 digit angka')).not.toBeInTheDocument()
 })
 
-test('nilai bantuan diketik 392.426.700 tersimpan 392426700', async () => {
+test('nilai kontrak tidak diketik: tampil hanya-baca dari total RAB, isian lain tetap tersimpan', async () => {
   const u = userEvent.setup()
   const onSimpan = vi.fn<(i: ProyekInput) => Promise<void>>().mockResolvedValue()
-  render(<FormProyek bisaUbah onSimpan={onSimpan} />)
+  render(<FormProyek awal={{ ...proyekInputKosong(), nilai_bantuan: 392426700 }} bisaUbah onSimpan={onSimpan} />)
+  expect(screen.queryByRole('textbox', { name: /Nilai/ })).toBeNull()
+  expect(screen.getByLabelText('Nilai kontrak')).toHaveTextContent('Rp 392.426.700')
+  expect(screen.getByText(/Mengikuti total RAB/)).toBeInTheDocument()
   await isiMinimal(u)
-  await u.type(screen.getByLabelText(/Nilai bantuan/), '392.426.700')
   await u.click(screen.getByRole('button', { name: 'Simpan' }))
   await waitFor(() => expect(onSimpan).toHaveBeenCalled())
-  const arg = onSimpan.mock.calls[0][0]
-  expect(arg.nilai_bantuan).toBe(392426700)
-  expect(arg.npsn).toBe('20311677')
-  expect(arg.pejabat.kepala_sekolah.nama).toBe('Wawan, S.Pd.')
+  expect(onSimpan.mock.calls[0][0].npsn).toBe('20311677')
+  expect(onSimpan.mock.calls[0][0].pejabat.kepala_sekolah.nama).toBe('Wawan, S.Pd.')
 })
 
-test('nilai bantuan yang tidak terbaca memberi galat dan tidak menyimpan', async () => {
-  const u = userEvent.setup()
-  const onSimpan = vi.fn()
-  render(<FormProyek bisaUbah onSimpan={onSimpan} />)
-  await isiMinimal(u)
-  await u.type(screen.getByLabelText(/Nilai bantuan/), '392,4 juta')
-  await u.click(screen.getByRole('button', { name: 'Simpan' }))
-  expect(screen.getByText('Tulis angka rupiah, mis. 392.426.700')).toBeInTheDocument()
-  expect(onSimpan).not.toHaveBeenCalled()
+test('proyek baru: nilai kontrak belum ada, keterangan mengikuti RAB', () => {
+  render(<FormProyek bisaUbah onSimpan={vi.fn()} />)
+  expect(screen.getByLabelText('Nilai kontrak')).toHaveTextContent('Belum ada RAB')
 })
 
 test('durasi dihitung otomatis dari tanggal mulai dan selesai, tidak bisa diketik', async () => {
@@ -59,7 +53,6 @@ test('durasi dihitung otomatis dari tanggal mulai dan selesai, tidak bisa diketi
   const onSimpan = vi.fn<(i: ProyekInput) => Promise<void>>().mockResolvedValue()
   render(<FormProyek bisaUbah onSimpan={onSimpan} />)
   await isiMinimal(u)
-  await u.type(screen.getByLabelText(/Nilai bantuan/), '1.000.000')
   await u.type(screen.getByLabelText(/Tanggal mulai/), '2026-08-03')
   await u.type(screen.getByLabelText(/Tanggal selesai/), '2026-11-30')
   const durasi = screen.getByLabelText(/Durasi/)
@@ -83,7 +76,6 @@ test('tanggal selesai sebelum tanggal mulai ditolak', async () => {
   const onSimpan = vi.fn()
   render(<FormProyek bisaUbah onSimpan={onSimpan} />)
   await isiMinimal(u)
-  await u.type(screen.getByLabelText(/Nilai bantuan/), '1.000.000')
   await u.type(screen.getByLabelText(/Tanggal mulai/), '2026-08-03')
   await u.type(screen.getByLabelText(/Tanggal selesai/), '2026-08-01')
   await u.click(screen.getByRole('button', { name: 'Simpan' }))
@@ -97,7 +89,6 @@ test('tombol Simpan dinonaktifkan selama menyimpan', async () => {
   const onSimpan = vi.fn(() => new Promise<void>((r) => { selesai = r }))
   render(<FormProyek bisaUbah onSimpan={onSimpan} />)
   await isiMinimal(u)
-  await u.type(screen.getByLabelText(/Nilai bantuan/), '1.000.000')
   await u.click(screen.getByRole('button', { name: 'Simpan' }))
   expect(screen.getByRole('button', { name: 'Menyimpan…' })).toBeDisabled()
   selesai()
@@ -110,14 +101,3 @@ test('tanpa hak ubah, form hanya-baca dan tanpa tombol Simpan', () => {
   expect(screen.queryByRole('button', { name: 'Simpan' })).not.toBeInTheDocument()
 })
 
-test('nilai bantuan boleh kosong (diisi dari RAB saat disahkan): tersimpan 0, tanpa tanda wajib', async () => {
-  const u = userEvent.setup()
-  const onSimpan = vi.fn<(i: ProyekInput) => Promise<void>>().mockResolvedValue()
-  render(<FormProyek bisaUbah onSimpan={onSimpan} />)
-  expect(screen.getByText('Nilai bantuan (Rp)').textContent).not.toContain('*')
-  expect(screen.getByText(/terisi otomatis dari total RAB saat RAB disahkan/)).toBeInTheDocument()
-  await isiMinimal(u)
-  await u.click(screen.getByRole('button', { name: 'Simpan' }))
-  await waitFor(() => expect(onSimpan).toHaveBeenCalledWith(expect.objectContaining({ nilai_bantuan: 0 })))
-  expect(screen.queryByText('Nilai bantuan wajib diisi')).not.toBeInTheDocument()
-})

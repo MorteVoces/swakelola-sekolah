@@ -101,7 +101,12 @@ export async function pindahUrutan(baris: { id: string; urutan: number }[], id: 
   cek(await supabase.rpc('tukar_urutan', { tabel, a: urut[i].id, b: urut[j].id }))
 }
 
-/** `nilai` = total RAB dibulatkan; dipakai server hanya bila nilai bantuan proyek masih 0. */
+/** Nilai kontrak proyek = total RAB (dengan PPN, dibulatkan) selama RAB terbuka. */
+export async function sinkronNilaiKontrak(proyekId: string, nilai: number) {
+  cek(await supabase.rpc('sinkron_nilai_kontrak', { p: proyekId, p_nilai: nilai }))
+}
+
+/** Kunci RAB (pengawas setelah mengecek, atau TL); `nilai` = total RAB dibulatkan, menjadi nilai kontrak. */
 export async function sahkanRab(proyekId: string, nilai?: number) {
   cek(await supabase.rpc('sahkan_rab', { p: proyekId, ...(nilai ? { p_nilai: nilai } : {}) }))
 }

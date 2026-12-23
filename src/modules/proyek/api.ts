@@ -21,7 +21,8 @@ export async function ambilProyek(id: string): Promise<{ proyek: Proyek; pejabat
 
 /** Simpan proyek + pejabat dalam satu transaksi database (fungsi simpan_proyek). Mengembalikan id proyek. */
 export async function simpanProyek(i: ProyekInput, id?: string): Promise<string> {
-  const { pejabat, ...data } = i
+  // Nilai kontrak tidak dikirim: mengikuti total RAB (sinkron_nilai_kontrak) dan dikunci bersama RAB.
+  const { pejabat, nilai_bantuan: _nilai, ...data } = i
   const { data: hasil, error } = await supabase.rpc('simpan_proyek', {
     p_id: id ?? null,
     p_data: { ...data, nama_sekolah: data.nama_sekolah.trim(), durasi_hari: data.durasi_hari ?? '' },

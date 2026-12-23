@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
@@ -10,7 +10,7 @@ import { useJabatan } from '../tim/useJabatan'
 import { hitungRab } from './ahsp-core'
 import { bulatkan, keTeksDb, parseDesKetik } from './desimal'
 import { useAhsp, useDaerahTahun, usePustaka, type AhspLengkap } from './api-pustaka'
-import { bukaKembaliRab, imporRab, sahkanRab, simpanItem, simpanMenu, simpanPengaturan, useRab, type DataRab } from './api-rab'
+import { bukaKembaliRab, imporRab, sahkanRab, simpanItem, simpanMenu, simpanPengaturan, sinkronNilaiKontrak, useRab, type DataRab } from './api-rab'
 import { BarisTambahItem } from './BarisTambahItem'
 import { ImporWorkbook } from './ImporWorkbook'
 import { kelompokItem } from './kelompok-core'
@@ -194,6 +194,10 @@ function Pengaturan({ boleh, awal, onSimpan, onBatal }: {
       <p className="text-sm">
         {awal ? 'Ganti daerah atau tahun harga. Harga semua baris dihitung ulang dari pustaka.' : 'Pilih daerah dan tahun harga untuk RAB ini.'}
       </p>
+      <p className="form-ket">
+        Daerah & tahun harga menentukan harga dasar upah, bahan, dan alat (HSPK/harga satuan dasar) yang dipakai. Pustaka AHSP menentukan
+        analisa (koefisien) tiap pekerjaan. Harga satuan pekerjaan = koefisien AHSP × harga dasar daerah itu.
+      </p>
       {!awal && boleh && (
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
           Setelah disimpan, RAB bisa diisi manual atau diimpor dari Excel.
@@ -207,20 +211,20 @@ function Pengaturan({ boleh, awal, onSimpan, onBatal }: {
       {boleh ? (
         <div className="flex flex-wrap gap-2 items-end">
           <div>
-            <label className="label" htmlFor="rab-daerah">Daerah harga</label>
+            <label className="label" htmlFor="rab-daerah">Daerah harga dasar (HSPK)</label>
             <input id="rab-daerah" className="input" list="rab-daerah-list" value={daerah} onChange={(e) => { setDisentuh(true); setDaerah(e.target.value) }} />
             <datalist id="rab-daerah-list">{[...new Set(dt.map((d) => d.daerah))].map((d) => <option key={d} value={d} />)}</datalist>
           </div>
           {acuan.length > 0 && (
             <div>
-              <label className="label" htmlFor="rab-pustaka">Pustaka acuan</label>
+              <label className="label" htmlFor="rab-pustaka">Pustaka AHSP (analisa)</label>
               <select id="rab-pustaka" className="input" value={pustakaTerpilih} onChange={(e) => setPustakaId(e.target.value)}>
                 {acuan.map((x) => <option key={x.id} value={x.id}>{x.nama}</option>)}
               </select>
             </div>
           )}
           <div>
-            <label className="label" htmlFor="rab-tahun">Tahun</label>
+            <label className="label" htmlFor="rab-tahun">Tahun harga</label>
             <input id="rab-tahun" className="input num w-24" inputMode="numeric" value={tahun} onChange={(e) => { setDisentuh(true); setTahun(e.target.value) }} />
           </div>
           <button type="button" className="btn btn-primary" disabled={!daerah.trim() || !/^\d{4}$/.test(tahun)}
@@ -253,6 +257,22 @@ function IsiRab({ data, ahsp, sumber, bolehUbah, dariBackup, bolehSahkan, jalank
   const keBagian = (b: 'rab' | 'rekap') => setSp((x) => { const y = new URLSearchParams(x); if (b === 'rekap') y.set('tab', 'rekap'); else y.delete('tab'); return y }, { replace: true })
   const [menuBaru, setMenuBaru] = useState(false)
   const hasil = useMemo(() => hitungRab(keBarisRab(data.item, data.komponen)), [data])
+  // Nilai kontrak proyek mengikuti total RAB (PPN, dibulatkan) selama RAB terbuka; dikirim sekali per perubahan.
+  const nilaiKontrak = hasil.lengkap
+    ? Number(rekapRab(data.menu, hasil, { aktif: data.pengaturan?.ppn_aktif ?? true, persen: Number(data.pengaturan?.ppn_persen ?? 11) }).dibulatkan)
+    : null
+  const terkirim = useRef<number | null>(null)
+  useEffect(() => {
+    if (!bolehUbah || data.proyek.status_rab !== 'draf' || nilaiKontrak === null || nilaiKontrak === Number(data.proyek.nilai_bantuan ?? -1)) return
+    if (terkirim.current === nilaiKontrak) return
+    const t = setTimeout(() => {
+      terkirim.current = nilaiKontrak
+      void sinkronNilaiKontrak(data.proyek.id, nilaiKontrak)
+        .then(() => qc.invalidateQueries({ queryKey: ['proyek'] }))
+        .catch(() => { terkirim.current = null })
+    }, 800)
+    return () => clearTimeout(t)
+  }, [bolehUbah, data.proyek.status_rab, data.proyek.id, data.proyek.nilai_bantuan, nilaiKontrak, qc])
   const kirimItem = (i: RabItem, ubah: Partial<RabItem>) => simpanItem({ ...i, volume: String(i.volume), ...ubah } as Parameters<typeof simpanItem>[0])
 
   /** Simpan sebaris lalu tawarkan Urungkan (menulis kembali baris aslinya). */

@@ -1,6 +1,7 @@
 // Tambah item RAB langsung di tabel, seperti mengetik baris baru di Excel: uraian (sekaligus cari AHSP), satuan,
 // volume, harga. Pilih AHSP = satuan & harga ikut analisa; tanpa AHSP = harga diketik (lumpsum). Enter = simpan.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { InputRupiah } from '../../layout/InputRupiah'
 import { Plus, X } from 'lucide-react'
 import { formatRupiah, parseRupiah } from '../../lib/format'
 import type { AhspLengkap } from './api-pustaka'
@@ -170,7 +171,7 @@ export function BarisTambahItem(p: {
         </td>
         <td className="p-2 align-top">
           {analisa ? <span className="block py-2 text-right text-sm" style={{ color: 'var(--text-secondary)' }}>dari analisa</span> : (
-            <input className="input num" inputMode="numeric" aria-label={`Harga satuan item baru ${di}`} placeholder="0" value={hargaTeks}
+            <InputRupiah aria-label={`Harga satuan item baru ${di}`} placeholder="Rp 0" value={hargaTeks}
               aria-invalid={(!!hargaTeks.trim() && harga === null) || undefined} disabled={proses} onChange={(e) => setHargaTeks(e.target.value)} onKeyDown={tombol} />
           )}
         </td>

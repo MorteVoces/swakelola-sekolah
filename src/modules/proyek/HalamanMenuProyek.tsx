@@ -137,7 +137,7 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
           <h2 className="font-semibold text-lg">Keuangan proyek</h2>
           {!q.data ? <Kerangka /> : <>
             <dl className="space-y-1.5 text-sm">
-              {([['Nilai bantuan', Number(proyek.nilai_bantuan)], ['Dana masuk', q.data.kas.masuk], ['Dana keluar', q.data.kas.keluar]] as const).map(([l, v]) => (
+              {([['Nilai kontrak', Number(proyek.nilai_bantuan)], ['Dana masuk', q.data.kas.masuk], ['Dana keluar', q.data.kas.keluar]] as const).map(([l, v]) => (
                 <div key={l} className="flex gap-2"><dt className="whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>{l}</dt><dd className="ml-auto num whitespace-nowrap">{formatRupiah(v)}</dd></div>
               ))}
               <div className="flex gap-2 pt-1.5" style={{ borderTop: '1px solid var(--border-subtle)' }}><dt className="font-medium">Saldo</dt><dd className="ml-auto num font-semibold whitespace-nowrap">{formatRupiah(q.data.kas.saldo)}</dd></div>

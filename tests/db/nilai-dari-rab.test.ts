@@ -30,10 +30,23 @@ test('nilai bantuan 0: sahkan RAB mengisinya dengan nilai RAB yang dikirim', asy
   expect(await nilai()).toBe(2500000)
 })
 
-test('nilai bantuan sudah diisi: sahkan RAB tidak mengubahnya', async () => {
+test('nilai kontrak selalu mengikuti total RAB saat RAB dikunci (menimpa nilai lama)', async () => {
   await db.admin('update proyek set nilai_bantuan = 300000000 where id = $1', [p1])
   await db.sebagai(haidar, 'select public.sahkan_rab($1, $2)', [p1, 2500000])
-  expect(await nilai()).toBe(300000000)
+  expect(await nilai()).toBe(2500000)
+})
+
+test('sinkron nilai kontrak: perencana/TL selama RAB terbuka; pengawas & admin ditolak; RAB terkunci ditolak; negatif ditolak', async () => {
+  const pengawas = await db.buatPengguna({ kantor: kantorA, nama: 'Pengawas' })
+  await db.admin('insert into penugasan (proyek_id, pengguna_id, jabatan) values ($1, $2, $3)', [p1, pengawas, 'pengawas'])
+  await db.sebagai(haidar, 'select public.sinkron_nilai_kontrak($1, $2)', [p1, 2750000])
+  expect(await nilai()).toBe(2750000)
+  await expect(db.sebagai(pengawas, 'select public.sinkron_nilai_kontrak($1, $2)', [p1, 1])).rejects.toThrow(/perencana/)
+  await expect(db.sebagai(haidar, 'select public.sinkron_nilai_kontrak($1, $2)', [p1, -5])).rejects.toThrow()
+  // pengawas mengecek lalu mengunci RAB; setelah itu nilai tidak bisa disinkron lagi
+  await db.sebagai(pengawas, 'select public.sahkan_rab($1, $2)', [p1, 2500000])
+  expect(await nilai()).toBe(2500000)
+  await expect(db.sebagai(haidar, 'select public.sinkron_nilai_kontrak($1, $2)', [p1, 1])).rejects.toThrow(/terkunci/)
 })
 
 test('panggilan lama tanpa nilai tetap jalan dan nilai bantuan tetap 0', async () => {

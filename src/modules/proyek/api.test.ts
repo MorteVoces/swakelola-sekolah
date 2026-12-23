@@ -19,7 +19,9 @@ test('simpanProyek memakai satu panggilan atomik simpan_proyek', async () => {
   const [nama, arg] = rpc.mock.calls[0]
   expect(nama).toBe('simpan_proyek')
   expect(arg.p_id).toBeNull()
-  expect(arg.p_data).toMatchObject({ nama_sekolah: 'SDN 1', npsn: '20311677', nilai_bantuan: 392426700 })
+  expect(arg.p_data).toMatchObject({ nama_sekolah: 'SDN 1', npsn: '20311677' })
+  // nilai kontrak tidak dikirim dari form: mengikuti total RAB
+  expect(arg.p_data).not.toHaveProperty('nilai_bantuan')
   expect(arg.p_data).not.toHaveProperty('kantor_id')
   expect(arg.p_pejabat).toContainEqual({ peran: 'kepala_sekolah', nama: 'Wawan', nip: '' })
 })

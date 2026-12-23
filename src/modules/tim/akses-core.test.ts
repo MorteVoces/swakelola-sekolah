@@ -1,4 +1,4 @@
-import { labelPeran } from './akses-core'
+import { bolehBuatProyek, labelPeran } from './akses-core'
 import { bisa } from './akses-core'
 
 test('perencana+pengawas: bisa kelola_rab dan isi_harian, tidak bisa kelola_keuangan', () => {
@@ -37,4 +37,17 @@ test('label peran di header: Team Leader dulu, lalu jabatan unik berurutan tetap
   expect(labelPeran({ teamLeader: false, jabatan: ['pengawas', 'perencana', 'pengawas'] })).toBe('Perencana · Pengawas')
   expect(labelPeran({ teamLeader: true, jabatan: ['admin'] })).toBe('Team Leader · Admin')
   expect(labelPeran({ teamLeader: false, jabatan: [] })).toBe('Belum ditugaskan')
+})
+
+test('perencana boleh mengubah identitas proyeknya (proyek yang ia buat atau tugaskan); pengawas & admin tidak', () => {
+  expect(bisa({ teamLeader: false, jabatan: ['perencana'] }, 'ubah_proyek')).toBe(true)
+  expect(bisa({ teamLeader: false, jabatan: ['pengawas'] }, 'ubah_proyek')).toBe(false)
+  expect(bisa({ teamLeader: false, jabatan: ['admin'] }, 'ubah_proyek')).toBe(false)
+})
+
+test('boleh membuat proyek: Team Leader, atau perencana di salah satu proyek', () => {
+  expect(bolehBuatProyek(true, new Map())).toBe(true)
+  expect(bolehBuatProyek(false, new Map([['p1', ['pengawas'], ], ['p2', ['perencana']]]))).toBe(true)
+  expect(bolehBuatProyek(false, new Map([['p1', ['pengawas', 'admin']]]))).toBe(false)
+  expect(bolehBuatProyek(false, new Map())).toBe(false)
 })

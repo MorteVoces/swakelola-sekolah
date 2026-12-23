@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -11,7 +11,7 @@ import { useSesi } from '../../auth/useSesi'
 
 vi.mock('./api-rab', () => ({
   useRab: vi.fn(), simpanPengaturan: vi.fn(), simpanMenu: vi.fn(), hapusMenu: vi.fn(),
-  simpanItem: vi.fn(), hapusItem: vi.fn(), pindahUrutan: vi.fn(), sahkanRab: vi.fn(), bukaKembaliRab: vi.fn(),
+  simpanItem: vi.fn(), hapusItem: vi.fn(), pindahUrutan: vi.fn(), sahkanRab: vi.fn(), bukaKembaliRab: vi.fn(), sinkronNilaiKontrak: vi.fn(),
 }))
 const AHSP_UJI = [
   { id: 'a1', kantor_id: 'k1', pustaka_id: 'pJabar', kode: 'A.1', uraian: 'Pasangan bata', satuan: 'm2', komponen: [] },
@@ -146,7 +146,7 @@ test('daerah harga terisi otomatis begitu daftar daerah selesai dimuat', () => {
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(screen.getByLabelText('Daerah harga')).toHaveValue('')
+  expect(screen.getByLabelText('Daerah harga dasar (HSPK)')).toHaveValue('')
   pustakaDt.q = { data: [{ daerah: 'Wonogiri', tahun: 2025 }] }
   rerender(
     <QueryClientProvider client={new QueryClient()}>
@@ -155,8 +155,8 @@ test('daerah harga terisi otomatis begitu daftar daerah selesai dimuat', () => {
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(screen.getByLabelText('Daerah harga')).toHaveValue('Wonogiri')
-  expect(screen.getByLabelText('Tahun')).toHaveValue('2025')
+  expect(screen.getByLabelText('Daerah harga dasar (HSPK)')).toHaveValue('Wonogiri')
+  expect(screen.getByLabelText('Tahun harga')).toHaveValue('2025')
 })
 
 test('pustaka tanpa harga dasar: arahkan ke Pustaka AHSP untuk impor sumber daya', () => {
@@ -194,7 +194,7 @@ test('daerah/tahun harga bisa diubah selama draf (mis. membetulkan salah ketik)'
   ;(api.simpanPengaturan as Mock).mockResolvedValue(undefined)
   tampil()
   await userEvent.click(screen.getByRole('button', { name: 'Ubah daerah harga' }))
-  const daerah = screen.getByLabelText('Daerah harga')
+  const daerah = screen.getByLabelText('Daerah harga dasar (HSPK)')
   expect(daerah).toHaveValue('Wonogiri')
   await userEvent.clear(daerah)
   await userEvent.type(daerah, 'Kab. Wonogiri')
@@ -240,7 +240,7 @@ test('pengaturan RAB baru memilih pustaka acuan', async () => {
   siapkan({ pengaturan: false })
   ;(api.simpanPengaturan as Mock).mockResolvedValue(undefined)
   tampil()
-  await userEvent.selectOptions(screen.getByLabelText('Pustaka acuan'), 'pDki')
+  await userEvent.selectOptions(screen.getByLabelText('Pustaka AHSP (analisa)'), 'pDki')
   await userEvent.click(screen.getByRole('button', { name: 'Simpan' }))
   await waitFor(() => expect(api.simpanPengaturan).toHaveBeenCalledWith('p1', 'Wonogiri', 2026, 'pDki'))
 })
@@ -418,4 +418,28 @@ test('Mulai RAB: ketuk ganda Simpan menu hanya membuat satu menu', async () => {
   await userEvent.dblClick(screen.getByRole('button', { name: 'Simpan menu' }))
   expect(api.simpanMenu).toHaveBeenCalledTimes(1)
   expect(screen.getByRole('button', { name: 'Menyimpan…' })).toBeDisabled()
+})
+
+test('nilai kontrak proyek mengikuti total RAB (PPN, dibulatkan) selama RAB terbuka; tidak dikirim bila sudah sama atau RAB terkunci', async () => {
+  ;(api.sinkronNilaiKontrak as Mock).mockResolvedValue(undefined)
+  siapkan()
+  tampil()
+  await waitFor(() => expect(api.sinkronNilaiKontrak).toHaveBeenCalledTimes(1), { timeout: 3000 })
+  const [proyek, nilai] = (api.sinkronNilaiKontrak as Mock).mock.calls[0]
+  expect(proyek).toBe('p1')
+  expect(nilai % 1000).toBe(0)
+  expect(nilai).toBeGreaterThan(0)
+  cleanup()
+  ;(api.sinkronNilaiKontrak as Mock).mockClear()
+  siapkan({ status: 'disahkan' })
+  tampil()
+  await new Promise((r) => setTimeout(r, 1200))
+  expect(api.sinkronNilaiKontrak).not.toHaveBeenCalled()
+})
+
+test('pengaturan harga RAB menjelaskan: daerah = harga dasar (HSPK) upah/bahan/alat, pustaka = AHSP', () => {
+  siapkan({ pengaturan: false })
+  tampil()
+  expect(screen.getByLabelText('Daerah harga dasar (HSPK)')).toBeInTheDocument()
+  expect(screen.getByText(/harga dasar upah, bahan, dan alat/)).toBeInTheDocument()
 })

@@ -18,7 +18,6 @@ type Teks = Omit<ProyekInput, 'tahun_anggaran' | 'nilai_bantuan' | 'durasi_hari'
 }
 
 const ribuan = (n: number) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-const PESAN_RUPIAH = 'Tulis angka rupiah, mis. 392.426.700'
 
 function keTeks(i: ProyekInput): Teks {
   return {
@@ -37,17 +36,16 @@ function galatTanggalSelesai(t: Teks): string | null {
 
 function keInput(t: Teks): { input: ProyekInput; galatRupiah: string | null } {
   const { tanggal_selesai, ...sisa } = t
-  const kosong = t.nilai_bantuan.trim() === ''
-  const nilai = kosong ? null : parseRupiah(t.nilai_bantuan)
+  // Nilai kontrak hanya-baca (mengikuti total RAB); dibawa apa adanya, tidak dikirim ke server.
+  const nilai = parseRupiah(t.nilai_bantuan) ?? 0
   return {
     input: {
       ...sisa,
       tahun_anggaran: Number(t.tahun_anggaran),
-      nilai_bantuan: nilai ?? 0,
+      nilai_bantuan: nilai,
       durasi_hari: durasiDariTanggal(t.tanggal_mulai, tanggal_selesai),
     },
-    // Kosong = 0 (belum ditetapkan); diisi dari total RAB saat RAB disahkan.
-    galatRupiah: !kosong && nilai === null ? PESAN_RUPIAH : null,
+    galatRupiah: null,
   }
 }
 
@@ -157,13 +155,15 @@ export function FormProyek({ awal, bisaUbah, onSimpan, onBatal }: Props) {
       </section>
 
       <section className="card space-y-3">
-        <h2 className="font-semibold">Bantuan dan kontrak</h2>
+        <h2 className="font-semibold">Kontrak</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field id="nilai_bantuan" label="Nilai bantuan (Rp)" galat={galat('nilai_bantuan')}
-            catatan={<p className="form-ket">Boleh dikosongkan; terisi otomatis dari total RAB saat RAB disahkan.</p>}>
-            <input {...atribut('nilai_bantuan')} inputMode="numeric" className={`${atribut('nilai_bantuan').className} num`}
-              value={t.nilai_bantuan} onChange={(e) => ubah('nilai_bantuan', e.target.value)} />
-          </Field>
+          <div>
+            <p className="label" id="nilai-kontrak-label">Nilai kontrak</p>
+            <output aria-labelledby="nilai-kontrak-label" className="input num flex items-center" style={{ background: 'var(--bg-hover)' }}>
+              {Number(t.nilai_bantuan.replace(/\D/g, '')) > 0 ? `Rp ${t.nilai_bantuan}` : 'Belum ada RAB'}
+            </output>
+            <p className="form-ket">Mengikuti total RAB (termasuk PPN, dibulatkan) dan ikut terkunci saat pengawas mengunci RAB. Tidak perlu diketik.</p>
+          </div>
           <Field id="tahun_anggaran" label="Tahun anggaran" wajib galat={galat('tahun_anggaran')}>
             <input {...atribut('tahun_anggaran')} inputMode="numeric" maxLength={4} value={t.tahun_anggaran}
               onChange={(e) => ubah('tahun_anggaran', e.target.value)} />

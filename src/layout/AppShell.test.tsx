@@ -12,7 +12,7 @@ vi.mock('../auth/useSesi', () => ({
 }))
 const gantiModeDemo = vi.hoisted(() => vi.fn())
 vi.mock('../modules/tim/api', () => ({ useJabatanSaya: () => ['perencana'], gantiModeDemo }))
-vi.mock('../modules/tim/useJabatan', () => ({ useJabatan: () => (sesi.tl ? [] : ['pengawas']) }))
+vi.mock('../modules/tim/useJabatan', () => ({ useJabatan: () => (sesi.tl ? [] : ['pengawas']), usePenugasanSaya: () => new Map() }))
 vi.mock('../modules/pengawasan/ChipAntrean', () => ({ ChipAntrean: () => null }))
 vi.mock('../modules/pengawasan/HalamanHarian', () => ({ useAntreanHarian: () => 0 }))
 vi.mock('../modules/proyek/api', () => ({ useProyek: () => ({ data: { proyek: { id: 'p1', tanggal_mulai: null, durasi_hari: 120 } } }), useDaftarProyek: () => ({ data: [

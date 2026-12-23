@@ -1,12 +1,12 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
 import { DaftarProyek } from './DaftarProyek'
 
-const sesi = vi.hoisted(() => ({ tl: true }))
+const sesi = vi.hoisted(() => ({ tl: true, peta: new Map<string, string[]>([['b', ['pengawas']], ['c', ['perencana']]]) }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u', team_leader: sesi.tl } }) }))
-vi.mock('../tim/useJabatan', () => ({ usePenugasanSaya: () => new Map([['b', ['pengawas']], ['c', ['perencana']]]) }))
+vi.mock('../tim/useJabatan', () => ({ usePenugasanSaya: () => sesi.peta }))
 vi.mock('../pengawasan/KartuStorage', () => ({ KartuStorage: () => null }))
 const P = (id: string, nama: string, npsn: string, jenjang = 'SD', nilai = 300_000_000) =>
   ({ id, nama_sekolah: nama, npsn, jenjang, kabupaten: 'Kota Bogor', nilai_bantuan: nilai })
@@ -28,7 +28,7 @@ test('daftar proyek ala Rumpaka: satu kartu besar dengan judul, tombol proyek ba
   expect(screen.getByRole('link', { name: 'Proyek baru' })).toHaveAttribute('href', '/proyek/baru')
   const angka = (judul: string) => screen.getByText(judul).closest('.card') as HTMLElement
   expect(within(angka('Total paket proyek')).getByText('3 proyek')).toBeInTheDocument()
-  expect(within(angka('Total nilai bantuan')).getByText('Rp 1.000.000.000')).toBeInTheDocument()
+  expect(within(angka('Total nilai kontrak')).getByText('Rp 1.000.000.000')).toBeInTheDocument()
   expect(within(angka('Rata-rata realisasi fisik')).getByText('50%')).toBeInTheDocument()
   expect(within(angka('Status portofolio')).getByText('1 perlu perhatian')).toBeInTheDocument()
 })
@@ -81,4 +81,16 @@ test('pengawas melihat Sekolah saya berisi sekolah yang ia awasi saja', () => {
   expect(within(bagian).getByText('SD Negeri Cibuluh 1')).toBeInTheDocument()
   expect(within(bagian).queryByText('SLB Negeri Bogor')).toBeNull()
   sesi.tl = true
+})
+
+test('perencana (bukan Team Leader) juga melihat tombol Proyek baru; pengawas saja tidak', () => {
+  sesi.tl = false
+  try {
+    tampil()
+    expect(screen.getByRole('link', { name: 'Proyek baru' })).toHaveAttribute('href', '/proyek/baru')
+    cleanup()
+    sesi.peta = new Map([['b', ['pengawas']]])
+    tampil()
+    expect(screen.queryByRole('link', { name: 'Proyek baru' })).toBeNull()
+  } finally { sesi.tl = true; sesi.peta = new Map([['b', ['pengawas']], ['c', ['perencana']]]) }
 })

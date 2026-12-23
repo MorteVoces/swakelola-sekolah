@@ -1,4 +1,5 @@
 import { KODE_REKENING } from './kode-rekening'
+import { InputRupiah } from '../../layout/InputRupiah'
 import { nomorBukuBaru, uraianRekening } from './kuitansi-core'
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -196,7 +197,7 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
             ) : <div />}
             <div className="sm:col-span-2"><Bidang id="tr-uraian" label="Uraian"><input id="tr-uraian" className="input" value={f.uraian} onChange={(e) => setF({ ...f, uraian: e.target.value })} /></Bidang></div>
             <Bidang id="tr-penerima" label={f.jenis === 'masuk' ? 'Dari' : 'Penerima/toko'}><input id="tr-penerima" className="input" value={f.penerima} onChange={(e) => setF({ ...f, penerima: e.target.value })} /></Bidang>
-            <Bidang id="tr-nominal" label="Nominal (Rp)"><input id="tr-nominal" className="input num" inputMode="numeric" value={f.nominal} onChange={(e) => setF({ ...f, nominal: e.target.value })} /></Bidang>
+            <Bidang id="tr-nominal" label="Nominal (Rp)"><InputRupiah id="tr-nominal" value={f.nominal} onChange={(e) => setF({ ...f, nominal: e.target.value })} /></Bidang>
             <Bidang id="tr-bukti" label="Nomor bukti"><input id="tr-bukti" className="input" value={f.nomor_bukti} onChange={(e) => setF({ ...f, nomor_bukti: e.target.value })} /></Bidang>
           </div>
           {f.jenis === 'keluar' && (
@@ -226,7 +227,7 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
                       {(Object.keys(LABEL_PAJAK) as JenisPajak[]).map((k) => <option key={k} value={k}>{LABEL_PAJAK[k]}</option>)}
                     </select>
                   </Bidang>
-                  <Bidang id={`tr-pjn-${i}`} label="Nominal pajak"><input id={`tr-pjn-${i}`} className="input num" inputMode="numeric" value={p.nominal} onChange={(e) => setPajak(pajak.map((x, j) => (j === i ? { ...x, nominal: e.target.value } : x)))} /></Bidang>
+                  <Bidang id={`tr-pjn-${i}`} label="Nominal pajak"><InputRupiah id={`tr-pjn-${i}`} value={p.nominal} onChange={(e) => setPajak(pajak.map((x, j) => (j === i ? { ...x, nominal: e.target.value } : x)))} /></Bidang>
                   <button type="button" className="btn btn-icon btn-ghost" aria-label="Hapus pajak" onClick={() => setPajak(pajak.filter((_, j) => j !== i))}>
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
                   </button>
@@ -294,7 +295,7 @@ function TabUpah({ proyekId, d, boleh, jalankan }: { proyekId: string; d: DataKe
               {JENIS_TENAGA.map((j) => <option key={j} value={j}>{LABEL_TENAGA[j]}</option>)}
             </select>
           </Bidang>
-          <Bidang id="pk-upah" label="Upah harian (Rp)"><input id="pk-upah" className="input num" inputMode="numeric" value={baru.upah} onChange={(e) => setBaru({ ...baru, upah: e.target.value })} /></Bidang>
+          <Bidang id="pk-upah" label="Upah harian (Rp)"><InputRupiah id="pk-upah" value={baru.upah} onChange={(e) => setBaru({ ...baru, upah: e.target.value })} /></Bidang>
           <button type="button" className="btn" onClick={() => {
             const u = parseRupiah(baru.upah)
             if (!baru.nama.trim() || u === null) return
@@ -349,7 +350,7 @@ function TabTransport({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
         <div className="card grid gap-3 sm:grid-cols-3 items-end">
           <Bidang id="tp-tanggal" label="Tanggal"><input id="tp-tanggal" type="date" className="input" value={f.tanggal} onChange={(e) => setF({ ...f, tanggal: e.target.value })} /></Bidang>
           <Bidang id="tp-kegiatan" label="Kegiatan"><input id="tp-kegiatan" className="input" value={f.kegiatan} onChange={(e) => setF({ ...f, kegiatan: e.target.value })} /></Bidang>
-          <Bidang id="tp-nominal" label="Transport per orang (Rp)"><input id="tp-nominal" className="input num" inputMode="numeric" value={f.nominal} onChange={(e) => setF({ ...f, nominal: e.target.value })} /></Bidang>
+          <Bidang id="tp-nominal" label="Transport per orang (Rp)"><InputRupiah id="tp-nominal" value={f.nominal} onChange={(e) => setF({ ...f, nominal: e.target.value })} /></Bidang>
           <div className="sm:col-span-3">
             <Bidang id="tp-penerima" label="Penerima (satu per baris: Nama - Jabatan)">
               <textarea id="tp-penerima" className="input" rows={4} value={f.penerima} onChange={(e) => setF({ ...f, penerima: e.target.value })} />
@@ -392,7 +393,7 @@ function TabAktual({ proyekId, d, jalankan }: { proyekId: string; d: DataKeuanga
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Hanya terlihat oleh Admin dan Team Leader. Tidak masuk buku resmi sekolah.</p>
       <div className="card grid gap-3 sm:grid-cols-3 items-end">
         <Bidang id="pl-nama" label="Nama pelaksana"><input id="pl-nama" className="input" value={pl.nama} onChange={(e) => setPl({ ...pl, nama: e.target.value })} /></Bidang>
-        <Bidang id="pl-plafon" label="Plafon (Rp)"><input id="pl-plafon" className="input num" inputMode="numeric" value={pl.plafon} onChange={(e) => setPl({ ...pl, plafon: e.target.value })} /></Bidang>
+        <Bidang id="pl-plafon" label="Plafon (Rp)"><InputRupiah id="pl-plafon" value={pl.plafon} onChange={(e) => setPl({ ...pl, plafon: e.target.value })} /></Bidang>
         <button type="button" className="btn" onClick={() => {
           const n = parseRupiah(pl.plafon)
           if (!pl.nama.trim() || n === null) return
@@ -423,7 +424,7 @@ function TabAktual({ proyekId, d, jalankan }: { proyekId: string; d: DataKeuanga
               {(['bahan', 'upah', 'alat', 'transport', 'operasional', 'lainnya'] as KategoriTrx[]).map((k) => <option key={k} value={k}>{LABEL_KATEGORI_TRX[k]}</option>)}
             </select>
           </Bidang>
-          <Bidang id="ak-nominal" label="Nominal (Rp)"><input id="ak-nominal" className="input num" inputMode="numeric" value={f.nominal} onChange={(e) => setF({ ...f, nominal: e.target.value })} /></Bidang>
+          <Bidang id="ak-nominal" label="Nominal (Rp)"><InputRupiah id="ak-nominal" value={f.nominal} onChange={(e) => setF({ ...f, nominal: e.target.value })} /></Bidang>
           <div className="sm:col-span-5 flex justify-end">
             <button type="button" className="btn" onClick={() => {
               const n = parseRupiah(f.nominal)

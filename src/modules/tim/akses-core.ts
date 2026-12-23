@@ -3,11 +3,16 @@ import { JABATAN, type Jabatan } from '../../lib/db-types'
 export type Aksi = 'ubah_proyek' | 'atur_penugasan' | 'kelola_rab' | 'isi_harian' | 'unggah_foto' | 'kelola_keuangan'
 
 const AKSI_JABATAN: Record<Jabatan, readonly Aksi[]> = {
-  perencana: ['kelola_rab'],
+  perencana: ['kelola_rab', 'ubah_proyek'],
   pengawas: ['isi_harian', 'unggah_foto'],
   admin: ['kelola_keuangan'],
 }
 const AKSI_TEAM_LEADER: readonly Aksi[] = ['ubah_proyek', 'atur_penugasan', 'unggah_foto']
+
+/** Membuat proyek baru: Team Leader, atau pengguna yang menjadi perencana di salah satu proyek (sama dengan app.boleh_buat_proyek). */
+export function bolehBuatProyek(teamLeader: boolean, penugasan: Map<string, readonly string[]>): boolean {
+  return teamLeader || [...penugasan.values()].some((js) => js.includes('perencana'))
+}
 
 /** Hak di klien; RLS di database tetap penentu akhir. Beberapa jabatan = gabungan hak. */
 export function bisa(o: { teamLeader: boolean; jabatan: Jabatan[] }, aksi: Aksi): boolean {

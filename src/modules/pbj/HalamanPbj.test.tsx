@@ -107,11 +107,11 @@ test('nominal rupiah diketik angka per angka tetap terbaca (Rp10.000 ke atas tid
   const alokasi = screen.getByLabelText('Alokasi anggaran (Rp)')
   await userEvent.clear(alokasi)
   await userEvent.type(alokasi, '6250000')
-  expect(alokasi).toHaveValue('6.250.000')
+  expect(alokasi).toHaveValue('Rp 6.250.000')
   const kirim = screen.getByLabelText('Biaya pengiriman (Rp)')
   await userEvent.clear(kirim)
   await userEvent.type(kirim, '125000')
-  expect(kirim).toHaveValue('125.000')
+  expect(kirim).toHaveValue('Rp 125.000')
 })
 
 test('jumlah barang: titik desimal dibaca desimal, titik ribuan tetap ribuan', async () => {

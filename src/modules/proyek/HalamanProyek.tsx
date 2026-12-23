@@ -2,6 +2,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useSesi } from '../../auth/useSesi'
 import { FormProyek } from './FormProyek'
+import { bolehBuatProyek } from '../tim/akses-core'
+import { usePenugasanSaya } from '../tim/useJabatan'
 import { simpanProyek } from './api'
 import type { ProyekInput } from './proyek-core'
 
@@ -9,10 +11,11 @@ export function HalamanProyekBaru() {
   const { pengguna } = useSesi()
   const nav = useNavigate()
   const qc = useQueryClient()
-  if (!pengguna?.team_leader) return <p className="text-sm">Hanya Team Leader yang bisa membuat proyek.</p>
+  const penugasan = usePenugasanSaya()
+  if (!bolehBuatProyek(!!pengguna?.team_leader, penugasan)) return <p className="text-sm">Hanya perencana atau Team Leader yang bisa membuat proyek.</p>
   const simpan = async (i: ProyekInput) => {
     const id = await simpanProyek(i)
-    await qc.invalidateQueries({ queryKey: ['proyek'] })
+    await Promise.all([qc.invalidateQueries({ queryKey: ['proyek'] }), qc.invalidateQueries({ queryKey: ['penugasan'] })])
     nav(`/proyek/${id}`, { replace: true })
   }
   return (

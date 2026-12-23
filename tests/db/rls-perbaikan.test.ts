@@ -63,7 +63,7 @@ test('simpan_proyek ubah: pejabat dengan nama kosong dihapus, kantor tidak bisa 
 test('simpan_proyek ditolak untuk anggota biasa dan TL kantor lain', async () => {
   await expect(
     db.sebagai(haidar, 'select simpan_proyek(null, $1, $2)', [JSON.stringify(DATA), '[]']),
-  ).rejects.toThrow(/row-level security/)
+  ).rejects.toThrow(/perencana atau Team Leader/)
   const [{ id }] = (await db.sebagai(tlA, 'select simpan_proyek(null, $1, $2) as id', [JSON.stringify(DATA), '[]'])) as { id: string }[]
   await expect(
     db.sebagai(tlB, 'select simpan_proyek($1, $2, $3)', [id, JSON.stringify({ ...DATA, nama_sekolah: 'Dibajak' }), '[]']),

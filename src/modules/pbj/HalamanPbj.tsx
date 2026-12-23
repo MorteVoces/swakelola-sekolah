@@ -1,5 +1,6 @@
 // Rantai PBJ per pembelian: daftar paket + editor tujuh langkah (perencanaan s.d. bukti bayar).
 import { useMemo, useState, type ReactNode } from 'react'
+import { InputRupiah } from '../../layout/InputRupiah'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useSesi } from '../../auth/useSesi'
@@ -211,7 +212,7 @@ function FormPbj({ awal, baru, boleh, rab, trx }: { awal: Pbj; baru: boolean; bo
             <input id="pbj-lokasi" className="input" disabled={dis} value={p.lokasi_serah} onChange={(e) => ubah({ lokasi_serah: e.target.value })} />
           </Bidang>
           <Bidang id="pbj-alokasi" label="Alokasi anggaran (Rp)">
-            <input id="pbj-alokasi" className="input num" inputMode="numeric" disabled={dis} value={p.alokasi ? p.alokasi.toLocaleString('id-ID') : ''}
+            <InputRupiah id="pbj-alokasi" disabled={dis} value={p.alokasi || ''}
               onChange={(e) => ubah({ alokasi: rupiahKetik(e.target.value) ?? 0 })} />
           </Bidang>
           <Bidang id="pbj-syarat" label="Persyaratan penyedia">
@@ -277,7 +278,7 @@ function FormPbj({ awal, baru, boleh, rab, trx }: { awal: Pbj; baru: boolean; bo
                   return (
                     <div key={i.id} className="flex items-center gap-2 text-sm">
                       <label className="grow" htmlFor={`hg-${s.id}-${i.id}`}>Harga satuan {i.nama || 'barang'}</label>
-                      <input id={`hg-${s.id}-${i.id}`} className="input num w-36" inputMode="numeric" disabled={dis} value={h ? h.harga.toLocaleString('id-ID') : ''}
+                      <InputRupiah id={`hg-${s.id}-${i.id}`} className="input w-40" disabled={dis} value={h ? h.harga : ''}
                         onChange={(e) => setHarga(i.id, s.id, 'harga', rupiahKetik(e.target.value))} />
                     </div>
                   )
@@ -299,7 +300,7 @@ function FormPbj({ awal, baru, boleh, rab, trx }: { awal: Pbj; baru: boolean; bo
             </select>
           </Bidang>
           <Bidang id="ng-tanggal" label="Tanggal negosiasi"><input id="ng-tanggal" type="date" className="input" disabled={dis} value={p.tanggal_negosiasi ?? ''} onChange={(e) => ubah({ tanggal_negosiasi: e.target.value || null })} /></Bidang>
-          <Bidang id="ng-kirim" label="Biaya pengiriman (Rp)"><input id="ng-kirim" className="input num" inputMode="numeric" disabled={dis} value={p.biaya_kirim ? p.biaya_kirim.toLocaleString('id-ID') : ''} onChange={(e) => ubah({ biaya_kirim: rupiahKetik(e.target.value) ?? 0 })} /></Bidang>
+          <Bidang id="ng-kirim" label="Biaya pengiriman (Rp)"><InputRupiah id="ng-kirim" disabled={dis} value={p.biaya_kirim || ''} onChange={(e) => ubah({ biaya_kirim: rupiahKetik(e.target.value) ?? 0 })} /></Bidang>
         </div>
         {p.penyedia_terpilih && p.item.map((i) => {
           const h = i.harga.find((x) => x.penyedia_id === p.penyedia_terpilih)
