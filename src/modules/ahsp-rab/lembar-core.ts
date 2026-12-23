@@ -229,37 +229,72 @@ export function ubahRuang(l: Lembar, id: string, u: Partial<Omit<BarisRuang, 'je
   return rapikan(l.map((x, j) => (j === i ? { ...b, ...u } : x)), i)
 }
 
-/** Ketikan di baris kosong: `setelah` null = baris paling bawah. RAB kosong = ruang pertama, selain itu item. */
-export function tambahBaris(l: Lembar, setelah: string | null, teks: string, o: Partial<BarisItem> = {}): Ubahan | null {
+export type JenisPilihan = 'ruang' | 'judul' | 'sub' | 'item'
+export const jenisPilihan = (b: BarisLembar): JenisPilihan => (b.jenis === 'judul' ? (b.tingkat === 1 ? 'judul' : 'sub') : b.jenis)
+const kepalaBaru = (ke: 'ruang' | 'judul' | 'sub', nama: string): BarisRuang | BarisJudul =>
+  (ke === 'ruang' ? ruangBaru(nama) : { jenis: 'judul', id: '', tingkat: ke === 'judul' ? 1 : 2, nama: bersih(nama) })
+
+/**
+ * Tempat judul atau ruang baru yang diminta di posisi k. Di antara item, tepat di situ (item di bawahnya ikut).
+ * Di akhir isi satu judul, dilewatkan dulu ke belakang bagian yang lebih dalam supaya tidak merebut isinya.
+ */
+function tempatKepala(l: Lembar, k: number, b: BarisRuang | BarisJudul): number {
+  if (l[k]?.jenis === 'item') return k
+  while (k < l.length) {
+    const x = l[k]
+    if (x.jenis === 'ruang' || (b.jenis === 'judul' && x.jenis === 'judul' && x.tingkat <= b.tingkat)) break
+    k++
+  }
+  return k
+}
+
+/** Ketikan di baris kosong: `setelah` null = baris paling bawah. RAB kosong = ruang pertama, selain itu sesuai `ke`. */
+export function tambahBaris(l: Lembar, setelah: string | null, teks: string, ke: JenisPilihan = 'item'): Ubahan | null {
   if (!teks.trim()) return null
   const i = setelah === null ? l.length - 1 : cari(l, setelah)
-  const baru: BarisLembar = l.length ? itemBaru(teks, o) : ruangBaru(teks)
-  // Menyisip di bawah baris ruang yang sudah punya judul: masuk ke judul pertamanya, bukan membuat judul lain
+  const baru: BarisLembar = !l.length ? ruangBaru(teks) : ke === 'item' ? itemBaru(teks) : kepalaBaru(ke, teks)
   let k = i + 1
-  if (l[i]?.jenis === 'ruang') while (l[k]?.jenis === 'judul') k++
+  if (baru.jenis !== 'item') k = tempatKepala(l, k, baru)
+  // Menyisip di bawah baris ruang yang sudah punya judul: masuk ke judul pertamanya, bukan membuat judul lain
+  else if (l[i]?.jenis === 'ruang') while (l[k]?.jenis === 'judul') k++
   return rapikan([...l.slice(0, k), baru, ...l.slice(k)], k)
 }
 
-export type JenisPilihan = 'ruang' | 'judul' | 'sub' | 'item'
-export const jenisPilihan = (b: BarisLembar): JenisPilihan => (b.jenis === 'judul' ? (b.tingkat === 1 ? 'judul' : 'sub') : b.jenis)
+/**
+ * Baris terakhir tiap judul → judul (atau ruang tanpa judul) pemiliknya: di bawahnya ada baris kosong untuk menambah item.
+ * Judul yang isinya hanya sub judul tidak dapat; bagian paling akhir memakai baris kosong terbawah.
+ */
+export function ujungJudul(l: Lembar): Map<string, BarisRuang | BarisJudul> {
+  const ujung = new Map<string, BarisRuang | BarisJudul>()
+  let kepala: BarisRuang | BarisJudul | null = null
+  l.slice(0, -1).forEach((b, i) => {
+    if (b.jenis !== 'item') kepala = b
+    const x = l[i + 1]
+    const berisiJudul = x.jenis === 'judul' && (b.jenis === 'ruang' || (b.jenis === 'judul' && x.tingkat > b.tingkat))
+    if (kepala && x.jenis !== 'item' && !berisiJudul) ujung.set(b.id, kepala)
+  })
+  return ujung
+}
 
 /** Alasan baris tidak bisa dijadikan jenis itu, atau null bila boleh. */
 export function larangan(l: Lembar, id: string, ke: JenisPilihan): string | null {
   const i = cari(l, id)
   if (i === 0 && ke !== 'ruang') return 'Baris pertama harus ruang'
-  if (ke === 'sub') {
-    for (let j = i - 1; j >= 0 && l[j].jenis !== 'ruang'; j--) if (l[j].jenis === 'judul') return null
-    return 'Sub judul perlu judul di atasnya'
-  }
-  return null
+  return ke === 'sub' && !adaJudul(l, i - 1) ? 'Sub judul perlu judul di atasnya' : null
 }
+/** Ada judul di ruang yang sama, dari baris `i` ke atas. */
+function adaJudul(l: Lembar, i: number): boolean {
+  for (let j = i; j >= 0 && l[j].jenis !== 'ruang'; j--) if (l[j].jenis === 'judul') return true
+  return false
+}
+/** Sub judul hanya bisa ditambahkan di bawah `setelah` (null = paling bawah) bila sudah ada judul di ruangnya. */
+export const bolehSub = (l: Lembar, setelah: string | null) => adaJudul(l, setelah === null ? l.length - 1 : cari(l, setelah))
 
 export function jadikan(l: Lembar, id: string, ke: JenisPilihan): Ubahan | null {
   const i = cari(l, id)
   if (i < 0 || jenisPilihan(l[i]) === ke || larangan(l, id, ke)) return null
   const nama = namaBaris(l[i])
-  const baru: BarisLembar = ke === 'ruang' ? ruangBaru(nama) : ke === 'item' ? itemBaru(nama)
-    : { jenis: 'judul', id: '', tingkat: ke === 'judul' ? 1 : 2, nama: bersih(nama) }
+  const baru: BarisLembar = ke === 'item' ? itemBaru(nama) : kepalaBaru(ke, nama)
   return rapikan(l.map((x, j) => (j === i ? baru : x)), i)
 }
 
@@ -389,5 +424,11 @@ export function tempel(l: Lembar, id: string | null, kolom: KolomTempel, sel: st
   if (!baru.length) return null
   let k = setelah === null ? l.length : cari(l, setelah) + 1
   if (setelah !== null && l[k - 1]?.jenis === 'ruang') while (l[k]?.jenis === 'judul') k++
-  return { ...rapikan([...l.slice(0, k), ...baru, ...l.slice(k)], k + baru.length - 1), baris: baru.length, dilewati }
+  // Item di depan tetap masuk judul tempat menempel; judul dan ruang sesudahnya tidak merebut bagian yang sudah ada
+  const n = baru.findIndex((b) => b.jenis !== 'item')
+  const kepala = baru.reduce<BarisRuang | BarisJudul | null>((a, b) => (b.jenis === 'item' || a?.jenis === 'ruang' || (a && b.jenis === 'judul' && b.tingkat >= a.tingkat) ? a : b), null)
+  const k2 = kepala ? tempatKepala(l, k, kepala) : k
+  const depan = n < 0 ? baru : baru.slice(0, n)
+  const hasil = [...l.slice(0, k), ...depan, ...l.slice(k, k2), ...baru.slice(depan.length), ...l.slice(k2)]
+  return { ...rapikan(hasil, k2 + baru.length - 1), baris: baru.length, dilewati }
 }

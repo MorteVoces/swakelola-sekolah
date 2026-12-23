@@ -163,12 +163,73 @@ describe('tabel', () => {
   })
 })
 
+describe('baris kosong di akhir tiap judul', () => {
+  const cat = { ...papan, id: 'i3', urutan: 3, uraian: 'Cat dinding', kelompok: 'Pekerjaan cat' }
+  beforeEach(() => siapkan({ item: [plafon, papan, cat] }))
+
+  test('Enter dari item terakhir turun ke baris kosong judulnya; item baru masuk judul itu dan siap mengetik lagi', async () => {
+    await tampil()
+    const kosong = () => screen.getByLabelText('Uraian baris baru di Pekerjaan plafon')
+    await ketik('Uraian Papan nama', 'Papan proyek{Enter}')
+    expect(kosong()).toHaveFocus()
+    await userEvent.keyboard('List plafon{Enter}')
+    expect(kosong()).toHaveFocus()
+    await waitFor(() => expect(isi('List plafon')).toMatchObject({ kelompok: 'Pekerjaan plafon' }))
+    await userEvent.keyboard('{ArrowDown}')
+    expect(tombol('Uraian Pekerjaan cat')).toHaveFocus()
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}')
+    expect(tombol('Uraian List plafon')).toHaveFocus()
+  })
+
+  test('jenis dipilih sebelum mengetik: judul baru dibuat lalu kursor siap mengisi itemnya', async () => {
+    await tampil()
+    const jenis = screen.getByLabelText('Jenis baris baru di Pekerjaan plafon')
+    await userEvent.selectOptions(jenis, 'judul')
+    expect(screen.getByPlaceholderText('Ketik nama judul')).toHaveFocus()
+    await userEvent.keyboard('Pekerjaan lantai{Enter}')
+    const baru = await screen.findByLabelText('Uraian baris baru di Pekerjaan lantai')
+    expect(baru).toHaveFocus()
+    expect(screen.getByLabelText('Jenis baris baru di Pekerjaan lantai')).toHaveValue('item')
+    await userEvent.keyboard('Pasang keramik{Enter}')
+    await waitFor(() => expect(isi('Pasang keramik')).toMatchObject({ kelompok: 'Pekerjaan lantai' }))
+    expect(isi('Cat dinding')).toMatchObject({ kelompok: 'Pekerjaan cat' })
+  })
+
+  test('pindah ke pilihan jenis tidak menyimpan ketikan; keluar dari baris menyimpannya; Esc mengembalikan jenis', async () => {
+    await tampil()
+    const uraian = screen.getByLabelText('Uraian baris baru')
+    const jenis = screen.getByLabelText('Jenis baris baru')
+    await userEvent.type(uraian, 'Pekerjaan taman')
+    await userEvent.selectOptions(jenis, 'ruang')
+    expect(log('simpanLembarRab')).toHaveLength(0)
+    await userEvent.click(screen.getByRole('heading', { name: 'Rencana Anggaran Biaya' }))
+    await waitFor(() => expect(S.sim.menu.map((m) => m.nama)).toEqual(['Ruang Kelas 1', 'Pekerjaan taman']))
+    // Ruang baru belum punya judul
+    expect(within(jenis).getByRole('option', { name: 'Sub judul' })).toBeDisabled()
+    await userEvent.selectOptions(jenis, 'judul')
+    await userEvent.keyboard('{Escape}')
+    expect(jenis).toHaveValue('item')
+  })
+
+  test('sisipan di tengah tetap di tengah', async () => {
+    await tampil()
+    await userEvent.click(tombol('Menu baris 1 Pasang plafon gypsum'))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Sisipkan baris di bawah' }))
+    await userEvent.type(screen.getByLabelText('Uraian baris sisipan'), 'Rangka{Enter}{Escape}')
+    await waitFor(() => expect(isi('Rangka')).toMatchObject({ urutan: 2 }))
+    expect(screen.queryByLabelText('Uraian baris sisipan')).toBeNull()
+  })
+})
+
 describe('menu baris', () => {
   test('sisip, jadikan judul, lalu hapus dengan konfirmasi', async () => {
     await tampil()
     await userEvent.click(tombol('Menu baris 1 Pasang plafon gypsum'))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Sisipkan baris di bawah' }))
-    await userEvent.type(screen.getByLabelText('Uraian baris sisipan'), 'Pekerjaan cat{Enter}{Escape}')
+    // Baris terakhir: langsung memakai baris kosong yang sudah ada di bawahnya
+    expect(screen.queryByLabelText('Uraian baris sisipan')).toBeNull()
+    expect(screen.getByLabelText('Uraian baris baru')).toHaveFocus()
+    await userEvent.keyboard('Pekerjaan cat{Enter}')
     await userEvent.click(await screen.findByRole('button', { name: /^Menu baris 2 Pekerjaan cat/ }))
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Judul' }))
     await waitFor(() => expect(S.sim.menu[0].judul_draf).toEqual(['Pekerjaan plafon', 'Pekerjaan cat']))
@@ -192,6 +253,9 @@ describe('menu baris', () => {
     await userEvent.selectOptions(within(d).getByLabelText('Kategori'), 'bangun_baru')
     await userEvent.click(within(d).getByRole('button', { name: 'Simpan' }))
     await waitFor(() => expect(S.sim.menu[0].kategori).toBe('bangun_baru'))
+    // Keterangan di baris ruang juga membuka rincian yang sama
+    await userEvent.click(tombol(/, 1 ruang$/))
+    expect(screen.getByRole('dialog', { name: 'Rincian Ruang Kelas 1' })).toBeInTheDocument()
   })
 })
 

@@ -3,7 +3,8 @@ import { useRef, type KeyboardEvent } from 'react'
 import { Popover } from '../../layout/Popover'
 import { jenisPilihan, larangan, type BarisLembar, type JenisPilihan, type Lembar } from './lembar-core'
 
-const JENIS: [JenisPilihan, string][] = [['ruang', 'Ruang'], ['judul', 'Judul'], ['sub', 'Sub judul'], ['item', 'Item']]
+/** Jenis baris beserta namanya di layar, dari tingkat teratas. */
+export const JENIS: [JenisPilihan, string][] = [['ruang', 'Ruang'], ['judul', 'Judul'], ['sub', 'Sub judul'], ['item', 'Item']]
 export type AksiBaris = { jadikan: JenisPilihan } | 'rincian' | 'analisa' | 'sisip' | 'naik' | 'turun' | 'hapus'
 
 export function MenuBaris(p: { jangkar: HTMLElement; lembar: Lembar; baris: BarisLembar; adaAnalisa: boolean; onAksi: (a: AksiBaris) => void; onTutup: () => void }) {

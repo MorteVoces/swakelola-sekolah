@@ -1,4 +1,4 @@
-import { adaSelisih, bacaPapanKlip, hapusBaris, isiBlok, jadikan, keIsiDb, keLembar, larangan, normalkan, pindahBaris, selisihDb, susunTampilan, tambahBaris, tempel, terapkanSelisih, ubahItem, ubahNama, type IsiRabDb, type Lembar } from './lembar-core'
+import { adaSelisih, bacaPapanKlip, bolehSub, hapusBaris, isiBlok, jadikan, keIsiDb, keLembar, larangan, normalkan, pindahBaris, selisihDb, susunTampilan, tambahBaris, tempel, terapkanSelisih, ujungJudul, ubahItem, ubahNama, type IsiRabDb, type Lembar } from './lembar-core'
 
 const m = (id: string, urutan: number, nama: string, judul_draf: string[] = []) => ({ id, urutan, nama, kategori: 'rehabilitasi' as const, jumlah: 1, satuan: 'Ruang', judul_draf })
 const it = (id: string, menu_id: string, urutan: number, uraian: string, kelompok = '') => ({ id, menu_id, urutan, uraian, kelompok, satuan: 'm2', volume: '1.0000', ahsp_id: 'a1', harga_manual: null })
@@ -144,4 +144,45 @@ test('tempel satu kolom nama = semua item; tempel volume menimpa item ke bawah m
 
 test('tempel ke RAB kosong selalu punya ruang', () => {
   expect(teks(tempel([], null, 'uraian', [['Pasang bata', 'm2', '3']])!.lembar)).toEqual(['[Pekerjaan]', '# Pekerjaan dinding', 'Pasang bata'])
+})
+
+describe('menambah di akhir isi judul', () => {
+  // [Kelas 1] # dinding (bata, plester) # listrik ## Instalasi (Kabel) [Toilet] # … (kloset)
+  test('tiap judul berisi item atau kosong punya ujung; judul yang hanya berisi sub judul dan bagian terakhir tidak', () => {
+    expect([...ujungJudul(L)].map(([akhir, k]) => [akhir, k.nama])).toEqual([['i2', 'Pekerjaan dinding'], ['i3', 'Instalasi']])
+    const kosong = tambahBaris(L, 'i2', 'Pekerjaan atap', 'judul')!
+    expect(ujungJudul(kosong.lembar).get(kosong.fokus!)).toMatchObject({ nama: 'Pekerjaan atap' })
+    expect(ujungJudul([]).size).toBe(0)
+  })
+
+  test('item masuk ke judul itu; sub judul menjadi bagiannya', () => {
+    expect(teks(tambahBaris(L, 'i2', 'Acian')!.lembar).slice(1, 5)).toEqual(['# Pekerjaan dinding', 'Pasang bata', 'Plester dinding', 'Acian'])
+    const u = tambahBaris(L, 'i2', 'Finishing', 'sub')!
+    expect(teks(u.lembar).slice(3, 6)).toEqual(['Plester dinding', '## Finishing', '# Pekerjaan listrik'])
+    expect(u.lembar.find((b) => b.id === u.fokus)).toMatchObject({ nama: 'Finishing' })
+  })
+
+  test('judul dan ruang baru tidak merebut sub judul atau judul yang sudah ada', () => {
+    const l = tambahBaris(L, id(L, '# Pekerjaan listrik'), 'Panel')!.lembar
+    const panel = id(l, 'Panel')
+    expect(teks(tambahBaris(l, panel, 'Pekerjaan atap', 'judul')!.lembar).slice(4, 9)).toEqual(['# Pekerjaan listrik', 'Panel', '## Instalasi', 'Kabel', '# Pekerjaan atap'])
+    const r = teks(tambahBaris(L, 'i2', 'Kelas 2', 'ruang')!.lembar)
+    expect(r.slice(4, 9)).toEqual(['# Pekerjaan listrik', '## Instalasi', 'Kabel', '[Kelas 2]', '[Toilet]'])
+  })
+
+  test('di antara dua item, judul baru mengambil item di bawahnya', () => {
+    expect(teks(tambahBaris(L, 'i1', 'Plesteran', 'judul')!.lembar).slice(1, 5)).toEqual(['# Pekerjaan dinding', 'Pasang bata', '# Plesteran', 'Plester dinding'])
+  })
+
+  test('sub judul hanya bila ada judul di ruangnya', () => {
+    expect(bolehSub(L, 'i2')).toBe(true)
+    expect(bolehSub(L, 'm2')).toBe(false)
+    expect(bolehSub(tambahBaris(L, null, 'Kelas 3', 'ruang')!.lembar, null)).toBe(false)
+  })
+
+  test('tempelan berisi item lalu judul: item masuk judul itu, judulnya tidak merebut isi lain', () => {
+    const l = tambahBaris(L, id(L, '# Pekerjaan listrik'), 'Panel')!.lembar
+    const u = tempel(l, null, 'uraian', [['Saklar', 'bh', '2'], ['Pekerjaan atap', '', ''], ['Genteng', 'm2', '10']], id(l, 'Panel'))!
+    expect(teks(u.lembar).slice(4, 11)).toEqual(['# Pekerjaan listrik', 'Panel', 'Saklar', '## Instalasi', 'Kabel', '# Pekerjaan atap', 'Genteng'])
+  })
 })

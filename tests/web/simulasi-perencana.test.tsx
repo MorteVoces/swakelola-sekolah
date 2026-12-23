@@ -56,7 +56,7 @@ test('perencana: RAB kosong → ketik ruang, judul, pekerjaan → analisa resmi 
   // 2. Harga satuan hanya dari analisa: pilih analisa resmi
   await userEvent.click(tombol('Harga satuan Pasang plafon kelas'))
   await userEvent.click(tombol(/Analisa resmi/))
-  await userEvent.type(screen.getByRole('combobox'), 'plafon')
+  await userEvent.type(within(screen.getByRole('dialog', { name: 'Pilih analisa' })).getByRole('combobox'), 'plafon')
   await userEvent.click(screen.getByRole('option', { name: /Pasang plafon gypsum/ }))
   await isiVolume('Pasang plafon kelas', '20{Enter}')
   await waitFor(() => expect(item('Pasang plafon kelas')).toMatchObject({ ahsp_id: 'aPlafon', satuan: 'm2', volume: '20' }))

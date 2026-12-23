@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Pustaka } from '../../lib/db-types'
+import { AnalisaTerpakai } from './AnalisaTerpakai'
 import { TabAhsp } from './TabAhsp'
 import { TabMaterialUpah } from './TabMaterialUpah'
 import {
@@ -26,7 +27,9 @@ function useDasarPustaka() {
   return id ? `/proyek/${id}/analisa` : '/pustaka'
 }
 
+/** Di dalam proyek: analisa yang dipakai RAB-nya dulu, lalu semua kumpulan. Di menu utama hanya kumpulan. */
 function DaftarPustaka() {
+  const { id: proyekId } = useParams()
   const dasar = useDasarPustaka()
   const qc = useQueryClient()
   const nav = useNavigate()
@@ -38,7 +41,10 @@ function DaftarPustaka() {
   const hitung = (id: string, xs: { pustaka_id: string }[] | undefined) => (xs ?? []).filter((x) => x.pustaka_id === id).length
   return (
     <section className="space-y-4">
-      <h1 className="text-lg font-semibold">{dasar === '/pustaka' ? 'Master Analisa & Harga Satuan' : 'Analisa'}</h1>
+      <h1 className="text-lg font-semibold">{proyekId ? 'Analisa' : 'Master Analisa & Harga Satuan'}</h1>
+      {proyekId && <h2 className="font-semibold">Dipakai di RAB</h2>}
+      {proyekId && <AnalisaTerpakai key={proyekId} proyekId={proyekId} ahsp={qA.data} pustaka={daftar} />}
+      {proyekId && <h2 className="font-semibold">Semua kumpulan analisa</h2>}
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
         Harga dasar upah, material, dan alat serta analisa harga satuannya. Setiap proyek memakai satu kumpulan analisa resmi; pekerjaan yang tidak ada di sana dibuatkan analisa custom.
       </p>
