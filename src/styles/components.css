@@ -427,6 +427,14 @@
   .panel-kepala { border-bottom: 1px solid var(--border-subtle); }
   .panel-kaki { border-top: 1px solid var(--border-subtle); }
   .panel-isi { padding: var(--space-4); }
+  .panel.is-lipat > .panel-kepala { border-bottom: 0; }
+  .judul-lipat { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin-left: -6px; padding: 0 6px; border: 0; border-radius: var(--radius-control); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .judul-lipat svg { flex-shrink: 0; color: var(--text-secondary); transition: transform 0.15s ease; }
+  .judul-lipat[aria-expanded="false"] svg { transform: rotate(-90deg); }
+  .judul-lipat:hover { background: var(--bg-hover); }
+  .judul-lipat:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 1px; }
+  @media (max-width: 767px) { .judul-lipat { min-height: 40px; } }
+  @media (prefers-reduced-motion: reduce) { .judul-lipat svg { transition: none; } }
   .daftar-data { display: grid; gap: 8px; font-size: 13px; }
   .daftar-data > div { display: grid; grid-template-columns: minmax(96px, 2fr) 3fr; gap: var(--space-2); }
   .daftar-data dt { color: var(--text-secondary); }

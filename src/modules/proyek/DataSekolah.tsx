@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { PERAN_PEJABAT, type PeranPejabat } from '../../lib/db-types'
 import { formatRupiah, formatTanggal } from '../../lib/format'
 import { usePenjagaKeluar } from '../../lib/penjaga-keluar'
+import { JudulLipat, useLipat } from '../../layout/KartuLipat'
 import { atributIsian, Field, IsianIdentitas } from './IsianProyek'
 import { durasiDariTanggal, galatKartu, KARTU_DATA, kekuranganKartu, LABEL_PERAN, tanggalSelesai, TUGAS_PERAN, type KartuData, type KartuIsian, type ProyekInput } from './proyek-core'
 
@@ -120,21 +121,25 @@ function FormKartu({ kartu, data, onSimpan, onTutup }: { kartu: KartuIsian; data
 
 function KartuDataSekolah({ kartu, data, bisaUbah, onSimpan }: Props & { kartu: KartuIsian }) {
   const [buka, setBuka] = useState(false)
+  const l = useLipat(`data-sekolah-${kartu}`)
   const kurang = kekuranganKartu(data, kartu).length
   const { judul } = KARTU_DATA[kartu]
   return (
-    <section className="card panel" aria-label={judul}>
+    <section className={l.kelas} aria-label={judul}>
       <div className="panel-kepala">
-        <h2 className="font-semibold">{judul}</h2>
+        <JudulLipat judul={judul} l={l} />
         <span className={`badge ${kurang ? 'warn' : 'ok'}`}>{kurang ? `Kurang ${kurang}` : 'Lengkap'}</span>
+        {buka && l.lipat && <span className="badge warn">Sedang diubah</span>}
         {bisaUbah && !buka && (
-          <button type="button" className="btn btn-sm ml-auto" aria-label={`${kurang ? 'Lengkapi' : 'Ubah'} ${judul.toLowerCase()}`} onClick={() => setBuka(true)}>
+          <button type="button" className="btn btn-sm ml-auto" aria-label={`${kurang ? 'Lengkapi' : 'Ubah'} ${judul.toLowerCase()}`} onClick={() => { setBuka(true); l.atur(false) }}>
             {kurang ? 'Lengkapi' : 'Ubah'}
           </button>
         )}
       </div>
-      {buka ? <FormKartu kartu={kartu} data={data} onSimpan={onSimpan} onTutup={() => setBuka(false)} />
-        : <div className="panel-isi"><RincianKartu kartu={kartu} data={data} /></div>}
+      <div id={l.idIsi} hidden={l.lipat}>
+        {buka ? <FormKartu kartu={kartu} data={data} onSimpan={onSimpan} onTutup={() => setBuka(false)} />
+          : <div className="panel-isi"><RincianKartu kartu={kartu} data={data} /></div>}
+      </div>
     </section>
   )
 }
@@ -144,6 +149,7 @@ function TabelPejabat({ data, bisaUbah, onSimpan }: Props) {
   const [ketikan, setKetikan] = useState<Partial<Record<PeranPejabat, Pejabat>>>({})
   const [sudahKirim, setSudahKirim] = useState(false)
   const s = useSimpan(onSimpan)
+  const l = useLipat('data-sekolah-pejabat')
   const berubah = Object.keys(ketikan).length > 0
   usePenjagaKeluar(berubah)
   const isian: ProyekInput = { ...data, pejabat: { ...data.pejabat, ...ketikan } }
@@ -158,45 +164,48 @@ function TabelPejabat({ data, bisaUbah, onSimpan }: Props) {
   }
 
   return (
-    <form className="card panel" onSubmit={kirim} noValidate aria-label="Pejabat sekolah">
+    <form className={l.kelas} onSubmit={kirim} noValidate aria-label="Pejabat sekolah">
       <div className="panel-kepala">
-        <h2 className="font-semibold">Pejabat sekolah</h2>
+        <JudulLipat judul="Pejabat sekolah" l={l} />
         <span className={`badge ${terisi === PERAN_PEJABAT.length ? 'ok' : 'warn'}`}>{terisi} dari {PERAN_PEJABAT.length} terisi</span>
+        {berubah && l.lipat && <span className="badge warn">Belum disimpan</span>}
         <p className="form-ket ml-auto">Untuk blok tanda tangan semua dokumen</p>
       </div>
-      <div className="overflow-x-auto">
-        <table className="tabel w-full text-sm" aria-label="Pejabat sekolah">
-          <thead><tr><th className="tengah">No</th><th>Jabatan</th><th>Tugas</th><th className="tengah">Nama</th><th className="tengah">NIP</th></tr></thead>
-          <tbody>
-            {PERAN_PEJABAT.map((p, n) => {
-              const nama = isian.pejabat[p].nama
-              const g = (sudahKirim || ketikan[p]) ? galat[`pejabat.${p}`] : undefined
-              return (
-                <tr key={p}>
-                  <td className="tengah">{n + 1}</td>
-                  <td className="font-medium whitespace-nowrap">{LABEL_PERAN[p]}{p === 'kepala_sekolah' && <span aria-hidden="true"> *</span>}</td>
-                  <td className="whitespace-nowrap">{TUGAS_PERAN[p]}</td>
-                  <td style={{ minWidth: 220 }}>
-                    {bisaUbah ? <input {...atributIsian(`${p}-nama`, g)} aria-label={`Nama ${LABEL_PERAN[p]}`} placeholder="Nama" value={nama} onChange={(e) => ubah(p, { nama: e.target.value })} />
-                      : nama || <span className="belum-diisi">Belum diisi</span>}
-                    {g && <p id={`${p}-nama-galat`} className="field-error">{g}</p>}
-                  </td>
-                  <td style={{ minWidth: 200 }}>
-                    {bisaUbah ? <input id={`${p}-nip`} className="input" inputMode="numeric" aria-label={`NIP ${LABEL_PERAN[p]}`} placeholder="NIP" value={isian.pejabat[p].nip} onChange={(e) => ubah(p, { nip: e.target.value })} />
-                      : isian.pejabat[p].nip || '-'}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-      {bisaUbah && (
-        <div className="panel-kaki">
-          {s.galat && <p className="field-error" role="alert">{s.galat}</p>}
-          <button type="submit" className="btn btn-primary ml-auto" disabled={s.proses || !berubah}>{s.proses ? 'Menyimpan…' : 'Simpan pejabat'}</button>
+      <div id={l.idIsi} hidden={l.lipat}>
+        <div className="overflow-x-auto">
+          <table className="tabel w-full text-sm" aria-label="Pejabat sekolah">
+            <thead><tr><th className="tengah">No</th><th>Jabatan</th><th>Tugas</th><th className="tengah">Nama</th><th className="tengah">NIP</th></tr></thead>
+            <tbody>
+              {PERAN_PEJABAT.map((p, n) => {
+                const nama = isian.pejabat[p].nama
+                const g = (sudahKirim || ketikan[p]) ? galat[`pejabat.${p}`] : undefined
+                return (
+                  <tr key={p}>
+                    <td className="tengah">{n + 1}</td>
+                    <td className="font-medium whitespace-nowrap">{LABEL_PERAN[p]}{p === 'kepala_sekolah' && <span aria-hidden="true"> *</span>}</td>
+                    <td className="whitespace-nowrap">{TUGAS_PERAN[p]}</td>
+                    <td style={{ minWidth: 220 }}>
+                      {bisaUbah ? <input {...atributIsian(`${p}-nama`, g)} aria-label={`Nama ${LABEL_PERAN[p]}`} placeholder="Nama" value={nama} onChange={(e) => ubah(p, { nama: e.target.value })} />
+                        : nama || <span className="belum-diisi">Belum diisi</span>}
+                      {g && <p id={`${p}-nama-galat`} className="field-error">{g}</p>}
+                    </td>
+                    <td style={{ minWidth: 200 }}>
+                      {bisaUbah ? <input id={`${p}-nip`} className="input" inputMode="numeric" aria-label={`NIP ${LABEL_PERAN[p]}`} placeholder="NIP" value={isian.pejabat[p].nip} onChange={(e) => ubah(p, { nip: e.target.value })} />
+                        : isian.pejabat[p].nip || '-'}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
         </div>
-      )}
+        {bisaUbah && (
+          <div className="panel-kaki">
+            {s.galat && <p className="field-error" role="alert">{s.galat}</p>}
+            <button type="submit" className="btn btn-primary ml-auto" disabled={s.proses || !berubah}>{s.proses ? 'Menyimpan…' : 'Simpan pejabat'}</button>
+          </div>
+        )}
+      </div>
     </form>
   )
 }
