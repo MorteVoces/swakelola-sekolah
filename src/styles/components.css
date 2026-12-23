@@ -510,6 +510,19 @@
   @media (max-width: 767px) { .sel { min-height: 44px; } .sel-isian { font-size: 16px; } }
   .tabel .baris-kosong td, .tabel tbody .baris-kosong:hover td { background: var(--bg-surface-solid); }
   .tabel-isian td { vertical-align: middle; }
+  /* Backup volume: beberapa baris hitungan per pekerjaan */
+  .lembar-backup { width: 100%; table-layout: fixed; font-size: 14px; }
+  .lembar-backup td, .tabel.lembar-backup tbody tr:hover td { vertical-align: middle; }
+  .tabel.lembar-backup tbody tr:not(.baris-ruang):hover td { background: transparent; }
+  .sel[aria-invalid="true"] { outline: 2px solid var(--danger); outline-offset: -2px; }
+  .sel:disabled { opacity: .6; cursor: not-allowed; }
+  .sel-galat { margin: 0; padding: 0 10px 6px; }
+  .sel-bawah { margin-top: -6px; padding-bottom: 6px; }
+  .sel-catatan { min-height: 38px; resize: none; field-sizing: content; }
+  .sel-pilih { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 28px; height: 32px; border-radius: var(--radius-control); color: var(--text-secondary); }
+  .sel-pilih:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .sel-pilih:focus-within { outline: 2px solid var(--accent-line); outline-offset: -2px; }
+  .sel-pilih select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 
   /* Harga dasar: baris yang bisa digeser ke kategori lain */
   .baris-geser { cursor: grab; }

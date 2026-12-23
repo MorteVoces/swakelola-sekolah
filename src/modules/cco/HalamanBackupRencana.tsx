@@ -1,6 +1,5 @@
 // Backup volume RAB (Perencana): kolom "Perhitungan" per item, diketik seperti rumus Excel (6,97 × 8,12 + 0,232 × 3,335),
 // bisa beberapa baris dan bisa memakai koefisien besi. Begitu disimpan, volume item RAB = jumlah semua barisnya. Tanpa foto.
-import { satuanTampil } from '../../lib/format'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -10,10 +9,9 @@ import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { segmenPerItem, simpanBackup, simpanKeteranganVolume, useBackup } from './api-backup'
-import { barisDariSegmen, barisTerisi, deviasiBackup, hitungSemuaBaris, perluNama, segmenDariBaris, teksBaris, type BarisHitung } from './backup-core'
-import { IsianPerhitungan } from './IsianPerhitungan'
+import { barisDariSegmen, barisTerisi, hitungSemuaBaris, segmenDariBaris, type BarisHitung } from './backup-core'
+import { BarisBackup } from './BarisBackup'
 
-const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 3 })
 /** Isi yang berarti saja, supaya menambah baris kosong tidak dianggap perubahan. */
 const sidik = (b: BarisHitung[]) => JSON.stringify(b.filter(barisTerisi).map((x) => [x.nama.trim(), x.rumus.trim(), x.koef?.trim() ?? null]))
 
@@ -98,62 +96,42 @@ export function HalamanBackupRencana() {
           </button>
         )}
       </div>
-      <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-        Ketik perhitungan dengan angka, + − × : dan kurung, mis. <span className="num">6,97 × 8,12 + 0,232 × 3,335</span>. Tombol + menambah baris di bawahnya; semua baris dijumlahkan. Nama baris terisi otomatis dan bisa diganti, mis. L1 atau P1. Untuk besi, tekan Besi, isi panjang total dalam meter, lalu pilih atau ketik koefisiennya. Begitu disimpan, volume item RAB mengikuti hasilnya. Kosongkan bila volume diketik langsung di RAB.
-      </p>
+      <details className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+        <summary className="cursor-pointer font-semibold">Cara mengisi</summary>
+        <ul className="list-disc pl-5 pt-1 space-y-1">
+          <li>Ketik perhitungan dengan angka, + − × : dan kurung, mis. <span className="num">6,97 × 8,12 + 0,232 × 3,335</span>.</li>
+          <li>Tombol + menambah baris di bawahnya; semua baris dijumlahkan. Nama baris terisi otomatis dan bisa diganti, mis. L1 atau P1.</li>
+          <li>Untuk besi, isi panjang total dalam meter, lalu pilih ukuran besi atau ketik koefisiennya. Hasilnya dalam kg.</li>
+          <li>Begitu disimpan, volume item RAB mengikuti hasilnya. Kosongkan bila volume diketik langsung di RAB.</li>
+        </ul>
+      </details>
       {!rabDraf && <p className="list-row text-sm" role="status">{qR.data.proyek.status_rab === 'draf' ? 'RAB sedang menunggu dicek; backup volume hanya bisa dilihat. Tarik kembali RAB di halaman RAB untuk mengubahnya.' : 'RAB sudah terkunci; backup volume hanya bisa dilihat. Buka kunci RAB dulu untuk mengubahnya.'}</p>}
-      <div className="grid gap-3 grid-cols-2">
-        <div className="card"><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Item</p><p className="angka-sedang num">{items.length}</p></div>
-        <div className="card"><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Sudah dihitung</p><p className="angka-sedang num">{sudah}</p></div>
-      </div>
+      <p className="text-sm num text-left"><strong>{sudah}</strong> dari {items.length} pekerjaan sudah dihitung</p>
       {pesan && <p className={pesan.ok ? 'text-sm' : 'field-error'} role={pesan.ok ? 'status' : 'alert'}>{pesan.teks}</p>}
       <div className="card overflow-x-auto p-0">
-        <table className="tabel tabel-rupiah tabel-isian w-full text-sm" style={{ minWidth: adaKet ? 1100 : 980 }}>
+        <table className="tabel tabel-rupiah lembar-backup" style={{ minWidth: adaKet ? 1100 : 940 }} aria-label="Tabel backup volume">
           <thead>
             <tr>
-              <th className="kiri" style={{ width: adaKet ? '18%' : '28%' }}>Uraian pekerjaan</th>
-              <th className="kiri">Nama dan perhitungan</th>
-              <th style={{ width: adaKet ? '5%' : '6%' }}>Satuan</th>
-              <th style={{ width: adaKet ? '8%' : '10%' }}>Volume RAB</th>
-              <th style={{ width: adaKet ? '8%' : '10%' }}>Volume backup</th>
-              <th style={{ width: adaKet ? '8%' : '9%' }}>Deviasi</th>
-              {adaKet && <th className="kiri" style={{ width: '15%' }}>Keterangan</th>}
+              <th className="kiri">Uraian pekerjaan</th>
+              <th style={{ width: 84 }}>Nama</th>
+              <th className="kiri" style={{ width: '19%' }}>Perhitungan</th>
+              <th style={{ width: 104 }}>Koef. besi (kg/m)</th>
+              <th style={{ width: 84 }}>Hasil</th>
+              <th style={{ width: 62 }}>Satuan</th>
+              <th style={{ width: 74 }}>Volume RAB</th>
+              <th style={{ width: 80 }}>Volume backup</th>
+              <th style={{ width: 80 }}>Deviasi</th>
+              {adaKet && <th className="kiri" style={{ width: '14%' }}>Keterangan</th>}
             </tr>
           </thead>
           <tbody>
             {menu.map((m) => [
-              <tr key={m.id} className="baris-ruang"><td colSpan={adaKet ? 7 : 6} className="kiri">{m.nama}</td></tr>,
-              ...items.filter((i) => i.menu_id === m.id).sort((a, b) => a.urutan - b.urutan).map((i) => {
-                const baris = barisItem(i.id)
-                const h = hitungSemuaBaris(baris)
-                const vRab = Number(i.volume)
-                const vBackup = h.nilai ?? vRab
-                const dev = deviasiBackup(vRab, vBackup)
-                return (
-                  <tr key={i.id} aria-label={i.uraian}>
-                    <td className="kiri" style={{ overflowWrap: 'anywhere' }}>{i.uraian}</td>
-                    <td className="kiri">
-                      {boleh
-                        ? <IsianPerhitungan uraian={i.uraian} satuan={satuanTampil(i.satuan)} baris={baris} disabled={proses} onUbah={(b) => setDraf({ ...draf, [i.id]: b })} />
-                        : baris.length ? baris.map((b, n) => <span key={n} className="num block py-1">{perluNama(baris) && `${b.nama}: `}{teksBaris(b)}</span>) : '—'}
-                    </td>
-                    <td>{satuanTampil(i.satuan)}</td>
-                    <td>{fmt(vRab)}</td>
-                    <td data-testid="vol-backup">
-                      {fmt(vBackup)}{h.nilai === null && <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>dari RAB</span>}
-                    </td>
-                    <td>{dev === 0 ? '0' : <span className={`badge ${dev > 0 ? 'ok' : 'warn'}`}>{dev > 0 ? '+' : ''}{fmt(dev)}</span>}</td>
-                    {adaKet && (
-                      <td className="kiri">
-                        {boleh ? (
-                          <textarea aria-label={`Keterangan ${i.uraian}`} className="input" rows={2} style={{ minHeight: 0 }} maxLength={500} placeholder="Catatan cara menghitung"
-                            value={drafKet[i.id] ?? ketServer(i.id)} disabled={proses} onChange={(e) => setDrafKet({ ...drafKet, [i.id]: e.target.value })} />
-                        ) : <span className="block whitespace-pre-wrap" style={{ overflowWrap: 'anywhere' }}>{ketServer(i.id) || '—'}</span>}
-                      </td>
-                    )}
-                  </tr>
-                )
-              }),
+              <tr key={m.id} className="baris-ruang"><td colSpan={adaKet ? 10 : 9} className="kiri">{m.nama}</td></tr>,
+              ...items.filter((i) => i.menu_id === m.id).sort((a, b) => a.urutan - b.urutan).map((i) => (
+                <BarisBackup key={i.id} uraian={i.uraian} satuan={i.satuan} volumeRab={Number(i.volume)} baris={barisItem(i.id)} bolehUbah={boleh} proses={proses}
+                  keterangan={adaKet ? drafKet[i.id] ?? ketServer(i.id) : undefined}
+                  onUbah={(b) => setDraf({ ...draf, [i.id]: b })} onKeterangan={(t) => setDrafKet({ ...drafKet, [i.id]: t })} />
+              )),
             ])}
           </tbody>
         </table>

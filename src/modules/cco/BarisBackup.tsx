@@ -1,0 +1,111 @@
+// Satu pekerjaan di tabel Backup volume, bergaya lembar Excel: tiap hitungan satu baris (nama, perhitungan, koefisien besi, hasil),
+// sedangkan uraian, satuan, volume, deviasi, dan keterangan menyatu setinggi semua barisnya.
+import { useState } from 'react'
+import { ChevronDown, Plus, Trash2 } from 'lucide-react'
+import { bacaAngka } from '../../lib/angka-ketik'
+import { satuanTampil } from '../../lib/format'
+import { BARIS_KOSONG, deviasiBackup, hitungBaris, hitungSemuaBaris, KOEFISIEN_BESI, namaBerikut, type BarisHitung } from './backup-core'
+
+const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 3 })
+const teksKoef = (n: number) => String(n).replace('.', ',')
+const IKON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
+
+export function BarisBackup({ uraian, satuan, volumeRab, baris, bolehUbah, proses, keterangan, onUbah, onKeterangan }: {
+  uraian: string
+  satuan: string
+  volumeRab: number
+  baris: BarisHitung[]
+  bolehUbah: boolean
+  proses: boolean
+  /** undefined = kolom keterangan tidak ditampilkan. */
+  keterangan?: string
+  onUbah: (baris: BarisHitung[]) => void
+  onKeterangan: (teks: string) => void
+}) {
+  // Baris yang baru ditambah langsung siap diketik.
+  const [barisBaru, setBarisBaru] = useState<number | null>(null)
+  const isi = baris.length ? baris : [BARIS_KOSONG]
+  const ubah = (n: number, x: Partial<BarisHitung>) => onUbah(isi.map((b, j) => (j === n ? { ...b, ...x } : b)))
+  const total = hitungSemuaBaris(baris)
+  const volume = total.nilai ?? volumeRab
+  const dev = deviasiBackup(volumeRab, volume)
+  const s = satuanTampil(satuan)
+  const bukanKg = !!satuan.trim() && satuan.trim().toLowerCase() !== 'kg'
+  const gabung = isi.length
+
+  return isi.map((b, n) => {
+    const h = hitungBaris(b)
+    const nama = n === 0 ? uraian : `${n + 1} ${uraian}`
+    const koef = bacaAngka(b.koef ?? '').nilai
+    const besi = KOEFISIEN_BESI.find((x) => x.koef === koef)
+    return (
+      <tr key={n} aria-label={n === 0 ? uraian : `Baris ${n + 1} ${uraian}`}>
+        {n === 0 && <td rowSpan={gabung} className="kiri" style={{ overflowWrap: 'anywhere' }}>{uraian}</td>}
+        <td className="p-0">
+          {bolehUbah
+            ? <input aria-label={`Nama baris ${nama}`} className="sel sel-isian" title={b.nama} maxLength={40} value={b.nama} disabled={proses} onChange={(e) => ubah(n, { nama: e.target.value })} />
+            : <span className="sel">{baris.length ? b.nama : ''}</span>}
+        </td>
+        <td className="p-0 kiri">
+          {bolehUbah ? (
+            <>
+              <div className="flex items-center">
+                <input aria-label={`Perhitungan ${nama}`} className="sel sel-isian kiri min-w-0 flex-1" inputMode="decimal" placeholder={n === 0 ? 'Contoh: 6,97 × 8,12' : undefined}
+                  value={b.rumus} aria-invalid={!!h.galatRumus || undefined} autoFocus={barisBaru === n} disabled={proses} onChange={(e) => ubah(n, { rumus: e.target.value })} />
+                {n === 0 ? (
+                  <button type="button" className="btn btn-sm btn-icon btn-ghost shrink-0" aria-label={`Tambah baris perhitungan ${uraian}`} title="Tambah baris perhitungan" disabled={proses}
+                    onClick={() => { setBarisBaru(isi.length); onUbah([...isi, { ...BARIS_KOSONG, nama: namaBerikut(isi) }]) }}><Plus {...IKON} /></button>
+                ) : (
+                  <button type="button" className="btn btn-sm btn-icon btn-ghost shrink-0" aria-label={`Hapus baris perhitungan ${nama}`} title="Hapus baris" disabled={proses}
+                    onClick={() => { setBarisBaru(null); onUbah(isi.filter((_, j) => j !== n)) }}><Trash2 {...IKON} /></button>
+                )}
+              </div>
+              {h.galatRumus && <p className="field-error sel-galat">{h.galatRumus}</p>}
+            </>
+          ) : <span className="sel kiri">{b.rumus || '—'}</span>}
+        </td>
+        <td className="p-0">
+          {bolehUbah ? (
+            <>
+              <div className="flex items-center">
+                <input aria-label={`Koefisien besi ${nama}`} className="sel sel-isian min-w-0 flex-1" inputMode="decimal" value={b.koef ?? ''} aria-invalid={!!h.galatKoef || undefined}
+                  disabled={proses} onChange={(e) => ubah(n, { koef: e.target.value || null })} />
+                <span className="sel-pilih">
+                  <ChevronDown {...IKON} />
+                  <select aria-label={`Pilih besi ${nama}`} title="Pilih ukuran besi" disabled={proses} value={besi ? String(besi.koef) : ''}
+                    onChange={(e) => ubah(n, { koef: e.target.value ? teksKoef(Number(e.target.value)) : null })}>
+                    <option value="">{b.koef && !besi ? 'Isi manual' : 'Bukan besi'}</option>
+                    {KOEFISIEN_BESI.map((x) => <option key={x.nama} value={x.koef}>{x.nama} mm ({teksKoef(x.koef)})</option>)}
+                  </select>
+                </span>
+              </div>
+              {besi && <p className="sel-ket sel-bawah">{besi.nama} mm</p>}
+              {h.galatKoef && <p className="field-error sel-galat">{h.galatKoef}</p>}
+            </>
+          ) : <span className="sel">{b.koef ?? ''}{besi && <span className="sel-ket">{besi.nama} mm</span>}</span>}
+        </td>
+        <td>
+          {h.nilai !== null && fmt(h.nilai)}
+          {h.nilai !== null && b.koef !== null && <span className={`sel-ket block${bukanKg ? ' belum-diisi' : ''}`}>{bukanKg ? `kg, satuan ${s}` : 'kg'}</span>}
+        </td>
+        {n === 0 && (
+          <>
+            <td rowSpan={gabung}>{s}</td>
+            <td rowSpan={gabung}>{fmt(volumeRab)}</td>
+            <td rowSpan={gabung} data-testid="vol-backup" className={total.nilai === null ? undefined : 'font-semibold'}>
+              {fmt(volume)}{total.nilai === null && <span className="sel-ket block">dari RAB</span>}
+            </td>
+            <td rowSpan={gabung} style={dev === 0 ? { color: 'var(--text-muted)' } : { color: dev > 0 ? 'var(--success)' : 'var(--warning)', fontWeight: 600 }}>{dev > 0 ? '+' : ''}{fmt(dev)}</td>
+            {keterangan !== undefined && (
+              <td rowSpan={gabung} className="p-0 kiri">
+                {bolehUbah
+                  ? <textarea aria-label={`Keterangan ${uraian}`} className="sel sel-isian sel-catatan kiri" rows={1} maxLength={500} placeholder="Tulis catatan" value={keterangan} disabled={proses} onChange={(e) => onKeterangan(e.target.value)} />
+                  : <span className="sel kiri whitespace-pre-wrap">{keterangan || '—'}</span>}
+              </td>
+            )}
+          </>
+        )}
+      </tr>
+    )
+  })
+}
