@@ -12,7 +12,7 @@ const contoh = dataRabContoh()
 const rab = { ...contoh, proyek: { ...contoh.proyek, rab_diajukan_pada: null as string | null } }
 const item = rab.item[0]
 const segmen = vi.hoisted(() => ({ data: [] as api.SegmenDb[] }))
-vi.mock('./api-backup', async (asli) => ({ ...(await asli<typeof api>()), useBackup: () => ({ isLoading: false, data: segmen.data }), simpanBackup: vi.fn() }))
+vi.mock('./api-backup', async (asli) => ({ ...(await asli<typeof api>()), useBackup: () => ({ isLoading: false, data: segmen.data }), simpanBackup: vi.fn(), simpanKeteranganVolume: vi.fn() }))
 vi.mock('../ahsp-rab/api-rab', () => ({ useRab: () => ({ isLoading: false, data: rab }) }))
 vi.mock('../proyek/api', () => ({ useProyek: () => ({ isLoading: false, data: { pejabat: [], proyek: { id: 'p1', nama_sekolah: 'SDN 1' } } }) }))
 vi.mock('../tim/useJabatan', () => ({ useJabatan: vi.fn() }))
@@ -151,4 +151,22 @@ test('nama baris: terisi otomatis, bisa diganti, baris berikutnya melanjutkan na
   await userEvent.click(screen.getByRole('button', { name: /Simpan perubahan \(1 item\)/ }))
   const sisa = { p: null, l: null, t: null, koef: null }
   expect(api.simpanBackup).toHaveBeenCalledWith('p1', item.id, 'rencana', [{ ...sisa, label: 'L1', rumus: '4 × 5', qty: 20 }, { ...sisa, label: 'L2', rumus: '3', qty: 3 }])
+})
+
+test('keterangan: disimpan sendiri tanpa menyentuh hitungan; kolomnya tidak tampil bila database belum punya', async () => {
+  const { unmount } = tampil()
+  expect(screen.queryByRole('columnheader', { name: 'Keterangan' })).toBeNull()
+  unmount()
+  const i = item as { keterangan_volume?: string }
+  i.keterangan_volume = 'Ukur dari as ke as'
+  try {
+    ;(api.simpanKeteranganVolume as Mock).mockResolvedValue(undefined)
+    tampil()
+    const ket = screen.getByLabelText(`Keterangan ${item.uraian}`)
+    expect(ket).toHaveValue('Ukur dari as ke as')
+    await userEvent.type(ket, ', kurangi pintu')
+    await userEvent.click(screen.getByRole('button', { name: /Simpan perubahan \(1 item\)/ }))
+    expect(api.simpanKeteranganVolume).toHaveBeenCalledWith('p1', item.id, 'Ukur dari as ke as, kurangi pintu')
+    expect(api.simpanBackup).not.toHaveBeenCalled()
+  } finally { delete i.keterangan_volume }
 })

@@ -24,6 +24,13 @@ export async function simpanBackup(proyekId: string, rabItemId: string, jenis: J
   if (r.error) throw new Error(r.error.message)
 }
 
+/** Catatan cara menghitung volume satu pekerjaan. */
+export async function simpanKeteranganVolume(proyekId: string, rabItemId: string, keterangan: string) {
+  const r = await supabase.from('rab_item').update({ keterangan_volume: keterangan }).eq('id', rabItemId).eq('proyek_id', proyekId).select('id')
+  if (r.error) throw new Error(r.error.message)
+  if (!r.data?.length) throw new Error('Keterangan tidak bisa disimpan. Muat ulang halaman.')
+}
+
 /** Segmen per item untuk satu jenis. */
 export function segmenPerItem(semua: SegmenDb[], jenis: JenisBackup): Map<string, SegmenDb[]> {
   const m = new Map<string, SegmenDb[]>()

@@ -171,6 +171,8 @@ export interface RabItem {
   harga_manual: number | null
   /** Sub-judul (kelompok pekerjaan); kosong = ditebak dari uraian. */
   kelompok?: string
+  /** Catatan cara menghitung volume; tidak ada bila database belum punya kolomnya. */
+  keterangan_volume?: string
   /** O&P (%) yang berlaku: dari AHSP selama draf, nilai beku setelah RAB disahkan (diisi ambilRab). */
   overhead_persen?: Numerik | null
   dibuat_oleh: string | null

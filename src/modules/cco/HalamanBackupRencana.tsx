@@ -9,7 +9,7 @@ import { useRab } from '../ahsp-rab/api-rab'
 import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
-import { segmenPerItem, simpanBackup, useBackup } from './api-backup'
+import { segmenPerItem, simpanBackup, simpanKeteranganVolume, useBackup } from './api-backup'
 import { barisDariSegmen, barisTerisi, deviasiBackup, hitungSemuaBaris, perluNama, segmenDariBaris, teksBaris, type BarisHitung } from './backup-core'
 import { IsianPerhitungan } from './IsianPerhitungan'
 
@@ -30,6 +30,7 @@ export function HalamanBackupRencana() {
   const rabDraf = qR.data?.proyek.status_rab === 'draf' && !qR.data.proyek.rab_diajukan_pada
   const boleh = (bisa({ teamLeader: tl, jabatan }, 'kelola_rab') || tl) && rabDraf
   const [draf, setDraf] = useState<Record<string, BarisHitung[]>>({})
+  const [drafKet, setDrafKet] = useState<Record<string, string>>({})
   const [proses, setProses] = useState(false)
   const [pesan, setPesan] = useState<{ ok: boolean; teks: string } | null>(null)
   const server = useMemo(() => segmenPerItem(qB.data ?? [], 'rencana'), [qB.data])
@@ -39,25 +40,37 @@ export function HalamanBackupRencana() {
 
   const barisServer = (itemId: string) => barisDariSegmen(server.get(itemId) ?? [])
   const barisItem = (itemId: string) => draf[itemId] ?? barisServer(itemId)
-  const kotor = Object.keys(draf).filter((k) => sidik(draf[k]) !== sidik(barisServer(k)))
   const items = qR.data.item
+  const ketServer = (itemId: string) => items.find((i) => i.id === itemId)?.keterangan_volume ?? ''
+  const barisKotor = Object.keys(draf).filter((k) => sidik(draf[k]) !== sidik(barisServer(k)))
+  const ketKotor = Object.keys(drafKet).filter((k) => drafKet[k].trim() !== ketServer(k))
+  const kotor = [...new Set([...barisKotor, ...ketKotor])]
+  // Kolom keterangan baru muncul setelah database punya kolomnya.
+  const adaKet = items.some((i) => i.keterangan_volume !== undefined)
   const sudah = items.filter((i) => barisItem(i.id).some(barisTerisi)).length
 
   async function simpan() {
-    const salah = kotor.find((k) => hitungSemuaBaris(draf[k]).salah)
+    const salah = barisKotor.find((k) => hitungSemuaBaris(draf[k]).salah)
     if (salah) {
       const it = items.find((i) => i.id === salah)
       setPesan({ ok: false, teks: `Perhitungan "${it?.uraian ?? ''}" belum benar. Periksa isian yang ditandai.` })
       return
     }
     setProses(true); setPesan(null)
-    const kirim = new Map(kotor.map((k) => [k, draf[k]]))
+    const kirim = new Map(barisKotor.map((k) => [k, draf[k]]))
+    const kirimKet = new Map(ketKotor.map((k) => [k, drafKet[k]]))
     // Hanya draf yang terkirim (nilai yang sama) yang dibuang; isian baru selama menyimpan tetap.
-    const buang = (keys: string[]) => setDraf((cur) => Object.fromEntries(Object.entries(cur).filter(([k, v]) => !(keys.includes(k) && kirim.get(k) === v))))
+    const buang = (keys: string[]) => {
+      setDraf((cur) => Object.fromEntries(Object.entries(cur).filter(([k, v]) => !(keys.includes(k) && kirim.get(k) === v))))
+      setDrafKet((cur) => Object.fromEntries(Object.entries(cur).filter(([k, v]) => !(keys.includes(k) && kirimKet.get(k) === v))))
+    }
     let ok = 0
     try {
       for (const itemId of kotor) {
-        await simpanBackup(proyekId, itemId, 'rencana', segmenDariBaris(kirim.get(itemId)!))
+        const baris = kirim.get(itemId)
+        const ket = kirimKet.get(itemId)
+        if (baris) await simpanBackup(proyekId, itemId, 'rencana', segmenDariBaris(baris))
+        if (ket !== undefined) await simpanKeteranganVolume(proyekId, itemId, ket.trim())
         ok++
       }
       buang(kotor)
@@ -67,6 +80,7 @@ export function HalamanBackupRencana() {
     } catch (e) {
       buang(kotor.slice(0, ok))
       await qc.invalidateQueries({ queryKey: ['backup', proyekId] })
+      await qc.invalidateQueries({ queryKey: ['rab', proyekId] })
       setPesan({ ok: false, teks: e instanceof Error ? e.message : 'Gagal menyimpan' })
     } finally { setProses(false) }
   }
@@ -94,20 +108,21 @@ export function HalamanBackupRencana() {
       </div>
       {pesan && <p className={pesan.ok ? 'text-sm' : 'field-error'} role={pesan.ok ? 'status' : 'alert'}>{pesan.teks}</p>}
       <div className="card overflow-x-auto p-0">
-        <table className="tabel tabel-rupiah tabel-isian w-full text-sm" style={{ minWidth: 980 }}>
+        <table className="tabel tabel-rupiah tabel-isian w-full text-sm" style={{ minWidth: adaKet ? 1100 : 980 }}>
           <thead>
             <tr>
-              <th className="kiri" style={{ width: '28%' }}>Uraian pekerjaan</th>
+              <th className="kiri" style={{ width: adaKet ? '18%' : '28%' }}>Uraian pekerjaan</th>
               <th className="kiri">Nama dan perhitungan</th>
-              <th style={{ width: '6%' }}>Satuan</th>
-              <th style={{ width: '10%' }}>Volume RAB</th>
-              <th style={{ width: '10%' }}>Volume backup</th>
-              <th style={{ width: '9%' }}>Deviasi</th>
+              <th style={{ width: adaKet ? '5%' : '6%' }}>Satuan</th>
+              <th style={{ width: adaKet ? '8%' : '10%' }}>Volume RAB</th>
+              <th style={{ width: adaKet ? '8%' : '10%' }}>Volume backup</th>
+              <th style={{ width: adaKet ? '8%' : '9%' }}>Deviasi</th>
+              {adaKet && <th className="kiri" style={{ width: '15%' }}>Keterangan</th>}
             </tr>
           </thead>
           <tbody>
             {menu.map((m) => [
-              <tr key={m.id} className="baris-ruang"><td colSpan={6} className="kiri">{m.nama}</td></tr>,
+              <tr key={m.id} className="baris-ruang"><td colSpan={adaKet ? 7 : 6} className="kiri">{m.nama}</td></tr>,
               ...items.filter((i) => i.menu_id === m.id).sort((a, b) => a.urutan - b.urutan).map((i) => {
                 const baris = barisItem(i.id)
                 const h = hitungSemuaBaris(baris)
@@ -128,6 +143,14 @@ export function HalamanBackupRencana() {
                       {fmt(vBackup)}{h.nilai === null && <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>dari RAB</span>}
                     </td>
                     <td>{dev === 0 ? '0' : <span className={`badge ${dev > 0 ? 'ok' : 'warn'}`}>{dev > 0 ? '+' : ''}{fmt(dev)}</span>}</td>
+                    {adaKet && (
+                      <td className="kiri">
+                        {boleh ? (
+                          <textarea aria-label={`Keterangan ${i.uraian}`} className="input" rows={2} style={{ minHeight: 0 }} maxLength={500} placeholder="Catatan cara menghitung"
+                            value={drafKet[i.id] ?? ketServer(i.id)} disabled={proses} onChange={(e) => setDrafKet({ ...drafKet, [i.id]: e.target.value })} />
+                        ) : <span className="block whitespace-pre-wrap" style={{ overflowWrap: 'anywhere' }}>{ketServer(i.id) || '—'}</span>}
+                      </td>
+                    )}
                   </tr>
                 )
               }),

@@ -85,3 +85,14 @@ test('beberapa baris rumus dan koefisien besi: volume item = Σ (hasil rumus × 
   expect(await db.admin(`select rumus, koef::float k from backup_segmen where rab_item_id = $1 order by urutan`, [item])).toEqual([{ rumus: '10 × 2', k: null }, { rumus: '12 × 4,5', k: 0.617 }])
   expect(await db.admin(`select volume::text v from rab_item where id = $1`, [item])).toEqual([{ v: '53.3180' }])
 })
+
+test('keterangan volume: perencana mengisi selama draf; pengawas, RAB menunggu dicek, dan teks > 500 karakter ditolak', async () => {
+  const isi = (uid: string, teks: string) => db.sebagai(uid, `update rab_item set keterangan_volume = $2 where id = $1 returning keterangan_volume k`, [item, teks])
+  expect(await db.admin(`select keterangan_volume k from rab_item where id = $1`, [item])).toEqual([{ k: '' }])
+  expect(await isi(perencana, 'Ukur dari as ke as')).toEqual([{ k: 'Ukur dari as ke as' }])
+  expect(await isi(pengawas, 'x').catch(() => [])).toEqual([])
+  await expect(isi(perencana, 'x'.repeat(501))).rejects.toThrow()
+  await db.admin(`update proyek set rab_diajukan_pada = now() where id = $1`, [p])
+  expect(await isi(perencana, 'y').catch(() => [])).toEqual([])
+  expect(await db.admin(`select keterangan_volume k from rab_item where id = $1`, [item])).toEqual([{ k: 'Ukur dari as ke as' }])
+})

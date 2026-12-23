@@ -32,7 +32,7 @@ export function IsianPerhitungan({ uraian, satuan, baris, disabled, onUbah }: {
         return (
           <div key={n} role="group" aria-label={`Baris ${n + 1} perhitungan ${uraian}`}>
             <div className="flex items-center gap-1.5">
-              <input aria-label={`Nama baris ${nama}`} className="input shrink-0" style={{ width: '5rem' }} placeholder="Nama" title={b.nama || 'Nama baris'} maxLength={40}
+              <input aria-label={`Nama baris ${nama}`} className="input shrink-0" style={{ width: '4.25rem' }} placeholder="Nama" title={b.nama || 'Nama baris'} maxLength={40}
                 value={b.nama} disabled={disabled} onChange={(e) => ubah(n, { nama: e.target.value })} />
               <input aria-label={`Perhitungan ${nama}`} className={`input num text-left min-w-0 flex-1${h.galatRumus ? ' input-error' : ''}`} inputMode="decimal"
                 placeholder={besi ? 'Panjang (m), contoh: 12 × 4,5' : 'Contoh: 6,97 × 8,12'} value={b.rumus} aria-invalid={!!h.galatRumus || undefined}
