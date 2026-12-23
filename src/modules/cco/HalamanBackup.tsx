@@ -16,7 +16,7 @@ import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { segmenPerItem, simpanBackup, useBackup } from './api-backup'
 import { useCco } from './api-cco'
-import { deviasiBackup, volumeBackup, volumeSegmen, type Segmen } from './backup-core'
+import { deviasiBackup, KOEFISIEN_BESI, volumeBackup, volumeSegmen, type Segmen } from './backup-core'
 
 interface Draf { label: string; qty: string; p: string; l: string; t: string; koef: string }
 const KOLOM: [keyof Omit<Draf, 'label'>, string][] = [['qty', 'Jumlah'], ['p', 'Panjang'], ['l', 'Lebar'], ['t', 'Tinggi'], ['koef', 'Koefisien']]
@@ -111,10 +111,7 @@ export function HalamanBackup() {
       </div>
       {pesan && <p className={pesan.ok ? 'text-sm' : 'field-error'} role={pesan.ok ? 'status' : 'alert'}>{pesan.teks}</p>}
       <datalist id="koef-besi-sni">
-        <option value="0.222">Ø6 mm (0,222 kg/m')</option><option value="0.395">Ø8 mm (0,395 kg/m')</option>
-        <option value="0.617">Ø10 mm (0,617 kg/m')</option><option value="0.888">Ø12 mm (0,888 kg/m')</option>
-        <option value="1.042">D13 mm (1,042 kg/m')</option><option value="1.578">D16 mm (1,578 kg/m')</option>
-        <option value="2.226">D19 mm (2,226 kg/m')</option><option value="2.984">D22 mm (2,984 kg/m')</option>
+        {KOEFISIEN_BESI.map((b) => <option key={b.nama} value={teks(b.koef)}>{b.nama} mm ({teks(b.koef)} kg/m)</option>)}
       </datalist>
       <div className="card overflow-x-auto p-0">
         <table className="tabel w-full text-sm">

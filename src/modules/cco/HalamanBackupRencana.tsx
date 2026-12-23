@@ -1,5 +1,5 @@
-// Backup volume RAB (Perencana): satu kolom "Perhitungan" per item, diketik seperti rumus Excel
-// (6,97 × 8,12 + 0,232 × 3,335). Begitu disimpan, volume item RAB mengikuti hasilnya. Tanpa segmen, tanpa foto.
+// Backup volume RAB (Perencana): kolom "Perhitungan" per item, diketik seperti rumus Excel (6,97 × 8,12 + 0,232 × 3,335),
+// bisa beberapa baris dan bisa memakai koefisien besi. Begitu disimpan, volume item RAB = jumlah semua barisnya. Tanpa foto.
 import { satuanTampil } from '../../lib/format'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -10,9 +10,12 @@ import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { segmenPerItem, simpanBackup, useBackup } from './api-backup'
-import { deviasiBackup, hitungRumus, rumusDariSegmen } from './backup-core'
+import { barisDariSegmen, barisTerisi, deviasiBackup, hitungSemuaBaris, segmenDariBaris, teksBaris, type BarisHitung } from './backup-core'
+import { IsianPerhitungan } from './IsianPerhitungan'
 
 const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 3 })
+/** Isi yang berarti saja, supaya menambah baris kosong tidak dianggap perubahan. */
+const sidik = (b: BarisHitung[]) => JSON.stringify(b.filter(barisTerisi).map((x) => [x.rumus.trim(), x.koef?.trim() ?? null]))
 
 export function HalamanBackupRencana() {
   const { id } = useParams()
@@ -26,7 +29,7 @@ export function HalamanBackupRencana() {
   const tl = !!pengguna?.team_leader
   const rabDraf = qR.data?.proyek.status_rab === 'draf' && !qR.data.proyek.rab_diajukan_pada
   const boleh = (bisa({ teamLeader: tl, jabatan }, 'kelola_rab') || tl) && rabDraf
-  const [draf, setDraf] = useState<Record<string, string>>({})
+  const [draf, setDraf] = useState<Record<string, BarisHitung[]>>({})
   const [proses, setProses] = useState(false)
   const [pesan, setPesan] = useState<{ ok: boolean; teks: string } | null>(null)
   const server = useMemo(() => segmenPerItem(qB.data ?? [], 'rencana'), [qB.data])
@@ -34,13 +37,14 @@ export function HalamanBackupRencana() {
   if (qP.isLoading || qR.isLoading || qB.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat backup volume" />
   if (!qP.data || !qR.data) return <p className="list-row text-sm" role="alert">Backup volume tidak bisa dimuat.</p>
 
-  const rumusItem = (itemId: string) => draf[itemId] ?? rumusDariSegmen(server.get(itemId) ?? [])
-  const kotor = Object.keys(draf)
+  const barisServer = (itemId: string) => barisDariSegmen(server.get(itemId) ?? [])
+  const barisItem = (itemId: string) => draf[itemId] ?? barisServer(itemId)
+  const kotor = Object.keys(draf).filter((k) => sidik(draf[k]) !== sidik(barisServer(k)))
   const items = qR.data.item
-  const sudah = items.filter((i) => rumusItem(i.id).trim()).length
+  const sudah = items.filter((i) => barisItem(i.id).some(barisTerisi)).length
 
   async function simpan() {
-    const salah = kotor.find((k) => hitungRumus(draf[k]).salah)
+    const salah = kotor.find((k) => hitungSemuaBaris(draf[k]).salah)
     if (salah) {
       const it = items.find((i) => i.id === salah)
       setPesan({ ok: false, teks: `Perhitungan "${it?.uraian ?? ''}" belum benar. Periksa isian yang ditandai.` })
@@ -53,9 +57,7 @@ export function HalamanBackupRencana() {
     let ok = 0
     try {
       for (const itemId of kotor) {
-        const rumus = kirim.get(itemId)!.trim()
-        const h = hitungRumus(rumus)
-        await simpanBackup(proyekId, itemId, 'rencana', h.nilai === null ? [] : [{ label: '', rumus, qty: h.nilai, p: null, l: null, t: null, koef: null }])
+        await simpanBackup(proyekId, itemId, 'rencana', segmenDariBaris(kirim.get(itemId)!))
         ok++
       }
       buang(kotor)
@@ -83,7 +85,7 @@ export function HalamanBackupRencana() {
         )}
       </div>
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-        Ketik perhitungan dengan angka, + − × : dan kurung, mis. <span className="num">6,97 × 8,12 + 0,232 × 3,335</span>. Begitu disimpan, volume item RAB mengikuti hasilnya. Kosongkan bila volume diketik langsung di RAB.
+        Ketik perhitungan dengan angka, + − × : dan kurung, mis. <span className="num">6,97 × 8,12 + 0,232 × 3,335</span>. Tombol + menambah baris di bawahnya; semua baris dijumlahkan. Untuk besi, tekan Besi, isi panjang total dalam meter, lalu pilih atau ketik koefisiennya. Begitu disimpan, volume item RAB mengikuti hasilnya. Kosongkan bila volume diketik langsung di RAB.
       </p>
       {!rabDraf && <p className="list-row text-sm" role="status">{qR.data.proyek.status_rab === 'draf' ? 'RAB sedang menunggu dicek; backup volume hanya bisa dilihat. Tarik kembali RAB di halaman RAB untuk mengubahnya.' : 'RAB sudah terkunci; backup volume hanya bisa dilihat. Buka kunci RAB dulu untuk mengubahnya.'}</p>}
       <div className="grid gap-3 grid-cols-2">
@@ -92,10 +94,10 @@ export function HalamanBackupRencana() {
       </div>
       {pesan && <p className={pesan.ok ? 'text-sm' : 'field-error'} role={pesan.ok ? 'status' : 'alert'}>{pesan.teks}</p>}
       <div className="card overflow-x-auto p-0">
-        <table className="tabel tabel-rupiah tabel-isian w-full text-sm" style={{ minWidth: 720 }}>
+        <table className="tabel tabel-rupiah tabel-isian w-full text-sm" style={{ minWidth: 900 }}>
           <thead>
             <tr>
-              <th className="kiri" style={{ width: '32%' }}>Uraian pekerjaan</th>
+              <th className="kiri" style={{ width: '28%' }}>Uraian pekerjaan</th>
               <th className="kiri">Perhitungan</th>
               <th style={{ width: '6%' }}>Satuan</th>
               <th style={{ width: '10%' }}>Volume RAB</th>
@@ -107,8 +109,8 @@ export function HalamanBackupRencana() {
             {menu.map((m) => [
               <tr key={m.id} className="baris-ruang"><td colSpan={6} className="kiri">{m.nama}</td></tr>,
               ...items.filter((i) => i.menu_id === m.id).sort((a, b) => a.urutan - b.urutan).map((i) => {
-                const rumus = rumusItem(i.id)
-                const h = hitungRumus(rumus)
+                const baris = barisItem(i.id)
+                const h = hitungSemuaBaris(baris)
                 const vRab = Number(i.volume)
                 const vBackup = h.nilai ?? vRab
                 const dev = deviasiBackup(vRab, vBackup)
@@ -116,14 +118,9 @@ export function HalamanBackupRencana() {
                   <tr key={i.id} aria-label={i.uraian}>
                     <td className="kiri" style={{ overflowWrap: 'anywhere' }}>{i.uraian}</td>
                     <td className="kiri">
-                      {boleh ? (
-                        <>
-                          <input aria-label={`Perhitungan ${i.uraian}`} className={`input num text-left${h.salah ? ' input-error' : ''}`} inputMode="decimal"
-                            placeholder="Contoh: 6,97 × 8,12" value={rumus} aria-invalid={h.salah || undefined} disabled={proses}
-                            onChange={(e) => setDraf({ ...draf, [i.id]: e.target.value })} />
-                          {h.salah && <p className="field-error">Rumus tidak terbaca</p>}
-                        </>
-                      ) : <span className="num block py-1">{rumus || '—'}</span>}
+                      {boleh
+                        ? <IsianPerhitungan uraian={i.uraian} satuan={satuanTampil(i.satuan)} baris={baris} disabled={proses} onUbah={(b) => setDraf({ ...draf, [i.id]: b })} />
+                        : baris.length ? baris.map((b, n) => <span key={n} className="num block py-1">{teksBaris(b)}</span>) : '—'}
                     </td>
                     <td>{satuanTampil(i.satuan)}</td>
                     <td>{fmt(vRab)}</td>

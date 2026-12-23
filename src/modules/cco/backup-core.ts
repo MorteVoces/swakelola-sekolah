@@ -1,4 +1,6 @@
 // Backup data volume (segmen Jml × P × L × T × Koef, ala RumpakaSupervisor) dan tabel CCO per item RAB.
+import { bacaAngka } from '../../lib/angka-ketik'
+
 export interface Segmen { qty: number | null; p: number | null; l: number | null; t: number | null; koef: number | null }
 
 const ada = (v: number | null | undefined): v is number => v !== null && v !== undefined && Number.isFinite(v)
@@ -72,14 +74,80 @@ export function hitungRumus(teks: string): { nilai: number | null; salah: boolea
 
 const angkaId = (n: number) => String(n).replace('.', ',')
 
-/** Rumus untuk ditampilkan: rumus tersimpan, atau segmen lama (Jml × P × L × T × Koef) dikalikan dan dijumlah. */
-export function rumusDariSegmen(segmen: (Segmen & { rumus?: string | null })[]): string {
-  const tersimpan = segmen.find((x) => x.rumus?.trim())?.rumus
-  if (tersimpan) return tersimpan.trim()
-  return segmen
-    .map((x) => [x.qty, x.p, x.l, x.t, x.koef].filter(ada).map(angkaId).join(' × '))
-    .filter(Boolean)
-    .join(' + ')
+/**
+ * Koefisien besi = berat nominal baja tulangan beton (kg per meter), tabel ukuran di SNI 2052
+ * (BjTP polos dan BjTS ulir); sama dengan 0,006165 × diameter² (berat jenis baja 7.850 kg/m³).
+ */
+export const KOEFISIEN_BESI: { nama: string; koef: number }[] = [
+  { nama: 'Ø6', koef: 0.222 },
+  { nama: 'Ø8', koef: 0.395 },
+  { nama: 'Ø10 / D10', koef: 0.617 },
+  { nama: 'Ø12', koef: 0.888 },
+  { nama: 'D13', koef: 1.042 },
+  { nama: 'Ø14', koef: 1.208 },
+  { nama: 'Ø16 / D16', koef: 1.578 },
+  { nama: 'Ø19 / D19', koef: 2.226 },
+  { nama: 'Ø22 / D22', koef: 2.984 },
+  { nama: 'Ø25 / D25', koef: 3.853 },
+  { nama: 'D29', koef: 5.185 },
+  { nama: 'Ø32 / D32', koef: 6.313 },
+]
+
+/** Satu baris Perhitungan yang diketik. koef null = hitungan biasa; teks = hitungan besi (rumus = panjang total m, hasil kg). */
+export interface BarisHitung { rumus: string; koef: string | null }
+
+export const BARIS_KOSONG: BarisHitung = { rumus: '', koef: null }
+export const barisTerisi = (b: BarisHitung) => !!b.rumus.trim() || !!b.koef?.trim()
+
+/** Koefisien yang diketik; harus lebih dari 0. */
+function bacaKoef(teks: string): number | null {
+  const n = bacaAngka(teks).nilai
+  return n !== null && n > 0 ? n : null
+}
+
+export interface HasilBaris { nilai: number | null; galatRumus?: string; galatKoef?: string }
+
+/** Hasil satu baris; kosong = null tanpa galat. */
+export function hitungBaris(b: BarisHitung): HasilBaris {
+  const h = hitungRumus(b.rumus)
+  const galatRumus = h.salah ? 'Rumus tidak terbaca' : undefined
+  if (b.koef === null) return { nilai: h.nilai, galatRumus }
+  if (!barisTerisi(b)) return { nilai: null }
+  const koef = bacaKoef(b.koef)
+  const galatKoef = koef !== null ? undefined : b.koef.trim() ? 'Koefisien harus angka lebih dari 0' : 'Pilih besi atau isi koefisiennya'
+  const galatPanjang = galatRumus ?? (h.nilai === null ? 'Isi panjang besi dalam meter' : undefined)
+  if (h.nilai === null || koef === null) return { nilai: null, galatRumus: galatPanjang, galatKoef }
+  return { nilai: empat(h.nilai * koef) }
+}
+
+/** Baris yang terisi jadi segmen yang disimpan: qty = hasil rumus, koef = koefisien besi. Baris bergalat dilewati. */
+export function segmenDariBaris(baris: BarisHitung[]): (Segmen & { label: string; rumus: string })[] {
+  return baris.flatMap((b) => {
+    const qty = hitungBaris(b).nilai === null ? null : hitungRumus(b.rumus).nilai
+    if (qty === null) return []
+    return [{ label: '', rumus: b.rumus.trim(), qty, p: null, l: null, t: null, koef: b.koef === null ? null : bacaKoef(b.koef) }]
+  })
+}
+
+/** Total semua baris satu item; belum ada isian = null. Satu baris bergalat membuat totalnya belum berlaku. */
+export function hitungSemuaBaris(baris: BarisHitung[]): { nilai: number | null; salah: boolean } {
+  if (baris.some((b) => { const h = hitungBaris(b); return h.galatRumus || h.galatKoef })) return { nilai: null, salah: true }
+  const segmen = segmenDariBaris(baris)
+  return { nilai: segmen.length ? volumeBackup(0, segmen).volume : null, salah: false }
+}
+
+/** Segmen tersimpan jadi baris perhitungan; segmen lama (Jml × P × L × T × Koef) jadi satu rumus per segmen. */
+export function barisDariSegmen(segmen: (Segmen & { rumus?: string | null })[]): BarisHitung[] {
+  return segmen.map((x) => x.rumus?.trim()
+    ? { rumus: x.rumus.trim(), koef: ada(x.koef) ? angkaId(x.koef) : null }
+    : { rumus: [x.qty, x.p, x.l, x.t, x.koef].filter(ada).map(angkaId).join(' × '), koef: null },
+  ).filter(barisTerisi)
+}
+
+/** Teks satu baris untuk dibaca dan dicetak: "(12 × 4,5 + 3) m × 0,617 kg/m". */
+export function teksBaris(b: BarisHitung): string {
+  if (b.koef === null) return b.rumus
+  return `${/[+\-−–:/÷]/.test(b.rumus) ? `(${b.rumus.replace(/^=\s*/, '')})` : b.rumus} m × ${b.koef} kg/m`
 }
 
 export type StatusCco = 'tetap' | 'tambah' | 'kurang' | 'dihapus' | 'baru'

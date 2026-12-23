@@ -79,3 +79,9 @@ test('perhitungan rencana berupa rumus: teks rumus tersimpan, volume item = hasi
   expect(await db.admin(`select volume::text v from rab_item where id = $1`, [item])).toEqual([{ v: '57.3701' }])
   await expect(simpan(perencana, 'rencana', [{ rumus: '1+'.repeat(260) + '1', qty: 261 }])).rejects.toThrow()
 })
+
+test('beberapa baris rumus dan koefisien besi: volume item = Σ (hasil rumus × koefisien)', async () => {
+  await simpan(perencana, 'rencana', [{ label: '', rumus: '10 × 2', qty: 20 }, { label: '', rumus: '12 × 4,5', qty: 54, koef: 0.617 }])
+  expect(await db.admin(`select rumus, koef::float k from backup_segmen where rab_item_id = $1 order by urutan`, [item])).toEqual([{ rumus: '10 × 2', k: null }, { rumus: '12 × 4,5', k: 0.617 }])
+  expect(await db.admin(`select volume::text v from rab_item where id = $1`, [item])).toEqual([{ v: '53.3180' }])
+})

@@ -62,13 +62,15 @@ test('mengosongkan rumus menghapus perhitungan (volume kembali diketik di RAB)',
   expect(api.simpanBackup).toHaveBeenCalledWith('p1', item.id, 'rencana', [])
 })
 
-test('data lama per segmen tampil sebagai rumus', () => {
+test('data lama per segmen tampil sebagai satu baris rumus per segmen', () => {
   segmen.data = [
     { id: 's1', rab_item_id: item.id, jenis: 'rencana', urutan: 1, label: 'A', qty: 1, p: 10, l: 3, t: null, koef: null },
     { id: 's2', rab_item_id: item.id, jenis: 'rencana', urutan: 2, label: 'B', qty: 2, p: 1.5, l: null, t: null, koef: null },
   ]
   tampil()
-  expect(screen.getByLabelText(`Perhitungan ${item.uraian}`)).toHaveValue('1 × 10 × 3 + 2 × 1,5')
+  expect(screen.getByLabelText(`Perhitungan ${item.uraian}`)).toHaveValue('1 × 10 × 3')
+  expect(screen.getByLabelText(`Perhitungan 2 ${item.uraian}`)).toHaveValue('2 × 1,5')
+  expect(screen.getByRole('button', { name: /Simpan perubahan \(0 item\)/ })).toBeDisabled()
 })
 
 test('RAB disahkan: hanya baca', () => {
@@ -87,4 +89,49 @@ test('RAB sedang menunggu dicek: hanya baca, dengan petunjuk menariknya kembali'
   expect(screen.queryByLabelText(`Perhitungan ${item.uraian}`)).toBeNull()
   expect(screen.getByText(/RAB sedang menunggu dicek/)).toBeInTheDocument()
   rab.proyek.rab_diajukan_pada = null
+})
+
+test('tombol + menambah baris di bawahnya; volume = jumlah semua baris dan tersimpan per baris', async () => {
+  ;(api.simpanBackup as Mock).mockResolvedValue(undefined)
+  tampil()
+  const baris = screen.getByRole('row', { name: new RegExp(`^${item.uraian}`) })
+  await userEvent.type(screen.getByLabelText(`Perhitungan ${item.uraian}`), '10 × 2')
+  await userEvent.click(within(baris).getByRole('button', { name: `Tambah baris perhitungan ${item.uraian}` }))
+  const kedua = screen.getByLabelText(`Perhitungan 2 ${item.uraian}`)
+  expect(kedua).toHaveFocus()
+  await userEvent.type(kedua, '10 + 1')
+  expect(within(baris).getByTestId('vol-backup')).toHaveTextContent('31')
+  await userEvent.click(screen.getByRole('button', { name: /Simpan perubahan \(1 item\)/ }))
+  const kosong = { label: '', p: null, l: null, t: null, koef: null }
+  expect(api.simpanBackup).toHaveBeenCalledWith('p1', item.id, 'rencana', [{ ...kosong, rumus: '10 × 2', qty: 20 }, { ...kosong, rumus: '10 + 1', qty: 11 }])
+})
+
+test('menambah baris kosong belum dianggap perubahan; baris tambahan bisa dihapus', async () => {
+  segmen.data = [{ id: 's1', rab_item_id: item.id, jenis: 'rencana', urutan: 1, label: '', qty: 20, p: null, l: null, t: null, koef: null, rumus: '4 × 5' }]
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: `Tambah baris perhitungan ${item.uraian}` }))
+  expect(screen.getByRole('button', { name: /Simpan perubahan/ })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: `Hapus baris perhitungan 2 ${item.uraian}` }))
+  expect(screen.queryByLabelText(`Perhitungan 2 ${item.uraian}`)).toBeNull()
+})
+
+test('hitungan besi: koefisien dipilih dari daftar atau diketik, hasil panjang × koefisien', async () => {
+  ;(api.simpanBackup as Mock).mockResolvedValue(undefined)
+  tampil()
+  const baris = screen.getByRole('row', { name: new RegExp(`^${item.uraian}`) })
+  await userEvent.click(within(baris).getByRole('button', { name: `Hitungan besi ${item.uraian}` }))
+  await userEvent.type(screen.getByLabelText(`Perhitungan ${item.uraian}`), '12 × 4,5')
+  expect(within(baris).getByText('Pilih besi atau isi koefisiennya')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /Simpan perubahan/ }))
+  expect(api.simpanBackup).not.toHaveBeenCalled()
+  const koef = screen.getByLabelText(`Koefisien besi ${item.uraian}`)
+  await userEvent.selectOptions(screen.getByLabelText(`Pilih besi ${item.uraian}`), 'Ø10 / D10 mm (0,617)')
+  expect(koef).toHaveValue('0,617')
+  expect(within(baris).getByTestId('vol-backup')).toHaveTextContent('33,318')
+  await userEvent.clear(koef)
+  await userEvent.type(koef, '0,62')
+  expect(screen.getByLabelText(`Pilih besi ${item.uraian}`)).toHaveDisplayValue('Isi manual')
+  expect(within(baris).getByTestId('vol-backup')).toHaveTextContent('33,48')
+  await userEvent.click(screen.getByRole('button', { name: /Simpan perubahan \(1 item\)/ }))
+  expect(api.simpanBackup).toHaveBeenCalledWith('p1', item.id, 'rencana', [{ label: '', rumus: '12 × 4,5', qty: 54, p: null, l: null, t: null, koef: 0.62 }])
 })
