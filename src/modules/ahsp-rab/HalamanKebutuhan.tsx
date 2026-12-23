@@ -58,7 +58,7 @@ export function HalamanKebutuhan() {
                   </tr>
                 ))}
                 <tr className="baris-total">
-                  <td className="kiri" colSpan={5}>Subtotal {JUDUL_JENIS[g.jenis].toLowerCase()}{!g.lengkap && ' (belum lengkap)'}</td>
+                  <td className="kiri" colSpan={5}>Subtotal {JUDUL_JENIS[g.jenis].replace(/^./, (c) => c.toLowerCase())}{!g.lengkap && ' (belum lengkap)'}</td>
                   <td className="kanan" data-testid={`subtotal-${g.jenis}`}>{angkaRupiah(g.subtotal)}</td>
                 </tr>
               </tbody>

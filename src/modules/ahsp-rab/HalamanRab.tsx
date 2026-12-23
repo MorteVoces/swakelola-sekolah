@@ -75,6 +75,7 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
   const lapanganMulai = useLapanganMulai(proyekId, tahap === 'terkunci').data ?? true
   const hak = hakRab({ tahap, jabatan, teamLeader: tl, lapanganMulai })
   const atur = server.pengaturan
+  const adaPpn = atur?.ppn_aktif ?? true
 
   // Analisa yang boleh dipakai proyek: kumpulan resmi pilihannya + custom (RAB lama tanpa pilihan: semua)
   const acuan = atur?.pustaka_id ?? null
@@ -127,7 +128,7 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
   }
   const kunci = async () => {
     const ok = await denganNilaiTerbaru(async (n) => {
-      if (!window.confirm(`Kunci RAB dengan nilai kontrak ${formatRupiah(n)} (termasuk PPN, dibulatkan)? Koefisien dan harga dibekukan. Sebelum pekerjaan lapangan mulai, perencana masih bisa membuka kuncinya.`)) return false
+      if (!window.confirm(`Kunci RAB dengan nilai kontrak ${formatRupiah(n)} (${adaPpn ? 'termasuk' : 'tanpa'} PPN, dibulatkan)? Koefisien dan harga dibekukan. Sebelum pekerjaan lapangan mulai, perencana masih bisa membuka kuncinya.`)) return false
       await sahkanRab(proyekId, n)
       return true
     })
@@ -185,7 +186,7 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
                 <dd>{atur.daerah} {atur.tahun}{hak.ubah && !ubahHarga && <button type="button" className="btn btn-sm btn-ghost" aria-label="Ubah harga dasar daerah" onClick={() => setUbahHarga(true)}>Ubah</button>}</dd>
               </div>
               <div className="strip-nilai">
-                <dt>Nilai kontrak, termasuk PPN{tahap === 'terkunci' ? '' : ' (belum dikunci)'}</dt>
+                <dt>Nilai kontrak{adaPpn ? ', termasuk PPN' : ', tanpa PPN'}{tahap === 'terkunci' ? '' : ' (belum dikunci)'}</dt>
                 <dd className="num" data-testid="nilai-kontrak">{nilaiTampil === null ? 'Belum lengkap' : formatRupiah(nilaiTampil)}</dd>
               </div>
             </dl>

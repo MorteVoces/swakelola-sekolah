@@ -136,7 +136,7 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
       )}
       {!tersaring.length && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada item{q || kategori || jenis !== 'semua' ? ' yang cocok' : ''}.</p>}
       <div className="overflow-x-auto">
-        <table className="tabel tabel-rupiah w-full text-sm" aria-label="Harga dasar">
+        <table className="tabel tabel-rupiah tabel-isian w-full text-sm" aria-label="Harga dasar">
           <thead>
             <tr>
               <th scope="col" style={{ width: '12%' }}>Kode</th><th scope="col" className="kiri">Uraian</th>

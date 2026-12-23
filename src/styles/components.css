@@ -460,9 +460,9 @@
   .tabel-rupiah .kanan, .app-main table.w-full.tabel-rupiah .kanan { text-align: right; }
   .tabel-rupiah td { font-variant-numeric: tabular-nums; }
   /* Baris bertingkat: ruang (A) biru, judul (I) lebih muda */
-  .tabel tr.baris-ruang > * , .tabel tbody tr.baris-ruang:hover > * { background: var(--baris-ruang); color: var(--text-primary); font-weight: 700; font-size: inherit; border-right-color: var(--border-subtle); }
-  .tabel tr.baris-judul > *, .tabel tbody tr.baris-judul:hover > * { background: var(--baris-judul); color: var(--text-primary); font-weight: 600; font-size: inherit; border-right-color: var(--border-subtle); }
-  .tabel .baris-judul[data-tingkat="2"] > *, .tabel .baris-judul[data-tingkat="3"] > * { font-weight: 500; }
+  .app-main table.tabel tbody tr.baris-ruang > *, .tabel tr.baris-ruang > *, .tabel tbody tr.baris-ruang:hover > * { background: var(--baris-ruang); color: var(--text-primary); font-weight: 700; font-size: inherit; border-right-color: var(--border-subtle); }
+  .app-main table.tabel tbody tr.baris-judul > *, .tabel tr.baris-judul > *, .tabel tbody tr.baris-judul:hover > * { background: var(--baris-judul); color: var(--text-primary); font-weight: 600; font-size: inherit; border-right-color: var(--border-subtle); }
+  .app-main table.tabel tbody tr.baris-judul[data-tingkat="2"] > *, .app-main table.tabel tbody tr.baris-judul[data-tingkat="3"] > * { font-weight: 500; }
 
   /* Tabel panjang digulir di dalam kotaknya sendiri supaya kepala kolom tetap terlihat */
   .lembar-gulir { overflow-x: auto; }

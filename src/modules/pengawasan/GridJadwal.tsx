@@ -67,7 +67,7 @@ export function GridJadwal(p: {
             <th scope="col" className="p-2 text-right">Bobot (%)</th>
             <th scope="col" className="p-2 text-center">Mulai</th>
             <th scope="col" className="p-2 text-center">Selesai</th>
-            {minggu.map((m) => <th key={m} scope="col" className="p-1 text-center num" style={{ minWidth: 56 }}>M{m}</th>)}
+            {minggu.map((m) => <th key={m} scope="col" className="p-1 text-center num tengah" style={{ minWidth: 56 }}>M{m}</th>)}
           </tr>
         </thead>
         <tbody>

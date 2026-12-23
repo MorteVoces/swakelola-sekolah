@@ -1,6 +1,7 @@
 // Satuan sebagai dropdown (daftar per jenis) dengan pilihan "Lainnya…" untuk satuan di luar daftar.
 import { useState, type KeyboardEvent } from 'react'
 import { List } from 'lucide-react'
+import { satuanTampil } from '../../lib/format'
 import { DAFTAR_SATUAN, satuanDaftar, type JenisSatuan } from './satuan-core'
 
 const LAIN = '__lain'
@@ -31,7 +32,7 @@ export function PilihSatuan(p: {
     <select id={p.id} aria-label={p['aria-label']} className={p.className ?? 'input'} value={cocok ?? ''} disabled={p.disabled} onKeyDown={p.onKeyDown}
       onChange={(e) => { if (e.target.value === LAIN) { setLain(true); p.onChange('') } else p.onChange(e.target.value) }}>
       <option value="">Pilih</option>
-      {DAFTAR_SATUAN[p.jenis].map((s) => <option key={s} value={s}>{s}</option>)}
+      {DAFTAR_SATUAN[p.jenis].map((s) => <option key={s} value={s}>{satuanTampil(s)}</option>)}
       <option value={LAIN}>Lainnya…</option>
     </select>
   )

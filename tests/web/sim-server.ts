@@ -76,7 +76,7 @@ function dataRab() {
     })
   })
   const { nama_sekolah, status_rab, nilai_bantuan, tahun_anggaran, rab_diajukan_pada, rab_catatan } = s.proyek
-  return salin({ proyek: { id: 'p1', nama_sekolah, status_rab, nilai_bantuan, tahun_anggaran, rab_diajukan_pada, rab_catatan }, pengaturan: s.pengaturan, menu: s.menu, item: s.item, komponen })
+  return salin({ proyek: { id: 'p1', nama_sekolah, status_rab, nilai_bantuan, tahun_anggaran, rab_diajukan_pada, rab_catatan }, pengaturan: s.pengaturan, menu: s.menu, item: s.item.map((i) => ({ ...i, overhead_persen: s.ahsp.find((a) => a.id === i.ahsp_id)?.overhead_persen ?? 0 })), komponen })
 }
 const rabTerbuka = () => { if (S.sim.proyek.status_rab !== 'draf' || S.sim.proyek.rab_diajukan_pada) throw new Error('Tidak tersimpan: RAB terkunci atau Anda tidak berhak') }
 export const apiRab = {

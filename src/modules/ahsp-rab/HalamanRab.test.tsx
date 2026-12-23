@@ -248,6 +248,13 @@ describe('harga satuan dari analisa', () => {
     await waitFor(() => expect(isi('Plafon gypsum tahan air')).toMatchObject({ ahsp_id: baru.id, satuan: 'm2' }))
   })
 
+  test('harga satuan di RAB sama dengan harga satuan analisa, termasuk overhead dan keuntungan', async () => {
+    Object.assign(S.sim.ahsp.find((a) => a.id === 'aPlafon')!, { overhead_persen: 10 })
+    await tampil()
+    // 72.250 + 10%
+    expect(within(screen.getByRole('row', { name: 'Pasang plafon gypsum' })).getByText('79.475,00')).toBeInTheDocument()
+  })
+
   test('rincian analisa bisa dilihat dari harga satuan', async () => {
     await tampil()
     await userEvent.click(tombol('Harga satuan Pasang plafon gypsum'))
