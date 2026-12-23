@@ -36,8 +36,8 @@ beforeEach(() => vi.clearAllMocks())
 
 test('ringkasan saldo dihitung dari transaksi dan pajak', () => {
   tampil(['admin'])
-  expect(screen.getByText('Rp 207.439.000')).toBeInTheDocument()
-  expect(screen.getByText('Rp 39.000')).toBeInTheDocument()
+  expect(screen.getByText('Rp 207.439.000,00')).toBeInTheDocument()
+  expect(screen.getByText('Rp 39.000,00')).toBeInTheDocument()
 })
 
 test('admin mencatat pengeluaran beserta pajak', async () => {
@@ -126,7 +126,7 @@ test('pengawas hanya melihat, tanpa form dan tanpa tab aktual', () => {
 test('cetak BKU Agustus: saldo akhir dan terbilang', () => {
   tampil(['admin'], '/proyek/p1/keuangan/cetak/buku/bku/2026-08', '/proyek/:id/keuangan/cetak/buku/:jenis/:bulan', <HalamanCetakBuku />)
   expect(screen.getByText(/BUKU KAS UMUM/)).toBeInTheDocument()
-  expect(screen.getAllByText('Rp 207.400.000').length).toBeGreaterThan(0)
+  expect(screen.getAllByText('207.400.000,00').length).toBeGreaterThan(0)
 })
 
 test('cetak buku bank format klien: judul BUKU BANK, kolom bernomor, saldo awal, tanpa baris pajak, TTD tiga pihak', () => {
@@ -134,7 +134,7 @@ test('cetak buku bank format klien: judul BUKU BANK, kolom bernomor, saldo awal,
   expect(screen.getByText('BUKU BANK')).toBeInTheDocument()
   expect(screen.getByText('Bulan Agustus 2026')).toBeInTheDocument()
   const tabel = screen.getByText('Saldo awal').closest('table')!
-  expect(within(tabel).getByRole('columnheader', { name: 'Debet/ Penerimaan (Rp.)' })).toBeInTheDocument()
+  expect(within(tabel).getByRole('columnheader', { name: 'Debet/ Penerimaan (Rp)' })).toBeInTheDocument()
   expect(within(tabel).getByText('Saldo awal')).toBeInTheDocument()
   expect(within(tabel).queryByText(/PPh 22/)).toBeNull()
   expect(within(tabel).getByText('Semen 40 zak')).toBeInTheDocument()

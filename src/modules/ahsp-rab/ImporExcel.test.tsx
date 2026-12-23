@@ -2,28 +2,32 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { vi, type Mock } from 'vitest'
-import { ImporWorkbook } from './ImporWorkbook'
+import { ImporExcel } from './ImporExcel'
 import * as io from './excel-io'
 import * as pustaka from './api-pustaka'
 import * as rab from './api-rab'
-import { REHAB, SEMUA } from './impor-workbook-uji'
+import { SEMUA } from './impor-workbook-uji'
 import type { Pustaka } from '../../lib/db-types'
 
-vi.mock('./excel-io', () => ({ bacaWorkbook: vi.fn() }))
+vi.mock('./excel-io', () => ({ bacaWorkbook: vi.fn(), unduhTemplate: vi.fn() }))
 vi.mock('./api-pustaka', () => ({ buatPustaka: vi.fn(), imporSumberDaya: vi.fn(), imporAhsp: vi.fn() }))
 vi.mock('./api-rab', () => ({ imporRab: vi.fn(), simpanPengaturan: vi.fn() }))
 
+const AHSP = [{ id: 'a1', kantor_id: 'k1', pustaka_id: 'pJabar', kode: 'A.1', uraian: 'Pasangan bata', satuan: 'm2', overhead_persen: 0, dibuat_oleh: null, dibuat_pada: '', komponen: [] }]
 const PUSTAKA: Pustaka[] = [{ id: 'pCustom', kantor_id: 'k1', nama: 'Custom', jenis: 'custom', dibuat_pada: '' }]
 function tampil(o: { pustaka?: Pustaka[] } = {}) {
   const onSelesai = vi.fn()
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ImporWorkbook proyekId="p1" kantorId="k1" daerah="Kota Bogor" tahun={2026} pustaka={o.pustaka ?? PUSTAKA} onSelesai={onSelesai} />
+      <ImporExcel ahsp={AHSP} proyekId="p1" kantorId="k1" daerah="Kota Bogor" tahun={2026} pustaka={o.pustaka ?? PUSTAKA} onSelesai={onSelesai} />
     </QueryClientProvider>,
   )
   return { onSelesai }
 }
-const pilihFile = () => userEvent.upload(screen.getByLabelText('Pilih file Excel RAB tim'), new File(['x'], 'RAB - RUANGAN - PAUD KENANGA.xlsx'))
+const pilihFile = async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'Impor Excel' }))
+  await userEvent.upload(screen.getByLabelText('Pilih file Excel RAB'), new File(['x'], 'RAB - RUANGAN - PAUD KENANGA.xlsx'))
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -40,7 +44,7 @@ test('pratinjau: jumlah material/upah/AHSP, sheet RAB dengan centang dari rekap,
   expect(within(p).getByText(/2 analisa/)).toBeInTheDocument()
   expect(within(p).getByRole('checkbox', { name: /Ruang Kelas · REHAB KELAS \(1\)/ })).toBeChecked()
   expect(within(p).getByRole('checkbox', { name: /Mebeler Ruang Kelas · MEBELER KELAS/ })).not.toBeChecked()
-  expect(within(p).getByLabelText('Nama pustaka acuan baru')).toHaveValue('Excel KB KENANGA 2026')
+  expect(within(p).getByLabelText('Nama kumpulan analisa resmi')).toHaveValue('Excel KB KENANGA 2026')
   expect(within(p).getByText(/catatan/)).toBeInTheDocument()
 })
 
@@ -74,11 +78,39 @@ test('pustaka bernama sama sudah ada: dipakai ulang (impor ulang memperbarui, ti
   expect((pustaka.imporAhsp as Mock).mock.calls[0][1]).toBe('pLama')
 })
 
-test('bukan file RAB tim: diberi tahu dan diarahkan ke impor pintar', async () => {
-  ;(io.bacaWorkbook as Mock).mockResolvedValue([REHAB])
+const KEPALA = ['Kategori', 'Menu', 'Jumlah Menu', 'Satuan Menu', 'Judul', 'Sub Judul', 'Kode Analisa', 'Uraian Pekerjaan', 'Satuan', 'Volume', 'Harga Satuan']
+
+test('template web dikenali: pratinjau per ruang, lalu impor', async () => {
+  ;(io.bacaWorkbook as Mock).mockResolvedValue([{ nama: 'RAB', rows: [KEPALA,
+    ['rehabilitasi', 'Ruang Kelas 1', 1, 'Ruang', 'Pekerjaan dinding', '', 'A.1', 'Pasangan bata', 'm2', 12.5, ''],
+    ['rehabilitasi', 'Ruang Kelas 1', 1, 'Ruang', '', '', '', 'Papan nama', 'bh', 2, 150000],
+    ['rehabilitasi', 'Ruang Kelas 1', 1, 'Ruang', '', '', '', 'Bersih-bersih', 'ls', 1, '']] }])
+  const { onSelesai } = tampil()
+  await pilihFile()
+  const baris = within(await screen.findByRole('table', { name: 'Isi file' })).getByRole('row', { name: /Ruang Kelas 1/ })
+  expect(within(baris).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Ruang Kelas 1 (1 ruang)', 'Rehabilitasi', '3', '2', '300.000,00'])
+  expect(screen.getByText(/2 item belum cocok dengan analisa/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Impor ke RAB' }))
+  await waitFor(() => expect(onSelesai).toHaveBeenCalledWith('1 ruang, 3 item diimpor'))
+  expect((rab.imporRab as Mock).mock.calls[0][1].item.map((i: { kode_ahsp: string | null; harga_manual: bigint | null }) => [i.kode_ahsp, i.harga_manual])).toEqual([['A.1', null], [null, 150000n], [null, 0n]])
+  expect(pustaka.buatPustaka).not.toHaveBeenCalled()
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('tabel RAB biasa dikenali walau bukan template; baris salah menahan impor', async () => {
+  ;(io.bacaWorkbook as Mock).mockResolvedValue([{ nama: 'Catatan', rows: [['Halo']] }, { nama: 'Sheet1', rows: [
+    ['No', 'Uraian Pekerjaan', 'Volume', 'Satuan', 'Harga Satuan'], ['A', 'REHAB KELAS'], ['1', 'Pasangan bata', 'dua', 'm2', 1000]] }])
   tampil()
   await pilihFile()
-  expect(await screen.findByRole('alert')).toHaveTextContent('bukan format RAB tim')
+  expect(await screen.findByRole('alert')).toHaveTextContent("Baris 3: Pasangan bata: volume 'dua' tidak terbaca")
+  expect(screen.getByRole('button', { name: 'Impor ke RAB' })).toBeDisabled()
+})
+
+test('file lain: diberi tahu apa yang kurang', async () => {
+  ;(io.bacaWorkbook as Mock).mockResolvedValue([{ nama: 'Surat', rows: [['Kepada Yth.']] }])
+  tampil()
+  await pilihFile()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Tabel RAB tidak ditemukan')
 })
 
 test('gagal di tengah: pesan menyebut langkahnya', async () => {
@@ -86,6 +118,6 @@ test('gagal di tengah: pesan menyebut langkahnya', async () => {
   tampil()
   await pilihFile()
   await userEvent.click(await screen.findByRole('button', { name: 'Impor ke RAB' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Gagal menyimpan AHSP: Kode sumber daya X tidak ada')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Gagal menyimpan analisa: Kode sumber daya X tidak ada')
   expect(rab.imporRab).not.toHaveBeenCalled()
 })

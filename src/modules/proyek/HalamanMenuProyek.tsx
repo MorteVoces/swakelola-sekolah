@@ -10,6 +10,7 @@ import { useRingkasanProyek } from '../dashboard/RingkasanProyek'
 import { LABEL_CUACA, usePengawasan } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
 import { GrafikBatang } from '../../lib/GrafikBatang'
+import { tahapRab } from '../ahsp-rab/status-rab-core'
 import { DashboardAdmin } from '../dashboard/DashboardAdmin'
 import { useIntip } from '../../layout/intip'
 import { formatPersen } from '../pengawasan/ringkas'
@@ -74,6 +75,7 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
   const jabatan = useJabatan(proyek.id)
   const pg = usePengawasan(proyek.id)
   const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'isi_harian') || !!pengguna?.team_leader
+  const bolehCekRab = !!pengguna?.team_leader || jabatan.includes('pengawas')
   const r = q.data?.ring
   const harian = pg.data?.harian ?? []
   const terakhir = harian.map((h) => h.tanggal).sort().pop()
@@ -90,6 +92,14 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
         </div>
         <Link to={`/proyek/${proyek.id}/info`} className="btn btn-ghost">Data sekolah</Link>
       </div>
+
+      {tahapRab(proyek) === 'dicek' && (
+        <div className="list-row flex flex-wrap items-center gap-2" role="status">
+          <span className="badge warn">Menunggu dicek</span>
+          <p className="text-sm mr-auto">{bolehCekRab ? 'Perencana sudah menyerahkan RAB. Cek lalu kunci, atau kembalikan dengan catatan.' : 'RAB sudah diserahkan dan menunggu dicek.'}</p>
+          <Link to={`/proyek/${proyek.id}/rab`} className="btn btn-sm">{bolehCekRab ? 'Cek RAB' : 'Buka RAB'}</Link>
+        </div>
+      )}
 
       <div className="grid gap-3 sm:gap-4 grid-cols-2 xl:grid-cols-4">
         <KartuAngka judul="Progres rencana" Ikon={CalendarClock}>
@@ -160,8 +170,8 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
 
       {(q.data?.perMenu?.length ?? 0) > 1 && (
         <div className="card space-y-2">
-          <h2 className="font-semibold text-lg">Progres per menu</h2>
-          <GrafikBatang judul="Progres per menu" maks={100} kategori={q.data!.perMenu.map((m) => m.nama)} format={formatPersen}
+          <h2 className="font-semibold text-lg">Progres per ruang</h2>
+          <GrafikBatang judul="Progres per ruang" maks={100} kategori={q.data!.perMenu.map((m) => m.nama)} format={formatPersen}
             seri={[{ nama: 'Realisasi', nilai: q.data!.perMenu.map((m) => m.progres), warna: 'utama' }]} />
         </div>
       )}

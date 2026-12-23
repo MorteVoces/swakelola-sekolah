@@ -1,4 +1,4 @@
-// Simulasi alur perencana dari proyek kosong sampai kurva S disahkan, dengan "server" di memori (sim-server.ts).
+// Simulasi alur perencana dari proyek kosong sampai kurva S terkunci, dengan "server" di memori (sim-server.ts).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -35,62 +35,69 @@ const buka = (url: string) => render(
 
 beforeEach(() => { S.sim = simBaru({ peran: ['perencana'] }); localStorage.clear() })
 
-test('perencana: RAB kosong → menu di tabel → item AHSP → judul + analisa baru → volume di sel → rekap → pengawas mengunci', async () => {
+test('perencana: RAB kosong → ketik ruang, judul, pekerjaan → analisa resmi dan analisa baru → rekap → minta dicek → pengawas mengunci', async () => {
   const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const tombol = (name: string | RegExp) => screen.getByRole('button', { name })
+  const item = (uraian: string) => S.sim.item.find((i) => i.uraian === uraian)
+  const barisBaru = () => screen.getByLabelText('Uraian baris baru')
+  const isiVolume = async (nama: string, v: string) => {
+    await userEvent.click(tombol(`Volume ${nama}`))
+    const e = screen.getByRole('textbox', { name: `Volume ${nama}` })
+    await userEvent.clear(e)
+    await userEvent.type(e, v)
+  }
   buka('/proyek/p1/rab')
-  // 1. Proyek kosong: tabel RAB langsung tampil; menu pertama diisi di baris terakhir tabel
+  // 1. Proyek kosong: satu baris kosong; ruang, judul, dan pekerjaan diketik berurutan di situ
   expect(await screen.findByRole('table', { name: 'Tabel RAB' })).toBeInTheDocument()
-  await userEvent.type(screen.getByLabelText('Nama menu baru'), 'Ruang Kelas 1')
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah menu' }))
-  // 2. Tambah item dari AHSP resmi: kode analisa di kolom sendiri
-  await userEvent.type(await screen.findByRole('combobox', { name: 'Kode analisa item baru di Ruang Kelas 1' }), 'plafon')
-  await userEvent.click(screen.getByRole('option', { name: /\[A\.4\.4\] - Pasang plafon gypsum/ }))
-  await userEvent.type(screen.getByLabelText('Volume item baru di Ruang Kelas 1'), '20{Enter}')
-  expect(await screen.findByRole('button', { name: 'Ubah volume Pasang plafon gypsum' })).toHaveTextContent('20')
-  expect(S.sim.item[0]).toMatchObject({ ahsp_id: 'aPlafon', volume: '20' })
-  // 3. Judul baru lewat tombol +, lalu item tanpa analisa di pustaka → buat analisa baru di tempat
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah judul di Ruang Kelas 1' }))
-  await userEvent.type(screen.getByLabelText('Nama judul baru di Ruang Kelas 1'), 'Pekerjaan lisplang{Enter}')
-  await userEvent.type(screen.getByRole('combobox', { name: 'Kode analisa item baru di Pekerjaan lisplang' }), 'Lisplang GRC')
-  await userEvent.click(screen.getByRole('option', { name: 'Buat analisa baru "Lisplang GRC"' }))
+  await userEvent.type(barisBaru(), 'Ruang Kelas 1{Enter}')
+  await waitFor(() => expect(S.sim.menu[0]).toMatchObject({ nama: 'Ruang Kelas 1' }))
+  await userEvent.type(barisBaru(), 'Pasang plafon kelas{Enter}')
+  await waitFor(() => expect(item('Pasang plafon kelas')).toBeDefined())
+  // 2. Harga satuan hanya dari analisa: pilih analisa resmi
+  await userEvent.click(tombol('Harga satuan Pasang plafon kelas'))
+  await userEvent.click(tombol(/Analisa resmi/))
+  await userEvent.type(screen.getByRole('combobox'), 'plafon')
+  await userEvent.click(screen.getByRole('option', { name: /Pasang plafon gypsum/ }))
+  await isiVolume('Pasang plafon kelas', '20{Enter}')
+  await waitFor(() => expect(item('Pasang plafon kelas')).toMatchObject({ ahsp_id: 'aPlafon', satuan: 'm2', volume: '20' }))
+  // 3. Pekerjaan tanpa analisa di daftar: buat analisa baru dari kosong
+  await userEvent.type(barisBaru(), 'Lisplang GRC{Enter}')
+  await waitFor(() => expect(item('Lisplang GRC')).toBeDefined())
+  expect(tombol('Minta dicek')).toBeDisabled()
+  await userEvent.click(tombol('Harga satuan Lisplang GRC'))
+  await userEvent.click(tombol(/Analisa custom/))
+  await userEvent.click(tombol('Buat analisa baru'))
   const d = screen.getByRole('dialog', { name: 'Analisa baru' })
   await userEvent.selectOptions(within(d).getByLabelText('Satuan analisa'), 'm1')
-  await userEvent.type(within(d).getByLabelText('Cari tenaga kerja'), 'tukang')
-  await userEvent.click(within(d).getByRole('button', { name: /L\.02 · Tukang kayu/ }))
   await userEvent.type(within(d).getByLabelText('Koefisien Tukang kayu'), '0,2')
-  await userEvent.click(within(d).getByRole('button', { name: 'Simpan & pakai di RAB' }))
+  await userEvent.click(within(d).getByRole('button', { name: 'Simpan dan pakai di RAB' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah item ke Pekerjaan lisplang' }))
-  expect(await screen.findByRole('button', { name: 'Ubah volume Lisplang GRC' })).toBeInTheDocument()
-  expect(S.sim.item.find((i) => i.uraian === 'Lisplang GRC')).toMatchObject({ kelompok: 'Pekerjaan lisplang' })
   expect(S.sim.ahsp.find((a) => a.kode === 'ATP-0001')?.pustaka_id).toBe('pCustom')
   // 4. Volume di sel: Esc membatalkan, Enter menyimpan
-  await userEvent.click(screen.getByRole('button', { name: 'Ubah volume Lisplang GRC' }))
-  await userEvent.type(screen.getByRole('textbox', { name: 'Ubah volume Lisplang GRC' }), '99{Escape}')
-  expect(S.sim.item.find((i) => i.uraian === 'Lisplang GRC')!.volume).toBe('0')
-  await userEvent.click(screen.getByRole('button', { name: 'Ubah volume Lisplang GRC' }))
-  const sel = screen.getByRole('textbox', { name: 'Ubah volume Lisplang GRC' })
-  await userEvent.clear(sel)
-  await userEvent.type(sel, '36{Enter}')
-  await waitFor(() => expect(S.sim.item.find((i) => i.uraian === 'Lisplang GRC')!.volume).toBe('36'))
-  // 5. Rekap: 20 m2 × (10.000 + 29.000 + 33.250) + 36 m1 × 29.000 = 1.445.000 + 1.044.000
+  await isiVolume('Lisplang GRC', '99{Escape}')
+  await isiVolume('Lisplang GRC', '36{Enter}')
+  await waitFor(() => expect(item('Lisplang GRC')).toMatchObject({ volume: '36', satuan: 'm1' }))
+  // 5. Rekap: 20 m2 × 72.250 + 36 m1 × 29.000 = 1.445.000 + 1.044.000
   await userEvent.click(screen.getByRole('tab', { name: 'Rekap + PPN' }))
   const rekap = await screen.findByRole('table', { name: 'Rekapitulasi RAB' })
-  expect(within(rekap).getByRole('row', { name: 'Dibulatkan' })).toHaveTextContent('2.489.000')
+  expect(within(rekap).getByRole('row', { name: 'Dibulatkan' })).toHaveTextContent('2.489.000,00')
   await userEvent.click(screen.getByRole('tab', { name: 'RAB' }))
-  // 6. Perencana tidak mengesahkan; pengawas mengecek lalu mengunci → terkunci, angka tidak bisa diklik
-  expect(screen.queryByRole('button', { name: /Sahkan RAB|kunci RAB/ })).toBeNull()
+  // 6. Minta dicek → angka tidak bisa diubah; pengawas mengunci
+  await waitFor(() => expect(tombol('Minta dicek')).toBeEnabled())
+  await userEvent.click(tombol('Minta dicek'))
+  expect(await screen.findByText('RAB sedang dicek pengawas')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Volume/ })).toBeNull()
   cleanup()
   S.sim.peran = ['pengawas']
   buka('/proyek/p1/rab')
-  await userEvent.click(await screen.findByRole('button', { name: 'RAB sudah dicek, kunci RAB' }))
-  expect(await screen.findByText('RAB terkunci karena sudah dicek pengawas')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /^Ubah volume/ })).toBeNull()
-  expect(S.sim.proyek.status_rab).toBe('disahkan')
+  await userEvent.click(await screen.findByRole('button', { name: 'Kunci RAB' }))
+  expect(await screen.findByText('RAB terkunci')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Volume/ })).toBeNull()
+  expect(S.sim.proyek).toMatchObject({ status_rab: 'disahkan', nilai_bantuan: 2_489_000 })
   konfirmasi.mockRestore()
 })
 
-test('perencana: kurva S usulan otomatis → klik minggu → sahkan; setelah sah hanya baca', async () => {
+test('perencana: kurva S usulan otomatis → klik minggu → kunci; setelah terkunci hanya baca', async () => {
   S.sim = simBaru({
     peran: ['perencana'],
     menu: [{ id: 'm1', proyek_id: 'p1', urutan: 1, kategori: 'rehabilitasi', nama: 'Ruang Kelas 1', jumlah: 1, satuan: 'Ruang' }],
@@ -109,8 +116,8 @@ test('perencana: kurva S usulan otomatis → klik minggu → sahkan; setelah sah
   expect(Math.min(...bongkar.minggu!)).toBeLessThanOrEqual(Math.min(...pasang.minggu!))
   await userEvent.click(screen.getByRole('button', { name: 'Pasang plafon gypsum minggu 12' }))
   await waitFor(() => expect(S.sim.jadwal.find((j) => j.rab_item_id === 'i2')!.minggu).toContain(12), { timeout: 3000 })
-  await userEvent.click(screen.getByRole('button', { name: 'Sahkan kurva S' }))
-  expect(await screen.findByText('Kurva S rencana terkunci karena sudah disahkan')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Kunci kurva S' }))
+  expect(await screen.findByText('Kurva S terkunci')).toBeInTheDocument()
   expect(S.sim.proyek.status_jadwal).toBe('disahkan')
   expect(screen.queryByRole('button', { name: /minggu \d+$/ })).toBeNull()
   konfirmasi.mockRestore()

@@ -12,7 +12,7 @@ const proyek: Proyek = {
 test('papan nama memuat jumlah dana, sumber dana APBN, pelaksana P2SP, dan waktu 120 HK', () => {
   render(<PapanNamaIsi proyek={proyek} />)
   expect(screen.getByText('Bantuan Pemerintah Program Revitalisasi Satuan Pendidikan Tahun 2026')).toBeInTheDocument()
-  expect(screen.getByText('Rp 392.426.700')).toBeInTheDocument()
+  expect(screen.getByText('Rp 392.426.700,00')).toBeInTheDocument()
   expect(screen.getByText('APBN Tahun Anggaran 2026')).toBeInTheDocument()
   expect(screen.getByText('Panitia Pembangunan Satuan Pendidikan (P2SP)')).toBeInTheDocument()
   expect(screen.getByText('120 HK (Hari Kalender)')).toBeInTheDocument()

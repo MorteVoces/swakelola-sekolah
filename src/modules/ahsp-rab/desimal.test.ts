@@ -1,4 +1,4 @@
-import { dariRupiah, formatDes, jumlah, kali, keRupiah, parseDes, parseDesKetik, bulatkan } from './desimal'
+import { desDb, dariRupiah, formatDes, jumlah, kali, keRupiah, parseDes, parseDesKetik, bulatkan, formatDesTetap } from './desimal'
 
 test('parseDes menerima gaya Indonesia dan number', () => {
   expect(parseDes('0,0667')).toBe(66_700n)
@@ -55,4 +55,17 @@ test('parseDes(number) di luar ±1e15 → null, bulatkan ke 4 desimal', () => {
   expect(parseDes(Number.NaN)).toBeNull()
   expect(bulatkan(parseDes('0,12345')!, 4)).toBe(parseDes('0,1235'))
   expect(bulatkan(parseDes('12,5')!, 4)).toBe(parseDes('12,5'))
+})
+
+test('format volume dan koefisien punya angka minimum di belakang koma', () => {
+  expect(formatDesTetap(parseDes('48')!)).toBe('48,00')
+  expect(formatDesTetap(parseDes('1250.1255')!)).toBe('1.250,1255')
+  expect(formatDesTetap(parseDes('0.1')!, 3, 6)).toBe('0,100')
+})
+
+test('desDb: titik dari database selalu desimal, juga bila tiga angka di belakangnya', () => {
+  expect(desDb('2.125')).toBe(parseDes('2,125'))
+  expect(desDb(1.125)).toBe(parseDes('1,125'))
+  expect(desDb('12')).toBe(parseDes('12'))
+  expect(desDb('1.250,5')).toBeNull()
 })

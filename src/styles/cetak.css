@@ -63,6 +63,7 @@
   .dok-tabel tr { break-inside: avoid; }
   .dok-tengah { text-align: center; }
   .dok-tabel .num { white-space: nowrap; }
+  .dok-tabel td.dok-tengah { font-variant-numeric: tabular-nums; }
   .dok-tabel-rapat { font-size: 7.5pt; }
   .dok-tabel-rapat th, .dok-tabel-rapat td { padding: 0.6mm 0.8mm; }
   .dok-grup td, .dok-sub td, .dok-total td { font-weight: 700; }

@@ -14,21 +14,21 @@ export interface Riwayat {
 
 const LABEL_TABEL: Record<string, string> = {
   proyek: 'Info proyek', pejabat_proyek: 'Pejabat proyek', penugasan: 'Tim proyek', pengguna: 'Pengguna',
-  rab_pengaturan: 'Pengaturan RAB', rab_menu: 'Menu RAB', rab_item: 'Item RAB', jadwal_item: 'Jadwal', jadwal_revisi: 'Revisi jadwal', mc0: 'MC 0%', mc0_item: 'Item MC 0%',
+  rab_pengaturan: 'Pengaturan RAB', rab_menu: 'Ruang RAB', rab_item: 'Item RAB', jadwal_item: 'Jadwal', jadwal_revisi: 'Revisi jadwal', mc0: 'MC 0%', mc0_item: 'Item MC 0%',
   laporan_harian: 'Laporan harian', harian_tenaga: 'Tenaga harian', harian_alat: 'Alat harian', harian_material: 'Material harian', harian_kegiatan: 'Kegiatan harian',
   foto: 'Foto', foto_eksterior: 'Foto eksterior', foto_grup: 'Grup foto', foto_grup_isi: 'Isi grup foto', berkas_proyek: 'Dokumen proyek', dokumen_sekolah: 'Dokumen sekolah',
   transaksi: 'Transaksi', transaksi_pajak: 'Pajak transaksi', pekerja: 'Pekerja', hari_kerja: 'Hari kerja', material_mutasi: 'Logistik material',
   transport: 'Transport', transport_penerima: 'Penerima transport', pelaksana: 'Pelaksana', pengeluaran_aktual: 'Pengeluaran aktual',
   cco: 'CCO', cco_item: 'Item CCO', backup_segmen: 'Backup volume', kerusakan: 'Analisis kerusakan',
   pbj: 'PBJ', pbj_item: 'Item PBJ', pbj_penyedia: 'Penyedia PBJ', pbj_harga: 'Harga penawaran PBJ',
-  rpd_pengaturan: 'Pengaturan RPD', rpd_menu: 'RPD per menu', ttd_dokumen: 'Tanda tangan dokumen', penanda_tangan: 'Penanda tangan',
-  pustaka: 'Pustaka AHSP', ahsp: 'AHSP', ahsp_komponen: 'Komponen AHSP', sumber_daya: 'Sumber daya', harga_dasar: 'Harga dasar',
+  rpd_pengaturan: 'Pengaturan RPD', rpd_menu: 'RPD per ruang', ttd_dokumen: 'Tanda tangan dokumen', penanda_tangan: 'Penanda tangan',
+  pustaka: 'Kumpulan analisa', ahsp: 'Analisa', ahsp_komponen: 'Komponen analisa', sumber_daya: 'Bahan, upah, dan alat', harga_dasar: 'Harga dasar',
 }
 const LABEL_KOLOM: Record<string, string> = {
   harga_manual: 'Harga', nama_sekolah: 'Nama sekolah', tanggal_survei: 'Tanggal survei', kondisi_eksisting: 'Kondisi eksisting',
   nomor_bukti: 'Nomor bukti', nomor_bpb: 'Nomor BPB', minggu_mulai: 'Minggu mulai', minggu_selesai: 'Minggu selesai',
-  cuaca_pagi: 'Cuaca pagi', cuaca_siang: 'Cuaca siang', cuaca_sore: 'Cuaca sore', cuaca_malam: 'Cuaca malam', jam_kerja_siang: 'Jam kerja siang', jam_kerja_malam: 'Jam kerja malam', rencana_besok: 'Rencana kerja besok', tanggal_laporan: 'Tanggal laporan', nilai_bantuan: 'Nilai bantuan', tanggal_mulai: 'Tanggal mulai',
-  durasi_hari: 'Durasi (hari)', menu_id: 'Menu', rab_item_id: 'Item RAB', persen_perencanaan: 'Biaya perencanaan (%)',
+  cuaca_pagi: 'Cuaca pagi', cuaca_siang: 'Cuaca siang', cuaca_sore: 'Cuaca sore', cuaca_malam: 'Cuaca malam', jam_kerja_siang: 'Jam kerja siang', jam_kerja_malam: 'Jam kerja malam', rencana_besok: 'Rencana kerja besok', tanggal_laporan: 'Tanggal laporan', nilai_bantuan: 'Nilai kontrak', tanggal_mulai: 'Tanggal mulai',
+  durasi_hari: 'Durasi (hari)', menu_id: 'Ruang', rab_catatan: 'Catatan RAB', rab_item_id: 'Item RAB', persen_perencanaan: 'Biaya perencanaan (%)',
   persen_pengawasan: 'Biaya pengawasan (%)', persen_pengelolaan: 'Biaya pengelolaan (%)',
 }
 const rapikan = (s: string) => { const t = s.replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1) }
@@ -37,7 +37,7 @@ export const labelKolom = (k: string) => LABEL_KOLOM[k] ?? rapikan(k)
 
 /** Kolom sistem: tidak ditampilkan dan tidak pernah ditulis ulang saat urungkan. */
 const SISTEM = new Set(['id', 'proyek_id', 'kantor_id', 'dibuat_oleh', 'dibuat_pada', 'diubah_oleh', 'diubah_pada', 'path', 'path_thumb',
-  'status_rab', 'status_jadwal', 'disahkan_oleh', 'disahkan_pada', 'status', 'disetujui_oleh', 'disetujui_pada', 'overhead_persen'])
+  'status_rab', 'status_jadwal', 'rab_diajukan_pada', 'rab_diajukan_oleh', 'judul_draf', 'disahkan_oleh', 'disahkan_pada', 'status', 'disetujui_oleh', 'disetujui_pada', 'overhead_persen'])
 
 function teks(v: unknown): string {
   if (v === null || v === undefined || v === '') return '—'

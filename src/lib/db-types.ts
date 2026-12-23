@@ -46,6 +46,11 @@ export interface Proyek {
   tanggal_mulai: string | null
   durasi_hari: number | null
   status_rab: StatusRab
+  /** Terisi = RAB menunggu dicek (hanya-baca). */
+  rab_diajukan_pada?: string | null
+  rab_diajukan_oleh?: string | null
+  /** Catatan pengawas saat mengembalikan RAB. */
+  rab_catatan?: string | null
   /** Kurva S rencana: draf (perencana menyusun) / disahkan (perubahan lewat revisi jadwal). */
   status_jadwal?: 'draf' | 'disahkan'
   /** Kop surat sekolah (migrasi 20261220000001_kop_ttd.sql); berkas di bucket 'berkas'. */
@@ -149,6 +154,8 @@ export interface RabMenu {
   nama: string
   jumlah: number
   satuan: string
+  /** Urutan judul termasuk yang belum berisi item ("Judul › Sub judul"); kosong = ikut urutan item. */
+  judul_draf?: string[]
   dibuat_oleh: string | null
 }
 

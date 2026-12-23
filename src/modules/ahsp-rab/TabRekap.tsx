@@ -1,10 +1,10 @@
-// Tab "Rekap + PPN": jumlah per menu, PPN (selalu dihitung; tarif bisa diubah), total, dibulatkan, terbilang.
+// Tab "Rekap + PPN": jumlah per ruang, PPN (selalu dihitung; tarif bisa diubah), total, dibulatkan, terbilang.
 import { useState } from 'react'
+import { angkaRupiah } from '../../lib/format'
 import type { HasilRab } from './ahsp-core'
 import { simpanPpn, type DataRab } from './api-rab'
 import { rekapRab } from './rab-tabel-core'
 
-const rp = (n: bigint) => Number(n).toLocaleString('id-ID')
 const persenTeks = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 2 })
 /** "11", "11,5", "12.25" → "11" / "11.5" / "12.25"; null bila bukan angka 0–100 (maks 2 desimal). */
 function bacaTarif(t: string): string | null {
@@ -32,24 +32,24 @@ export function TabRekap(p: { data: DataRab; hasil: HasilRab; bolehUbah: boolean
   }
 
   return (
-    <div className="space-y-3">
-      <div className="card p-0 overflow-x-auto">
-        <table className="tabel-rab w-full text-sm" aria-label="Rekapitulasi RAB">
+    <div>
+      <div className="lembar-gulir">
+        <table className="tabel tabel-rupiah w-full text-sm" aria-label="Rekapitulasi RAB">
           <thead>
-            <tr style={{ background: 'var(--bg-table-head)' }}>
-              <th scope="col" className="p-2 text-left" style={{ width: '8%' }}>No</th>
-              <th scope="col" className="p-2 text-left">Uraian</th>
-              <th scope="col" className="p-2 text-right" style={{ width: '22%' }}>Jumlah (Rp)</th>
-              <th scope="col" className="p-2 text-right" style={{ width: '12%' }}>Bobot</th>
+            <tr>
+              <th scope="col" style={{ width: 56 }}>No</th>
+              <th scope="col" className="kiri">Uraian</th>
+              <th scope="col" style={{ width: 100 }}>Bobot</th>
+              <th scope="col" className="kanan" style={{ width: 200 }}>Jumlah Harga (Rp)</th>
             </tr>
           </thead>
           <tbody>
             {r.baris.map((b) => (
               <tr key={b.nomor} aria-label={`${b.nomor} ${b.judul}`}>
-                <td className="p-2 font-semibold">{b.nomor}</td>
-                <td className="p-2">{b.judul}</td>
-                <td className="p-2 num">{rp(b.jumlah)}</td>
-                <td className="p-2 num">{persenTeks(b.bobot)}%</td>
+                <td>{b.nomor}</td>
+                <td className="kiri">{b.judul}</td>
+                <td>{persenTeks(b.bobot)}%</td>
+                <td className="kanan">{angkaRupiah(b.jumlah)}</td>
               </tr>
             ))}
           </tbody>
@@ -60,21 +60,22 @@ export function TabRekap(p: { data: DataRab; hasil: HasilRab; bolehUbah: boolean
               ['Total', r.total, true],
               ['Dibulatkan', r.dibulatkan, true],
             ] as const).map(([label, n, tebal]) => (
-              <tr key={label} aria-label={label} style={{ background: tebal ? 'var(--bg-table-group)' : undefined }}>
+              <tr key={label} aria-label={label} className={tebal ? 'baris-total' : undefined}>
                 <td />
-                <th scope="row" className={`p-2 text-left${tebal ? ' font-semibold' : ' font-normal'}`}>{label}</th>
-                <td className={`p-2 num${tebal ? ' font-semibold' : ''}`}>{rp(n)}</td>
+                <th scope="row" className="kiri">{label}</th>
                 <td />
+                <td className="kanan">{angkaRupiah(n)}</td>
               </tr>
             ))}
           </tfoot>
         </table>
       </div>
+      <div className="panel-isi space-y-3">
       <p className="text-sm">Terbilang: {r.terbilang}</p>
 
       <section className="grup-form space-y-2">
         <h2 className="font-semibold">Pengaturan PPN</h2>
-        <p className="form-ket">Digunakan untuk: menentukan tarif PPN yang ditambahkan ke total RAB. Terkunci setelah RAB dikunci pengawas.</p>
+        <p className="form-ket">Digunakan untuk: menentukan tarif PPN yang ditambahkan ke total RAB. Tidak bisa diubah selama RAB dicek atau terkunci.</p>
         <div className="flex flex-wrap items-end gap-4">
           <div>
             <label className="label" htmlFor="rk-tarif">Tarif PPN (%)</label>
@@ -85,6 +86,7 @@ export function TabRekap(p: { data: DataRab; hasil: HasilRab; bolehUbah: boolean
         </div>
         {galat && <p className="field-error">{galat}</p>}
       </section>
+      </div>
     </div>
   )
 }

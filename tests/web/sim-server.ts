@@ -2,6 +2,7 @@
 // objek bersama antar langkah, dan hook baca memakai react-query asli supaya invalidasi memicu render ulang.
 import { useQuery } from '@tanstack/react-query'
 import type { Jabatan } from '../../src/lib/db-types'
+import { terapkanSelisih, type IsiRabDb, type UbahanDb } from '../../src/modules/ahsp-rab/lembar-core'
 
 type Obj = Record<string, unknown>
 export interface Sim {
@@ -74,26 +75,37 @@ function dataRab() {
         harga: s.harga.find((h) => h.sumber_daya_id === d.id)?.harga ?? null, sumber: s.proyek.status_rab === 'disahkan' ? 'beku' : 'pustaka' }
     })
   })
-  return salin({ proyek: { id: 'p1', nama_sekolah: s.proyek.nama_sekolah, status_rab: s.proyek.status_rab }, pengaturan: s.pengaturan, menu: s.menu, item: s.item, komponen })
+  const { nama_sekolah, status_rab, nilai_bantuan, tahun_anggaran, rab_diajukan_pada, rab_catatan } = s.proyek
+  return salin({ proyek: { id: 'p1', nama_sekolah, status_rab, nilai_bantuan, tahun_anggaran, rab_diajukan_pada, rab_catatan }, pengaturan: s.pengaturan, menu: s.menu, item: s.item, komponen })
 }
-const rabTerbuka = () => { if (S.sim.proyek.status_rab !== 'draf') throw new Error('Tidak tersimpan: RAB terkunci atau Anda tidak berhak') }
+const rabTerbuka = () => { if (S.sim.proyek.status_rab !== 'draf' || S.sim.proyek.rab_diajukan_pada) throw new Error('Tidak tersimpan: RAB terkunci atau Anda tidak berhak') }
 export const apiRab = {
   useRab: (p: string) => useQuery({ queryKey: ['rab', p], queryFn: async () => dataRab() }),
   ambilRab: async () => dataRab(),
   simpanPengaturan: async (_p: string, daerah: string, tahun: number, pustaka_id: string | null) => { rabTerbuka(); S.sim.pengaturan = { ...S.sim.pengaturan, proyek_id: 'p1', daerah, tahun, pustaka_id } },
   simpanPpn: async (_p: string, aktif: boolean, persen: string) => { rabTerbuka(); S.sim.pengaturan = { ...S.sim.pengaturan!, ppn_aktif: aktif, ppn_persen: Number(persen) } },
-  simpanMenu: async (m: Obj) => { rabTerbuka(); if (m.id) S.sim.menu = S.sim.menu.map((x) => (x.id === m.id ? { ...x, ...m } : x)); else S.sim.menu.push({ ...m, id: id('m') }) },
-  hapusMenu: async (mid: string) => { rabTerbuka(); S.sim.menu = S.sim.menu.filter((x) => x.id !== mid) },
-  simpanItem: async (i: Obj) => {
+  simpanLembarRab: async (_p: string, u: UbahanDb) => {
     rabTerbuka()
-    await catat('simpanItem', i)
-    if (i.id) S.sim.item = S.sim.item.map((x) => (x.id === i.id ? { ...x, ...i } : x))
-    else S.sim.item.push({ kelompok: '', dibuat_oleh: null, ...i, id: id('i') })
+    await catat('simpanLembarRab', u)
+    const isi = terapkanSelisih(salin({ menu: S.sim.menu, item: S.sim.item }) as unknown as IsiRabDb, u)
+    S.sim.menu = isi.menu as unknown as Obj[]
+    S.sim.item = isi.item as unknown as Obj[]
   },
-  hapusItem: async (iid: string) => { rabTerbuka(); S.sim.item = S.sim.item.filter((x) => x.id !== iid) },
-  pindahUrutan: async () => undefined,
-  sahkanRab: async () => { rabTerbuka(); S.sim.proyek.status_rab = 'disahkan' },
-  bukaKembaliRab: async () => { if (!S.sim.tl) throw new Error('Hanya Team Leader yang bisa membuka kembali RAB'); S.sim.proyek.status_rab = 'draf' },
+  sinkronNilaiKontrak: async (_p: string, nilai: number) => { await catat('sinkronNilaiKontrak', nilai); S.sim.proyek.nilai_bantuan = nilai },
+  ajukanRab: async (_p: string, nilai: number) => { rabTerbuka(); await catat('ajukanRab', nilai); Object.assign(S.sim.proyek, { rab_diajukan_pada: '2026-12-23T03:00:00Z', rab_catatan: null, nilai_bantuan: nilai }) },
+  tarikRab: async () => { await catat('tarikRab', null); S.sim.proyek.rab_diajukan_pada = null },
+  kembalikanRab: async (_p: string, catatan: string) => { await catat('kembalikanRab', catatan); Object.assign(S.sim.proyek, { rab_diajukan_pada: null, rab_catatan: catatan }) },
+  sahkanRab: async (_p: string, nilai: number) => {
+    if (S.sim.proyek.status_rab !== 'draf' || !S.sim.proyek.rab_diajukan_pada) throw new Error('RAB belum diminta dicek')
+    await catat('sahkanRab', nilai)
+    Object.assign(S.sim.proyek, { status_rab: 'disahkan', rab_diajukan_pada: null, nilai_bantuan: nilai })
+  },
+  useLapanganMulai: (p: string, aktif: boolean) => useQuery({ queryKey: ['lapangan_mulai', p], queryFn: async () => S.sim.harian.length > 0, enabled: aktif }),
+  bukaKembaliRab: async () => {
+    if (S.sim.harian.length && !S.sim.tl) throw new Error('Pekerjaan lapangan sudah mulai')
+    await catat('bukaKembaliRab', null)
+    Object.assign(S.sim.proyek, { status_rab: 'draf', status_jadwal: 'draf' })
+  },
   imporRab: async () => undefined,
 }
 
@@ -104,6 +116,7 @@ export const apiPustaka = {
   useHargaDasar: () => useQuery({ queryKey: ['harga_dasar', 'x'], queryFn: async () => salin(S.sim.harga) }),
   useDaerahTahun: () => useQuery({ queryKey: ['harga_dasar', 'daerah'], queryFn: async () => [{ daerah: 'Kota Bogor', tahun: 2026 }] }),
   useAhsp: () => useQuery({ queryKey: ['ahsp'], queryFn: async () => salin(S.sim.ahsp) }),
+  simpanHargaDasar: async (sumber_daya_id: string, daerah: string, tahun: number, harga: bigint) => { S.sim.harga.push({ sumber_daya_id, daerah, tahun, harga: Number(harga) }) },
   daftarAhsp: async () => salin(S.sim.ahsp),
   daftarSumberDaya: async () => salin(S.sim.sumberDaya),
   useBolehKelolaPustaka: () => true,
@@ -154,7 +167,7 @@ export const apiJadwal = {
     S.sim.jadwal = js.map(keBaris)
   },
   sahkanJadwal: async () => {
-    if (S.sim.proyek.status_rab !== 'disahkan') throw new Error('Sahkan RAB dulu sebelum mengesahkan kurva S')
+    if (S.sim.proyek.status_rab !== 'disahkan') throw new Error('RAB belum dikunci')
     const tanpa = S.sim.item.filter((i) => !S.sim.jadwal.some((j) => j.rab_item_id === i.id)).length
     if (tanpa) throw new Error(`${tanpa} item RAB belum dijadwalkan`)
     S.sim.proyek.status_jadwal = 'disahkan'

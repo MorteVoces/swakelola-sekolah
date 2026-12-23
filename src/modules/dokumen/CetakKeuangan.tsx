@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
-import { formatRupiah, formatTanggal } from '../../lib/format'
+import { angkaRupiah, formatRupiah, formatTanggal } from '../../lib/format'
 import { terbilang } from '../../lib/terbilang'
 import { kebutuhanSumberDaya } from '../ahsp-rab/ahsp-core'
 import { useRab } from '../ahsp-rab/api-rab'
@@ -47,12 +47,12 @@ function TabelBuku({ buku, judulSaldo = 'Saldo' }: { buku: Buku; judulSaldo?: st
     <table className="dok-tabel">
       <thead><tr><th>Tanggal</th><th>No. bukti</th><th>Uraian</th><th>Debet (Rp)</th><th>Kredit (Rp)</th><th>{judulSaldo} (Rp)</th></tr></thead>
       <tbody>
-        <tr><td /><td /><td>Saldo awal</td><td /><td /><td className="num">{rp(buku.saldoAwal)}</td></tr>
+        <tr><td /><td /><td>Saldo awal</td><td /><td /><td className="num">{angkaRupiah(buku.saldoAwal)}</td></tr>
         {buku.baris.map((b) => (
           <tr key={b.id}><td className="dok-tengah">{formatTanggal(b.tanggal)}</td><td>{b.nomor_bukti}</td><td>{b.uraian}</td>
-            <td className="num">{b.debet ? rp(b.debet) : ''}</td><td className="num">{b.kredit ? rp(b.kredit) : ''}</td><td className="num">{rp(b.saldo)}</td></tr>
+            <td className="num">{b.debet ? angkaRupiah(b.debet) : ''}</td><td className="num">{b.kredit ? angkaRupiah(b.kredit) : ''}</td><td className="num">{angkaRupiah(b.saldo)}</td></tr>
         ))}
-        <tr className="dok-total"><td colSpan={3}>Jumlah</td><td className="num">{rp(buku.totalDebet)}</td><td className="num">{rp(buku.totalKredit)}</td><td className="num">{rp(buku.saldoAkhir)}</td></tr>
+        <tr className="dok-total"><td colSpan={3}>Jumlah</td><td className="num">{angkaRupiah(buku.totalDebet)}</td><td className="num">{angkaRupiah(buku.totalKredit)}</td><td className="num">{angkaRupiah(buku.saldoAkhir)}</td></tr>
       </tbody>
     </table>
   )
@@ -63,16 +63,16 @@ function TabelBukuBank({ buku }: { buku: Buku }) {
   return (
     <table className="dok-tabel">
       <thead>
-        <tr><th>No</th><th>Tanggal</th><th>Uraian</th><th>No. Bukti</th><th>Debet/ Penerimaan (Rp.)</th><th>Kredit/ Pengeluaran (Rp)</th><th>Saldo</th></tr>
+        <tr><th>No</th><th>Tanggal</th><th>Uraian</th><th>No. Bukti</th><th>Debet/ Penerimaan (Rp)</th><th>Kredit/ Pengeluaran (Rp)</th><th>Saldo (Rp)</th></tr>
         <tr>{[1, 2, 3, 4, 5, 6, 7].map((n) => <th key={n} className="dok-tengah">{n}</th>)}</tr>
       </thead>
       <tbody>
-        <tr><td className="dok-tengah">1</td><td /><td>Saldo awal</td><td /><td className="num">{rp(buku.saldoAwal)}</td><td /><td className="num">{rp(buku.saldoAwal)}</td></tr>
+        <tr><td className="dok-tengah">1</td><td /><td>Saldo awal</td><td /><td className="num">{angkaRupiah(buku.saldoAwal)}</td><td /><td className="num">{angkaRupiah(buku.saldoAwal)}</td></tr>
         {buku.baris.map((b, i) => (
           <tr key={b.id}><td className="dok-tengah">{i + 2}</td><td className="dok-tengah">{formatTanggal(b.tanggal)}</td><td>{b.uraian}</td><td>{b.nomor_bukti}</td>
-            <td className="num">{b.debet ? rp(b.debet) : ''}</td><td className="num">{b.kredit ? rp(b.kredit) : ''}</td><td className="num">{rp(b.saldo)}</td></tr>
+            <td className="num">{b.debet ? angkaRupiah(b.debet) : ''}</td><td className="num">{b.kredit ? angkaRupiah(b.kredit) : ''}</td><td className="num">{angkaRupiah(b.saldo)}</td></tr>
         ))}
-        <tr className="dok-total"><td colSpan={4}>Jumlah</td><td className="num">{rp(buku.saldoAwal + buku.totalDebet)}</td><td className="num">{rp(buku.totalKredit)}</td><td className="num">{rp(buku.saldoAkhir)}</td></tr>
+        <tr className="dok-total"><td colSpan={4}>Jumlah</td><td className="num">{angkaRupiah(buku.saldoAwal + buku.totalDebet)}</td><td className="num">{angkaRupiah(buku.totalKredit)}</td><td className="num">{angkaRupiah(buku.saldoAkhir)}</td></tr>
       </tbody>
     </table>
   )
@@ -228,8 +228,8 @@ export function HalamanCetakTransport() {
             <table className="dok-tabel">
               <thead><tr><th>No</th><th>Nama</th><th>Jabatan</th><th>Jumlah (Rp)</th><th>Tanda tangan</th></tr></thead>
               <tbody>
-                {org.map((o, n) => <tr key={o.id}><td className="dok-tengah">{n + 1}</td><td>{o.nama}</td><td>{o.jabatan}</td><td className="num">{rp(t.nominal_per_orang)}</td><td style={{ height: '9mm' }}>{n + 1}.</td></tr>)}
-                <tr className="dok-total"><td colSpan={3}>Jumlah</td><td className="num">{rp(org.length * t.nominal_per_orang)}</td><td /></tr>
+                {org.map((o, n) => <tr key={o.id}><td className="dok-tengah">{n + 1}</td><td>{o.nama}</td><td>{o.jabatan}</td><td className="num">{angkaRupiah(t.nominal_per_orang)}</td><td style={{ height: '9mm' }}>{n + 1}.</td></tr>)}
+                <tr className="dok-total"><td colSpan={3}>Jumlah</td><td className="num">{angkaRupiah(org.length * t.nominal_per_orang)}</td><td /></tr>
               </tbody>
             </table>
             <div className="dok-penutup"><BlokTandaTangan kolom={TTD_KEU} pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} tanggal={t.tanggal} /></div>
@@ -255,8 +255,8 @@ export function HalamanCetakUpah() {
             <table className="dok-tabel">
               <thead><tr><th>No</th><th>Nama</th><th>Jenis</th><th>Hari kerja</th><th>Upah/hari (Rp)</th><th>Jumlah (Rp)</th></tr></thead>
               <tbody>
-                {r.baris.map((b, n) => <tr key={b.id}><td className="dok-tengah">{n + 1}</td><td>{b.nama}</td><td>{LABEL_TENAGA[b.jenis]}</td><td className="num">{b.hari.toLocaleString('id-ID')}</td><td className="num">{rp(b.upah_harian)}</td><td className="num">{rp(b.upah)}</td></tr>)}
-                <tr className="dok-total"><td colSpan={5}>Jumlah</td><td className="num">{rp(r.total)}</td></tr>
+                {r.baris.map((b, n) => <tr key={b.id}><td className="dok-tengah">{n + 1}</td><td>{b.nama}</td><td>{LABEL_TENAGA[b.jenis]}</td><td className="num">{b.hari.toLocaleString('id-ID')}</td><td className="num">{angkaRupiah(b.upah_harian)}</td><td className="num">{angkaRupiah(b.upah)}</td></tr>)}
+                <tr className="dok-total"><td colSpan={5}>Jumlah</td><td className="num">{angkaRupiah(r.total)}</td></tr>
               </tbody>
             </table>
             <p className="dok-subjudul">Rekap HOK (orang-hari)</p>
@@ -355,8 +355,8 @@ export function HalamanCetakAnggaran() {
             <table className="dok-tabel">
               <thead><tr><th>No</th><th>Komponen</th><th>Anggaran RAB (Rp)</th><th>Realisasi (Rp)</th><th>Sisa (Rp)</th><th>%</th></tr></thead>
               <tbody>
-                {baris.map(([n, a, re], i) => <tr key={n}><td className="dok-tengah">{i + 1}</td><td>{n}</td><td className="num">{a ? rp(a) : '—'}</td><td className="num">{rp(re)}</td><td className="num">{a ? rp(a - re) : '—'}</td><td className="num">{a ? `${Math.round((re / a) * 1000) / 10}%` : '—'}</td></tr>)}
-                <tr className="dok-total"><td colSpan={2}>Jumlah</td><td className="num">{rp(tA)}</td><td className="num">{rp(tR)}</td><td className="num">{rp(tA - tR)}</td><td className="num">{tA ? `${Math.round((tR / tA) * 1000) / 10}%` : '—'}</td></tr>
+                {baris.map(([n, a, re], i) => <tr key={n}><td className="dok-tengah">{i + 1}</td><td>{n}</td><td className="num">{a ? angkaRupiah(a) : '—'}</td><td className="num">{angkaRupiah(re)}</td><td className="num">{a ? angkaRupiah(a - re) : '—'}</td><td className="num">{a ? `${Math.round((re / a) * 1000) / 10}%` : '—'}</td></tr>)}
+                <tr className="dok-total"><td colSpan={2}>Jumlah</td><td className="num">{angkaRupiah(tA)}</td><td className="num">{angkaRupiah(tR)}</td><td className="num">{angkaRupiah(tA - tR)}</td><td className="num">{tA ? `${Math.round((tR / tA) * 1000) / 10}%` : '—'}</td></tr>
               </tbody>
             </table>
             <p>Dana diterima {rp(masuk)} dari nilai bantuan {rp(d.proyek.nilai_bantuan)}. Sisa dana di rekening dan kas: {rp(masuk - tR)}.</p>
@@ -384,7 +384,7 @@ export function HalamanCetakAktual() {
                 <p className="dok-subjudul">{p.nama} · plafon {rp(p.plafon)} · terpakai {rp(s.terpakai)} ({s.persen}%) · sisa {rp(s.sisa)}</p>
                 <table className="dok-tabel">
                   <thead><tr><th>Tanggal</th><th>Uraian</th><th>Kategori</th><th>Nominal (Rp)</th></tr></thead>
-                  <tbody>{isi.map((a) => <tr key={a.id}><td className="dok-tengah">{formatTanggal(a.tanggal)}</td><td>{a.uraian}</td><td>{LABEL_KATEGORI_TRX[a.kategori as KategoriTrx] ?? a.kategori}</td><td className="num">{rp(a.nominal)}</td></tr>)}</tbody>
+                  <tbody>{isi.map((a) => <tr key={a.id}><td className="dok-tengah">{formatTanggal(a.tanggal)}</td><td>{a.uraian}</td><td>{LABEL_KATEGORI_TRX[a.kategori as KategoriTrx] ?? a.kategori}</td><td className="num">{angkaRupiah(a.nominal)}</td></tr>)}</tbody>
                 </table>
               </div>
             )

@@ -1,5 +1,6 @@
 // Backup volume RAB (Perencana): satu kolom "Perhitungan" per item, diketik seperti rumus Excel
 // (6,97 × 8,12 + 0,232 × 3,335). Begitu disimpan, volume item RAB mengikuti hasilnya. Tanpa segmen, tanpa foto.
+import { satuanTampil } from '../../lib/format'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -23,7 +24,7 @@ export function HalamanBackupRencana() {
   const qR = useRab(proyekId)
   const qB = useBackup(proyekId)
   const tl = !!pengguna?.team_leader
-  const rabDraf = qR.data?.proyek.status_rab === 'draf'
+  const rabDraf = qR.data?.proyek.status_rab === 'draf' && !qR.data.proyek.rab_diajukan_pada
   const boleh = (bisa({ teamLeader: tl, jabatan }, 'kelola_rab') || tl) && rabDraf
   const [draf, setDraf] = useState<Record<string, string>>({})
   const [proses, setProses] = useState(false)
@@ -84,27 +85,27 @@ export function HalamanBackupRencana() {
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
         Ketik perhitungan dengan angka, + − × : dan kurung, mis. <span className="num">6,97 × 8,12 + 0,232 × 3,335</span>. Begitu disimpan, volume item RAB mengikuti hasilnya. Kosongkan bila volume diketik langsung di RAB.
       </p>
-      {!rabDraf && <p className="list-row text-sm" role="status">RAB sudah dikunci pengawas; backup volume hanya bisa dilihat. Team Leader bisa membuka kunci RAB untuk mengubahnya.</p>}
+      {!rabDraf && <p className="list-row text-sm" role="status">{qR.data.proyek.status_rab === 'draf' ? 'RAB sedang menunggu dicek; backup volume hanya bisa dilihat. Tarik kembali RAB di halaman RAB untuk mengubahnya.' : 'RAB sudah terkunci; backup volume hanya bisa dilihat. Buka kunci RAB dulu untuk mengubahnya.'}</p>}
       <div className="grid gap-3 grid-cols-2">
         <div className="card"><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Item</p><p className="angka-sedang num">{items.length}</p></div>
         <div className="card"><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Sudah dihitung</p><p className="angka-sedang num">{sudah}</p></div>
       </div>
       {pesan && <p className={pesan.ok ? 'text-sm' : 'field-error'} role={pesan.ok ? 'status' : 'alert'}>{pesan.teks}</p>}
       <div className="card overflow-x-auto p-0">
-        <table className="w-full text-sm" style={{ minWidth: 720 }}>
+        <table className="tabel tabel-rupiah tabel-isian w-full text-sm" style={{ minWidth: 720 }}>
           <thead>
-            <tr style={{ background: 'var(--bg-table-head)' }}>
-              <th className="p-2 text-left" style={{ width: '32%' }}>Uraian pekerjaan</th>
-              <th className="p-2 text-left">Perhitungan</th>
-              <th className="p-2 text-left" style={{ width: '6%' }}>Sat</th>
-              <th className="p-2 text-right" style={{ width: '10%' }}>Vol. RAB</th>
-              <th className="p-2 text-right" style={{ width: '10%' }}>Vol. backup</th>
-              <th className="p-2 text-right" style={{ width: '9%' }}>Deviasi</th>
+            <tr>
+              <th className="kiri" style={{ width: '32%' }}>Uraian pekerjaan</th>
+              <th className="kiri">Perhitungan</th>
+              <th style={{ width: '6%' }}>Satuan</th>
+              <th style={{ width: '10%' }}>Volume RAB</th>
+              <th style={{ width: '10%' }}>Volume backup</th>
+              <th style={{ width: '9%' }}>Deviasi</th>
             </tr>
           </thead>
           <tbody>
             {menu.map((m) => [
-              <tr key={m.id} className="tbl-group"><td colSpan={6} className="p-2 font-semibold">{m.nama}</td></tr>,
+              <tr key={m.id} className="baris-ruang"><td colSpan={6} className="kiri">{m.nama}</td></tr>,
               ...items.filter((i) => i.menu_id === m.id).sort((a, b) => a.urutan - b.urutan).map((i) => {
                 const rumus = rumusItem(i.id)
                 const h = hitungRumus(rumus)
@@ -113,8 +114,8 @@ export function HalamanBackupRencana() {
                 const dev = deviasiBackup(vRab, vBackup)
                 return (
                   <tr key={i.id} aria-label={i.uraian}>
-                    <td className="p-2 align-top" style={{ overflowWrap: 'anywhere' }}>{i.uraian}</td>
-                    <td className="p-1 align-top">
+                    <td className="kiri" style={{ overflowWrap: 'anywhere' }}>{i.uraian}</td>
+                    <td className="kiri">
                       {boleh ? (
                         <>
                           <input aria-label={`Perhitungan ${i.uraian}`} className={`input num text-left${h.salah ? ' input-error' : ''}`} inputMode="decimal"
@@ -124,12 +125,12 @@ export function HalamanBackupRencana() {
                         </>
                       ) : <span className="num block py-1">{rumus || '—'}</span>}
                     </td>
-                    <td className="p-2 align-top">{i.satuan}</td>
-                    <td className="p-2 num align-top">{fmt(vRab)}</td>
-                    <td className="p-2 num align-top" data-testid="vol-backup">
+                    <td>{satuanTampil(i.satuan)}</td>
+                    <td>{fmt(vRab)}</td>
+                    <td data-testid="vol-backup">
                       {fmt(vBackup)}{h.nilai === null && <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>dari RAB</span>}
                     </td>
-                    <td className="p-2 num align-top">{dev === 0 ? '0' : <span className={`badge ${dev > 0 ? 'ok' : 'warn'}`}>{dev > 0 ? '+' : ''}{fmt(dev)}</span>}</td>
+                    <td>{dev === 0 ? '0' : <span className={`badge ${dev > 0 ? 'ok' : 'warn'}`}>{dev > 0 ? '+' : ''}{fmt(dev)}</span>}</td>
                   </tr>
                 )
               }),

@@ -39,7 +39,7 @@ export const apiPengirim: PengirimApi = {
     let r = await kirim(baris)
     // Menu/item dihapus perencana selama foto masih di antrean: simpan fotonya tanpa tag itu daripada kehilangan foto.
     if (r.error?.code === '23503' && (baris.menu_id || baris.rab_item_id)) {
-      r = await kirim({ ...baris, menu_id: null, rab_item_id: null, keterangan: `${baris.keterangan} (menu RAB sudah dihapus)`.trim() })
+      r = await kirim({ ...baris, menu_id: null, rab_item_id: null, keterangan: `${baris.keterangan} (ruang di RAB sudah dihapus)`.trim() })
     }
     // postgrest-js menaruh status HTTP di respons, bukan di objek galat.
     if (r.error) throw petakan({ ...r.error, status: r.status }, 'Data foto ditolak')

@@ -27,10 +27,10 @@ export function IsianTag({ awalan, nilai, ubah, menu, item }: {
         </select>
       </div>
       <div>
-        <label className="label" htmlFor={id('menu')}>Menu</label>
+        <label className="label" htmlFor={id('menu')}>Ruang</label>
         <select id={id('menu')} className="input" value={nilai.menu_id ?? ''}
           onChange={(e) => ubah({ ...nilai, menu_id: e.target.value || null, rab_item_id: null })}>
-          <option value="">Umum (tanpa menu)</option>
+          <option value="">Umum (tanpa ruang)</option>
           {menu.map((m) => <option key={m.id} value={m.id}>{m.nama}</option>)}
         </select>
       </div>

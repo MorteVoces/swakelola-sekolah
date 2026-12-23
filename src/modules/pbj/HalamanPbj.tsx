@@ -308,10 +308,10 @@ function FormPbj({ awal, baru, boleh, rab, trx }: { awal: Pbj; baru: boolean; bo
           return (
             <div key={i.id} className="flex flex-wrap items-center gap-2 text-sm">
               <label className="grow" htmlFor={`ng-${i.id}`}>Harga nego {i.nama} (penawaran {rp(h?.harga ?? null)})</label>
-              <input id={`ng-${i.id}`} className="input num w-36" inputMode="numeric" disabled={dis || !h} placeholder="Sama dengan penawaran"
-                value={h?.harga_nego != null ? h.harga_nego.toLocaleString('id-ID') : ''}
+              <InputRupiah id={`ng-${i.id}`} className="input w-44" disabled={dis || !h} placeholder="Sama dengan penawaran"
+                value={h?.harga_nego ?? ''}
                 onChange={(e) => setHarga(i.id, p.penyedia_terpilih!, 'harga_nego', rupiahKetik(e.target.value))} />
-              <span className="num w-32 text-right">{rp(hargaAkhir(i, p.penyedia_terpilih!) === null ? null : Math.round(i.jumlah * hargaAkhir(i, p.penyedia_terpilih!)!))}</span>
+              <span className="num w-40 text-right">{rp(hargaAkhir(i, p.penyedia_terpilih!) === null ? null : Math.round(i.jumlah * hargaAkhir(i, p.penyedia_terpilih!)!))}</span>
             </div>
           )
         })}

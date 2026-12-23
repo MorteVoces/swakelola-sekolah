@@ -1,6 +1,6 @@
 // Logika murni jendela analisa: kode usulan dan hitung format A–F (A tenaga, B material, C alat, D, E O&P, F).
 import type { JenisSumberDaya } from '../../lib/db-types'
-import { dariRupiah, kali, keRupiah, parseDes, parseDesKetik } from './desimal'
+import { dariRupiah, desDb, kali, keRupiah, parseDesKetik } from './desimal'
 import { JENIS_PEKERJAAN, KELOMPOK_LAIN, kelompokOtomatis } from './kelompok-core'
 
 /** Kode berikutnya untuk awalan tertentu, mis. KST-0004 setelah KST-0003 (4 digit, abaikan kode lain). */
@@ -46,7 +46,7 @@ export function hitungAnalisa(baris: { jenis: JenisSumberDaya; koefisien: string
     jml[b.jenis] += keRupiah(kali(k, dariRupiah(b.harga)))
   }
   const D = jml.upah + jml.bahan + jml.alat
-  const E = keRupiah(kali(dariRupiah(D), (parseDes(overheadPersen) ?? 0n) / 100n))
+  const E = keRupiah(kali(dariRupiah(D), (desDb(overheadPersen) ?? 0n) / 100n))
   return { A: jml.upah, B: jml.bahan, C: jml.alat, D, E, F: D + E, lengkap }
 }
 

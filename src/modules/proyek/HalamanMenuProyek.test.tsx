@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -12,7 +12,7 @@ import { useSesi } from '../../auth/useSesi'
 const proyek = {
   id: 'p1', nama_sekolah: 'SD Negeri Tegallega 2', npsn: '20219102', jenjang: 'SD', tahun_anggaran: 2026, nilai_bantuan: 300_000_000,
   kabupaten: 'Kota Bogor', provinsi: 'Jawa Barat', tanggal_mulai: '2026-08-24', durasi_hari: 120, status_rab: 'disahkan',
-  logo_path: null, kop_instansi: 'PEMERINTAH KOTA BOGOR', telepon: null, email: null, diubah_pada: 'x',
+  rab_diajukan_pada: null as string | null, logo_path: null, kop_instansi: 'PEMERINTAH KOTA BOGOR', telepon: null, email: null, diubah_pada: 'x',
 }
 vi.mock('./api', async (asli) => ({
   ...(await asli<typeof import('./api')>()),
@@ -64,7 +64,7 @@ test('membuka proyek menampilkan Dashboard & Kurva-S ala Rumpaka, bukan formulir
   expect(within(kartu('Deviasi progres')).getByText('Terlambat dari jadwal')).toBeInTheDocument()
   expect(within(kartu('Log pengawasan')).getByText('7')).toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'Kurva S rencana dan realisasi' })).toBeInTheDocument()
-  expect(within(kartu('Keuangan proyek')).getByText('Rp 60.000.000')).toBeInTheDocument()
+  expect(within(kartu('Keuangan proyek')).getByText('Rp 60.000.000,00')).toBeInTheDocument()
   expect(within(kartu('Keuangan proyek')).getByText('Terlambat 4,5%')).toBeInTheDocument()
   const riwayat = kartu('Riwayat laporan harian')
   expect(within(riwayat).getAllByRole('row').slice(1).map((r) => r.querySelector('td')?.textContent)).toEqual(
@@ -113,6 +113,23 @@ test('info proyek: anggota bukan TL hanya melihat, tanpa kontrol unggah', () => 
   expect(screen.queryByLabelText('Tanda tangan Kepala Sekolah')).toBeNull()
 })
 
+test('RAB menunggu dicek: pengawas diajak mengecek dari dashboard; perencana hanya diberi tahu; hilang setelah terkunci', () => {
+  ringkasan.data = undefined
+  Object.assign(proyek, { status_rab: 'draf', rab_diajukan_pada: '2026-12-23T03:00:00Z' })
+  peran.jabatan = ['pengawas']
+  tampil(<HalamanMenuProyek />, '/proyek/p1', '/proyek/:id', false)
+  expect(screen.getByText('Menunggu dicek')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Cek RAB' })).toHaveAttribute('href', '/proyek/p1/rab')
+  cleanup()
+  peran.jabatan = ['perencana']
+  tampil(<HalamanMenuProyek />, '/proyek/p1', '/proyek/:id', false)
+  expect(screen.getByRole('link', { name: 'Buka RAB' })).toBeInTheDocument()
+  cleanup()
+  Object.assign(proyek, { status_rab: 'disahkan' })
+  tampil(<HalamanMenuProyek />, '/proyek/p1', '/proyek/:id', false)
+  expect(screen.queryByText('Menunggu dicek')).toBeNull()
+})
+
 test('grafik interaktif progres per menu di dashboard', () => {
   ringkasan.data = {
     ring: { rencana: [10, 20], realisasi: [8, 18], mingguSekarang: 2, rencanaSekarang: 20, progresFisik: 18, deviasi: -2, nMinggu: 2 },
@@ -120,7 +137,7 @@ test('grafik interaktif progres per menu di dashboard', () => {
     perMenu: [{ id: 'm1', nama: 'Ruang Kelas', progres: 75 }, { id: 'm2', nama: 'Toilet', progres: 0 }],
   }
   tampil(<HalamanMenuProyek />, '/proyek/p1', '/proyek/:id')
-  const g = screen.getByRole('figure', { name: 'Progres per menu' })
+  const g = screen.getByRole('figure', { name: 'Progres per ruang' })
   expect(within(g).getByRole('button', { name: 'Ruang Kelas: Realisasi 75%' })).toBeInTheDocument()
 })
 
@@ -131,8 +148,8 @@ test('Admin (bukan TL/pengawas/perencana) melihat dashboard admin: keuangan, dok
   expect(screen.getByRole('heading', { name: 'Dashboard admin' })).toBeInTheDocument()
   expect(screen.queryByRole('figure', { name: 'Kurva S rencana dan realisasi' })).toBeNull()
   const kartu = (judul: string) => screen.getByRole('heading', { name: judul }).closest('.card') as HTMLElement
-  expect(kartu('Dana masuk')).toHaveTextContent('Rp 210.000.000')
-  expect(kartu('Saldo kas')).toHaveTextContent('Rp 195.000.000')
+  expect(kartu('Dana masuk')).toHaveTextContent('Rp 210.000.000,00')
+  expect(kartu('Saldo kas')).toHaveTextContent('Rp 195.000.000,00')
   expect(kartu('Dokumen administrasi')).toHaveTextContent('1 dari 4')
   expect(screen.getByRole('figure', { name: 'Arus kas per bulan' })).toBeInTheDocument()
   expect(screen.getByRole('figure', { name: 'Pengeluaran per kategori' })).toBeInTheDocument()

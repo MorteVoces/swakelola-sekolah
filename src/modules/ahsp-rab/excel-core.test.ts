@@ -10,7 +10,7 @@ const RB_LAMA = ['Kategori', 'Menu', 'Jumlah Menu', 'Satuan Menu', 'Kode AHSP', 
 test('judul kolom template', () => {
   expect(SD).toEqual(['Kode', 'Uraian', 'Jenis', 'Satuan', 'Harga'])
   expect(AH).toEqual(['Kode AHSP', 'Uraian', 'Satuan', 'Kode Sumber Daya', 'Koefisien'])
-  expect(RB).toEqual(['Kategori', 'Menu', 'Jumlah Menu', 'Satuan Menu', 'Judul', 'Sub Judul', 'Kode Analisa', 'Uraian Pekerjaan', 'Satuan', 'Volume', 'Harga Satuan'])
+  expect(RB).toEqual(['Kategori', 'Ruang', 'Jumlah Ruang', 'Satuan Ruang', 'Judul', 'Sub Judul', 'Kode Analisa', 'Uraian Pekerjaan', 'Satuan', 'Volume', 'Harga Satuan'])
 })
 
 test('parseSumberDaya: harga teks gaya Indonesia dan angka, jenis sinonim, baris kosong dilewati', () => {
@@ -92,6 +92,11 @@ test('parseRab template lama (Kode AHSP, Uraian, Harga Lumpsum): menu dan item, 
   expect(r.data.item[1].volume).toBe(parseDes('12,5'))
 })
 
+test('parseRab: tanpa kode dan harga diterima (harga 0, analisa dipilih di web)', () => {
+  const r = parseRab([RB_LAMA, ['Rehab', 'Kelas', 1, 'Ruang', '', 'Z', 'ls', 1, '']], new Set())
+  expect(r).toMatchObject({ galat: [], data: { item: [{ kode_ahsp: null, harga_manual: 0n }] } })
+})
+
 test('parseRab: galat AHSP dan lumpsum', () => {
   const r = parseRab(
     [RB_LAMA, ['Rehab', 'Kelas', 1, 'Ruang', 'A.1', 'X', 'm2', 1, 5000], ['Rehab', 'Kelas', 1, 'Ruang', 'Z.9', 'Y', 'm2', 1, ''], ['Rehab', 'Kelas', 1, 'Ruang', '', 'Z', 'ls', 1, ''], ['Atap', 'Kelas', 1, 'Ruang', 'A.1', 'X', 'm2', '1,2,3', '']],
@@ -100,7 +105,6 @@ test('parseRab: galat AHSP dan lumpsum', () => {
   expect(r.galat).toEqual([
     { baris: 2, pesan: 'Isi Kode Analisa atau Harga Satuan, tidak keduanya' },
     { baris: 3, pesan: 'Kode analisa Z.9 tidak ada di pustaka' },
-    { baris: 4, pesan: 'Baris tanpa Kode Analisa wajib punya Harga Satuan' },
     { baris: 5, pesan: "Kategori 'Atap' tidak dikenal (persiapan, bangun baru, rehabilitasi, perabot)" },
     { baris: 5, pesan: "Volume '1,2,3' tidak terbaca" },
   ])
@@ -112,8 +116,8 @@ test('parseRab: Jumlah/Satuan Menu berbeda untuk menu yang sama jadi galat per b
     new Set(),
   )
   expect(r.galat).toEqual([
-    { baris: 3, pesan: 'Jumlah/Satuan Menu berbeda dengan baris sebelumnya untuk menu ini' },
-    { baris: 4, pesan: 'Jumlah/Satuan Menu berbeda dengan baris sebelumnya untuk menu ini' },
+    { baris: 3, pesan: 'Jumlah/Satuan Ruang berbeda dengan baris sebelumnya untuk ruang ini' },
+    { baris: 4, pesan: 'Jumlah/Satuan Ruang berbeda dengan baris sebelumnya untuk ruang ini' },
   ])
 })
 

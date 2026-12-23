@@ -1,10 +1,10 @@
 // Dokumen tahap akhir: CCO/adendum, laporan kemajuan 50%, laporan akhir 100%.
 import { useParams } from 'react-router-dom'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
-import { formatRupiah, formatTanggal } from '../../lib/format'
+import { angkaRupiah, formatRupiah, formatTanggal } from '../../lib/format'
 import { terbilang } from '../../lib/terbilang'
 import { useRab, type DataRab } from '../ahsp-rab/api-rab'
-import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
+import { LABEL_KATEGORI } from '../ahsp-rab/rab-tabel-core'
 import { useCco } from '../cco/api-cco'
 import { nilaiCco } from '../cco/cco-core'
 import { useKeuangan } from '../keuangan/api-keuangan'
@@ -48,8 +48,8 @@ export function HalamanCetakCco() {
       <p>Pada tanggal {formatTanggal(cco.tanggal)} disepakati perubahan volume pekerjaan dengan alasan: {cco.alasan}.</p>
       <table className="dok-tabel">
         <thead>
-          <tr><th rowSpan={2}>No</th><th rowSpan={2}>Uraian</th><th rowSpan={2}>Sat</th><th rowSpan={2}>Harga satuan</th><th colSpan={2}>Semula</th><th colSpan={2}>Menjadi</th><th colSpan={2}>Perubahan</th></tr>
-          <tr><th>Vol</th><th>Jumlah</th><th>Vol</th><th>Jumlah</th><th>Tambah</th><th>Kurang</th></tr>
+          <tr><th rowSpan={2}>No</th><th rowSpan={2}>Uraian</th><th rowSpan={2}>Sat</th><th rowSpan={2}>Harga satuan (Rp)</th><th colSpan={2}>Semula</th><th colSpan={2}>Menjadi</th><th colSpan={2}>Perubahan</th></tr>
+          <tr><th>Vol</th><th>Jumlah (Rp)</th><th>Vol</th><th>Jumlah (Rp)</th><th>Tambah (Rp)</th><th>Kurang (Rp)</th></tr>
         </thead>
         <tbody>
           {item.map((b, i) => {
@@ -57,11 +57,11 @@ export function HalamanCetakCco() {
             const m = Math.round(b.volume_menjadi * b.harga_satuan)
             return (
               <tr key={b.id}><td className="dok-tengah">{i + 1}</td><td>{b.uraian}{!b.rab_item_id && ' (pekerjaan baru)'}</td><td className="dok-tengah">{b.satuan}</td>
-                <td className="num">{rp(b.harga_satuan)}</td><td className="num">{fv(b.volume_semula)}</td><td className="num">{rp(s)}</td>
-                <td className="num">{fv(b.volume_menjadi)}</td><td className="num">{rp(m)}</td><td className="num">{m > s ? rp(m - s) : ''}</td><td className="num">{s > m ? rp(s - m) : ''}</td></tr>
+                <td className="num">{angkaRupiah(b.harga_satuan)}</td><td className="num">{fv(b.volume_semula)}</td><td className="num">{angkaRupiah(s)}</td>
+                <td className="num">{fv(b.volume_menjadi)}</td><td className="num">{angkaRupiah(m)}</td><td className="num">{m > s ? angkaRupiah(m - s) : ''}</td><td className="num">{s > m ? angkaRupiah(s - m) : ''}</td></tr>
             )
           })}
-          <tr className="dok-total"><td colSpan={8}>Jumlah</td><td className="num">{rp(n.tambah)}</td><td className="num">{rp(n.kurang)}</td></tr>
+          <tr className="dok-total"><td colSpan={8}>Jumlah</td><td className="num">{angkaRupiah(n.tambah)}</td><td className="num">{angkaRupiah(n.kurang)}</td></tr>
         </tbody>
       </table>
       <p className="dok-terbilang">Selisih bersih: {rp(n.bersih)} (<em>{terbilang(Math.abs(n.bersih))}</em>{n.bersih < 0 ? ', berkurang' : ''}).</p>

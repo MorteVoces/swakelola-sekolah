@@ -3,10 +3,10 @@
 import type { ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
-import { formatRupiah, formatTanggal } from '../../lib/format'
+import { angkaRupiah, formatRupiah, formatTanggal } from '../../lib/format'
 import { terbilang, terbilangAngka } from '../../lib/terbilang'
 import { useRab, type DataRab } from '../ahsp-rab/api-rab'
-import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
+import { LABEL_KATEGORI } from '../ahsp-rab/rab-tabel-core'
 import { LABEL_CUACA, usePengawasan, type DataPengawasan, type LaporanHarian } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
 import { SISI_EKSTERIOR, useFotoEksterior } from '../dokumen-proyek/api-berkas'
@@ -181,14 +181,14 @@ function TabelProgresMenu({ d, ini, lalu }: { d: Data; ini: Ringkasan; lalu: Rin
             <tr key={g.kunci} className="dok-grup"><td>{g.kunci}.</td><td colSpan={8}>{g.label}</td></tr>,
             ...isi.map((r, n) => (
               <tr key={r.menu.id}><td className="dok-tengah">{n + 1}</td><td>{LABEL_KATEGORI[(r.menu as { kategori: keyof typeof LABEL_KATEGORI }).kategori]} · {(r.menu as { nama: string }).nama}</td>
-                <td className="num">{formatRupiah(r.biaya)}</td><td className="num">{pct(r.bobot)}</td><td className="num">{pct(r.progresLalu)}</td><td className="num">{pct(r.progresIni)}</td>
+                <td className="num">{angkaRupiah(r.biaya)}</td><td className="num">{pct(r.bobot)}</td><td className="num">{pct(r.progresLalu)}</td><td className="num">{pct(r.progresIni)}</td>
                 <td className="num">{pct(r.tercapaiLalu)}</td><td className="num">{pct(Math.round((r.tercapaiIni - r.tercapaiLalu) * 100) / 100)}</td><td className="num">{pct(r.tercapaiIni)}</td></tr>
             )),
-            <tr key={`${g.kunci}-sub`} className="dok-sub"><td colSpan={2}>Subtotal pekerjaan {g.kunci}</td><td className="num">{formatRupiah(sub.biaya)}</td><td className="num">{pct(sub.bobot)}</td><td /><td />
+            <tr key={`${g.kunci}-sub`} className="dok-sub"><td colSpan={2}>Subtotal pekerjaan {g.kunci}</td><td className="num">{angkaRupiah(sub.biaya)}</td><td className="num">{pct(sub.bobot)}</td><td /><td />
               <td className="num">{pct(sub.lalu)}</td><td className="num">{pct(Math.round((sub.ini - sub.lalu) * 100) / 100)}</td><td className="num">{pct(sub.ini)}</td></tr>,
           ]
         })}
-        <tr className="dok-total"><td colSpan={2}>TOTAL BIAYA</td><td className="num">{formatRupiah(total)}</td><td className="num">{pct(semua.bobot)}</td><td colSpan={2}>TOTAL PROGRES</td>
+        <tr className="dok-total"><td colSpan={2}>TOTAL BIAYA</td><td className="num">{angkaRupiah(total)}</td><td className="num">{pct(semua.bobot)}</td><td colSpan={2}>TOTAL PROGRES</td>
           <td className="num">{pct(semua.lalu)}</td><td className="num">{pct(Math.round((semua.ini - semua.lalu) * 100) / 100)}</td><td className="num">{pct(semua.ini)}</td></tr>
       </tbody>
     </table>
@@ -207,15 +207,15 @@ function FotoMenuMinggu({ d, sampai }: { d: Data; sampai: string }) {
     return x ? [{ menu: m, foto: x }] : []
   })
   const url = useUrlTanda(pilih.map((p) => p.foto.path_thumb).filter((x): x is string => !!x))
-  if (!pilih.length) return <p>Belum ada foto per menu sampai minggu ini.</p>
+  if (!pilih.length) return <p>Belum ada foto per ruang sampai minggu ini.</p>
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2mm' }}>
       {pilih.map((p, n) => {
         const src = p.foto.path_thumb ? url.data?.get(p.foto.path_thumb) : undefined
         return (
           <figure key={p.menu.id} style={{ margin: 0, breakInside: 'avoid' }}>
-            {src ? <img src={src} alt={`Menu ${n + 1} · ${p.menu.nama}`} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover' }} /> : <div style={{ aspectRatio: '4 / 3' }} />}
-            <figcaption style={{ fontSize: '8pt', textAlign: 'center' }}>Menu-{n + 1}: {p.menu.nama}</figcaption>
+            {src ? <img src={src} alt={`Ruang ${n + 1} · ${p.menu.nama}`} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover' }} /> : <div style={{ aspectRatio: '4 / 3' }} />}
+            <figcaption style={{ fontSize: '8pt', textAlign: 'center' }}>Ruang {n + 1}: {p.menu.nama}</figcaption>
           </figure>
         )
       })}
@@ -261,7 +261,7 @@ export function HalamanCetakMingguanFasilitator() {
                   <td className="num">{pct(Math.round(rekap.reduce((s, r) => s + r.tercapaiLalu, 0) * 100) / 100)}</td><td className="num">{pct(Math.round(rekap.reduce((s, r) => s + r.tercapaiIni, 0) * 100) / 100)}</td></tr>
               </tbody>
             </table>
-            <p className="dok-subjudul">Dokumentasi per menu</p>
+            <p className="dok-subjudul">Dokumentasi per ruang</p>
             <FotoMenuMinggu d={d} sampai={rg.selesai} />
             <div className="dok-penutup">
               <BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} tanggal={rg.selesai}
@@ -379,7 +379,7 @@ export function HalamanCetakMingguan() {
             <KopSekolah proyek={d.proyek} />
             <p className="dok-judul">LAPORAN MINGGUAN KE-{m}</p>
             <Identitas proyek={d.proyek} baris={[['Periode', `${formatTanggal(rg.mulai)} s.d. ${formatTanggal(rg.selesai)}`], ['Jumlah laporan harian', lap.length]]} />
-            <p className="dok-subjudul">A. Progres per menu pekerjaan</p>
+            <p className="dok-subjudul">A. Progres per ruang</p>
             <TabelProgresMenu d={d} ini={ring} lalu={ringLalu} />
             <p>Rencana kumulatif {formatPersen(rencana)}, realisasi kumulatif {formatPersen(real)}, deviasi {formatPersen(Math.round((real - rencana) * 100) / 100)}.</p>
             <p className="dok-subjudul">B. Kegiatan minggu ini</p>
@@ -459,7 +459,7 @@ export function HalamanCetakKurvaS() {
               {pilih}
               <KopSekolah proyek={d.proyek} />
               <p className="dok-judul">JADWAL PELAKSANAAN PEKERJAAN (KURVA S)</p>
-              {!d.pg.jadwal.length && <p>Isi jadwal pekerjaan per item dulu (menu Kurva S &amp; jadwal) supaya batang & kurva rencana terbentuk.</p>}
+              {!d.pg.jadwal.length && <p>Isi jadwal pekerjaan per item dulu (halaman Kurva S) supaya batang & kurva rencana terbentuk.</p>}
               <JadwalKlasik baris={baris} jadwal={d.pg.jadwal} nMinggu={ring.rencana.length} tanggalMulai={d.proyek.tanggal_mulai}
                 realisasi={ring.mingguSekarang > 0 ? ring.realisasi.slice(0, ring.mingguSekarang) : undefined} />
               <div className="dok-penutup">
@@ -564,8 +564,8 @@ export function HalamanCetakPendahuluan() {
             <table className="dok-tabel">
               <thead><tr><th>No</th><th>Lingkup pekerjaan</th><th>Jumlah (Rp)</th></tr></thead>
               <tbody>
-                {menu.map((m, n) => <tr key={m.id}><td className="dok-tengah">{n + 1}</td><td>{LABEL_KATEGORI[m.kategori]} · {m.nama} ({m.jumlah} {m.satuan})</td><td className="num">{formatRupiah(Number(perMenu.get(m.id) ?? 0n))}</td></tr>)}
-                <tr className="dok-total"><td colSpan={2}>TOTAL</td><td className="num">{formatRupiah(Number(ring.total))}</td></tr>
+                {menu.map((m, n) => <tr key={m.id}><td className="dok-tengah">{n + 1}</td><td>{LABEL_KATEGORI[m.kategori]} · {m.nama} ({m.jumlah} {m.satuan})</td><td className="num">{angkaRupiah(Number(perMenu.get(m.id) ?? 0n))}</td></tr>)}
+                <tr className="dok-total"><td colSpan={2}>TOTAL</td><td className="num">{angkaRupiah(Number(ring.total))}</td></tr>
               </tbody>
             </table>
             <p className="dok-terbilang">Terbilang: <em>{terbilang(Number(ring.total))}</em></p>

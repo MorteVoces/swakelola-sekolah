@@ -1,24 +1,25 @@
-// Jendela analisa harga satuan format A–F (A tenaga, B material, C alat, D, E overhead + profit, F): membuat analisa
-// baru di AHSP custom tanpa meninggalkan RAB, atau membuat/mengubah AHSP di pustaka mana pun dari halaman Pustaka.
-import { useEffect, useMemo, useRef, useState } from 'react'
+// Jendela analisa harga satuan format A–F (A tenaga, B material, C alat, D, E overhead dan keuntungan, F): membuat analisa
+// custom tanpa meninggalkan RAB (disalin dari analisa yang mirip), atau membuat/mengubah analisa dari halaman Analisa.
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { InputRupiah } from '../../layout/InputRupiah'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import type { JenisSumberDaya, SumberDaya } from '../../lib/db-types'
-import { formatRupiah, parseRupiah } from '../../lib/format'
+import { angkaRupiah, parseRupiah, satuanTampil } from '../../lib/format'
 import { Dialog } from '../../layout/Dialog'
 import { hitungAnalisa, KATEGORI_KODE, kategoriKode, kodeBerikut, kodeKategoriBerikut, tenagaBawaan } from './analisa-baru-core'
+import { cocokAhsp, saranDariUraian } from './cari-analisa-core'
 import { PilihSatuan } from './PilihSatuan'
-import { daftarAhsp, daftarSumberDaya, imporSumberDaya, simpanAhsp, useHargaDasar, usePustaka, useSumberDaya, type AhspLengkap, type KomponenSimpan } from './api-pustaka'
-import { formatDes, keTeksDb, parseDes, parseDesKetik } from './desimal'
+import { KepalaAnalisa } from './TabelAnalisa'
+import { daftarAhsp, daftarSumberDaya, imporSumberDaya, simpanAhsp, simpanHargaDasar, useHargaDasar, usePustaka, useSumberDaya, type AhspLengkap, type KomponenSimpan } from './api-pustaka'
+import { desDb, formatDes, keTeksDb, parseDesKetik } from './desimal'
 
-const BAGIAN: { jenis: JenisSumberDaya; huruf: 'A' | 'B' | 'C'; judul: string; cari: string; baru: string }[] = [
-  { jenis: 'upah', huruf: 'A', judul: 'Tenaga kerja', cari: 'Cari tenaga kerja', baru: 'Tenaga baru' },
-  { jenis: 'bahan', huruf: 'B', judul: 'Material', cari: 'Cari material', baru: 'Material baru' },
-  { jenis: 'alat', huruf: 'C', judul: 'Peralatan', cari: 'Cari peralatan', baru: 'Alat baru' },
+const BAGIAN: { jenis: JenisSumberDaya; huruf: 'A' | 'B' | 'C'; judul: string; sebut: string }[] = [
+  { jenis: 'upah', huruf: 'A', judul: 'Tenaga kerja', sebut: 'tenaga kerja' },
+  { jenis: 'bahan', huruf: 'B', judul: 'Material', sebut: 'material' },
+  { jenis: 'alat', huruf: 'C', judul: 'Peralatan', sebut: 'peralatan' },
 ]
 const IKON = { 'aria-hidden': true, strokeWidth: 1.75, size: 15 } as const
-const rp = (n: bigint | null) => (n === null ? '—' : formatRupiah(Number(n)))
 
 interface Baris {
   kunci: number
@@ -27,6 +28,7 @@ interface Baris {
   sd: SumberDaya | null
   nama: string
   satuan: string
+  /** Harga dasar yang diketik: untuk sumber daya baru, atau yang belum punya harga di daerah dan tahun ini. */
   hargaTeks: string
   koefisien: string
 }
@@ -43,7 +45,9 @@ export function JendelaAnalisa(p: {
   pustakaTujuan?: string
   /** AHSP yang diubah (kode tetap); kosong = analisa baru. */
   awal?: AhspLengkap
-  /** Teks tombol simpan, mis. "Simpan AHSP" dari halaman Pustaka. */
+  /** Analisa yang bisa disalin sebagai contoh; yang paling mirip dengan uraian langsung dipakai. */
+  contoh?: AhspLengkap[]
+  /** Teks tombol simpan, mis. "Simpan analisa" dari halaman Analisa. */
   labelSimpan?: string
   onSimpan: (a: AhspLengkap) => void
   onTutup: () => void
@@ -58,65 +62,88 @@ export function JendelaAnalisa(p: {
     ? semuaSd.filter((s) => s.pustaka_id === custom.id)
     : semuaSd.filter((s) => s.pustaka_id === p.pustakaAcuan || s.pustaka_id === custom?.id || !p.pustakaAcuan)
   const ubahan = !!p.awal
-  // Kode analisa custom per kategori pekerjaan (BTN-0001, ATP-0003, …); kategori ditebak dari uraian, tinggal dipilih
-  const pakaiKategori = !ubahan && custom?.jenis !== 'acuan'
+  // Kode analisa custom diatur web per kategori pekerjaan (BTN-0001, ATP-0003); kode analisa resmi diketik sesuai dokumennya
+  const kodeOtomatis = !ubahan && custom?.jenis !== 'acuan'
   const [kategori, setKategori] = useState(() => kategoriKode(p.awal?.uraian ?? p.uraianAwal))
-  const [kodeUsulan, setKodeUsulan] = useState(() => p.awal?.kode ?? (custom?.jenis === 'acuan' ? '' : kodeKategoriBerikut(kategori, p.kodeCustom)))
-  const [kode, setKode] = useState(kodeUsulan)
-  const gantiKategori = (k: string) => { const usul = kodeKategoriBerikut(k, p.kodeCustom); setKategori(k); setKodeUsulan(usul); setKode(usul) }
+  const [kategoriDipilih, setKategoriDipilih] = useState(false)
+  const [kodeKetik, setKodeKetik] = useState(p.awal?.kode ?? '')
+  const kode = kodeOtomatis ? kodeKategoriBerikut(kategori, p.kodeCustom) : kodeKetik
   const [uraian, setUraian] = useState(p.awal?.uraian ?? p.uraianAwal)
   const [satuan, setSatuan] = useState(p.awal?.satuan ?? '')
-  const [opTeks, setOpTeks] = useState(() => formatDes(parseDes(String(p.awal?.overhead_persen ?? 0)) ?? 0n, 2))
-  // Analisa baru: tenaga kerja (pekerja, tukang, kepala tukang, mandor) langsung disiapkan dengan koefisien kosong
-  const barisTenaga = (xs: SumberDaya[]): Baris[] => tenagaBawaan(xs).map((sd, i) => ({ kunci: -1000 - i, jenis: 'upah', sd, nama: sd.nama, satuan: sd.satuan, hargaTeks: '', koefisien: '' }))
-  const tenagaTerisi = useRef(!!p.awal)
-  const [baris, setBaris] = useState<Baris[]>(() => {
-    if (!p.awal) { const t = barisTenaga(sdBoleh); if (t.length) tenagaTerisi.current = true; return t }
-    return p.awal.komponen.flatMap((k, i) => {
-      const sd = semuaSd.find((s) => s.id === k.sumber_daya_id)
-      return sd ? [{ kunci: -1 - i, jenis: sd.jenis, sd, nama: sd.nama, satuan: sd.satuan, hargaTeks: '', koefisien: formatDes(parseDes(String(k.koefisien)) ?? 0n, 6) }] : []
-    })
+  const persenTeks = (n: number | string | undefined) => formatDes(desDb(n ?? 0) ?? 0n, 2)
+  const [opTeks, setOpTeks] = useState(() => persenTeks(p.awal?.overhead_persen))
+  const [salinan, setSalinan] = useState<AhspLengkap | null>(null)
+  const [cariContoh, setCariContoh] = useState<string | null>(null)
+  const [baris, setBaris] = useState<Baris[]>([])
+  const [disentuh, setDisentuh] = useState(false)
+
+  const dariAnalisa = (a: AhspLengkap): Baris[] => a.komponen.flatMap((k, i) => {
+    const sd = semuaSd.find((s) => s.id === k.sumber_daya_id)
+    return sd ? [{ kunci: -1 - i, jenis: sd.jenis, sd, nama: sd.nama, satuan: sd.satuan, hargaTeks: '', koefisien: formatDes(desDb(k.koefisien) ?? 0n, 6) }] : []
   })
+  const salin = (a: AhspLengkap) => { setSalinan(a); setCariContoh(null); setSatuan(a.satuan); setOpTeks(persenTeks(a.overhead_persen)); setBaris(dariAnalisa(a)) }
+  // Mulai kosong: pekerja, tukang, kepala tukang, dan mandor langsung disiapkan dengan koefisien kosong
+  const mulaiKosong = () => {
+    setSalinan(null); setCariContoh(null); setSatuan(''); setOpTeks('0')
+    setBaris(tenagaBawaan(sdBoleh).map((sd, i) => ({ kunci: -1000 - i, jenis: 'upah', sd, nama: sd.nama, satuan: sd.satuan, hargaTeks: '', koefisien: '' })))
+  }
+  // Isi awal menunggu daftar sumber daya termuat
+  const terisiAwal = useRef(false)
   useEffect(() => {
-    // Daftar sumber daya sering datang setelah jendela terbuka
-    if (tenagaTerisi.current) return
-    const t = barisTenaga(sdBoleh)
-    if (!t.length) return
-    tenagaTerisi.current = true
-    setBaris((x) => [...t.filter((b) => !x.some((y) => y.sd?.id === b.sd?.id)), ...x])
+    if (terisiAwal.current || !semuaSd.length) return
+    terisiAwal.current = true
+    if (p.awal) { setBaris(dariAnalisa(p.awal)); return }
+    const mirip = saranDariUraian((p.contoh ?? []).filter((a) => a.komponen.length > 0), p.uraianAwal, 1)[0]
+    if (mirip) salin(mirip)
+    else mulaiKosong()
   })
   const [cari, setCari] = useState<Record<JenisSumberDaya, string>>({ upah: '', bahan: '', alat: '' })
   const [proses, setProses] = useState(false)
   const [galat, setGalat] = useState<string | null>(null)
   const [nomor, setNomor] = useState(1)
 
-  const hargaBaris = (b: Baris): bigint | null => (b.sd ? harga.get(b.sd.id) ?? null : (() => { const n = parseRupiah(b.hargaTeks); return n === null ? null : BigInt(n) })())
+  const hargaBaris = (b: Baris): bigint | null => {
+    const ada = b.sd ? harga.get(b.sd.id) : undefined
+    if (ada !== undefined) return ada
+    const n = b.hargaTeks.trim() ? parseRupiah(b.hargaTeks) : null
+    return n === null ? null : BigInt(n)
+  }
   const op = parseDesKetik(opTeks.trim() || '0')
   const opSalah = op === null || op < 0n || op > 10_000_000n
   const opAngka = opSalah ? 0 : Number(op) / 1e6
   // Baris yang koefisiennya dikosongkan (mis. tenaga bawaan yang tidak dipakai) tidak ikut disimpan
   const dipakai = baris.filter((b) => b.koefisien.trim() !== '')
   const hasil = hitungAnalisa(dipakai.map((b) => ({ jenis: b.jenis, koefisien: b.koefisien, harga: hargaBaris(b) })), opAngka)
-  const kodeDipakai = !ubahan && p.kodeCustom.some((k) => k.toLowerCase() === kode.trim().toLowerCase())
+  const kodeDipakai = !ubahan && !kodeOtomatis && p.kodeCustom.some((k) => k.toLowerCase() === kode.trim().toLowerCase())
   const kurang = (b: Baris) => {
     const k = parseDesKetik(b.koefisien)
     if (k === null || k <= 0n) return 'Koefisien harus angka lebih dari 0'
     if (!b.sd && (!b.nama.trim() || !b.satuan.trim())) return 'Nama dan satuan wajib diisi'
-    if (!b.sd && parseRupiah(b.hargaTeks) === null) return 'Harga dasar tidak terbaca'
+    if (!b.sd && parseRupiah(b.hargaTeks) === null) return 'Isi harga dasarnya'
     return null
   }
   const barisBaruKosong = baris.some((b) => !b.sd && !b.koefisien.trim() && (b.nama.trim() || b.hargaTeks.trim()))
   const siap = !!custom && !!kode.trim() && !kodeDipakai && !opSalah && !!uraian.trim() && !!satuan.trim() && dipakai.length > 0 && dipakai.every((b) => !kurang(b)) && !barisBaruKosong
-  const terisi = ubahan || dipakai.length > 0 || baris.some((b) => !b.sd) || !!satuan.trim() || uraian !== p.uraianAwal
+  const terisi = disentuh || uraian !== p.uraianAwal
 
-  const tambahBaris = (jenis: JenisSumberDaya, sd: SumberDaya | null) => {
+  const tambahBaris = (jenis: JenisSumberDaya, sd: SumberDaya | null, nama = '') => {
+    setCari((c) => ({ ...c, [jenis]: '' }))
     // Sumber daya yang sudah ada di analisa tidak digandakan
-    if (sd && baris.some((b) => b.sd?.id === sd.id)) { setCari((c) => ({ ...c, [jenis]: '' })); return }
-    setBaris((x) => [...x, { kunci: nomor, jenis, sd, nama: sd?.nama ?? '', satuan: sd?.satuan ?? '', hargaTeks: '', koefisien: '' }])
+    if (sd && baris.some((b) => b.sd?.id === sd.id)) return
+    setDisentuh(true)
+    setBaris((x) => [...x, { kunci: nomor, jenis, sd, nama: sd?.nama ?? nama, satuan: sd?.satuan ?? (jenis === 'upah' ? 'OH' : ''), hargaTeks: '', koefisien: '' }])
     setNomor((n) => n + 1)
-    if (sd) setCari((c) => ({ ...c, [jenis]: '' }))
+    fokusBaris.current = nomor
   }
-  const ubahBaris = (kunci: number, u: Partial<Baris>) => setBaris((x) => x.map((b) => (b.kunci === kunci ? { ...b, ...u } : b)))
+  // Setelah baris ditambah, kursor pindah ke koefisiennya
+  const fokusBaris = useRef<number | null>(null)
+  const tabel = useRef<HTMLTableElement>(null)
+  useEffect(() => {
+    if (fokusBaris.current === null) return
+    tabel.current?.querySelector<HTMLInputElement>(`[data-koef="${fokusBaris.current}"]`)?.focus()
+    fokusBaris.current = null
+  })
+  const ubahBaris = (kunci: number, u: Partial<Baris>) => { setDisentuh(true); setBaris((x) => x.map((b) => (b.kunci === kunci ? { ...b, ...u } : b))) }
   const tutup = () => { if (!terisi || window.confirm('Buang analisa yang sedang diisi?')) p.onTutup() }
 
   async function simpan() {
@@ -133,9 +160,8 @@ export function JendelaAnalisa(p: {
       const kodeCustomSegar = ahspSegar.filter((a) => a.pustaka_id === custom.id).map((a) => a.kode)
       let k = kode.trim()
       if (!ubahan && kodeCustomSegar.some((x) => x.toLowerCase() === k.toLowerCase())) {
-        if (k !== kodeUsulan) throw new Error(`Kode ${k} sudah dipakai di AHSP custom. Ganti kodenya.`)
+        if (!kodeOtomatis) throw new Error(`Kode ${k} sudah dipakai. Ganti kodenya.`)
         k = kodeKategoriBerikut(kategori, kodeCustomSegar)
-        setKode(k)
       }
       const kodeSdAda = sdSegar.filter((s) => s.pustaka_id === custom.id).map((s) => s.kode)
       const baru: { kode: string; nama: string; jenis: JenisSumberDaya; satuan: string; harga: bigint }[] = []
@@ -147,12 +173,14 @@ export function JendelaAnalisa(p: {
         baru.push({ kode: k, nama: b.nama.trim(), jenis: b.jenis, satuan: b.satuan.trim(), harga: BigInt(parseRupiah(b.hargaTeks)!) })
         komponen.push({ kode_sumber_daya: k, koefisien: koef })
       }
+      // Harga dasar yang tadinya kosong tersimpan untuk daerah dan tahun ini; yang sudah ada hanya diubah di tab Harga dasar
+      for (const b of dipakai) if (b.sd && !harga.has(b.sd.id) && b.hargaTeks.trim()) await simpanHargaDasar(b.sd.id, p.daerah, p.tahun, BigInt(parseRupiah(b.hargaTeks)!))
       if (baru.length) await imporSumberDaya(baru, p.daerah, p.tahun, custom.id)
       await simpanAhsp({ kode: k, uraian: uraian.trim(), satuan: satuan.trim(), overhead_persen: opAngka, komponen }, custom.id)
       await Promise.all([qc.invalidateQueries({ queryKey: ['sumber_daya'] }), qc.invalidateQueries({ queryKey: ['harga_dasar'] })])
       const semua = await qc.fetchQuery({ queryKey: ['ahsp'], queryFn: daftarAhsp, staleTime: 0 })
       const a = semua.find((x) => x.pustaka_id === custom.id && x.kode === k)
-      if (!a) throw new Error('Analisa tersimpan tetapi belum termuat. Muat ulang halaman lalu pilih dari daftar AHSP.')
+      if (!a) throw new Error('Analisa tersimpan tetapi belum termuat. Muat ulang halaman lalu pilih dari daftar analisa.')
       p.onSimpan(a)
     } catch (e) {
       setGalat(e instanceof Error ? e.message : 'Gagal menyimpan analisa')
@@ -161,133 +189,125 @@ export function JendelaAnalisa(p: {
     }
   }
 
+  const angkaHasil = { A: hasil.A, B: hasil.B, C: hasil.C }
   return (
-    <Dialog judul={ubahan ? 'Ubah analisa' : 'Analisa baru'} onTutup={tutup} lebar="max-w-4xl">
-      <p className="form-ket">{p.pustakaTujuan
-        ? 'Digunakan untuk: menyusun analisa harga satuan pekerjaan: A tenaga kerja, B material, C peralatan, D jumlah, E overhead + profit, F harga satuan.'
-        : 'Digunakan untuk: membuat analisa harga satuan baru di AHSP custom kantor, lalu langsung dipakai untuk item RAB ini.'}</p>
-      {!custom && <p className="field-error" role="alert">Pustaka AHSP custom kantor belum tersedia. Hubungi Team Leader.</p>}
-      <div className="grup-form grid gap-2 sm:grid-cols-4">
-        {pakaiKategori && (
-          <div className="sm:col-span-2"><label className="label" htmlFor="an-kat">Kategori pekerjaan</label>
-            <select id="an-kat" className="input" value={kategori} onChange={(e) => gantiKategori(e.target.value)}>
-              {KATEGORI_KODE.map((k) => <option key={k.nama} value={k.nama}>{k.nama} ({k.awalan})</option>)}
-            </select>
-            <p className="form-ket">Kode analisa dibuat otomatis per kategori.</p></div>
-        )}
-        <div><label className="label" htmlFor="an-kode">Kode</label>
-          <input id="an-kode" className="input" value={kode} readOnly={ubahan} onChange={(e) => setKode(e.target.value)} aria-invalid={kodeDipakai} />
-          {kodeDipakai && <p className="field-error">Kode sudah dipakai di AHSP custom</p>}</div>
+    <Dialog judul={ubahan ? 'Ubah analisa' : 'Analisa baru'} onTutup={tutup} lebar="max-w-5xl">
+      {!custom && <p className="field-error" role="alert">Kumpulan analisa custom kantor belum tersedia. Hubungi Team Leader.</p>}
+      {!ubahan && p.contoh && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="badge info">Custom</span>
+          <span className="mr-auto" style={{ color: 'var(--text-secondary)' }}>{salinan ? `Disalin dari ${salinan.kode} ${salinan.uraian}` : 'Mulai dari kosong'}</span>
+          <button type="button" className="btn btn-sm" aria-expanded={cariContoh !== null} onClick={() => setCariContoh(cariContoh === null ? '' : null)}>{salinan ? 'Ganti contoh' : 'Salin dari contoh'}</button>
+          {salinan && <button type="button" className="btn btn-sm" onClick={() => { if (!disentuh || window.confirm('Buang isian analisa dan mulai dari kosong?')) mulaiKosong() }}>Mulai kosong</button>}
+        </div>
+      )}
+      {cariContoh !== null && (
+        <div className="list-row space-y-1">
+          <label className="label" htmlFor="an-contoh">Cari analisa untuk disalin</label>
+          <input id="an-contoh" className="input" autoFocus autoComplete="off" value={cariContoh} onChange={(e) => setCariContoh(e.target.value)} />
+          {(cariContoh.trim() ? cocokAhsp(p.contoh ?? [], cariContoh) : saranDariUraian(p.contoh ?? [], uraian)).map((a) => (
+            <button key={a.id} type="button" className="popover-pilihan" onClick={() => { if (!disentuh || window.confirm('Ganti isian analisa dengan contoh ini?')) { salin(a); setDisentuh(false) } }}>
+              <span className="grow">{a.uraian}</span><span className="popover-ket">{a.kode} / {satuanTampil(a.satuan)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="grid gap-3 sm:grid-cols-4">
         <div className="sm:col-span-2"><label className="label" htmlFor="an-uraian">Uraian analisa</label>
-          <input id="an-uraian" className="input" value={uraian} onChange={(e) => setUraian(e.target.value)} /></div>
+          <input id="an-uraian" className="input" value={uraian} required
+            onChange={(e) => { setUraian(e.target.value); if (!kategoriDipilih) setKategori(kategoriKode(e.target.value)) }} /></div>
         <div><label className="label" htmlFor="an-satuan">Satuan analisa</label>
-          <PilihSatuan id="an-satuan" jenis="pekerjaan" value={satuan} onChange={setSatuan} /></div>
+          <PilihSatuan id="an-satuan" jenis="pekerjaan" value={satuan} onChange={(v) => { setSatuan(v); setDisentuh(true) }} /></div>
+        {kodeOtomatis ? (
+          <div><label className="label" htmlFor="an-kat">Kategori pekerjaan</label>
+            <select id="an-kat" className="input" value={kategori} onChange={(e) => { setKategori(e.target.value); setKategoriDipilih(true) }}>
+              {KATEGORI_KODE.map((k) => <option key={k.nama} value={k.nama}>{k.nama}</option>)}
+            </select>
+            <p className="form-ket mt-1">Kode otomatis: <strong>{kode}</strong></p></div>
+        ) : (
+          <div><label className="label" htmlFor="an-kode">Kode</label>
+            <input id="an-kode" className="input" value={kode} readOnly={ubahan} onChange={(e) => setKodeKetik(e.target.value)} aria-invalid={kodeDipakai} />
+            {kodeDipakai && <p className="field-error">Kode sudah dipakai</p>}</div>
+        )}
       </div>
-      {BAGIAN.map((g) => {
-        const isi = baris.filter((b) => b.jenis === g.jenis)
-        const q = cari[g.jenis].trim().toLowerCase()
-        const cocok = q ? sdBoleh.filter((s) => s.jenis === g.jenis && (s.nama.toLowerCase().includes(q) || s.kode.toLowerCase().includes(q))).slice(0, 8) : []
-        const jml = g.huruf === 'A' ? hasil.A : g.huruf === 'B' ? hasil.B : hasil.C
-        return (
-          <section key={g.jenis} className="grup-form space-y-2" aria-label={`${g.huruf} ${g.judul}`}>
-            <div className="flex items-center gap-2">
-              <h3 className="font-semibold mr-auto">{g.huruf} · {g.judul}</h3>
-              <span className="num text-sm">{rp(jml)}</span>
-            </div>
-            {isi.length > 0 && (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead><tr><th className="p-1 text-left">Uraian</th><th className="p-1 text-left">Sat</th><th className="p-1 text-right">Koefisien</th><th className="p-1 text-right">Harga dasar</th><th className="p-1 text-right">Jumlah</th><th className="p-1" /></tr></thead>
-                  <tbody>
-                    {isi.map((b) => {
-                      const h = hargaBaris(b)
-                      const k = parseDesKetik(b.koefisien)
-                      const label = b.sd ? b.sd.nama : (b.nama.trim() || g.baru.toLowerCase())
-                      const j = h !== null && k !== null && k >= 0n ? hitungAnalisa([{ jenis: b.jenis, koefisien: b.koefisien, harga: h }]).D : null
-                      const salah = b.koefisien.trim() ? kurang(b) : null
-                      return (
-                        <tr key={b.kunci}>
-                          <td className="p-1">
-                            {b.sd && b.jenis === 'upah' ? (
-                              <select className="input" aria-label={`Ganti ${b.sd.nama}`} value={b.sd.id}
-                                onChange={(e) => { const sd = sdBoleh.find((x) => x.id === e.target.value); if (sd) ubahBaris(b.kunci, { sd, nama: sd.nama, satuan: sd.satuan }) }}>
-                                {sdBoleh.filter((x) => x.jenis === 'upah' && (x.id === b.sd!.id || !baris.some((y) => y.sd?.id === x.id))).map((x) => <option key={x.id} value={x.id}>{x.kode} · {x.nama}</option>)}
-                              </select>
-                            ) : b.sd ? <>{b.sd.nama} <span style={{ color: 'var(--text-secondary)' }}>({b.sd.kode})</span></> : (
-                              <input className="input" aria-label={`Nama ${g.baru.toLowerCase()}`} value={b.nama} onChange={(e) => ubahBaris(b.kunci, { nama: e.target.value })} placeholder="Nama" />
-                            )}
-                          </td>
-                          <td className="p-1">
-                            {b.sd ? b.sd.satuan : <PilihSatuan className="input w-24" jenis={b.jenis} aria-label={`Satuan ${g.baru.toLowerCase()}`} value={b.satuan} onChange={(v) => ubahBaris(b.kunci, { satuan: v })} />}
-                          </td>
-                          <td className="p-1 text-right">
-                            <input className="input num w-24" inputMode="decimal" aria-label={`Koefisien ${label}`} value={b.koefisien}
-                              onChange={(e) => ubahBaris(b.kunci, { koefisien: e.target.value })} aria-invalid={!!salah} />
-                            {salah && <p className="field-error">{salah}</p>}
-                          </td>
-                          <td className="p-1 text-right">
-                            {b.sd ? (h === null ? <span className="badge warn">Belum ada harga</span> : <span className="num">{rp(h)}</span>) : (
-                              <InputRupiah className="input w-32" aria-label={`Harga dasar ${g.baru.toLowerCase()}`} value={b.hargaTeks} onChange={(e) => ubahBaris(b.kunci, { hargaTeks: e.target.value })} />
-                            )}
-                          </td>
-                          <td className="p-1 num">{rp(j)}</td>
-                          <td className="p-1">
-                            <button type="button" className="btn btn-icon btn-sm btn-ghost btn-danger" aria-label={`Hapus ${label}`} onClick={() => setBaris((x) => x.filter((y) => y.kunci !== b.kunci))}><Trash2 {...IKON} /></button>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="grow min-w-48">
-                <label className="label" htmlFor={`an-cari-${g.jenis}`}>{g.cari}</label>
-                <input id={`an-cari-${g.jenis}`} className="input" value={cari[g.jenis]} placeholder="Nama atau kode"
-                  onChange={(e) => setCari((c) => ({ ...c, [g.jenis]: e.target.value }))} />
-              </div>
-              <button type="button" className="btn btn-sm" onClick={() => tambahBaris(g.jenis, null)}><Plus {...IKON} />{g.baru}</button>
-            </div>
-            {q && (cocok.length ? (
-              <div className="flex flex-col gap-1">
-                {cocok.map((s) => (
-                  <button key={s.id} type="button" className="btn btn-ghost btn-sm justify-start text-left" style={{ height: 'auto', whiteSpace: 'normal' }} onClick={() => tambahBaris(g.jenis, s)}>
-                    {s.kode} · {s.nama} <span style={{ color: 'var(--text-secondary)' }}>({s.satuan}{harga.has(s.id) ? `, ${rp(harga.get(s.id)!)}` : ', belum ada harga'})</span>
-                  </button>
-                ))}
-              </div>
-            ) : <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Tidak ditemukan. Pakai tombol "{g.baru}" untuk menambahkannya.</p>)}
-          </section>
-        )
-      })}
-      <div className="grup-form space-y-2">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span className="text-sm mr-auto">D · Jumlah harga tenaga, material dan peralatan (A + B + C)</span>
-          <span className="num font-semibold" data-testid="analisa-D">{rp(hasil.D)}</span>
-        </div>
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
-          <div className="mr-auto">
-            <label className="label" htmlFor="an-op">Overhead + profit (%)</label>
-            <input id="an-op" className="input num w-24" inputMode="decimal" value={opTeks} aria-invalid={opSalah || undefined}
-              onChange={(e) => setOpTeks(e.target.value.replace(/[^\d.,]/g, ''))} />
-            {opSalah && <p className="field-error">Overhead + profit 0 sampai 10%</p>}
-          </div>
-          <span className="text-sm">E · Overhead + profit</span>
-          <span className="num" data-testid="analisa-E">{rp(hasil.E)}</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span className="text-sm font-semibold mr-auto">F · Harga satuan pekerjaan (D + E)</span>
-          <span className="num font-semibold" data-testid="analisa-F">{rp(hasil.F)}{satuan.trim() ? ` / ${satuan.trim()}` : ''}</span>
-        </div>
-        {!hasil.lengkap && <span className="badge warn">Ada harga dasar yang belum ada</span>}
+      <div className="overflow-x-auto">
+        <table ref={tabel} className="tabel tabel-rupiah w-full text-sm tabel-isian" style={{ minWidth: 760 }} aria-label="Isi analisa">
+          <KepalaAnalisa aksi />
+          <tbody>
+            {BAGIAN.map((g) => {
+              const q = cari[g.jenis].trim().toLowerCase()
+              const cocok = q ? sdBoleh.filter((s) => s.jenis === g.jenis && (s.nama.toLowerCase().includes(q) || s.kode.toLowerCase().includes(q))).slice(0, 8) : []
+              const tombolCari = (e: KeyboardEvent<HTMLInputElement>) => {
+                if (e.key === 'Enter' && q) { e.preventDefault(); if (cocok[0]) tambahBaris(g.jenis, cocok[0]); else tambahBaris(g.jenis, null, cari[g.jenis].trim()) }
+                if (e.key === 'Escape' && q) { e.stopPropagation(); setCari((c) => ({ ...c, [g.jenis]: '' })) }
+              }
+              return (
+                <Fragment key={g.jenis}>
+                  <tr className="baris-judul" aria-label={g.judul}><td>{g.huruf}</td><td className="kiri">{g.judul}</td><td /><td /><td /><td className="kanan">{angkaRupiah(angkaHasil[g.huruf])}</td><td /></tr>
+                  {baris.filter((b) => b.jenis === g.jenis).map((b, i) => {
+                    const h = hargaBaris(b)
+                    const k = parseDesKetik(b.koefisien)
+                    const label = b.nama.trim() || `${g.sebut} baru`
+                    const j = h !== null && k !== null && k >= 0n ? hitungAnalisa([{ jenis: b.jenis, koefisien: b.koefisien, harga: h }]).D : null
+                    const salah = b.koefisien.trim() ? kurang(b) : null
+                    const hargaTetap = b.sd && harga.has(b.sd.id)
+                    return (
+                      <tr key={b.kunci}>
+                        <td>{i + 1}</td>
+                        <td className="kiri">
+                          {b.sd ? <>{b.sd.nama} <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{b.sd.kode}</span></>
+                            : <input className="input" aria-label={`Nama ${g.sebut} baru`} value={b.nama} onChange={(e) => ubahBaris(b.kunci, { nama: e.target.value })} />}
+                          {salah && <p className="field-error">{salah}</p>}
+                        </td>
+                        <td>{b.sd ? satuanTampil(b.sd.satuan) : <PilihSatuan jenis={b.jenis} aria-label={`Satuan ${g.sebut} baru`} value={b.satuan} onChange={(v) => ubahBaris(b.kunci, { satuan: v })} />}</td>
+                        <td>
+                          <input className="input text-center" data-koef={b.kunci} inputMode="decimal" aria-label={`Koefisien ${label}`} value={b.koefisien} aria-invalid={!!salah}
+                            onChange={(e) => ubahBaris(b.kunci, { koefisien: e.target.value })} />
+                        </td>
+                        <td className="kanan">{hargaTetap ? angkaRupiah(h) : <InputRupiah tanpaRp aria-label={`Harga dasar ${label}`} placeholder="Isi harga" value={b.hargaTeks} onChange={(e) => ubahBaris(b.kunci, { hargaTeks: e.target.value })} />}</td>
+                        <td className="kanan">{j === null ? '' : angkaRupiah(j)}</td>
+                        <td><button type="button" className="btn btn-icon btn-sm btn-ghost btn-danger" aria-label={`Hapus ${label}`} onClick={() => { setDisentuh(true); setBaris((x) => x.filter((y) => y.kunci !== b.kunci)) }}><Trash2 {...IKON} /></button></td>
+                      </tr>
+                    )
+                  })}
+                  <tr className="baris-kosong">
+                    <td />
+                    <td className="kiri">
+                      <input className="input" aria-label={`Cari ${g.sebut}`} placeholder={`Ketik untuk cari atau tambah ${g.sebut}`} autoComplete="off" value={cari[g.jenis]}
+                        onChange={(e) => setCari((c) => ({ ...c, [g.jenis]: e.target.value }))} onKeyDown={tombolCari} />
+                      {q && (
+                        <div className="mt-1">
+                          {cocok.map((s) => (
+                            <button key={s.id} type="button" className="popover-pilihan" onClick={() => tambahBaris(g.jenis, s)}>
+                              <span className="grow">{s.nama} <span className="popover-ket">{s.kode}</span></span>
+                              <span className="num whitespace-nowrap">{harga.has(s.id) ? angkaRupiah(harga.get(s.id)!) : 'belum ada harga'} / {satuanTampil(s.satuan)}</span>
+                            </button>
+                          ))}
+                          <button type="button" className="popover-pilihan" onClick={() => tambahBaris(g.jenis, null, cari[g.jenis].trim())}><Plus {...IKON} /><span className="grow">Tambah "{cari[g.jenis].trim()}" sebagai {g.sebut} baru</span></button>
+                        </div>
+                      )}
+                    </td>
+                    <td /><td /><td /><td /><td />
+                  </tr>
+                </Fragment>
+              )
+            })}
+            <tr className="baris-judul" aria-label="Jumlah"><td>D</td><td className="kiri">Jumlah tenaga, material, dan peralatan</td><td /><td /><td /><td className="kanan" data-testid="analisa-D">{angkaRupiah(hasil.D)}</td><td /></tr>
+            <tr className="baris-judul" aria-label="Overhead">
+              <td>E</td><td className="kiri"><label htmlFor="an-op">Overhead dan keuntungan (%)</label>{opSalah && <p className="field-error">Isi 0 sampai 10</p>}</td><td>%</td>
+              <td><input id="an-op" className="input text-center" inputMode="decimal" value={opTeks} aria-invalid={opSalah || undefined} onChange={(e) => { setOpTeks(e.target.value.replace(/[^\d.,]/g, '')); setDisentuh(true) }} /></td>
+              <td /><td className="kanan" data-testid="analisa-E">{angkaRupiah(hasil.E)}</td><td />
+            </tr>
+            <tr className="baris-ruang" aria-label="Harga satuan"><td>F</td><td className="kiri">Harga satuan{satuan.trim() ? ` per ${satuanTampil(satuan.trim())}` : ''}</td><td /><td /><td /><td className="kanan" data-testid="analisa-F">{angkaRupiah(hasil.F)}</td><td /></tr>
+          </tbody>
+        </table>
       </div>
       {galat && <p className="field-error" role="alert">{galat}</p>}
-      <div className="flex gap-2 justify-end">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="form-ket mr-auto">{hasil.lengkap ? 'Harga dasar yang belum ada bisa diketik di sini, lalu tersimpan untuk daerah dan tahun ini.' : <span className="belum-diisi">Ada harga dasar yang belum diisi, jadi harga satuan belum lengkap.</span>}</p>
         <button type="button" className="btn" onClick={tutup}>Batal</button>
-        <button type="button" className="btn btn-primary" disabled={!siap || proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : p.labelSimpan ?? 'Simpan & pakai di RAB'}</button>
+        <button type="button" className="btn btn-primary" disabled={!siap || proses} onClick={() => void simpan()}>{proses ? 'Menyimpan' : p.labelSimpan ?? 'Simpan dan pakai di RAB'}</button>
       </div>
     </Dialog>
   )
 }
-

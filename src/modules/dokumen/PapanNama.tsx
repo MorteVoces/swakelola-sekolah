@@ -60,7 +60,7 @@ export function PapanNamaIsi({ proyek, menu }: { proyek: Proyek; menu?: RabMenu[
           ))}
         </tbody>
       </table>
-      {rincian.length === 0 && <p className="papan-catatan no-print">Rincian pekerjaan (menu rehab/bangun baru) terisi otomatis dari RAB.</p>}
+      {rincian.length === 0 && <p className="papan-catatan no-print">Rincian pekerjaan (ruang yang direhab atau dibangun) terisi otomatis dari RAB.</p>}
       <div className="papan-kaki">
         <p className="papan-p2sp">PANITIA PEMBANGUNAN SATUAN PENDIDIKAN (P2SP) {proyek.nama_sekolah.toUpperCase()}</p>
         {lokasi && <p>{lokasi}</p>}

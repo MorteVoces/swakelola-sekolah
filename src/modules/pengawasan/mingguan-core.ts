@@ -1,6 +1,6 @@
 // Inti isi mingguan: pengawas mengisi volume seminggu sekali; aplikasi membaginya ke laporan harian
 // tiap hari kerja (laporan harian tetap satu-satunya sumber data progres).
-import { keTeksDb, parseDes, parseDesKetik, SKALA, type Des } from '../ahsp-rab/desimal'
+import { desDb, keTeksDb, parseDes, parseDesKetik, SKALA, type Des } from '../ahsp-rab/desimal'
 import type { Cuaca, HarianKirim } from './api-pengawasan'
 import { rentangMinggu, type JenisTenagaHarian } from './progres-core'
 
@@ -57,7 +57,7 @@ export function volumeDariPersen(persen: string, kontrak: number): string {
   return keTeksDb(parseDes(empat((kontrak * Number(p)) / Number(SKALA) / 100))!)
 }
 
-const normalVol = (v: string | number) => { const d = parseDes(v); return d === null ? String(v) : keTeksDb(d) }
+const normalVol = (v: string | number) => { const d = desDb(v); return d === null ? String(v) : keTeksDb(d) }
 const sidik = (h: Pick<HarianKirim, 'cuaca_pagi' | 'cuaca_siang' | 'cuaca_sore' | 'tenaga' | 'alat' | 'kegiatan'>) => JSON.stringify([
   h.cuaca_pagi, h.cuaca_siang, h.cuaca_sore, h.tenaga, h.alat,
   [...h.kegiatan].map((k) => ({ rab_item_id: k.rab_item_id, volume: normalVol(k.volume) })).sort((a, b) => a.rab_item_id.localeCompare(b.rab_item_id)),

@@ -62,7 +62,7 @@ test('RPD penggunaan dana format klien: A fisik dari RAB, B administrasi %, C me
   expect(screen.getByText('C. BIAYA MEBELAIR')).toBeInTheDocument()
   expect(screen.getByRole('row', { name: /Mebelair - Ruang Kelas/ })).toHaveTextContent('500.000')
   expect(screen.queryByText(/Mobiler/i)).toBeNull()
-  expect(screen.getByRole('row', { name: /TOTAL KESELURUHAN DIBULATKAN/ })).toHaveTextContent(/000$/)
+  expect(screen.getByRole('row', { name: /TOTAL KESELURUHAN DIBULATKAN/ })).toHaveTextContent(/000,00$/)
   expect(screen.queryByLabelText('Biaya perencanaan (%)')).toBeNull()
 })
 
@@ -96,7 +96,7 @@ test('RPD per minggu: dana per minggu mengikuti bobot jadwal dan totalnya sama d
   tampil('/proyek/p1/cetak/rpd-mingguan', '/proyek/:id/cetak/rpd-mingguan', <HalamanCetakRpdMingguan />)
   expect(screen.getByText('RENCANA PENARIKAN DANA PER MINGGU')).toBeInTheDocument()
   const jumlah = screen.getAllByRole('row').find((r) => r.textContent?.startsWith('Jumlah'))!
-  expect(jumlah).toHaveTextContent('Rp 1.573.563')
+  expect(jumlah).toHaveTextContent('1.573.563,00')
   expect(screen.getByRole('row', { name: /^2 / })).toHaveTextContent('100%')
 })
 
@@ -111,8 +111,8 @@ test('RKS: syarat umum menyebut sekolah dan durasi, teknis sesuai pekerjaan RAB'
 test('LPJ: penerimaan, penggunaan per komponen, posisi kas, sisa dana, daftar bukti, lampiran BKU', () => {
   tampil('/proyek/p1/keuangan/cetak/lpj', '/proyek/:id/keuangan/cetak/lpj', <HalamanCetakLpj />)
   expect(screen.getByText(/LAPORAN PERTANGGUNGJAWABAN PENGGUNAAN DANA/)).toBeInTheDocument()
-  expect(screen.getByRole('row', { name: /Jumlah penerimaan/ })).toHaveTextContent('Rp 210.000.000')
-  expect(screen.getByRole('row', { name: /Sisa dana bantuan/ })).toHaveTextContent('Rp 195.000.000')
+  expect(screen.getByRole('row', { name: /Jumlah penerimaan/ })).toHaveTextContent('210.000.000,00')
+  expect(screen.getByRole('row', { name: /Sisa dana bantuan/ })).toHaveTextContent('Rp 195.000.000,00')
   const bukti = screen.getAllByRole('row', { name: /KW-1/ }).find((r) => /Kwitansi/.test(r.textContent ?? ''))!
   expect(within(bukti).getByText('Kwitansi')).toBeInTheDocument()
   expect(screen.getByText(/LAMPIRAN · BUKU KAS UMUM/)).toBeInTheDocument()

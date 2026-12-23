@@ -1,7 +1,7 @@
 // Kurva S templat klasik: tabel jadwal pelaksanaan (bobot per minggu sebagai batang) dengan garis kurva S di atas kolom minggu.
 // Grid CSS: area kolom minggu ditumpuk SVG kurva kumulatif (grid item yang menumpang di sel yang sama).
 import type { CSSProperties, ReactElement } from 'react'
-import { formatRupiah } from '../../lib/format'
+import { angkaRupiah } from '../../lib/format'
 import { kolomBulan, susunJadwalKlasik } from './jadwal-klasik'
 import type { JadwalBentuk } from './jadwal-core'
 
@@ -57,7 +57,7 @@ export function JadwalKlasik({ baris, jadwal, nMinggu, tanggalMulai, realisasi }
           <div key={b.id} role="row" style={{ display: 'contents' }}>
             <div role="cell" style={sel({ gridColumn: 1, gridRow: r, textAlign: 'center' })}>{i + 1}</div>
             <div role="cell" style={sel({ gridColumn: 2, gridRow: r })}>{b.uraian}</div>
-            <div role="cell" className="num" style={sel({ gridColumn: 3, gridRow: r })}>{formatRupiah(b.jumlah).replace(/^Rp\s?/, '')}</div>
+            <div role="cell" className="num" style={sel({ gridColumn: 3, gridRow: r })}>{angkaRupiah(b.jumlah)}</div>
             <div role="cell" className="num" style={sel({ gridColumn: 4, gridRow: r })}>{pct(b.bobot)}</div>
             {per.map((v, m) => (
               <div key={m} role="cell" className="num" style={sel({ gridColumn: kolomTetap + 1 + m, gridRow: r, background: v ? 'var(--jadwal-batang)' : undefined, fontSize: '6pt' })}>{v ? pct(v) : ''}</div>

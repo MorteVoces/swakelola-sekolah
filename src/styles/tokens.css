@@ -11,6 +11,8 @@
     --kepala-tabel: #02457A;
     --kepala-tabel-teks: #FFFFFF;
     --kepala-tabel-garis: rgba(255, 255, 255, 0.28);
+    --baris-ruang: #C5E2EB;
+    --baris-judul: #E9F2F9;
     --bg-grid-line: rgba(15, 23, 42, 0.055);
     --bg-glow-top: rgba(220, 230, 248, 0.28);
     --bg-glow-mid: rgba(108, 143, 216, 0.24);
@@ -69,6 +71,8 @@
     --kepala-tabel: #14466F;
     --kepala-tabel-teks: #F0F6FA;
     --kepala-tabel-garis: rgba(240, 246, 250, 0.22);
+    --baris-ruang: #1C4257;
+    --baris-judul: #16293D;
     --bg-grid-line: rgba(148, 163, 184, 0.07);
     --bg-glow-top: rgba(30, 58, 138, 0.08);
     --bg-glow-mid: rgba(30, 58, 138, 0.22);

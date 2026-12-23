@@ -10,6 +10,11 @@ test('tampilan rupiah: angka saja jadi "Rp 1.234.567"; kosong tetap kosong', () 
   expect(tampilRupiah('0')).toBe('Rp 0')
 })
 
+test('di tabel yang kepala kolomnya (Rp): tanpa Rp di isian', () => {
+  render(<InputRupiah tanpaRp aria-label="Harga" value="72500" onChange={() => {}} />)
+  expect(screen.getByLabelText('Harga')).toHaveValue('72.500,00')
+})
+
 test('mengetik langsung tampil sebagai rupiah; nilai yang diterima hanya angka', async () => {
   const dapat: string[] = []
   function Uji() {
@@ -22,6 +27,11 @@ test('mengetik langsung tampil sebagai rupiah; nilai yang diterima hanya angka',
   await userEvent.type(el, '392.426.700')
   expect(el).toHaveValue('Rp 392.426.700')
   expect(dapat.at(-1)).toBe('392426700')
+  await userEvent.tab()
+  expect(el).toHaveValue('Rp 392.426.700,00')
+  await userEvent.click(el)
+  await userEvent.type(el, '5')
+  expect(dapat.at(-1)).toBe('3924267005')
   await userEvent.clear(el)
   expect(el).toHaveValue('')
 })

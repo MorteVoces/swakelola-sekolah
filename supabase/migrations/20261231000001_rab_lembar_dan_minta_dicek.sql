@@ -101,7 +101,7 @@ begin
   if not exists (select 1 from rab_item where proyek_id = p) then
     raise exception 'RAB masih kosong';
   end if;
-  -- Harga satuan selalu dari analisa. Melonggarkan aturan ini cukup di blok ini dan bolehMintaDicek (status-rab-core.ts).
+  -- Harga satuan selalu dari analisa. Melonggarkan aturan ini cukup di blok ini dan belumSiapDicek (status-rab-core.ts).
   select count(*) into v_n from rab_item where proyek_id = p and ahsp_id is null;
   if v_n > 0 then
     raise exception '% pekerjaan belum punya analisa', v_n;

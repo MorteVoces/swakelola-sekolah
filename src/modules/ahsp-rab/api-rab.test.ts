@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 const rpc = vi.hoisted(() => vi.fn())
 vi.mock('../../lib/supabase', () => ({ supabase: { rpc } }))
 
-import { imporRab } from './api-rab'
+import { ajukanRab, imporRab, kembalikanRab, simpanLembarRab, tarikRab } from './api-rab'
 import { parseDes } from './desimal'
 
 test('imporRab memanggil impor_rab sekali dengan volume teks baku dan harga angka', async () => {
@@ -27,10 +27,18 @@ test('imporRab meneruskan pesan galat database', async () => {
   await expect(imporRab('p1', { menu: [], item: [] })).rejects.toThrow('Kosongkan RAB dulu sebelum impor')
 })
 
-test('pindahUrutan menukar lewat satu panggilan tukar_urutan', async () => {
+test('lembar RAB dan alur status memanggil fungsi database yang tepat', async () => {
   rpc.mockReset()
   rpc.mockResolvedValue({ data: null, error: null })
-  const { pindahUrutan } = await import('./api-rab')
-  await pindahUrutan([{ id: 'a', urutan: 1 }, { id: 'b', urutan: 2 }], 'b', -1, 'rab_item')
-  expect(rpc).toHaveBeenCalledWith('tukar_urutan', { tabel: 'rab_item', a: 'b', b: 'a' })
+  const u = { menu: [], item: [{ id: 'i1', volume: '2.125' }], hapus_item: ['i2'], hapus_menu: [] }
+  await simpanLembarRab('p1', u)
+  await ajukanRab('p1', 1000)
+  await tarikRab('p1')
+  await kembalikanRab('p1', 'Cek volume')
+  expect(rpc.mock.calls).toEqual([
+    ['simpan_lembar_rab', { p: 'p1', data: u }],
+    ['ajukan_rab', { p: 'p1', p_nilai: 1000 }],
+    ['tarik_rab', { p: 'p1' }],
+    ['kembalikan_rab', { p: 'p1', p_catatan: 'Cek volume' }],
+  ])
 })

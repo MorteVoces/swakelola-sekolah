@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { Proyek } from '../../lib/db-types'
-import { formatRupiah, formatTanggal } from '../../lib/format'
+import { angkaRupiah, formatRupiah, formatTanggal } from '../../lib/format'
 import { GrafikBatang } from '../../lib/GrafikBatang'
 import { useDokumenSekolah, type JenisDokSekolah } from '../dokumen-sekolah/api-dokumen-sekolah'
 import { useKeuangan } from '../keuangan/api-keuangan'
@@ -41,7 +41,7 @@ export function DashboardAdmin({ proyek }: { proyek: Proyek }) {
       <div className="flex flex-wrap items-start gap-2">
         <div className="mr-auto min-w-0">
           <h1 className="text-xl font-semibold">Dashboard admin</h1>
-          <p className="text-sm" style={{ color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{proyek.nama_sekolah} · NPSN {proyek.npsn} · nilai bantuan <span className="num">{formatRupiah(Number(proyek.nilai_bantuan))}</span></p>
+          <p className="text-sm" style={{ color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{proyek.nama_sekolah} · NPSN {proyek.npsn} · nilai kontrak <span className="num">{formatRupiah(Number(proyek.nilai_bantuan))}</span></p>
         </div>
         <Link to={`/proyek/${proyek.id}/keuangan`} className="btn btn-primary">Catat transaksi</Link>
         <Link to={`/proyek/${proyek.id}/keuangan/cetak`} className="btn btn-ghost">Cetak buku &amp; kuitansi</Link>
@@ -85,11 +85,11 @@ export function DashboardAdmin({ proyek }: { proyek: Proyek }) {
             <Link to={`/proyek/${proyek.id}/keuangan`} className="btn btn-sm btn-ghost">Semua transaksi</Link></div>
           {!d ? <Kerangka /> : terakhir.length === 0 ? <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada transaksi.</p> : (
             <div className="overflow-x-auto">
-              <table className="tabel w-full text-sm" aria-label="Transaksi terakhir">
-                <thead><tr><th>Tanggal</th><th>Uraian</th><th>Jenis</th><th className="text-right">Nominal</th></tr></thead>
+              <table className="tabel tabel-rupiah w-full text-sm" aria-label="Transaksi terakhir">
+                <thead><tr><th>Tanggal</th><th className="kiri">Uraian</th><th>Jenis</th><th className="kanan">Nominal (Rp)</th></tr></thead>
                 <tbody>{terakhir.map((t) => (
-                  <tr key={t.id}><td>{formatTanggal(t.tanggal)}</td><td style={{ overflowWrap: 'anywhere' }}>{t.uraian}</td>
-                    <td>{t.jenis === 'masuk' ? 'Masuk' : t.jenis === 'keluar' ? 'Keluar' : 'Pindah buku'}</td><td className="num text-right">{formatRupiah(t.nominal)}</td></tr>
+                  <tr key={t.id}><td>{formatTanggal(t.tanggal)}</td><td className="kiri" style={{ overflowWrap: 'anywhere' }}>{t.uraian}</td>
+                    <td>{t.jenis === 'masuk' ? 'Masuk' : t.jenis === 'keluar' ? 'Keluar' : 'Pindah buku'}</td><td className="kanan">{angkaRupiah(t.nominal)}</td></tr>
                 ))}</tbody>
               </table>
             </div>

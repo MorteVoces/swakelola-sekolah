@@ -24,7 +24,7 @@ test('menu atau item sudah dihapus perencana: foto tetap tersimpan tanpa tag men
     .mockResolvedValueOnce({ error: null, status: 201 })
   await apiPengirim.simpanBaris(baris)
   expect(upsert).toHaveBeenCalledTimes(2)
-  expect(upsert.mock.calls[1][0]).toMatchObject({ id: 'f1', menu_id: null, rab_item_id: null, keterangan: 'Depan (menu RAB sudah dihapus)' })
+  expect(upsert.mock.calls[1][0]).toMatchObject({ id: 'f1', menu_id: null, rab_item_id: null, keterangan: 'Depan (ruang di RAB sudah dihapus)' })
 })
 
 test('ditolak RLS tetap GalatIzin', async () => {

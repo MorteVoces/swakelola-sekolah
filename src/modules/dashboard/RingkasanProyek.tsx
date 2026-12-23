@@ -5,6 +5,7 @@ import type { Proyek } from '../../lib/db-types'
 import { formatRupiah } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { ambilRab } from '../ahsp-rab/api-rab'
+import { tahapRab } from '../ahsp-rab/status-rab-core'
 import { ambilCco } from '../cco/api-cco'
 import { ambilKeuangan } from '../keuangan/api-keuangan'
 import { ambilPengawasan } from '../pengawasan/api-pengawasan'
@@ -24,12 +25,12 @@ async function ambilRingkasan(p: Proyek) {
     progresFisik: ring.progresFisik, ccoUsulan: cco.cco.filter((c) => c.status === 'usulan').length,
   })
   const hariIni = hariIniIso()
-  const peringatan = peringatanProyek({
+  const peringatan = [...(tahapRab(p) === 'dicek' ? ['RAB menunggu dicek'] : []), ...peringatanProyek({
     hariIni, mulai: p.tanggal_mulai, selesai: p.tanggal_mulai && p.durasi_hari ? tanggalSelesai(p.tanggal_mulai, p.durasi_hari) : null,
     deviasi: ring.deviasi, progres: ring.progresFisik,
     harianTerakhir: pg.harian.map((h) => h.tanggal).filter((t) => t <= hariIni).sort().pop() ?? null,
     fotoTerakhir: foto.map((f) => String(f.diambil_pada ?? '').slice(0, 10)).filter((t) => t && t <= hariIni).sort().pop() ?? null,
-  })
+  })]
   return { ring, dok, kas: arusKas(keu.transaksi), peringatan, perMenu: progresPerMenu(rab.menu, ring.item), tanggalHarian: pg.harian.map((h) => h.tanggal) }
 }
 

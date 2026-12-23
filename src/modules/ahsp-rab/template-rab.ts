@@ -13,23 +13,23 @@ const ABU = 'FFE5E7EB'
 
 const KET: Record<Kolom, { wajib: boolean; isi: string; lebar: number }> = {
   Kategori: { wajib: true, isi: 'Pilih: Persiapan, Bangun baru, Rehabilitasi, atau Perabot.', lebar: 15 },
-  Menu: { wajib: true, isi: 'Nama ruang/bangunan, mis. Ruang Kelas 1. Baris dengan Kategori dan Menu sama masuk ke menu yang sama.', lebar: 22 },
-  'Jumlah Menu': { wajib: true, isi: 'Banyaknya ruang/unit, bilangan bulat (mis. 2). Sama untuk semua baris menu itu.', lebar: 12 },
-  'Satuan Menu': { wajib: true, isi: 'Pilih: Ruang, Unit, Bangunan, Paket, Lokasi, atau Ls.', lebar: 13 },
+  Ruang: { wajib: true, isi: 'Nama ruang/bangunan, mis. Ruang Kelas 1. Baris dengan Kategori dan Ruang sama masuk ke ruang yang sama.', lebar: 22 },
+  'Jumlah Ruang': { wajib: true, isi: 'Banyaknya ruang/unit, bilangan bulat (mis. 2). Sama untuk semua baris ruang itu.', lebar: 12 },
+  'Satuan Ruang': { wajib: true, isi: 'Pilih: Ruang, Unit, Bangunan, Paket, Lokasi, atau Ls.', lebar: 13 },
   Judul: { wajib: false, isi: 'Kelompok pekerjaan (I, II, …), mis. Pekerjaan beton. Kosong = ditebak dari uraian.', lebar: 22 },
   'Sub Judul': { wajib: false, isi: 'Bagian dari judul (a, b, …), mis. Sloof. Hanya diisi kalau Judul diisi.', lebar: 18 },
-  'Kode Analisa': { wajib: false, isi: 'Kode AHSP dari Pustaka AHSP (mis. A.4.4.1). Harga satuan ikut analisa. Kosongkan kalau mengisi Harga Satuan.', lebar: 15 },
+  'Kode Analisa': { wajib: false, isi: 'Kode dari halaman Analisa (mis. A.4.4.1). Harga satuan ikut analisa. Boleh kosong, dipilih di web nanti.', lebar: 15 },
   'Uraian Pekerjaan': { wajib: true, isi: 'Nama pekerjaan, bebas (tidak harus sama dengan nama analisa).', lebar: 40 },
   Satuan: { wajib: true, isi: 'Pilih dari daftar (m1, m2, m3, bh, titik, ls, …) atau ketik satuan lain.', lebar: 9 },
   Volume: { wajib: true, isi: 'Angka; desimal pakai koma, mis. 12,5.', lebar: 10 },
-  'Harga Satuan': { wajib: false, isi: 'Hanya untuk pekerjaan tanpa Kode Analisa, dalam rupiah tanpa titik (mis. 1200000).', lebar: 16 },
+  'Harga Satuan': { wajib: false, isi: 'Harga sementara untuk pekerjaan tanpa Kode Analisa, tanpa titik (mis. 1200000). Analisanya tetap dipilih di web.', lebar: 16 },
 }
 
 const CONTOH: Record<Kolom, string | number>[] = [
-  { Kategori: 'Rehabilitasi', Menu: 'Ruang Kelas 1', 'Jumlah Menu': 1, 'Satuan Menu': 'Ruang', Judul: 'Pekerjaan persiapan', 'Sub Judul': '', 'Kode Analisa': '', 'Uraian Pekerjaan': 'Pembersihan lokasi', Satuan: 'ls', Volume: 1, 'Harga Satuan': 750000 },
-  { Kategori: 'Rehabilitasi', Menu: 'Ruang Kelas 1', 'Jumlah Menu': 1, 'Satuan Menu': 'Ruang', Judul: 'Pekerjaan beton', 'Sub Judul': 'Sloof', 'Kode Analisa': 'A.4.1.1.7', 'Uraian Pekerjaan': 'Beton sloof 15/20', Satuan: 'm3', Volume: 0.8, 'Harga Satuan': '' },
-  { Kategori: 'Rehabilitasi', Menu: 'Ruang Kelas 1', 'Jumlah Menu': 1, 'Satuan Menu': 'Ruang', Judul: 'Pekerjaan beton', 'Sub Judul': 'Kolom', 'Kode Analisa': 'A.4.1.1.7', 'Uraian Pekerjaan': 'Beton kolom praktis 15/15', Satuan: 'm3', Volume: 0.45, 'Harga Satuan': '' },
-  { Kategori: 'Bangun baru', Menu: 'Toilet', 'Jumlah Menu': 1, 'Satuan Menu': 'Unit', Judul: 'Pekerjaan sanitasi', 'Sub Judul': '', 'Kode Analisa': '', 'Uraian Pekerjaan': 'Pasang kloset duduk', Satuan: 'bh', Volume: 2, 'Harga Satuan': 1850000 },
+  { Kategori: 'Rehabilitasi', Ruang: 'Ruang Kelas 1', 'Jumlah Ruang': 1, 'Satuan Ruang': 'Ruang', Judul: 'Pekerjaan persiapan', 'Sub Judul': '', 'Kode Analisa': '', 'Uraian Pekerjaan': 'Pembersihan lokasi', Satuan: 'ls', Volume: 1, 'Harga Satuan': 750000 },
+  { Kategori: 'Rehabilitasi', Ruang: 'Ruang Kelas 1', 'Jumlah Ruang': 1, 'Satuan Ruang': 'Ruang', Judul: 'Pekerjaan beton', 'Sub Judul': 'Sloof', 'Kode Analisa': 'A.4.1.1.7', 'Uraian Pekerjaan': 'Beton sloof 15/20', Satuan: 'm3', Volume: 0.8, 'Harga Satuan': '' },
+  { Kategori: 'Rehabilitasi', Ruang: 'Ruang Kelas 1', 'Jumlah Ruang': 1, 'Satuan Ruang': 'Ruang', Judul: 'Pekerjaan beton', 'Sub Judul': 'Kolom', 'Kode Analisa': 'A.4.1.1.7', 'Uraian Pekerjaan': 'Beton kolom praktis 15/15', Satuan: 'm3', Volume: 0.45, 'Harga Satuan': '' },
+  { Kategori: 'Bangun baru', Ruang: 'Toilet', 'Jumlah Ruang': 1, 'Satuan Ruang': 'Unit', Judul: 'Pekerjaan sanitasi', 'Sub Judul': '', 'Kode Analisa': '', 'Uraian Pekerjaan': 'Pasang kloset duduk', Satuan: 'bh', Volume: 2, 'Harga Satuan': 1850000 },
 ]
 
 const daftar = (xs: readonly string[]) => `"${xs.join(',')}"`
@@ -46,12 +46,12 @@ export function isiTemplateRab(wb: ExcelJS.Workbook): void {
   pt.addRow([])
   ;[
     'Isi di lembar "RAB". Satu baris = satu item pekerjaan. Jangan ubah atau hapus judul kolom di baris 1.',
-    'Kategori + Menu menentukan ruang/bangunan. Semua item satu ruang memakai Kategori, Menu, Jumlah Menu, dan Satuan Menu yang sama.',
+    'Kategori + Ruang menentukan ruang/bangunan. Semua item satu ruang memakai Kategori, Ruang, Jumlah Ruang, dan Satuan Ruang yang sama.',
     'Judul dan Sub Judul boleh kosong. Kalau diisi, RAB tersusun berjenjang: Judul (I, II) → Sub Judul (a, b) → item (1, 2).',
-    'Isi Kode Analisa untuk pekerjaan yang punya AHSP, ATAU Harga Satuan untuk pekerjaan tanpa analisa. Jangan keduanya.',
+    'Isi Kode Analisa kalau sudah tahu. Kalau kosong, analisanya dipilih di web setelah impor. Jangan isi Kode Analisa dan Harga Satuan sekaligus.',
     'Uraian Pekerjaan bebas. Satuan dan Volume wajib. Desimal pakai koma, mis. 12,5.',
     'Lihat lembar "Contoh" untuk contoh pengisian berjenjang.',
-    'Simpan file, lalu di aplikasi buka halaman RAB proyek → "Pilih file Excel RAB" → Impor. Baris yang salah ditunjukkan nomornya.',
+    'Simpan file, lalu di aplikasi buka halaman RAB proyek → "Impor Excel" → "Pilih file Excel". Baris yang salah ditunjukkan nomornya.',
   ].forEach((t, i) => {
     const r = pt.addRow([`${i + 1}.`, t])
     pt.mergeCells(r.number, 2, r.number, 4)
@@ -68,7 +68,7 @@ export function isiTemplateRab(wb: ExcelJS.Workbook): void {
   }
   pt.addRow([])
   pt.addRow(['', 'Pilihan Kategori', '', KATEGORI.join(', ')]).getCell(2).font = { bold: true }
-  pt.addRow(['', 'Pilihan Satuan Menu', '', DAFTAR_SATUAN.menu.join(', ')]).getCell(2).font = { bold: true }
+  pt.addRow(['', 'Pilihan Satuan Ruang', '', DAFTAR_SATUAN.menu.join(', ')]).getCell(2).font = { bold: true }
   pt.addRow(['', 'Pilihan Satuan', '', `${DAFTAR_SATUAN.pekerjaan.join(', ')} (atau ketik satuan lain)`]).getCell(2).font = { bold: true }
 
   // ---------- RAB (diisi) ----------
@@ -96,8 +96,8 @@ export function isiTemplateRab(wb: ExcelJS.Workbook): void {
   const huruf = (k: Kolom) => String.fromCharCode(65 + kolom.indexOf(k))
   const validasi: Partial<Record<Kolom, ExcelJS.DataValidation>> = {
     Kategori: { type: 'list', allowBlank: true, formulae: [daftar(KATEGORI)], showErrorMessage: true, errorTitle: 'Kategori', error: `Pilih: ${KATEGORI.join(', ')}` },
-    'Satuan Menu': { type: 'list', allowBlank: true, formulae: [daftar(DAFTAR_SATUAN.menu)], showErrorMessage: false },
-    'Jumlah Menu': { type: 'whole', operator: 'greaterThanOrEqual', allowBlank: true, formulae: [1], showErrorMessage: true, error: 'Bilangan bulat, minimal 1' },
+    'Satuan Ruang': { type: 'list', allowBlank: true, formulae: [daftar(DAFTAR_SATUAN.menu)], showErrorMessage: false },
+    'Jumlah Ruang': { type: 'whole', operator: 'greaterThanOrEqual', allowBlank: true, formulae: [1], showErrorMessage: true, error: 'Bilangan bulat, minimal 1' },
     Satuan: { type: 'list', allowBlank: true, formulae: [daftar(DAFTAR_SATUAN.pekerjaan)], showErrorMessage: false },
     Volume: { type: 'decimal', operator: 'greaterThanOrEqual', allowBlank: true, formulae: [0], showErrorMessage: true, error: 'Volume berupa angka, minimal 0' },
     'Harga Satuan': { type: 'decimal', operator: 'greaterThanOrEqual', allowBlank: true, formulae: [0], showErrorMessage: true, error: 'Harga berupa angka rupiah' },

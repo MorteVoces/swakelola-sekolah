@@ -1,7 +1,7 @@
 // Ubah baris database RAB menjadi masukan mesin hitung (murni).
 import type { RabItem, RabKomponen } from '../../lib/db-types'
 import { hitungRab, type BarisRab, type Komponen } from './ahsp-core'
-import { parseDes } from './desimal'
+import { desDb } from './desimal'
 
 export function keBarisRab(item: RabItem[], komponen: RabKomponen[]): BarisRab[] {
   const per = new Map<string, Komponen[]>()
@@ -9,7 +9,7 @@ export function keBarisRab(item: RabItem[], komponen: RabKomponen[]): BarisRab[]
     const daftar = per.get(k.rab_item_id) ?? []
     daftar.push({
       sumber_daya_id: k.sumber_daya_id, kode: k.kode, nama: k.nama, jenis: k.jenis, satuan: k.satuan,
-      koefisien: parseDes(k.koefisien) ?? 0n,
+      koefisien: desDb(k.koefisien) ?? 0n,
       harga: k.harga === null ? null : BigInt(k.harga),
     })
     per.set(k.rab_item_id, daftar)
@@ -21,7 +21,7 @@ export function keBarisRab(item: RabItem[], komponen: RabKomponen[]): BarisRab[]
       menu_id: i.menu_id,
       uraian: i.uraian,
       satuan: i.satuan,
-      volume: parseDes(i.volume) ?? 0n,
+      volume: desDb(i.volume) ?? 0n,
       harga_manual: i.harga_manual === null ? null : BigInt(i.harga_manual),
       komponen: per.get(i.id) ?? [],
       overhead: Number(i.overhead_persen ?? 0) || 0,

@@ -12,7 +12,7 @@ export function statusDokumen(o: {
   ccoUsulan: number
 }): { daftar: CekDokumen[]; persen: number } {
   const daftar: CekDokumen[] = [
-    { kunci: 'rab', label: 'RAB dicek pengawas', selesai: o.statusRab === 'disahkan' },
+    { kunci: 'rab', label: 'RAB terkunci', selesai: o.statusRab === 'disahkan' },
     { kunci: 'jadwal', label: 'Jadwal & kurva S', selesai: o.adaJadwal },
     { kunci: 'mc0', label: 'BA MC 0%', selesai: o.adaMc0 },
     { kunci: 'foto0', label: 'Foto 0%', selesai: o.fotoTahap.includes('nol') },

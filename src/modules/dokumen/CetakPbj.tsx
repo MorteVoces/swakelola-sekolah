@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
-import { formatRupiah, formatTanggal } from '../../lib/format'
+import { angkaRupiah, formatRupiah, formatTanggal } from '../../lib/format'
 import { kalimatTanggal, terbilang } from '../../lib/terbilang'
 import { usePbj } from '../pbj/api-pbj'
 import { hargaAkhir, totalNego, totalPenawaran, type Pbj } from '../pbj/pbj-core'
@@ -73,14 +73,14 @@ function Pembandingan({ d }: { d: D }) {
       <p className="dok-judul">DOKUMEN HASIL PEMBANDINGAN</p>
       <Identitas d={d} baris={[['Kategori Barang/Jasa', p.kategori], ['Hasil Pembandingan', pilih ? `${pilih.nama} dipilih dengan harga terendah yang memenuhi spesifikasi` : ganti('')]]} />
       <table className="dok-tabel">
-        <thead><tr><th>Uraian</th>{p.penyedia.map((s, n) => <th key={s.id}>Produk {['I', 'II', 'III', 'IV', 'V'][n] ?? n + 1}</th>)}</tr></thead>
+        <thead><tr><th>Uraian</th>{p.penyedia.map((s, n) => <th key={s.id}>Produk {['I', 'II', 'III', 'IV', 'V'][n] ?? n + 1} (Rp)</th>)}</tr></thead>
         <tbody>
           <tr><td>Nama Calon Penyedia</td>{p.penyedia.map((s) => <td key={s.id}>{s.nama}</td>)}</tr>
           {p.item.map((i) => (
             <tr key={i.id}><td>Harga satuan {i.nama} ({i.satuan})</td>
-              {p.penyedia.map((s) => { const h = i.harga.find((x) => x.penyedia_id === s.id); return <td key={s.id} className="num">{h ? rp(h.harga) : '—'}</td> })}</tr>
+              {p.penyedia.map((s) => { const h = i.harga.find((x) => x.penyedia_id === s.id); return <td key={s.id} className="num">{h ? angkaRupiah(h.harga) : '—'}</td> })}</tr>
           ))}
-          <tr className="dok-total"><td>Total penawaran</td>{p.penyedia.map((s) => <td key={s.id} className="num">{rp(totalPenawaran(p, s.id))}</td>)}</tr>
+          <tr className="dok-total"><td>Total penawaran</td>{p.penyedia.map((s) => <td key={s.id} className="num">{angkaRupiah(totalPenawaran(p, s.id))}</td>)}</tr>
           <tr><td>Spesifikasi</td>{p.penyedia.map((s) => <td key={s.id}>{p.spesifikasi || p.item.map((i) => i.spesifikasi).filter(Boolean).join('; ')}</td>)}</tr>
           <tr><td>Estimasi Pengiriman</td>{p.penyedia.map((s) => <td key={s.id}>{s.estimasi_kirim}</td>)}</tr>
           <tr><td>Alamat Calon Penyedia</td>{p.penyedia.map((s) => <td key={s.id}>{s.alamat}</td>)}</tr>
@@ -114,11 +114,11 @@ function Negosiasi({ d }: { d: D }) {
             const akhir = s ? hargaAkhir(i, s.id) : null
             return (
               <tr key={i.id}><td className="dok-tengah">{n + 1}</td><td>{i.nama}</td><td className="dok-tengah">{jml(i.jumlah)} {i.satuan}</td>
-                <td className="num">{rp(h?.harga ?? null)}</td><td className="num">{rp(akhir)}</td><td className="num">{akhir === null ? '—' : rp(Math.round(i.jumlah * akhir))}</td></tr>
+                <td className="num">{angkaRupiah(h?.harga ?? null)}</td><td className="num">{angkaRupiah(akhir)}</td><td className="num">{akhir === null ? '—' : angkaRupiah(Math.round(i.jumlah * akhir))}</td></tr>
             )
           })}
-          <tr><td colSpan={5}>Biaya pengiriman</td><td className="num">{rp(p.biaya_kirim)}</td></tr>
-          <tr className="dok-total"><td colSpan={5}>Total</td><td className="num">{rp(total)}</td></tr>
+          <tr><td colSpan={5}>Biaya pengiriman</td><td className="num">{angkaRupiah(p.biaya_kirim)}</td></tr>
+          <tr className="dok-total"><td colSpan={5}>Total</td><td className="num">{angkaRupiah(total)}</td></tr>
         </tbody>
       </table>
       {total !== null && <p>Terbilang: <em>{terbilang(total)}</em></p>}
@@ -217,10 +217,10 @@ function Bast({ d }: { d: D }) {
         <tbody>
           {p.item.map((i, n) => {
             const h = s ? hargaAkhir(i, s.id) : null
-            return <tr key={i.id}><td className="dok-tengah">{n + 1}</td><td>{i.nama}</td><td className="dok-tengah">{jml(i.jumlah)} {i.satuan}</td><td className="num">{rp(h)}</td><td className="num">{h === null ? '—' : rp(Math.round(i.jumlah * h))}</td></tr>
+            return <tr key={i.id}><td className="dok-tengah">{n + 1}</td><td>{i.nama}</td><td className="dok-tengah">{jml(i.jumlah)} {i.satuan}</td><td className="num">{angkaRupiah(h)}</td><td className="num">{h === null ? '—' : angkaRupiah(Math.round(i.jumlah * h))}</td></tr>
           })}
-          {p.biaya_kirim > 0 && <tr><td colSpan={4}>Biaya pengiriman</td><td className="num">{rp(p.biaya_kirim)}</td></tr>}
-          <tr className="dok-total"><td colSpan={4}>Total</td><td className="num">{rp(total)}</td></tr>
+          {p.biaya_kirim > 0 && <tr><td colSpan={4}>Biaya pengiriman</td><td className="num">{angkaRupiah(p.biaya_kirim)}</td></tr>}
+          <tr className="dok-total"><td colSpan={4}>Total</td><td className="num">{angkaRupiah(total)}</td></tr>
         </tbody>
       </table>
       <p>Demikian berita acara serah terima ini dibuat dalam rangkap secukupnya untuk dipergunakan sebagaimana mestinya.</p>

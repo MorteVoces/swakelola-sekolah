@@ -43,6 +43,11 @@ export function parseDes(x: string | number): Des | null {
   return null
 }
 
+/** Nilai numeric dari database atau teks baku kita sendiri: titik selalu desimal ("1.125" = 1,125, bukan seribu lebih). */
+export function desDb(x: string | number): Des | null {
+  return typeof x === 'number' ? parseDes(x) : /^-?\d+(\.\d+)?$/.test(x.trim()) ? dariTeksBaku(x.trim()) : null
+}
+
 /**
  * Untuk field yang diketik orang (volume, koefisien). Keypad HP sering hanya punya titik,
  * jadi satu titik tanpa koma dibaca desimal ("2.125" = 2,125). Banyak titik tetap ribuan.
@@ -75,6 +80,12 @@ export function formatDes(a: Des, digit = 4): string {
   const bulat = (m / skalaTampil).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
   const pecahan = (m % skalaTampil).toString().padStart(digit, '0').replace(/0+$/, '')
   return `${neg ? '-' : ''}${bulat}${pecahan ? `,${pecahan}` : ''}`
+}
+
+/** Seperti formatDes dengan sedikitnya `min` angka di belakang koma: volume "48,00", koefisien "0,100". */
+export function formatDesTetap(a: Des, min = 2, maks = 4): string {
+  const [bulat, pecahan = ''] = formatDes(a, maks).split(',')
+  return `${bulat},${pecahan.padEnd(min, '0')}`
 }
 
 /** Des → teks baku untuk dikirim ke Postgres numeric ("12.5"). */

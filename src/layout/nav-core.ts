@@ -53,8 +53,8 @@ function menuGabungan(id: string): TabDef[] {
   return [
     { tab: 'dashboard', label: 'Dashboard', ke: d, milik: 'semua' },
     { tab: 'rab', label: 'RAB', ke: `${d}/rab`, sub: [
-      { label: 'RAB', ket: 'susun & sahkan', ke: `${d}/rab`, milik: 'perencana' },
-      { label: 'Analisa', ket: 'AHSP resmi & custom', ke: `${d}/analisa`, milik: 'perencana' },
+      { label: 'RAB', ket: 'susun & kunci', ke: `${d}/rab`, milik: 'perencana' },
+      { label: 'Analisa', ket: 'harga dasar & analisa', ke: `${d}/analisa`, milik: 'perencana' },
       { label: 'Kurva S', ket: 'jadwal rencana', ke: `${d}/jadwal`, milik: 'perencana' },
       { label: 'Analisis kerusakan', ke: `${d}/kerusakan`, milik: 'perencana' },
       { label: 'Backup volume rencana', ket: 'perhitungan volume per item', ke: `${d}/rab/backup`, milik: 'perencana' },
@@ -87,7 +87,7 @@ function menuPeran(id: string, j: Jabatan): ItemDock[] | null {
   const cetak: ItemDock = { tab: 'cetak', label: 'Cetak', ke: `${d}/laporan` }
   if (j === 'perencana') return [dash,
     { tab: 'rab', label: 'RAB', ke: `${d}/rab`, sub: [
-      { label: 'RAB', ket: 'susun & sahkan', ke: `${d}/rab` },
+      { label: 'RAB', ket: 'susun & kunci', ke: `${d}/rab` },
       { label: 'Backup volume rencana', ket: 'perhitungan volume per item', ke: `${d}/rab/backup` },
     ] },
     { tab: 'kerusakan', label: 'Kerusakan', ke: `${d}/kerusakan` },

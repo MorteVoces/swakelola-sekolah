@@ -49,7 +49,7 @@ test('daftar paket menampilkan kategori, nilai hasil negosiasi, dan kemajuan lan
   tampil('/proyek/p1/pbj')
   const kartu = screen.getByRole('link', { name: /Semen/ })
   expect(kartu).toHaveTextContent('6/7 langkah')
-  expect(kartu).toHaveTextContent('Rp 5.400.000')
+  expect(kartu).toHaveTextContent('Rp 5.400.000,00')
   expect(kartu).toHaveTextContent('Berikutnya: bukti pembayaran')
 })
 
@@ -85,9 +85,9 @@ test('cetak negosiasi: harga penawaran vs nego, biaya kirim, total & terbilang, 
   tampil('/proyek/p1/pbj/k1/cetak/negosiasi')
   expect(screen.getByText('DOKUMEN NEGOSIASI')).toBeInTheDocument()
   const baris = screen.getByRole('row', { name: /Semen PCC/ })
-  expect(within(baris).getByText('Rp 54.000')).toBeInTheDocument()
-  expect(within(baris).getByText('Rp 53.000')).toBeInTheDocument()
-  expect(within(baris).getByText('Rp 5.300.000')).toBeInTheDocument()
+  expect(within(baris).getByText('54.000,00')).toBeInTheDocument()
+  expect(within(baris).getByText('53.000,00')).toBeInTheDocument()
+  expect(within(baris).getByText('5.300.000,00')).toBeInTheDocument()
   expect(screen.getByText('Lima Juta Empat Ratus Ribu Rupiah')).toBeInTheDocument()
   expect(screen.getByText('Calon Penyedia,')).toBeInTheDocument()
   expect(screen.getByText('Tarno')).toBeInTheDocument()
@@ -112,6 +112,7 @@ test('nominal rupiah diketik angka per angka tetap terbaca (Rp10.000 ke atas tid
   await userEvent.clear(kirim)
   await userEvent.type(kirim, '125000')
   expect(kirim).toHaveValue('Rp 125.000')
+  expect(alokasi).toHaveValue('Rp 6.250.000,00')
 })
 
 test('jumlah barang: titik desimal dibaca desimal, titik ribuan tetap ribuan', async () => {

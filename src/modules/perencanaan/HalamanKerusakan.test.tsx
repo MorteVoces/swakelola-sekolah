@@ -112,6 +112,6 @@ test('review: Urungkan mengembalikan angka yang tampil di kolom isian, bukan han
 test('belum ada ruang rehabilitasi: dijelaskan cara mengisinya, dengan tautan ke RAB', () => {
   rabData.menu = MENU.filter((m) => m.kategori !== 'rehabilitasi')
   tampil()
-  expect(screen.getByText(/Tambahkan menu berkategori Rehabilitasi di RAB/)).toBeInTheDocument()
+  expect(screen.getByText(/Tambahkan ruang berkategori Rehabilitasi di RAB/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Buka RAB' })).toHaveAttribute('href', '/proyek/p1/rab')
 })

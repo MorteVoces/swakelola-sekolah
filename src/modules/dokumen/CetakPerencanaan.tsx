@@ -1,13 +1,14 @@
 // Dokumen perencanaan dari RAB: BOQ (daftar kuantitas tanpa harga), RPD (rencana penggunaan dana; penarikan dana per minggu), RKS.
+import { InputRupiah } from '../../layout/InputRupiah'
 import { useContext, useEffect, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
-import { formatRupiah, formatTanggal } from '../../lib/format'
+import { angkaRupiah, formatRupiah, satuanTampil, formatTanggal } from '../../lib/format'
 import { terbilang } from '../../lib/terbilang'
 import { useRab, type DataRab } from '../ahsp-rab/api-rab'
 import { formatDes } from '../ahsp-rab/desimal'
-import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
+import { LABEL_KATEGORI } from '../ahsp-rab/rab-tabel-core'
 import { keBarisRab, nilaiPerMenu } from '../ahsp-rab/rab-data'
 import { usePengawasan } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
@@ -73,7 +74,7 @@ export function HalamanCetakBoq() {
                   <tr key={m.id} className="dok-grup"><td colSpan={5}>{LABEL_KATEGORI[m.kategori]} · {m.nama} ({m.jumlah} {m.satuan})</td></tr>,
                   ...baris.filter((b) => b.menu_id === m.id).map((b, n) => (
                     <tr key={b.id}><td className="dok-tengah">{n + 1}</td><td>{b.uraian}</td>
-                      <td className="num">{formatDes(b.volume)}</td><td className="dok-tengah">{b.satuan}</td><td /></tr>
+                      <td className="num">{formatDes(b.volume)}</td><td className="dok-tengah">{satuanTampil(b.satuan)}</td><td /></tr>
                   )),
                 ])}
               </tbody>
@@ -132,7 +133,7 @@ function PanelRpd({ proyekId, menu, atur, setAtur, isi, setIsi }: {
   return (
     <div className="no-print card space-y-3 mb-4">
       <p className="text-sm font-semibold">Isian RPD</p>
-      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Biaya fisik diambil otomatis dari total RAB (tanpa PPN). Isi persen biaya administrasi dan mebelair per menu; pratinjau di bawah ikut berubah.</p>
+      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Biaya fisik diambil otomatis dari total RAB (tanpa PPN). Isi persen biaya administrasi dan mebelair per ruang; pratinjau di bawah ikut berubah.</p>
       <div className="grid sm:grid-cols-3 gap-3">
         {PERSEN.map(([k, l]) => (
           <div key={k}><label className="label" htmlFor={`rpd-${k}`}>{l}</label>
@@ -142,15 +143,15 @@ function PanelRpd({ proyekId, menu, atur, setAtur, isi, setIsi }: {
         ))}
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr><th className="text-left">Menu</th><th>Volume</th><th>Satuan</th><th>Mebelair (Rp)</th></tr></thead>
+        <table className="tabel tabel-rupiah tabel-isian w-full text-sm">
+          <thead><tr><th className="kiri">Ruang</th><th>Volume</th><th>Satuan</th><th>Mebelair (Rp)</th></tr></thead>
           <tbody>
             {menu.map((m) => (
               <tr key={m.id}>
-                <td>{m.nama}</td>
-                <td><input aria-label={`Volume ${m.nama}`} className="input num" inputMode="decimal" placeholder={String(m.jumlah)} value={isi[m.id]?.volume ?? ''} onChange={(e) => ubahMenu(m.id, 'volume', e.target.value)} /></td>
+                <td className="kiri">{m.nama}</td>
+                <td><input aria-label={`Volume ${m.nama}`} className="input text-center" inputMode="decimal" placeholder={String(m.jumlah)} value={isi[m.id]?.volume ?? ''} onChange={(e) => ubahMenu(m.id, 'volume', e.target.value)} /></td>
                 <td><input aria-label={`Satuan ${m.nama}`} className="input" placeholder={m.satuan} value={isi[m.id]?.satuan ?? ''} onChange={(e) => ubahMenu(m.id, 'satuan', e.target.value)} /></td>
-                <td><input aria-label={`Mebelair ${m.nama}`} className="input num" inputMode="numeric" value={isi[m.id]?.mebelair ?? ''} onChange={(e) => ubahMenu(m.id, 'mebelair', e.target.value.replace(/\D/g, ''))} /></td>
+                <td><InputRupiah tanpaRp aria-label={`Mebelair ${m.nama}`} value={isi[m.id]?.mebelair ?? ''} onChange={(e) => ubahMenu(m.id, 'mebelair', e.target.value)} /></td>
               </tr>
             ))}
           </tbody>
@@ -191,10 +192,10 @@ export function HalamanCetakRpd() {
         const bagian = (judul: string, baris: typeof r.a, sub: string, nilai: number) => [
           <tr key={judul} className="dok-grup"><td colSpan={6}>{judul}</td></tr>,
           ...baris.map((b) => (
-            <tr key={judul + b.no}><td className="dok-tengah">{b.no}</td><td>{b.uraian}</td><td className="num">{b.volume == null ? '' : des2(b.volume)}</td>
-              <td className="dok-tengah">{b.satuan}</td><td className="num">{b.hargaSatuan == null ? '' : `Rp ${des2(b.hargaSatuan)}`}</td><td className="num">{formatRupiah(b.jumlah)}</td></tr>
+            <tr key={judul + b.no}><td className="dok-tengah">{b.no}</td><td>{b.uraian}</td><td className="dok-tengah">{b.volume == null ? '' : des2(b.volume)}</td>
+              <td className="dok-tengah">{satuanTampil(b.satuan)}</td><td className="dok-tengah">{b.hargaSatuan == null ? '' : des2(b.hargaSatuan)}</td><td className="num">{angkaRupiah(b.jumlah)}</td></tr>
           )),
-          <tr key={sub} className="dok-total"><td colSpan={5} style={{ textAlign: 'right' }}>{sub}</td><td className="num">{formatRupiah(nilai)}</td></tr>,
+          <tr key={sub} className="dok-total"><td colSpan={5} style={{ textAlign: 'right' }}>{sub}</td><td className="num">{angkaRupiah(nilai)}</td></tr>,
         ]
         return (
           <div>
@@ -209,14 +210,14 @@ export function HalamanCetakRpd() {
               <tr><td>MASA PELAKSANAAN</td><td>:</td><td>{masaPelaksanaan(pr.durasi_hari)}</td></tr>
             </tbody></table>
             <table className="dok-tabel">
-              <thead><tr><th>NO.</th><th>URAIAN PEKERJAAN</th><th>VOLUME</th><th>SATUAN</th><th>HARGA SATUAN</th><th>JUMLAH HARGA</th></tr></thead>
+              <thead><tr><th>NO.</th><th>URAIAN PEKERJAAN</th><th>VOLUME</th><th>SATUAN</th><th>HARGA SATUAN (Rp)</th><th>JUMLAH HARGA (Rp)</th></tr></thead>
               <tbody>
                 <tr><td /><td><strong>REKAPITULASI TOTAL:</strong></td><td /><td /><td /><td /></tr>
                 {bagian('A. BIAYA PEMBANGUNAN FISIK', r.a, 'SUB TOTAL A', r.subA)}
                 {bagian('B. BIAYA ADMINISTRASI', r.b, 'SUB TOTAL B', r.subB)}
                 {bagian('C. BIAYA MEBELAIR', r.c, 'SUB TOTAL C', r.subC)}
-                <tr className="dok-total"><td colSpan={5} style={{ textAlign: 'right' }}>TOTAL KESELURUHAN</td><td className="num">{formatRupiah(r.total)}</td></tr>
-                <tr className="dok-total"><td colSpan={5} style={{ textAlign: 'right' }}>TOTAL KESELURUHAN DIBULATKAN</td><td className="num">{formatRupiah(r.dibulatkan)}</td></tr>
+                <tr className="dok-total"><td colSpan={5} style={{ textAlign: 'right' }}>TOTAL KESELURUHAN</td><td className="num">{angkaRupiah(r.total)}</td></tr>
+                <tr className="dok-total"><td colSpan={5} style={{ textAlign: 'right' }}>TOTAL KESELURUHAN DIBULATKAN</td><td className="num">{angkaRupiah(r.dibulatkan)}</td></tr>
               </tbody>
             </table>
             <p><em>Terbilang: {terbilang(r.dibulatkan)}</em></p>
@@ -232,7 +233,7 @@ export function HalamanCetakRpdMingguan() {
   return (
     <Bingkai jenis="Rencana Penarikan Dana" perluJadwal>
       {(d, { pg }) => {
-        if (!pg || !pg.jadwal.length) return <p>Isi jadwal pekerjaan per item dulu (menu Kurva S &amp; jadwal) untuk menyusun rencana penarikan dana.</p>
+        if (!pg || !pg.jadwal.length) return <p>Isi jadwal pekerjaan per item dulu (halaman Kurva S) untuk menyusun rencana penarikan dana.</p>
         const ring = ringkasProgres(d.rab, { harian: [], kegiatan: [], jadwal: pg.jadwal }, d.proyek, '1900-01-01')
         const total = Number(ring.total)
         const baris = rencanaDana(ring.rencana, total, d.proyek.tanggal_mulai)
@@ -247,16 +248,16 @@ export function HalamanCetakRpdMingguan() {
               <tbody>
                 {baris.map((b) => (
                   <tr key={b.minggu}><td className="dok-tengah">{b.minggu}</td><td className="dok-tengah">{b.mulai ? `${formatTanggal(b.mulai)} – ${formatTanggal(b.selesai)}` : '—'}</td>
-                    <td className="num">{b.bobot.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%</td><td className="num">{formatRupiah(b.nilai)}</td>
-                    <td className="num">{formatRupiah(b.kumulatif)}</td><td className="num">{b.kumulatifPersen.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%</td></tr>
+                    <td className="num">{b.bobot.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%</td><td className="num">{angkaRupiah(b.nilai)}</td>
+                    <td className="num">{angkaRupiah(b.kumulatif)}</td><td className="num">{b.kumulatifPersen.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%</td></tr>
                 ))}
-                <tr className="dok-total"><td colSpan={3}>Jumlah</td><td className="num">{formatRupiah(total)}</td><td colSpan={2} /></tr>
+                <tr className="dok-total"><td colSpan={3}>Jumlah</td><td className="num">{angkaRupiah(total)}</td><td colSpan={2} /></tr>
               </tbody>
             </table>
             <p className="dok-subjudul">Rekap per bulan</p>
             <table className="dok-tabel">
               <thead><tr><th>Bulan</th><th>Rencana dana (Rp)</th></tr></thead>
-              <tbody>{[...perBulan].map(([b, n]) => { const [y, m] = b.split('-').map(Number); return <tr key={b}><td>{BULAN[m - 1]} {y}</td><td className="num">{formatRupiah(n)}</td></tr> })}</tbody>
+              <tbody>{[...perBulan].map(([b, n]) => { const [y, m] = b.split('-').map(Number); return <tr key={b}><td>{BULAN[m - 1]} {y}</td><td className="num">{angkaRupiah(n)}</td></tr> })}</tbody>
             </table>
             <KurvaS rencana={ring.rencana} realisasi={[]} mingguSekarang={0} cetak />
             <div className="dok-penutup"><BlokTandaTangan kolom={TTD} pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} /></div>

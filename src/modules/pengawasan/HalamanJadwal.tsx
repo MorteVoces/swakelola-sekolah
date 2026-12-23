@@ -8,7 +8,7 @@ import { useSesi } from '../../auth/useSesi'
 import type { Proyek } from '../../lib/db-types'
 import { formatTanggal } from '../../lib/format'
 import { useSimpanOtomatis } from '../../lib/useSimpanOtomatis'
-import { useRab, type DataRab } from '../ahsp-rab/api-rab'
+import { useLapanganMulai, useRab, type DataRab } from '../ahsp-rab/api-rab'
 import { kelompokItem } from '../ahsp-rab/kelompok-core'
 import { PitaKunci } from '../ahsp-rab/PitaKunci'
 import { useCco } from '../cco/api-cco'
@@ -52,6 +52,8 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
   const pengawas = jabatan.includes('pengawas')
   const draf = (proyek.status_jadwal ?? 'draf') === 'draf'
   const bisaUbah = draf && perencana
+  // Kunci kurva S mengikuti aturan kunci RAB: perencana boleh membuka sampai pekerjaan lapangan mulai
+  const lapanganMulai = useLapanganMulai(proyekId, !draf).data ?? true
   const server = useMemo(() => pg.jadwal.map(keBaru), [pg.jadwal])
   const nMinggu = Math.max(r.nMinggu, ...server.flatMap((j) => j.minggu))
   const [kerja, setKerja] = useState<JadwalBaru[]>(server)
@@ -124,10 +126,10 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
   }
   const sahkan = async () => {
     if (!(await otomatis.simpanSekarang())) {
-      setGalat('Perubahan terakhir belum tersimpan. Periksa sinyal, tunggu tersimpan, lalu sahkan lagi.')
+      setGalat('Perubahan terakhir belum tersimpan. Periksa sinyal, tunggu tersimpan, lalu kunci lagi.')
       return
     }
-    if (!window.confirm('Sahkan kurva S rencana? Setelah disahkan, perubahan jadwal hanya lewat revisi yang diajukan pengawas dan disetujui Team Leader.')) return
+    if (!window.confirm('Kunci kurva S rencana? Sebelum pekerjaan lapangan mulai, perencana masih bisa membuka kuncinya. Sesudahnya perubahan hanya lewat revisi yang diajukan pengawas dan disetujui Team Leader.')) return
     await jalankan(() => sahkanJadwal(proyekId))
   }
   const kirimRevisi = async () => {
@@ -136,21 +138,21 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
     const ok = await jalankan(() => ajukanRevisiJadwal(proyekId, alasan, revisi ?? []))
     if (ok) { setRevisi(null); setAlasan('') }
   }
-  const alasanSahkan = proyek.status_rab !== 'disahkan' ? 'RAB belum dicek & dikunci pengawas' : tanpa.length ? `${tanpa.length} item belum dijadwalkan` : null
-  const status = !draf ? (usulanRevisi.length ? 'Revisi diajukan' : 'Disahkan') : 'Draf'
+  const alasanSahkan = proyek.status_rab !== 'disahkan' ? 'RAB belum dikunci' : tanpa.length ? `${tanpa.length} item belum dijadwalkan` : null
+  const status = !draf ? (usulanRevisi.length ? 'Revisi diajukan' : 'Terkunci') : 'Draf'
 
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold mr-auto">Kurva S rencana · {proyek.nama_sekolah}</h1>
-        <span className={`badge ${status === 'Draf' ? 'warn' : status === 'Disahkan' ? 'ok' : ''}`}>{status}</span>
+        <span className={`badge ${status === 'Draf' ? 'warn' : status === 'Terkunci' ? 'ok' : ''}`}>{status}</span>
         <Link to={`/proyek/${proyekId}/cetak/kurva-s`} className="btn btn-sm btn-ghost">Cetak kurva S</Link>
       </div>
       {!proyek.tanggal_mulai && <p className="list-row text-sm" role="status">Isi tanggal mulai dan durasi proyek dulu supaya minggu bisa dihitung.</p>}
       {galat && <p className="field-error" role="alert">{galat}</p>}
 
       {!draf && (
-        <PitaKunci jenis="jadwal" teamLeader={tl}
+        <PitaKunci jenis="jadwal" lapanganMulai={lapanganMulai} bolehBuka={tl || (perencana && !lapanganMulai)}
           onBukaKunci={() => { if (window.confirm('Buka kunci kurva S? Status kembali ke Draf dan perencana bisa mengubah jadwal langsung.')) void jalankan(() => bukaKunciJadwal(proyekId)) }} />
       )}
 
@@ -202,7 +204,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
         <div className="flex flex-wrap items-center gap-2 justify-end">
           {otomatis.status === 'galat' && <p className="field-error mr-auto">{otomatis.pesan}</p>}
           {alasanSahkan && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{alasanSahkan}</p>}
-          <button type="button" className="btn btn-primary" disabled={!!alasanSahkan || proses} onClick={() => void sahkan()}>Sahkan kurva S</button>
+          <button type="button" className="btn btn-primary" disabled={!!alasanSahkan || proses} onClick={() => void sahkan()}>Kunci kurva S</button>
         </div>
       )}
 
@@ -214,7 +216,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
       {revisi && (
         <section className="grup-form space-y-2" aria-label="Usulan revisi jadwal">
           <h2 className="font-semibold">Usulan revisi jadwal</h2>
-          <p className="form-ket">Digunakan untuk: mengusulkan perubahan jadwal setelah kurva S disahkan. Ubah sel di tabel, tulis alasannya, lalu kirim ke Team Leader untuk disetujui.</p>
+          <p className="form-ket">Digunakan untuk: mengusulkan perubahan jadwal setelah kurva S dikunci. Ubah sel di tabel, tulis alasannya, lalu kirim ke Team Leader untuk disetujui.</p>
           <div>
             <label className="label" htmlFor="rv-alasan">Alasan revisi</label>
             <textarea id="rv-alasan" className="input" rows={2} value={alasan} onChange={(e) => setAlasan(e.target.value)} aria-invalid={!!galatAlasan} />

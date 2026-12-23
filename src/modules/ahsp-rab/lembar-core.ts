@@ -1,0 +1,393 @@
+// Lembar RAB: RAB sebagai daftar baris datar seperti di Excel (ruang → judul → sub judul → item). Semua perubahan
+// tabel (ketik, jadikan judul, pindah, hapus, tempel, urungkan) adalah fungsi murni Lembar → Lembar; yang dikirim ke
+// database hanya selisihnya (RPC simpan_lembar_rab).
+import type { KategoriMenu, RabItem, RabMenu } from '../../lib/db-types'
+import { bulatkan, desDb, keTeksDb, parseDesKetik } from './desimal'
+import { kategoriMenu } from './impor-pintar'
+import { kelompokItem, kelompokOtomatis } from './kelompok-core'
+import { hurufMenu, jalurKelompok, PEMISAH_KELOMPOK, susunBerjenjang } from './rab-tabel-core'
+import { romawi } from '../../lib/romawi'
+
+export interface BarisRuang { jenis: 'ruang'; id: string; nama: string; kategori: KategoriMenu; jumlah: number; satuan: string }
+/** `id` = "<id ruang>:<jalur judul>", dihitung ulang oleh `normalkan`. */
+export interface BarisJudul { jenis: 'judul'; id: string; tingkat: 1 | 2 | 3; nama: string }
+export interface BarisItem {
+  jenis: 'item'; id: string; uraian: string; satuan: string
+  /** Teks baku numeric, mis. "12.5". */
+  volume: string
+  ahsp_id: string | null
+  harga_manual: number | null
+}
+export type BarisLembar = BarisRuang | BarisJudul | BarisItem
+export type Lembar = BarisLembar[]
+/** Hasil satu perubahan; `fokus` = id baris yang sebaiknya aktif sesudahnya. */
+export interface Ubahan { lembar: Lembar; fokus: string | null }
+
+export const MAKS_KELOMPOK = 250
+const idBaru = () => crypto.randomUUID()
+const bersih = (s: string) => s.replace(/›/g, '-').replace(/\s+/g, ' ').trim()
+export const volumeBaku = (v: string | number) => keTeksDb(desDb(v) ?? 0n)
+export const namaBaris = (b: BarisLembar) => (b.jenis === 'item' ? b.uraian : b.nama)
+/** Belum memakai analisa: harga satuannya harus dipilih dulu. */
+export const tanpaAnalisa = (b: { ahsp_id: string | null }) => b.ahsp_id === null
+
+export const itemBaru = (uraian: string, o: Partial<BarisItem> = {}): BarisItem =>
+  ({ jenis: 'item', id: idBaru(), uraian: uraian.trim(), satuan: '', volume: '0', ahsp_id: null, harga_manual: 0, ...o })
+export function ruangBaru(nama: string): BarisRuang {
+  const kategori = kategoriMenu(nama)
+  return { jenis: 'ruang', id: idBaru(), nama: nama.trim(), kategori, jumlah: 1, satuan: kategori === 'persiapan' ? 'Ls' : 'Ruang' }
+}
+
+// ---------- Database ↔ lembar ----------
+type MenuDb = Pick<RabMenu, 'id' | 'urutan' | 'nama' | 'kategori' | 'jumlah' | 'satuan'> & { judul_draf?: string[] }
+type ItemDb = Pick<RabItem, 'id' | 'menu_id' | 'urutan' | 'uraian' | 'satuan' | 'volume' | 'ahsp_id' | 'harga_manual'> & { kelompok?: string }
+export interface IsiRabDb { menu: MenuDb[]; item: ItemDb[] }
+
+export function keLembar(db: IsiRabDb): Lembar {
+  return susunBerjenjang(db.menu, db.item, (m) => m.judul_draf ?? []).flatMap(({ menu: m, grup }) => [
+    { jenis: 'ruang' as const, id: m.id, nama: m.nama, kategori: m.kategori, jumlah: m.jumlah, satuan: m.satuan },
+    ...grup.flatMap((g): Lembar => [
+      ...g.kepala.map((k) => ({ jenis: 'judul' as const, id: `${m.id}:${k.jalur}`, tingkat: k.tingkat, nama: k.nama })),
+      ...g.item.map((i) => ({ jenis: 'item' as const, id: i.id, uraian: i.uraian, satuan: i.satuan, volume: volumeBaku(i.volume), ahsp_id: i.ahsp_id, harga_manual: i.harga_manual })),
+    ]),
+  ])
+}
+
+/**
+ * Lembar → isi database. Urutan dan kelompok lama dipertahankan selama masih benar, supaya mengubah satu baris
+ * tidak ikut menulis ulang baris lain. Item tanpa judul di atasnya masuk judul yang ditebak dari uraiannya.
+ */
+export function keIsiDb(l: Lembar, lama: IsiRabDb = { menu: [], item: [] }): IsiRabDb {
+  const menuLama = new Map(lama.menu.map((m) => [m.id, m]))
+  const itemLama = new Map(lama.item.map((i) => [i.id, i]))
+  const menu: MenuDb[] = []
+  const item: ItemDb[] = []
+  let jalur: string[] = []
+  let urutItem = 0
+  let judul = new Map<string, number>()
+  const tutup = () => {
+    const m = menu.at(-1)
+    if (m) m.judul_draf = [...judul].some(([j, n]) => n === 0 && ![...judul.keys()].some((x) => x.startsWith(j + PEMISAH_KELOMPOK))) ? [...judul.keys()] : []
+  }
+  const pakaiJudul = () => { const j = jalur.join(PEMISAH_KELOMPOK); if (!judul.has(j)) judul.set(j, 0); return j }
+  const bukaRuang = (r: BarisRuang) => {
+    tutup()
+    const l0 = menuLama.get(r.id)
+    const sebelum = menu.at(-1)?.urutan ?? 0
+    menu.push({ id: r.id, urutan: l0 && l0.urutan > sebelum ? l0.urutan : sebelum + 1, nama: r.nama, kategori: r.kategori, jumlah: r.jumlah, satuan: r.satuan, judul_draf: [] })
+    jalur = []; urutItem = 0; judul = new Map()
+  }
+  for (const b of l) {
+    if (b.jenis === 'ruang') { bukaRuang(b); continue }
+    if (!menu.length) bukaRuang(ruangBaru('Pekerjaan'))
+    if (b.jenis === 'judul') {
+      const induk = jalur.slice(0, Math.min(b.tingkat - 1, jalur.length))
+      jalur = [...induk, bersih(b.nama) || 'Tanpa judul']
+      pakaiJudul()
+      continue
+    }
+    if (!jalur.length) jalur = [kelompokOtomatis(b.uraian)]
+    const j = pakaiJudul()
+    judul.set(j, judul.get(j)! + 1)
+    const i0 = itemLama.get(b.id)
+    const menu_id = menu.at(-1)!.id
+    urutItem = i0 && i0.menu_id === menu_id && i0.urutan > urutItem ? i0.urutan : urutItem + 1
+    // Kelompok kosong = ditebak dari uraian; biarkan kosong selama tebakannya sama dengan judul di lembar
+    const tetap = i0 && jalurKelompok(kelompokItem({ uraian: b.uraian, kelompok: i0.kelompok })).join(PEMISAH_KELOMPOK) === j
+    item.push({ id: b.id, menu_id, urutan: urutItem, kelompok: tetap ? i0.kelompok ?? '' : j, uraian: b.uraian, satuan: b.satuan, volume: b.volume, ahsp_id: b.ahsp_id, harga_manual: b.harga_manual })
+  }
+  tutup()
+  return { menu, item }
+}
+
+/** Bentuk baku: judul kembar di satu ruang digabung, tingkat judul dirapikan, tiap item punya ruang dan judul. */
+export const normalkan = (l: Lembar): Lembar => keLembar(keIsiDb(l))
+
+/** Normalkan sambil mengikuti baris `i` (id judul berubah bila namanya berubah). */
+function rapikan(l: Lembar, i: number | null): Ubahan {
+  const lembar = normalkan(l)
+  if (i === null || !l[i]) return { lembar, fokus: null }
+  const b = l[i]
+  if (b.jenis !== 'judul') return { lembar, fokus: b.id }
+  const db = keIsiDb(l.slice(0, i + 1))
+  return { lembar, fokus: keLembar(db).filter((x) => x.jenis === 'judul').at(-1)?.id ?? null }
+}
+
+// ---------- Selisih untuk disimpan ----------
+export interface UbahanDb {
+  menu: Record<string, unknown>[]
+  item: Record<string, unknown>[]
+  hapus_item: string[]
+  hapus_menu: string[]
+}
+const sama = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+
+export function selisihDb(lama: IsiRabDb, baru: IsiRabDb): UbahanDb {
+  const beda = <T extends { id: string }>(xs: T[], ys: T[], kolom: (keyof T)[], baku: (x: T, k: keyof T) => unknown) => {
+    const per = new Map(xs.map((x) => [x.id, x]))
+    return ys.flatMap((y): Record<string, unknown>[] => {
+      const x = per.get(y.id)
+      if (!x) return [{ baru: true, id: y.id, ...Object.fromEntries(kolom.map((k) => [k, baku(y, k)])) }]
+      const ubah = kolom.filter((k) => !sama(baku(x, k), baku(y, k)))
+      return ubah.length ? [{ id: y.id, ...Object.fromEntries(ubah.map((k) => [k, baku(y, k)])) }] : []
+    })
+  }
+  const hilang = (xs: { id: string }[], ys: { id: string }[]) => { const ada = new Set(ys.map((y) => y.id)); return xs.filter((x) => !ada.has(x.id)).map((x) => x.id) }
+  return {
+    menu: beda(lama.menu, baru.menu, ['urutan', 'kategori', 'nama', 'jumlah', 'satuan', 'judul_draf'], (m, k) => (k === 'judul_draf' ? m.judul_draf ?? [] : m[k])),
+    item: beda(lama.item, baru.item, ['menu_id', 'urutan', 'kelompok', 'uraian', 'satuan', 'volume', 'ahsp_id', 'harga_manual'],
+      (i, k) => (k === 'volume' ? volumeBaku(i.volume) : k === 'kelompok' ? i.kelompok ?? '' : i[k])),
+    hapus_item: hilang(lama.item, baru.item),
+    hapus_menu: hilang(lama.menu, baru.menu),
+  }
+}
+/** Terapkan selisih ke isi database lain (dipakai Urungkan: hanya perubahan itu yang dibalik, bukan seluruh RAB). */
+export function terapkanSelisih(db: IsiRabDb, u: UbahanDb): IsiRabDb {
+  const gabung = <T extends { id: string }>(xs: T[], ubah: Record<string, unknown>[], hapus: string[]): T[] => {
+    const buang = new Set(hapus)
+    const per = new Map(ubah.map(({ baru: _, ...x }) => [x.id as string, x]))
+    const ada = new Set(xs.map((x) => x.id))
+    return [
+      ...xs.filter((x) => !buang.has(x.id)).map((x) => (per.has(x.id) ? { ...x, ...per.get(x.id) } : x)),
+      ...ubah.filter((x) => x.baru && !ada.has(x.id as string)).map((x) => per.get(x.id as string) as unknown as T),
+    ]
+  }
+  const hapusMenu = new Set(u.hapus_menu)
+  const item = gabung(db.item, u.item, u.hapus_item)
+  return { menu: gabung(db.menu, u.menu, u.hapus_menu), item: item.filter((i) => !hapusMenu.has(i.menu_id)) }
+}
+export const adaSelisih = (u: UbahanDb) => u.menu.length + u.item.length + u.hapus_item.length + u.hapus_menu.length > 0
+
+// ---------- Tampilan ----------
+export interface BarisTampil { baris: BarisLembar; nomor: string; jumlah: bigint; ruang: string }
+
+/** Nomor (A, I, a, a.1, 1) dan jumlah harga tiap baris; ruang dan judul menjumlahkan isinya. */
+export function susunTampilan(l: Lembar, jumlahItem: Map<string, bigint>): BarisTampil[] {
+  const out: BarisTampil[] = []
+  let nRuang = 0
+  let nItem = 0
+  const nJudul = [0, 0, 0]
+  let ruang: BarisTampil | null = null
+  let judul: { t: number; b: BarisTampil }[] = []
+  for (const b of l) {
+    const x: BarisTampil = { baris: b, nomor: '', jumlah: 0n, ruang: ruang?.baris.id ?? '' }
+    if (b.jenis === 'ruang') {
+      x.nomor = hurufMenu(nRuang++); x.ruang = b.id
+      ruang = x; judul = []; nJudul.fill(0); nItem = 0
+    } else if (b.jenis === 'judul') {
+      const t = b.tingkat - 1
+      nJudul[t]++
+      nJudul.fill(0, t + 1)
+      const huruf = hurufMenu(Math.max(0, nJudul[1] - 1)).toLowerCase()
+      x.nomor = t === 0 ? romawi(nJudul[0]) : t === 1 ? huruf : `${huruf}.${nJudul[2]}`
+      judul = [...judul.filter((j) => j.t < t), { t, b: x }]
+      nItem = 0
+    } else {
+      x.nomor = String(++nItem)
+      x.jumlah = jumlahItem.get(b.id) ?? 0n
+      if (ruang) ruang.jumlah += x.jumlah
+      for (const j of judul) j.b.jumlah += x.jumlah
+    }
+    out.push(x)
+  }
+  return out
+}
+
+// ---------- Perubahan ----------
+const cari = (l: Lembar, id: string) => l.findIndex((b) => b.id === id)
+/** Akhir (eksklusif) blok milik baris i: ruang beserta isinya, judul beserta isinya, atau item itu saja. */
+function akhirBlok(l: Lembar, i: number): number {
+  const b = l[i]
+  if (b.jenis === 'item') return i + 1
+  let j = i + 1
+  while (j < l.length) {
+    const x = l[j]
+    if (x.jenis === 'ruang' || (b.jenis === 'judul' && x.jenis === 'judul' && x.tingkat <= b.tingkat)) break
+    j++
+  }
+  return j
+}
+
+export function ubahNama(l: Lembar, id: string, teks: string): Ubahan | null {
+  const i = cari(l, id)
+  if (i < 0 || !teks.trim() || teks.trim() === namaBaris(l[i])) return null
+  const b = l[i]
+  return rapikan(l.map((x, j) => (j !== i ? x : b.jenis === 'item' ? { ...b, uraian: teks.trim() } : { ...b, nama: b.jenis === 'judul' ? bersih(teks) : teks.trim() })), i)
+}
+
+export function ubahItem(l: Lembar, id: string, u: Partial<Omit<BarisItem, 'jenis' | 'id'>>): Ubahan | null {
+  const i = cari(l, id)
+  const b = l[i]
+  if (!b || b.jenis !== 'item' || !Object.entries(u).some(([k, v]) => !sama(b[k as keyof BarisItem], v))) return null
+  return rapikan(l.map((x, j) => (j === i ? { ...b, ...u } : x)), i)
+}
+
+export function ubahRuang(l: Lembar, id: string, u: Partial<Omit<BarisRuang, 'jenis' | 'id'>>): Ubahan | null {
+  const i = cari(l, id)
+  const b = l[i]
+  if (!b || b.jenis !== 'ruang') return null
+  return rapikan(l.map((x, j) => (j === i ? { ...b, ...u } : x)), i)
+}
+
+/** Ketikan di baris kosong: `setelah` null = baris paling bawah. RAB kosong = ruang pertama, selain itu item. */
+export function tambahBaris(l: Lembar, setelah: string | null, teks: string, o: Partial<BarisItem> = {}): Ubahan | null {
+  if (!teks.trim()) return null
+  const i = setelah === null ? l.length - 1 : cari(l, setelah)
+  const baru: BarisLembar = l.length ? itemBaru(teks, o) : ruangBaru(teks)
+  // Menyisip di bawah baris ruang yang sudah punya judul: masuk ke judul pertamanya, bukan membuat judul lain
+  let k = i + 1
+  if (l[i]?.jenis === 'ruang') while (l[k]?.jenis === 'judul') k++
+  return rapikan([...l.slice(0, k), baru, ...l.slice(k)], k)
+}
+
+export type JenisPilihan = 'ruang' | 'judul' | 'sub' | 'item'
+export const jenisPilihan = (b: BarisLembar): JenisPilihan => (b.jenis === 'judul' ? (b.tingkat === 1 ? 'judul' : 'sub') : b.jenis)
+
+/** Alasan baris tidak bisa dijadikan jenis itu, atau null bila boleh. */
+export function larangan(l: Lembar, id: string, ke: JenisPilihan): string | null {
+  const i = cari(l, id)
+  if (i === 0 && ke !== 'ruang') return 'Baris pertama harus ruang'
+  if (ke === 'sub') {
+    for (let j = i - 1; j >= 0 && l[j].jenis !== 'ruang'; j--) if (l[j].jenis === 'judul') return null
+    return 'Sub judul perlu judul di atasnya'
+  }
+  return null
+}
+
+export function jadikan(l: Lembar, id: string, ke: JenisPilihan): Ubahan | null {
+  const i = cari(l, id)
+  if (i < 0 || jenisPilihan(l[i]) === ke || larangan(l, id, ke)) return null
+  const nama = namaBaris(l[i])
+  const baru: BarisLembar = ke === 'ruang' ? ruangBaru(nama) : ke === 'item' ? itemBaru(nama)
+    : { jenis: 'judul', id: '', tingkat: ke === 'judul' ? 1 : 2, nama: bersih(nama) }
+  return rapikan(l.map((x, j) => (j === i ? baru : x)), i)
+}
+
+export function hapusBaris(l: Lembar, id: string): Ubahan | null {
+  const i = cari(l, id)
+  if (i < 0) return null
+  const sisa = [...l.slice(0, i), ...l.slice(akhirBlok(l, i))]
+  return rapikan(sisa, sisa.length ? Math.min(i, sisa.length - 1) : null)
+}
+/** Banyaknya item yang ikut terhapus bersama baris ini (0 untuk item biasa). */
+export function isiBlok(l: Lembar, id: string): number {
+  const i = cari(l, id)
+  return i < 0 ? 0 : l.slice(i + 1, akhirBlok(l, i)).filter((b) => b.jenis === 'item').length
+}
+
+export function pindahBaris(l: Lembar, id: string, arah: -1 | 1): Ubahan | null {
+  const i = cari(l, id)
+  if (i < 0) return null
+  const b = l[i]
+  if (b.jenis === 'item') {
+    const sisa = l.filter((_, j) => j !== i)
+    let k = i + arah
+    if (arah === -1) {
+      // Lewati judul yang menempel di bawah baris ruang: item masuk ke akhir ruang sebelumnya
+      while (k > 0 && sisa[k - 1].jenis === 'ruang') { k--; if (k === 0) return null }
+      if (k <= 0) return null
+      
+    } else {
+      if (k > sisa.length) return null
+      if (sisa[k - 1].jenis === 'ruang') while (sisa[k]?.jenis === 'judul') k++
+    }
+    return rapikan([...sisa.slice(0, k), b, ...sisa.slice(k)], k)
+  }
+  const akhir = akhirBlok(l, i)
+  const setara = (x: BarisLembar | undefined) => !!x && x.jenis === b.jenis && (b.jenis === 'ruang' || (x as BarisJudul).tingkat === (b as BarisJudul).tingkat)
+  if (arah === 1) {
+    if (!setara(l[akhir])) return null
+    const akhir2 = akhirBlok(l, akhir)
+    return rapikan([...l.slice(0, i), ...l.slice(akhir, akhir2), ...l.slice(i, akhir), ...l.slice(akhir2)], i + akhir2 - akhir)
+  }
+  let j = i - 1
+  while (j >= 0 && !(setara(l[j]) && akhirBlok(l, j) === i)) {
+    if (l[j].jenis === 'ruang' && b.jenis !== 'ruang') return null
+    j--
+  }
+  if (j < 0) return null
+  return rapikan([...l.slice(0, j), ...l.slice(i, akhir), ...l.slice(j, i), ...l.slice(akhir)], j)
+}
+
+// ---------- Tempel dari Excel ----------
+export type KolomTempel = 'uraian' | 'satuan' | 'volume'
+const URUT_KOLOM: KolomTempel[] = ['uraian', 'satuan', 'volume']
+const ROMAWI = /^[IVX]+$/
+const NOMOR = /^(\d+([.,]\d+)*|[A-Za-z]|[IVX]+)[.)]?$/
+const angkaTempel = (t: string) => { const d = parseDesKetik(t.trim()); return d === null || d < 0n ? null : keTeksDb(bulatkan(d, 4)) }
+
+/** Isi papan klip Excel → tabel sel (kutip ganda untuk sel berisi baris baru). */
+export function bacaPapanKlip(teks: string): string[][] {
+  const hasil: string[][] = [['']]
+  let kutip = false
+  const t = teks.replace(/\r\n?/g, '\n').replace(/\n+$/, '')
+  for (let i = 0; i < t.length; i++) {
+    const baris = hasil.at(-1)!
+    const c = t[i]
+    if (kutip) {
+      if (c === '"' && t[i + 1] === '"') { baris[baris.length - 1] += '"'; i++ } else if (c === '"') kutip = false
+      else baris[baris.length - 1] += c === '\n' ? ' ' : c
+    } else if (c === '"' && baris.at(-1) === '') kutip = true
+    else if (c === '\t') baris.push('')
+    else if (c === '\n') hasil.push([''])
+    else baris[baris.length - 1] += c
+  }
+  return hasil.map((r) => r.map((s) => s.trim())).filter((r) => r.some(Boolean))
+}
+
+/**
+ * Tempel banyak baris. Di baris kosong (`id` null) tiap baris Excel menjadi baris RAB baru: kolom nomor di depan
+ * dikenali (A = ruang, I = judul, angka = item) dan baris tanpa satuan dan volume dianggap judul. Di baris yang sudah
+ * ada (`id`), isinya menimpa item ke bawah mulai dari kolom aktif. Kolom harga diabaikan: harga satuan selalu dari analisa.
+ * `setelah` = tempat baris kosong yang disisipkan; null = paling bawah.
+ */
+export function tempel(l: Lembar, id: string | null, kolom: KolomTempel, sel: string[][], setelah: string | null = null): (Ubahan & { baris: number; dilewati: number }) | null {
+  if (!sel.length) return null
+  let dilewati = 0
+  if (id !== null) {
+    let i = cari(l, id)
+    if (i < 0) return null
+    const awal = URUT_KOLOM.indexOf(kolom)
+    const baru = [...l]
+    let n = 0
+    for (const r of sel) {
+      while (baru[i] && baru[i].jenis !== 'item') i++
+      const b = baru[i] as BarisItem | undefined
+      if (!b) { dilewati++; continue }
+      const u: Partial<BarisItem> = {}
+      r.forEach((v, j) => {
+        const k = URUT_KOLOM[awal + j]
+        if (k === 'uraian' && v) u.uraian = v
+        if (k === 'satuan' && v && tanpaAnalisa(b)) u.satuan = v
+        if (k === 'volume' && v) { const a = angkaTempel(v); if (a === null) dilewati++; else u.volume = a }
+      })
+      baru[i++] = { ...b, ...u }
+      n++
+    }
+    return { ...rapikan(baru, cari(l, id)), baris: n, dilewati }
+  }
+  const bernomor = sel.every((r) => r.length > 1 && (r[0] === '' || NOMOR.test(r[0]))) && sel.some((r) => r[0] !== '')
+  const adaRincian = sel.some((r) => r.slice(bernomor ? 2 : 1).some(Boolean))
+  const baru: Lembar = []
+  for (const r of sel) {
+    const no = bernomor ? r[0].replace(/[.)]$/, '') : ''
+    const [uraian = '', satuan = '', volume = ''] = bernomor ? r.slice(1) : r
+    if (!uraian) { dilewati++; continue }
+    const kepala = adaRincian && !satuan && !volume
+    if (!l.length && !baru.length && !kepala) baru.push(ruangBaru('Pekerjaan'))
+    if (kepala && /^[A-Z]$/.test(no) && (!ROMAWI.test(no) || no === 'C' || no === 'D')) baru.push(ruangBaru(uraian))
+    else if (kepala && !l.length && !baru.length) baru.push(ruangBaru(uraian))
+    else if (kepala) baru.push({ jenis: 'judul', id: '', tingkat: /^[a-z]$/.test(no) ? 2 : 1, nama: bersih(uraian) })
+    else {
+      // Volume dan satuan sering bertukar kolom antar format Excel
+      const tukar = angkaTempel(volume) === null && angkaTempel(satuan) !== null
+      const v = angkaTempel(tukar ? satuan : volume)
+      if (v === null && (tukar ? satuan : volume)) dilewati++
+      baru.push(itemBaru(uraian, { satuan: tukar ? volume : satuan, volume: v ?? '0' }))
+    }
+  }
+  if (!baru.length) return null
+  let k = setelah === null ? l.length : cari(l, setelah) + 1
+  if (setelah !== null && l[k - 1]?.jenis === 'ruang') while (l[k]?.jenis === 'judul') k++
+  return { ...rapikan([...l.slice(0, k), ...baru, ...l.slice(k)], k + baru.length - 1), baris: baru.length, dilewati }
+}

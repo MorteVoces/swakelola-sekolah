@@ -111,7 +111,7 @@ test('laporan pendahuluan melampirkan maksimal 6 foto 0% per ruang, urut arah, t
 test('mingguan format P2SP: baris per menu dengan biaya, bobot, progres volume & bobot tercapai; TTD kepala sekolah, pengawas, pelaksana', () => {
   tampil('/proyek/p1/cetak/mingguan/1', '/proyek/:id/cetak/mingguan/:minggu', <HalamanCetakMingguan />)
   const baris = screen.getByRole('row', { name: /Rehabilitasi · Ruang Kelas 1/ })
-  expect(baris).toHaveTextContent('Rp 15.000.000')
+  expect(baris).toHaveTextContent('15.000.000,00')
   expect(baris).toHaveTextContent('100%')
   expect(baris).toHaveTextContent('25%')
   expect(screen.getByRole('row', { name: /TOTAL BIAYA/ })).toHaveTextContent('25%')
@@ -124,7 +124,7 @@ test('mingguan versi fasilitator: bobot dan progres per menu, foto per menu, lal
   expect(screen.getByText(/LAPORAN MINGGUAN FASILITATOR/)).toBeInTheDocument()
   expect(screen.getAllByText('1 (Satu)', { selector: 'td' }).length).toBeGreaterThan(0)
   expect(screen.getByRole('row', { name: /^1 Ruang Kelas 1/ })).toHaveTextContent('25%')
-  expect(screen.getByRole('img', { name: 'Menu 1 · Ruang Kelas 1' })).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: 'Ruang 1 · Ruang Kelas 1' })).toBeInTheDocument()
   expect(screen.getByText(/LAPORAN HARIAN/)).toBeInTheDocument()
   expect(screen.getByText('Rabu')).toBeInTheDocument()
   expect(screen.getByText('Pasangan bata: 25 m2')).toBeInTheDocument()

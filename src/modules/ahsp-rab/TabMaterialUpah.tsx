@@ -1,11 +1,11 @@
-// Tab "Material dan Upah" di halaman Pustaka: harga upah, material, dan alat per daerah/tahun, dikelompokkan per kategori
+// Tab "Harga dasar" di halaman Analisa: harga upah, material, dan alat per daerah/tahun, dikelompokkan per kategori
 // (seperti lembar Daftar Harga Bahan/Upah Excel tim), bisa disaring per jenis/kategori dan ditambah per kategori.
 import { Fragment, useMemo, useState } from 'react'
 import { InputRupiah } from '../../layout/InputRupiah'
 import { PilihSatuan } from './PilihSatuan'
 import { Plus } from 'lucide-react'
 import type { JenisSumberDaya, Pustaka, SumberDaya } from '../../lib/db-types'
-import { formatRupiah, parseRupiah } from '../../lib/format'
+import { angkaRupiah, parseRupiah, satuanTampil } from '../../lib/format'
 import { imporSumberDaya, simpanHargaDasar } from './api-pustaka'
 import { parseSumberDaya } from './excel-core'
 import { kategoriTampil, kelompokkanSd, kodeSdBerikut, LABEL_JENIS_SD } from './material-core'
@@ -70,9 +70,9 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
 
   return (
     <div className="card space-y-3">
-      <p className="form-ket">Digunakan untuk: daftar harga upah tenaga kerja, material, dan sewa alat per daerah dan tahun, dikelompokkan per kategori.</p>
+      <p className="form-ket">Digunakan untuk: daftar harga upah tenaga kerja, material, dan sewa alat di {p.daerah || "daerah"} tahun {p.tahun}, dikelompokkan per kategori.</p>
       {p.boleh && siapDaerah && (
-        <PanelImpor label="material dan upah" sheet="SUMBER_DAYA" parse={parseSumberDaya}
+        <PanelImpor label="harga dasar" sheet="SUMBER_DAYA" parse={parseSumberDaya}
           ringkasan={(d) => `${d.length} item (${p.daerah} ${p.tahun})`}
           simpan={async (d) => { await imporSumberDaya(d, p.daerah.trim(), p.tahun, p.pustaka.id); p.segarkan() }} />
       )}
@@ -121,12 +121,12 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
               <input id="sd-nama" className="input" value={baru.nama} onChange={(e) => setBaru({ ...baru, nama: e.target.value })} /></div>
             <div><label className="label" htmlFor="sd-satuan">Satuan</label>
               <PilihSatuan key={baru.jenis} id="sd-satuan" jenis={baru.jenis} value={baru.satuan} onChange={(v) => setBaru({ ...baru, satuan: v })} /></div>
-            <div><label className="label" htmlFor="sd-harga">Harga</label>
+            <div><label className="label" htmlFor="sd-harga">Harga dasar</label>
               <InputRupiah id="sd-harga" value={baru.harga} onChange={(e) => setBaru({ ...baru, harga: e.target.value })} /></div>
           </div>
           <div className="flex gap-2 justify-end">
             <button type="button" className="btn" onClick={() => setBaru(null)}>Batal</button>
-            <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpanBaru()}>{proses ? 'Menyimpan…' : 'Simpan item'}</button>
+            <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpanBaru()}>{proses ? 'Menyimpan' : 'Simpan item'}</button>
           </div>
         </div>
       )}
@@ -136,11 +136,11 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
       )}
       {!tersaring.length && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada item{q || kategori || jenis !== 'semua' ? ' yang cocok' : ''}.</p>}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="tabel tabel-rupiah w-full text-sm" aria-label="Harga dasar">
           <thead>
-            <tr style={{ background: 'var(--bg-table-head)' }}>
-              <th className="p-2 text-left" style={{ width: '12%' }}>Kode</th><th className="p-2 text-left">Uraian</th>
-              <th className="p-2" style={{ width: '10%' }}>Satuan</th><th className="p-2 text-right" style={{ width: '22%' }}>Harga {p.daerah} {p.tahun}</th>
+            <tr>
+              <th scope="col" style={{ width: '12%' }}>Kode</th><th scope="col" className="kiri">Uraian</th>
+              <th scope="col" style={{ width: '10%' }}>Satuan</th><th scope="col" className="kanan" style={{ width: '24%' }}>Harga Dasar (Rp)</th>
             </tr>
           </thead>
           <tbody>
@@ -150,8 +150,8 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
               sisa -= isi.length
               return (
                 <Fragment key={`${g.jenis}|${g.kategori}`}>
-                  <tr className="tbl-group" aria-label={`${g.kategori} · ${g.isi.length} item`}>
-                    <td colSpan={4} className="p-2">
+                  <tr className="baris-judul" aria-label={`${g.kategori} · ${g.isi.length} item`}>
+                    <td colSpan={4} className="kiri">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold mr-auto">{g.kategori} <span className="badge">{LABEL_JENIS_SD[g.jenis]}</span> <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{g.isi.length} item</span></span>
                         {p.boleh && siapDaerah && (
@@ -165,14 +165,14 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
                   {isi.map((s) => {
                     const h = p.harga.get(s.id)
                     return (
-                      <tr key={s.id} aria-label={`${s.kode} ${s.nama}`} style={{ borderTop: '1px solid var(--border-subtle)' }}>
-                        <td className="p-2">{s.kode}</td>
-                        <td className="p-2" style={{ overflowWrap: 'anywhere' }}>{s.nama}</td>
-                        <td className="p-2 text-center">{s.satuan}</td>
-                        <td className="p-2 num">
+                      <tr key={s.id} aria-label={`${s.kode} ${s.nama}`}>
+                        <td>{s.kode}</td>
+                        <td className="kiri" style={{ overflowWrap: 'anywhere' }}>{s.nama}</td>
+                        <td>{satuanTampil(s.satuan)}</td>
+                        <td className="kanan">
                           {p.boleh && siapDaerah ? (
                             <SelHarga key={`${s.id}|${p.daerah}|${p.tahun}|${h ?? ''}`} label={`Harga ${s.kode}`} awal={h === undefined ? '' : String(h)} onSimpan={(t) => void ubahHarga(s, t)} />
-                          ) : h === undefined ? <span className="badge warn">Belum ada</span> : formatRupiah(Number(h))}
+                          ) : h === undefined ? <span className="badge warn">Belum ada</span> : angkaRupiah(h)}
                         </td>
                       </tr>
                     )
@@ -190,6 +190,6 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
 /** Harga dasar di tabel: tampil rupiah, disimpan saat keluar sel bila berubah. */
 function SelHarga({ label, awal, onSimpan }: { label: string; awal: string; onSimpan: (teks: string) => void }) {
   const [v, setV] = useState(awal)
-  return <InputRupiah aria-label={label} className="input w-40" placeholder="Belum ada" value={v} onChange={(e) => setV(e.target.value)}
+  return <InputRupiah tanpaRp aria-label={label} placeholder="Belum ada" value={v} onChange={(e) => setV(e.target.value)}
     onBlur={() => { if (v.trim() && v !== awal) onSimpan(v) }} />
 }

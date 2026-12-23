@@ -90,7 +90,7 @@ test('filter tahap 50% dan menu Umum', async () => {
   await userEvent.selectOptions(screen.getByLabelText('Filter tahap'), 'lima_puluh')
   expect(screen.getAllByRole('img').map((g) => g.getAttribute('src'))).toEqual(['https://cdn/p1/f2-t.webp'])
   await userEvent.selectOptions(screen.getByLabelText('Filter tahap'), 'semua')
-  await userEvent.selectOptions(screen.getByLabelText('Filter menu'), 'umum')
+  await userEvent.selectOptions(screen.getByLabelText('Filter ruang'), 'umum')
   expect(screen.getAllByRole('img').map((g) => g.getAttribute('src'))).toEqual(['https://cdn/p1/f3-t.webp'])
 })
 
@@ -100,7 +100,7 @@ test('pengawas memilih 2 file lewat Ambil foto, memberi tag, lalu simpan masuk a
   tampil()
   await userEvent.upload(screen.getByLabelText('Ambil foto'), [jpg('a.jpg'), jpg('b.jpg')])
   await userEvent.selectOptions(screen.getByLabelText('Tahap'), 'nol')
-  await userEvent.selectOptions(screen.getByLabelText('Menu'), 'm1')
+  await userEvent.selectOptions(screen.getByLabelText('Ruang'), 'm1')
   await userEvent.selectOptions(screen.getByLabelText('Arah'), '3')
   await userEvent.type(screen.getByLabelText('Keterangan'), 'Kondisi awal')
   await userEvent.click(screen.getByRole('button', { name: 'Simpan 2 foto' }))

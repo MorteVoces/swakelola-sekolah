@@ -117,14 +117,14 @@ export function HalamanBackup() {
         <option value="2.226">D19 mm (2,226 kg/m')</option><option value="2.984">D22 mm (2,984 kg/m')</option>
       </datalist>
       <div className="card overflow-x-auto p-0">
-        <table className="w-full text-sm">
+        <table className="tabel w-full text-sm">
           <thead>
             <tr><th className="p-2 text-left min-w-[14rem]">Uraian / segmen</th>{KOLOM.map(([k, l]) => <th key={k} className="p-2">{l}</th>)}
               <th className="p-2 text-right">Vol. kontrak</th><th className="p-2 text-right">Vol. realisasi</th><th className="p-2 text-right">Deviasi</th></tr>
           </thead>
           <tbody>
             {menu.map((m) => [
-              <tr key={m.id} className="tbl-group"><td colSpan={9} className="p-2 font-semibold">{m.nama}</td></tr>,
+              <tr key={m.id} className="baris-ruang"><td colSpan={9} className="p-2 font-semibold">{m.nama}</td></tr>,
               ...qR.data!.item.filter((i) => i.menu_id === m.id).sort((a, b) => a.urutan - b.urutan).flatMap((i) => {
                 const segs = segmenItem(i.id)
                 const vk = kontrak.get(i.id) ?? Number(i.volume)
@@ -132,7 +132,7 @@ export function HalamanBackup() {
                 const dev = deviasiBackup(vk, vb.volume)
                 const nFoto = foto.get(i.id) ?? 0
                 return [
-                  <tr key={i.id} style={{ background: 'var(--bg-table-head)' }}>
+                  <tr key={i.id} className="baris-judul">
                     <td colSpan={6} className="p-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold mr-auto">{i.uraian}</span>

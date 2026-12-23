@@ -1,6 +1,6 @@
 // Impor pintar: membaca file RAB buatan perencana (tata letak bebas) menjadi menu → kelompok → item.
 // Kepala tabel dicari otomatis (kolom Uraian & Volume); baris huruf (A, B) = judul/menu, romawi (I, II) = sub-judul,
-// baris bervolume = item. Item dicocokkan ke AHSP lewat kode lalu uraian; selain itu jadi lumpsum dengan harga satuannya.
+// baris bervolume = item. Item dicocokkan ke AHSP lewat kode lalu uraian; selain itu analisanya dipilih perencana di tabel RAB.
 import type { KategoriMenu } from '../../lib/db-types'
 import { keRupiah, parseDes, type Des } from './desimal'
 import type { Galat } from './excel-core'
@@ -37,7 +37,8 @@ function cariKepala(rows: readonly (readonly unknown[])[]) {
   return null
 }
 
-function kategoriMenu(nama: string): KategoriMenu {
+/** Kategori ruang yang ditebak dari namanya. */
+export function kategoriMenu(nama: string): KategoriMenu {
   if (/rehab/i.test(nama)) return 'rehabilitasi'
   if (/persiapan/i.test(nama)) return 'persiapan'
   if (/perabot|mebel|meubel/i.test(nama)) return 'perabot'
@@ -92,18 +93,12 @@ export function parseRabPintar(rows: readonly (readonly unknown[])[], ahsp: { ko
     const kodeSel = k.kode >= 0 ? teks(r[k.kode]) : ''
     const kode = kodeSel && kodeAda.has(kodeSel) ? kodeSel : perUraian.get(norm(uraian)) ?? null
     const harga = k.harga >= 0 ? angka(r[k.harga]) : null
-    if (!kode && (harga === null || harga < 0n)) { galat.push({ baris: i + 1, pesan: `${uraian}: tidak cocok AHSP dan tidak ada harga satuan` }); continue }
     data.item.push({
       menuIndex: menu, kelompok, kode_ahsp: kode, uraian, satuan: k.satuan >= 0 ? teks(r[k.satuan]) : '',
-      volume, harga_manual: kode ? null : keRupiah(harga!),
+      volume, // Tidak cocok analisa mana pun: harga file dipertahankan (0 bila kosong), analisanya dipilih di tabel RAB
+      harga_manual: kode ? null : harga === null || harga < 0n ? 0n : keRupiah(harga),
     })
   }
   const ahspN = data.item.filter((x) => x.kode_ahsp).length
   return { data, galat, ringkas: { menu: data.menu.length, item: data.item.length, ahsp: ahspN, lumpsum: data.item.length - ahspN } }
-}
-
-/** Ringkasan sebelum impor: kategori tiap menu ikut disebut (kategori tidak bisa diubah setelah impor). */
-export function ringkasImporPintar(d: RabImporPintar, label: Record<KategoriMenu, string>): string {
-  const ahsp = d.item.filter((i) => i.kode_ahsp).length
-  return `${d.menu.length} menu (${d.menu.map((m) => `${label[m.kategori]}: ${m.nama}`).join('; ')}), ${d.item.length} baris (${ahsp} cocok AHSP, ${d.item.length - ahsp} lumpsum)`
 }

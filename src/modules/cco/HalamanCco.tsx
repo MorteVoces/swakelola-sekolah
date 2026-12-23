@@ -3,7 +3,7 @@ import { InputRupiah } from '../../layout/InputRupiah'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSesi } from '../../auth/useSesi'
-import { formatRupiah, formatTanggal, parseRupiah } from '../../lib/format'
+import { angkaRupiah, satuanTampil, formatRupiah, formatTanggal, parseRupiah } from '../../lib/format'
 import { useRab } from '../ahsp-rab/api-rab'
 import { PilihSatuan } from '../ahsp-rab/PilihSatuan'
 import { useProyek } from '../proyek/api'
@@ -168,17 +168,17 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
         <label className="inline-flex items-center gap-2 text-sm ml-auto"><input type="checkbox" checked={hanyaBerubah} onChange={(e) => setHanyaBerubah(e.target.checked)} /> Hanya yang berubah</label>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="tabel tabel-rupiah tabel-isian w-full text-sm">
           <thead><tr>
-            <th className="p-2 text-left min-w-[12rem]">Uraian</th><th className="p-2">Sat</th><th className="p-2 text-right">Vol. kontrak</th><th className="p-2 text-right">Vol. backup</th>
-            <th className="p-2">Volume CCO</th><th className="p-2 text-right">Harga satuan</th><th className="p-2 text-right">Jumlah kontrak</th><th className="p-2 text-right">Jumlah CCO</th><th className="p-2 text-right">Selisih</th><th className="p-2">Status</th>
+            <th className="kiri min-w-[12rem]">Uraian</th><th>Satuan</th><th>Volume kontrak</th><th>Volume backup</th>
+            <th>Volume CCO</th><th>Harga Satuan (Rp)</th><th className="kanan">Jumlah kontrak (Rp)</th><th className="kanan">Jumlah CCO (Rp)</th><th className="kanan">Selisih (Rp)</th><th>Status</th>
           </tr></thead>
           <tbody>
             {urutMenu.map((m) => {
               const isi = rab.filter((r) => r.menu_id === m.id).filter((r) => !hanyaBerubah || salahVol(vol[r.id] ?? '') || Math.abs(volCco(r) - r.volume) > 1e-9)
               if (!isi.length) return null
               return [
-                <tr key={m.id} className="tbl-group"><td colSpan={10} className="p-2 font-semibold">{m.nama}</td></tr>,
+                <tr key={m.id} className="baris-ruang"><td colSpan={10} className="kiri">{m.nama}</td></tr>,
                 ...isi.map((r) => {
                   const v = volCco(r)
                   const st = statusCco({ baru: false, kontrak: r.volume, cco: v })
@@ -186,21 +186,21 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
                   const jc = Math.round(v * r.harga)
                   return (
                     <tr key={r.id}>
-                      <td className="p-2">{r.uraian}</td><td className="p-2 text-center">{r.satuan}</td>
-                      <td className="p-2 num">{teksVol(r.volume)}</td><td className="p-2 num">{r.backup === null ? '—' : teksVol(r.backup)}</td>
-                      <td className="p-1"><input aria-label={`Volume CCO ${r.uraian}`} className="input num" style={{ minWidth: '5.5rem' }} inputMode="decimal" value={vol[r.id] ?? ''}
+                      <td className="kiri">{r.uraian}</td><td>{satuanTampil(r.satuan)}</td>
+                      <td>{teksVol(r.volume)}</td><td>{r.backup === null ? '—' : teksVol(r.backup)}</td>
+                      <td className="p-1"><input aria-label={`Volume CCO ${r.uraian}`} className="input text-center" style={{ minWidth: '5.5rem' }} inputMode="decimal" value={vol[r.id] ?? ''}
                         aria-invalid={salahVol(vol[r.id] ?? '') || undefined} aria-describedby={salahVol(vol[r.id] ?? '') ? `cco-g-${r.id}` : undefined}
                         onChange={(e) => setVol({ ...vol, [r.id]: e.target.value })} />
                         {salahVol(vol[r.id] ?? '') && <p id={`cco-g-${r.id}`} className="field-error">Angka tidak terbaca</p>}</td>
-                      <td className="p-2 num">{formatRupiah(r.harga)}</td><td className="p-2 num">{formatRupiah(jk)}</td><td className="p-2 num">{formatRupiah(jc)}</td>
-                      <td className="p-2 num">{jc === jk ? '' : `${jc > jk ? '+' : '−'}${formatRupiah(Math.abs(jc - jk))}`}</td>
+                      <td>{angkaRupiah(r.harga)}</td><td className="kanan">{angkaRupiah(jk)}</td><td className="kanan">{angkaRupiah(jc)}</td>
+                      <td className="kanan">{jc === jk ? '' : `${jc > jk ? '+' : '−'}${angkaRupiah(Math.abs(jc - jk))}`}</td>
                       <td className="p-2 text-center"><span className={`badge ${KELAS_STATUS[st]}`}>{LABEL_STATUS_CCO[st]}</span></td>
                     </tr>
                   )
                 }),
               ]
             })}
-            {baru.length > 0 && <tr className="tbl-group"><td colSpan={10} className="p-2 font-semibold">Pekerjaan baru (tambah)</td></tr>}
+            {baru.length > 0 && <tr className="baris-ruang"><td colSpan={10} className="kiri">Pekerjaan baru (tambah)</td></tr>}
             {baru.map((b, i) => {
               const v = keVol(b.volume) || 0
               const h = hargaBaru(b)
@@ -208,10 +208,10 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
                 <tr key={b.kunci}>
                   <td className="p-1"><input aria-label={`Uraian pekerjaan baru ${i + 1}`} className="input" value={b.uraian} onChange={(e) => setBarisBaru(i, { uraian: e.target.value })} /></td>
                   <td className="p-1" style={{ minWidth: '5.5rem' }}><PilihSatuan jenis="pekerjaan" aria-label={`Satuan pekerjaan baru ${i + 1}`} value={b.satuan} onChange={(v) => setBarisBaru(i, { satuan: v })} /></td>
-                  <td className="p-2 num">0</td><td className="p-2 num">—</td>
-                  <td className="p-1"><input aria-label={`Volume pekerjaan baru ${i + 1}`} className="input num" style={{ minWidth: '5.5rem' }} inputMode="decimal" value={b.volume} onChange={(e) => setBarisBaru(i, { volume: e.target.value })} /></td>
-                  <td className="p-1"><InputRupiah aria-label={`Harga satuan pekerjaan baru ${i + 1}`} style={{ minWidth: '8rem' }} value={b.harga} onChange={(e) => setBarisBaru(i, { harga: e.target.value })} /></td>
-                  <td className="p-2 num">{formatRupiah(0)}</td><td className="p-2 num">{formatRupiah(Math.round(v * h))}</td><td className="p-2 num">+{formatRupiah(Math.round(v * h))}</td>
+                  <td>0</td><td>—</td>
+                  <td className="p-1"><input aria-label={`Volume pekerjaan baru ${i + 1}`} className="input text-center" style={{ minWidth: '5.5rem' }} inputMode="decimal" value={b.volume} onChange={(e) => setBarisBaru(i, { volume: e.target.value })} /></td>
+                  <td className="p-1"><InputRupiah tanpaRp aria-label={`Harga satuan pekerjaan baru ${i + 1}`} style={{ minWidth: '8rem' }} value={b.harga} onChange={(e) => setBarisBaru(i, { harga: e.target.value })} /></td>
+                  <td className="kanan">{angkaRupiah(0)}</td><td className="kanan">{angkaRupiah(Math.round(v * h))}</td><td className="kanan">+{angkaRupiah(Math.round(v * h))}</td>
                   <td className="p-2 text-center">
                     <span className="badge ok">Baru</span>
                     <button type="button" className="btn btn-icon btn-ghost btn-danger" aria-label={`Hapus pekerjaan baru ${i + 1}`} onClick={() => {

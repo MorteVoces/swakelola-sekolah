@@ -188,11 +188,11 @@ export function HalamanGaleri() {
           </select>
         </div>
         <div>
-          <label className="label" htmlFor="filter-menu">Filter menu</label>
+          <label className="label" htmlFor="filter-menu">Filter ruang</label>
           <select id="filter-menu" className="input" value={filter.menuId}
             onChange={(e) => setFilter({ ...filter, menuId: e.target.value })}>
-            <option value="semua">Semua menu</option>
-            <option value="umum">Umum (tanpa menu)</option>
+            <option value="semua">Semua ruang</option>
+            <option value="umum">Umum (tanpa ruang)</option>
             {menu.map((m) => <option key={m.id} value={m.id}>{m.nama}</option>)}
           </select>
         </div>

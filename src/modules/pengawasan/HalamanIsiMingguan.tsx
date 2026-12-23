@@ -10,7 +10,7 @@ import { formatTanggal } from '../../lib/format'
 import { usePenjagaKeluar } from '../../lib/penjaga-keluar'
 import { Dialog } from '../../layout/Dialog'
 import { useToast } from '../../layout/Toast'
-import { keTeksDb, parseDes, parseDesKetik } from '../ahsp-rab/desimal'
+import { desDb, keTeksDb, parseDesKetik } from '../ahsp-rab/desimal'
 import { useRab, type DataRab } from '../ahsp-rab/api-rab'
 import { useCco } from '../cco/api-cco'
 import { useMaterialMutasi } from '../keuangan/api-keuangan'
@@ -66,7 +66,7 @@ function kirimDariLaporan(proyekId: string, data: DataPengawasan, laporanId: str
     tenaga: JENIS_TENAGA_HARIAN.map((j) => ({ jenis: j, jumlah: data.tenaga.find((t) => t.laporan_id === h.id && t.jenis === j)?.jumlah ?? 0 })),
     alat: data.alat.filter((a) => a.laporan_id === h.id).map((a) => ({ nama: a.nama, jumlah: a.jumlah })),
     material: data.material.filter((m) => m.laporan_id === h.id).map((m) => ({ nama: m.nama, satuan: m.satuan, volume: String(num(m.volume)), keterangan: m.keterangan })),
-    kegiatan: data.kegiatan.filter((k) => k.laporan_id === h.id).map((k) => ({ rab_item_id: k.rab_item_id, volume: keTeksDb(parseDes(k.volume) ?? 0n) })),
+    kegiatan: data.kegiatan.filter((k) => k.laporan_id === h.id).map((k) => ({ rab_item_id: k.rab_item_id, volume: keTeksDb(desDb(k.volume) ?? 0n) })),
   }
 }
 

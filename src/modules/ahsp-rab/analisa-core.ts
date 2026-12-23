@@ -1,6 +1,6 @@
 // Analisa harga satuan pekerjaan yang terpakai di RAB (bukan seluruh pustaka): komponen tenaga/bahan/alat × koefisien × harga.
 import type { JenisSumberDaya, RabItem, RabKomponen } from '../../lib/db-types'
-import { dariRupiah, kali, keRupiah, parseDes, type Des } from './desimal'
+import { dariRupiah, kali, keRupiah, desDb, type Des } from './desimal'
 import { rincianAhsp, type Komponen } from './ahsp-core'
 
 export interface BarisAnalisa { kode: string; nama: string; satuan: string; koefisien: Des; harga: bigint | null; jumlah: bigint | null }
@@ -45,7 +45,7 @@ export function analisaTerpakai(item: RabItem[], komponen: RabKomponen[]): Anali
     if (ada) { ada.itemIds.push(i.id); continue }
     const k = komponen.filter((x) => x.rab_item_id === i.id).map((x) => ({
       sumber_daya_id: x.sumber_daya_id, kode: x.kode, nama: x.nama, jenis: x.jenis, satuan: x.satuan,
-      koefisien: parseDes(String(x.koefisien)) ?? 0n, harga: x.harga === null ? null : BigInt(x.harga),
+      koefisien: desDb(x.koefisien) ?? 0n, harga: x.harga === null ? null : BigInt(x.harga),
     }))
     const overhead = Number(i.overhead_persen ?? 0) || 0
     const r = susunAnalisa(k, overhead)

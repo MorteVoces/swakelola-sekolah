@@ -8,7 +8,8 @@ import * as api from './api-backup'
 import { useJabatan } from '../tim/useJabatan'
 import { HalamanBackupRencana } from './HalamanBackupRencana'
 
-const rab = dataRabContoh()
+const contoh = dataRabContoh()
+const rab = { ...contoh, proyek: { ...contoh.proyek, rab_diajukan_pada: null as string | null } }
 const item = rab.item[0]
 const segmen = vi.hoisted(() => ({ data: [] as api.SegmenDb[] }))
 vi.mock('./api-backup', async (asli) => ({ ...(await asli<typeof api>()), useBackup: () => ({ isLoading: false, data: segmen.data }), simpanBackup: vi.fn() }))
@@ -76,5 +77,14 @@ test('RAB disahkan: hanya baca', () => {
   tampil()
   expect(screen.queryByLabelText(`Perhitungan ${item.uraian}`)).toBeNull()
   expect(screen.getByText('4 × 5')).toBeInTheDocument()
-  expect(screen.getByText(/RAB sudah dikunci pengawas/)).toBeInTheDocument()
+  expect(screen.getByText(/RAB sudah terkunci/)).toBeInTheDocument()
+})
+
+test('RAB sedang menunggu dicek: hanya baca, dengan petunjuk menariknya kembali', () => {
+  rab.proyek.status_rab = 'draf'
+  rab.proyek.rab_diajukan_pada = '2026-12-23T03:00:00Z'
+  tampil()
+  expect(screen.queryByLabelText(`Perhitungan ${item.uraian}`)).toBeNull()
+  expect(screen.getByText(/RAB sedang menunggu dicek/)).toBeInTheDocument()
+  rab.proyek.rab_diajukan_pada = null
 })

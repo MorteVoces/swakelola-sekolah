@@ -1,36 +1,44 @@
-// Tabel analisa harga satuan pekerjaan format A–F (sama dengan lembar analisa Excel tim):
-// A tenaga kerja, B material, C peralatan, D jumlah, E overhead + profit, F harga satuan pekerjaan.
-import { formatRupiah } from '../../lib/format'
+// Tabel analisa harga satuan pekerjaan format A–F (sama dengan lembar analisa Excel tim), hanya baca:
+// A tenaga kerja, B material, C peralatan, D jumlah, E overhead dan keuntungan, F harga satuan.
+import { angkaRupiah, satuanTampil } from '../../lib/format'
 import { HURUF_JENIS, LABEL_JENIS_ANALISA, type RincianAnalisa } from './analisa-core'
-import { formatDes } from './desimal'
+import { formatDesTetap } from './desimal'
 
-const rp = (n: bigint | null) => (n === null ? '—' : formatRupiah(Number(n)).replace(/^Rp\s?/, ''))
-const persen = (n: number) => `${n.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`
+const persen = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 2 })
 
-export function TabelAnalisa({ a, judul }: { a: RincianAnalisa; judul: string }) {
+export function KepalaAnalisa({ aksi }: { aksi?: boolean }) {
+  return (
+    <thead>
+      <tr>
+        <th scope="col" style={{ width: 48 }}>No</th><th scope="col" className="kiri">Uraian</th><th scope="col" style={{ width: 90 }}>Satuan</th>
+        <th scope="col" style={{ width: 110 }}>Koefisien</th><th scope="col" className="kanan" style={{ width: 150 }}>Harga Dasar (Rp)</th>
+        <th scope="col" className="kanan" style={{ width: 160 }}>Jumlah Harga (Rp)</th>
+        {aksi && <th scope="col" style={{ width: 48 }}><span className="sr-only">Hapus</span></th>}
+      </tr>
+    </thead>
+  )
+}
+
+export function TabelAnalisa({ a, judul, satuan }: { a: RincianAnalisa; judul: string; satuan?: string }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm" aria-label={`Analisa ${judul}`}>
-        <thead>
-          <tr style={{ background: 'var(--bg-table-head)' }}>
-            <th className="p-1 text-left" style={{ width: '6%' }}>No</th><th className="p-1 text-left">Uraian</th><th className="p-1 text-left">Kode</th>
-            <th className="p-1">Sat</th><th className="p-1 text-right">Koefisien</th><th className="p-1 text-right">Harga satuan</th><th className="p-1 text-right">Jumlah</th>
-          </tr>
-        </thead>
+      <table className="tabel tabel-rupiah w-full text-sm" style={{ minWidth: 640 }} aria-label={`Analisa ${judul}`}>
+        <KepalaAnalisa />
         <tbody>
           {a.kelompok.flatMap((k) => [
-            <tr key={k.jenis}><td className="p-1 font-semibold">{HURUF_JENIS[k.jenis]}</td><td colSpan={6} className="p-1 font-semibold">{LABEL_JENIS_ANALISA[k.jenis]}</td></tr>,
+            <tr key={k.jenis} className="baris-judul">
+              <td>{HURUF_JENIS[k.jenis]}</td><td className="kiri">{LABEL_JENIS_ANALISA[k.jenis]}</td><td /><td /><td /><td className="kanan">{angkaRupiah(k.subtotal)}</td>
+            </tr>,
             ...k.baris.map((x, i) => (
               <tr key={`${k.jenis}-${x.kode}`}>
-                <td className="p-1">{i + 1}</td><td className="p-1">{x.nama}</td><td className="p-1">{x.kode}</td><td className="p-1 text-center">{x.satuan}</td>
-                <td className="p-1 num">{formatDes(x.koefisien, 4)}</td><td className="p-1 num">{rp(x.harga)}</td><td className="p-1 num">{rp(x.jumlah)}</td>
+                <td>{i + 1}</td><td className="kiri">{x.nama}</td><td>{satuanTampil(x.satuan)}</td>
+                <td>{formatDesTetap(x.koefisien, 3, 6)}</td><td className="kanan">{x.harga === null ? <span className="belum-diisi">Belum ada</span> : angkaRupiah(x.harga)}</td><td className="kanan">{angkaRupiah(x.jumlah)}</td>
               </tr>
             )),
-            <tr key={`${k.jenis}-jml`}><td /><td colSpan={5} className="p-1 text-right">Jumlah {LABEL_JENIS_ANALISA[k.jenis].toLowerCase()}</td><td className="p-1 num">{rp(k.subtotal)}</td></tr>,
           ])}
-          <tr style={{ background: 'var(--bg-table-group)' }}><td className="p-1 font-semibold">D</td><td colSpan={5} className="p-1 font-semibold">Jumlah harga tenaga, material dan peralatan (A + B + C)</td><td className="p-1 num font-semibold">{rp(a.jumlahD)}</td></tr>
-          <tr><td className="p-1 font-semibold">E</td><td colSpan={5} className="p-1">Overhead + profit ({persen(a.overhead)})</td><td className="p-1 num">{rp(a.nilaiE)}</td></tr>
-          <tr style={{ background: 'var(--bg-table-group)' }}><td className="p-1 font-semibold">F</td><td colSpan={5} className="p-1 font-semibold">Harga satuan pekerjaan</td><td className="p-1 num font-semibold">{rp(a.hargaSatuan)}</td></tr>
+          <tr className="baris-judul"><td>D</td><td className="kiri">Jumlah tenaga, material, dan peralatan</td><td /><td /><td /><td className="kanan">{angkaRupiah(a.jumlahD)}</td></tr>
+          <tr className="baris-judul"><td>E</td><td className="kiri">Overhead dan keuntungan</td><td>%</td><td>{persen(a.overhead)}</td><td /><td className="kanan">{angkaRupiah(a.nilaiE)}</td></tr>
+          <tr className="baris-ruang"><td>F</td><td className="kiri">Harga satuan{satuan ? ` per ${satuanTampil(satuan)}` : ''}</td><td /><td /><td /><td className="kanan">{angkaRupiah(a.hargaSatuan)}</td></tr>
         </tbody>
       </table>
     </div>

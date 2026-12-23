@@ -28,7 +28,7 @@ test('daftar proyek ala Rumpaka: satu kartu besar dengan judul, tombol proyek ba
   expect(screen.getByRole('link', { name: 'Proyek baru' })).toHaveAttribute('href', '/proyek/baru')
   const angka = (judul: string) => screen.getByText(judul).closest('.card') as HTMLElement
   expect(within(angka('Total paket proyek')).getByText('3 proyek')).toBeInTheDocument()
-  expect(within(angka('Total nilai kontrak')).getByText('Rp 1.000.000.000')).toBeInTheDocument()
+  expect(within(angka('Total nilai kontrak')).getByText('Rp 1.000.000.000,00')).toBeInTheDocument()
   expect(within(angka('Rata-rata realisasi fisik')).getByText('50%')).toBeInTheDocument()
   expect(within(angka('Status portofolio')).getByText('1 perlu perhatian')).toBeInTheDocument()
 })

@@ -107,7 +107,7 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
           <Item ke={`/proyek/${proyekId}/riwayat`} label="Riwayat perubahan" Ikon={History} onPilih={onTutup} />
         </>}
         <p className="sidebar-title pt-2">Master</p>
-        <Item ke="/pustaka" label="Pustaka AHSP" Ikon={BookOpen} onPilih={onTutup} />
+        <Item ke="/pustaka" label="Analisa" Ikon={BookOpen} onPilih={onTutup} />
         {tl && <Item ke="/anggota" label="Pengaturan tim" Ikon={Users} onPilih={onTutup} />}
         <div className="sidebar-hide-collapsed pt-2 px-2.5 flex flex-wrap gap-1.5">
           <ChipAntrean />

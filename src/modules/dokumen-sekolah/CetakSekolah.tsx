@@ -1,7 +1,7 @@
 // Dokumen administrasi pihak sekolah, cetak A4 (PDF) + Excel: Kuitansi BOSP, Laporan Pendahuluan, Laporan Kemajuan, BAST.
 import { useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
-import { formatRupiah } from '../../lib/format'
+import { angkaRupiah } from '../../lib/format'
 import { hitungRab } from '../ahsp-rab/ahsp-core'
 import { useRab, type DataRab } from '../ahsp-rab/api-rab'
 import { keBarisRab } from '../ahsp-rab/rab-data'
@@ -24,7 +24,6 @@ import { ccoTerakhir, danaMasukPertama, nilaiAkhirPerMenu } from './sekolah-core
 import { susunBast, susunKemajuan, susunKuitansi, susunPendahuluan, type DataKuitansi } from './susun'
 import type { Foto } from '../../lib/db-types'
 
-const rp = (n: number) => formatRupiah(n)
 const Memuat = () => <div className="card animate-pulse h-40" aria-label="Memuat" />
 const Galat = ({ teks }: { teks: string }) => <p className="list-row text-sm" role="alert">{teks}</p>
 const xlsx = (nama: string) => nama.replace(/\.pdf$/, '.xlsx')
@@ -64,7 +63,7 @@ function LembarKuitansi({ k }: { k: DataKuitansi }) {
         <tr><td><em>Sudah Terima dari</em></td><td>:</td><td>{k.dari}</td></tr>
         <tr><td><em>Banyaknya Uang</em></td><td>:</td><td><div className="kuitansi-kotak"><strong><em>{k.terbilang}</em></strong></div></td></tr>
         <tr><td><em>Untuk Pembayaran</em></td><td>:</td><td>{k.untuk}</td></tr>
-        <tr><td><em>Terbilang Rp</em></td><td>:</td><td><div className="kuitansi-kotak kuitansi-angka"><strong><em>{k.nominal.toLocaleString('id-ID')}</em></strong></div></td></tr>
+        <tr><td><em>Terbilang Rp</em></td><td>:</td><td><div className="kuitansi-kotak kuitansi-angka"><strong><em>{angkaRupiah(k.nominal)}</em></strong></div></td></tr>
       </tbody></table>
       <div className="kuitansi-ttd">
         <div><p>&nbsp;</p><p><strong>Lunas Dibayar</strong></p><p>{k.dari}</p><div className="ttd-ruang" />
@@ -152,13 +151,13 @@ function Pendahuluan({ d }: { d: DataSekolah }) {
       <table className="dok-identitas"><tbody>{isi.identitas.map(([l, v]) => <tr key={l}><td>{l}</td><td>:</td><td>{v}</td></tr>)}</tbody></table>
       <p className="dok-subjudul">1. Bantuan yang diterima sekolah adalah</p>
       <table className="dok-tabel">
-        <thead><tr><th>No</th><th>Bantuan yang Diterima</th><th>Jumlah</th><th>Satuan</th><th>Nilai Rupiah</th><th>Keterangan</th></tr></thead>
+        <thead><tr><th>No</th><th>Bantuan yang Diterima</th><th>Jumlah</th><th>Satuan</th><th>Nilai (Rp)</th><th>Keterangan</th></tr></thead>
         <tbody>
           {isi.bantuan.kelompok.map((k) => [
             <tr key={k.kategori}><td /><td colSpan={5}><strong>{k.label}</strong></td></tr>,
-            ...k.baris.map((b, i) => <tr key={b.id}><td className="dok-tengah">{i + 1}</td><td>{b.nama}</td><td className="dok-tengah">{b.jumlah}</td><td className="dok-tengah">{b.satuan}</td><td className="num">{rp(b.nilai)}</td><td /></tr>),
+            ...k.baris.map((b, i) => <tr key={b.id}><td className="dok-tengah">{i + 1}</td><td>{b.nama}</td><td className="dok-tengah">{b.jumlah}</td><td className="dok-tengah">{b.satuan}</td><td className="num">{angkaRupiah(b.nilai)}</td><td /></tr>),
           ])}
-          <tr className="dok-total"><td colSpan={4}>Jumlah</td><td className="num">{rp(isi.bantuan.total)}</td><td /></tr>
+          <tr className="dok-total"><td colSpan={4}>Jumlah</td><td className="num">{angkaRupiah(isi.bantuan.total)}</td><td /></tr>
         </tbody>
       </table>
       <table className="dok-identitas" style={{ marginTop: '3mm' }}><tbody>
@@ -281,8 +280,8 @@ function Bast({ d, pihak }: { d: DataSekolah; pihak: 'p2sp' | 'dinas' }) {
         <thead><tr><th>No</th><th>Uraian pekerjaan</th><th>Progres fisik</th><th>Nilai akhir (Rp)</th><th>Kondisi</th></tr></thead>
         <tbody>
           {isi.baris.map((b, i) => <tr key={b.uraian}><td className="dok-tengah">{i + 1}</td><td>{b.uraian}</td>
-            <td className="num">{b.progres == null ? '' : `${b.progres.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`}</td><td className="num">{rp(b.nilai)}</td><td className="dok-tengah">Baik</td></tr>)}
-          <tr className="dok-total"><td colSpan={3}>Jumlah</td><td className="num">{rp(isi.total)}</td><td /></tr>
+            <td className="num">{b.progres == null ? '' : `${b.progres.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`}</td><td className="num">{angkaRupiah(b.nilai)}</td><td className="dok-tengah">Baik</td></tr>)}
+          <tr className="dok-total"><td colSpan={3}>Jumlah</td><td className="num">{angkaRupiah(isi.total)}</td><td /></tr>
         </tbody>
       </table>
       <p className="dok-terbilang">Terbilang: <em>{isi.terbilang}</em></p>

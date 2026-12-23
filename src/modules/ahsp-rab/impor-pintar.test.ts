@@ -1,4 +1,4 @@
-import { parseRabPintar, ringkasImporPintar } from './impor-pintar'
+import { parseRabPintar } from './impor-pintar'
 
 const AHSP = [{ kode: 'A.4.4.1.10', uraian: 'Pemasangan 1 m2 dinding bata merah', satuan: 'm2' }]
 
@@ -40,10 +40,11 @@ test('impor pintar: kepala tabel dikenali, judul → menu, romawi → kelompok, 
   expect(ringkas).toEqual({ menu: 2, item: 5, ahsp: 2, lumpsum: 3 })
 })
 
-test('tanpa kepala tabel yang dikenali → galat jelas; baris tanpa harga & tanpa AHSP dilaporkan', () => {
+test('tanpa kepala tabel yang dikenali → galat jelas; baris tanpa harga & tanpa analisa tetap masuk untuk dipilih nanti', () => {
   expect(parseRabPintar([['a', 'b'], [1, 2]], AHSP).galat[0].pesan).toMatch(/kolom Uraian dan Volume/)
   const r = parseRabPintar([['No', 'Uraian', 'Vol', 'Sat', 'Harga Satuan'], [1, 'Pekerjaan aneh', 3, 'm2', null]], AHSP)
-  expect(r.galat).toEqual([{ baris: 2, pesan: 'Pekerjaan aneh: tidak cocok AHSP dan tidak ada harga satuan' }])
+  expect(r.galat).toEqual([])
+  expect(r.data.item[0]).toMatchObject({ uraian: 'Pekerjaan aneh', kode_ahsp: null, harga_manual: 0n })
 })
 
 test('judul C (huruf ketiga) tidak dikira romawi 100; penanda di depan uraian juga dikenali', () => {
@@ -80,10 +81,4 @@ test('review: kategori menu — "Rehabilitasi bangunan" tetap rehabilitasi; pemb
     ['D', 'BANGUNAN TOILET'], [1, 'Cat', 1, 'ls', 1],
   ]
   expect(parseRabPintar(rows, AHSP).data.menu.map((m) => m.kategori)).toEqual(['rehabilitasi', 'bangun_baru', 'bangun_baru', 'rehabilitasi'])
-})
-
-test('review: ringkasan impor menyebut kategori tiap menu supaya salah tebak terlihat sebelum disimpan', () => {
-  const { data } = parseRabPintar(FILE, AHSP)
-  expect(ringkasImporPintar(data, { persiapan: 'Persiapan', bangun_baru: 'Bangun baru', rehabilitasi: 'Rehabilitasi', perabot: 'Perabot' }))
-    .toBe('2 menu (Persiapan: Pekerjaan Persiapan; Rehabilitasi: Rehabilitasi Ruang Kelas), 5 baris (2 cocok AHSP, 3 lumpsum)')
 })
