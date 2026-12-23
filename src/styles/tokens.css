@@ -25,12 +25,14 @@
     --accent-primary: #0178A5;
     --accent-strong: #02457A;
     --accent-soft: #97CADB;
+    --accent-soft-on: #02457A;
     --accent-on: #FFFFFF;
     --accent-line: #018ABE;
     --crit: #E25B45;
     --crit-bg: rgba(226, 91, 69, 0.11);
     --crit-border: rgba(226, 91, 69, 0.28);
     --jump: #FF8357;
+    --realisasi: #D9541E;
     --jump-bg: rgba(255, 131, 87, 0.11);
     --jump-border: rgba(255, 131, 87, 0.30);
     --mild: #FAC172;
@@ -44,7 +46,7 @@
     --surplus-border: rgba(163, 200, 101, 0.35);
     --success: #4D6B1E;
     --success-bg: rgba(163, 200, 101, 0.14);
-    --warning: #B45309;
+    --warning: #A84A06;
     --warning-bg: rgba(250, 193, 114, 0.15);
     --danger: #B83A26;
     --danger-bg: rgba(226, 91, 69, 0.11);
@@ -85,12 +87,14 @@
     --accent-primary: #38BDF8;
     --accent-strong: #018ABE;
     --accent-soft: #97CADB;
+    --accent-soft-on: #08121E;
     --accent-on: #08121E;
     --accent-line: #97CADB;
     --crit: #E25B45;
     --crit-bg: rgba(226, 91, 69, 0.14);
     --crit-border: rgba(226, 91, 69, 0.32);
     --jump: #FF8357;
+    --realisasi: #FF8357;
     --jump-bg: rgba(255, 131, 87, 0.14);
     --jump-border: rgba(255, 131, 87, 0.32);
     --mild: #FAC172;
@@ -106,7 +110,7 @@
     --success-bg: rgba(163, 200, 101, 0.14);
     --warning: #FAC172;
     --warning-bg: rgba(250, 193, 114, 0.14);
-    --danger: #E25B45;
+    --danger: #EB6F5B;
     --danger-bg: rgba(226, 91, 69, 0.14);
     --shadow-card: none;
     --tour-scrim: rgba(0, 0, 0, 0.66);
@@ -121,8 +125,10 @@
     --dock-text-sub: #E2E8F0;
     --dock-muted: #94A3B8;
     --dock-hover: #1E293B;
-    --dock-active: #0284C7;
+    --dock-active: #0369A1;
     --dock-on: #FFFFFF;
+    /* Ruang yang dipakai dock di bawah layar: isi yang menempel di bawah berhenti di atasnya */
+    --ruang-dock: calc(72px + max(10px, env(safe-area-inset-bottom, 0px)));
     --dock-accent: #7DD3FC;
     --dock-fab-from: #018ABE;
     --dock-fab-to: #97CADB;

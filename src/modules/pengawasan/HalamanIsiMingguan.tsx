@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import type { Proyek } from '../../lib/db-types'
 import { formatTanggal } from '../../lib/format'
@@ -79,7 +80,7 @@ export function HalamanIsiMingguan() {
   const qG = usePengawasan(proyekId)
   const qC = useCco(proyekId)
   if (qP.isLoading || qR.isLoading || qG.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat isi mingguan" />
-  if (!qP.data || !qR.data || !qG.data) return <p className="list-row text-sm" role="alert">Data minggu ini tidak bisa dimuat.</p>
+  if (!qP.data || !qR.data || !qG.data) return <GalatMuat teks="Data minggu ini tidak bisa dimuat." />
   const proyek = qP.data.proyek
   const kembali = <Link to={`/proyek/${proyekId}/harian?mode=mingguan`} className="btn btn-sm">Kembali ke laporan</Link>
   if (!proyek.tanggal_mulai) return <div className="space-y-3">{kembali}<p className="list-row text-sm" role="status">Isi tanggal mulai proyek dulu supaya minggu bisa dihitung.</p></div>

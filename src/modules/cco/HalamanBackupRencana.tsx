@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import { useRab } from '../ahsp-rab/api-rab'
 import { useProyek } from '../proyek/api'
@@ -34,7 +35,7 @@ export function HalamanBackupRencana() {
   const server = useMemo(() => segmenPerItem(qB.data ?? [], 'rencana'), [qB.data])
 
   if (qP.isLoading || qR.isLoading || qB.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat backup volume" />
-  if (!qP.data || !qR.data) return <p className="list-row text-sm" role="alert">Backup volume tidak bisa dimuat.</p>
+  if (!qP.data || !qR.data) return <GalatMuat teks="Backup volume tidak bisa dimuat." />
 
   const barisServer = (itemId: string) => barisDariSegmen(server.get(itemId) ?? [])
   const barisItem = (itemId: string) => draf[itemId] ?? barisServer(itemId)

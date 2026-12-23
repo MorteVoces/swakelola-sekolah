@@ -50,7 +50,7 @@ test('pengawas: tombol + berada di tengah, antara Laporan dan Kontrak', () => {
 test('titik tiga: urutan menu bisa diatur, tersimpan di perangkat, dan bisa dikembalikan', async () => {
   ;(useJabatan as Mock).mockReturnValue(['perencana'])
   const { unmount } = tampil()
-  const urutan = () => within(screen.getByRole('navigation', { name: 'Menu proyek' })).getAllByRole('link').map((a) => a.textContent)
+  const urutan = () => within(screen.getByRole('navigation', { name: 'Menu proyek' })).getAllByRole('link').map((a) => a.getAttribute('aria-label'))
   const awal = ['Dashboard', 'RAB', 'Backup volume', 'Analisa', 'Kerusakan', 'Kurva S', 'Cetak']
   expect(urutan()).toEqual(awal)
   await userEvent.click(screen.getByRole('button', { name: 'Atur urutan menu' }))

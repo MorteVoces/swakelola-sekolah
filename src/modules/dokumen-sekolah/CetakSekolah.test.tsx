@@ -1,5 +1,6 @@
 import type React from 'react'
 import { render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
 import { HalamanCetakBast, HalamanCetakKemajuanSekolah, HalamanCetakKuitansi, HalamanCetakPendahuluanSekolah } from './CetakSekolah'
@@ -49,7 +50,9 @@ vi.mock('../tim/api', () => ({
 }))
 
 const tampil = (path: string, pola: string, el: React.ReactElement) => render(
-  <MemoryRouter initialEntries={[path]}><Routes><Route path={pola} element={el} /></Routes></MemoryRouter>,
+  <QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter initialEntries={[path]}><Routes><Route path={pola} element={el} /></Routes></MemoryRouter>
+  </QueryClientProvider>,
 )
 
 test('kuitansi BOSP: kode, nomor buku otomatis, terbilang, tiga penanda tangan, tombol Excel', () => {

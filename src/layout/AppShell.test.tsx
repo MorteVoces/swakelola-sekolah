@@ -197,7 +197,7 @@ test('layar diubah dari laptop ke HP (putar layar/resize): laci tertutup ikut ja
 test('saklar panduan langkah berikutnya di sidebar: nyala bawaan, bisa dimatikan & diingat', async () => {
   tampil('/proyek/p1')
   const nav = screen.getByRole('complementary', { name: 'Navigasi' })
-  const saklar = within(nav).getByLabelText('Panduan langkah berikutnya')
+  const saklar = within(nav).getByLabelText('Panduan langkah')
   expect(saklar).toBeChecked()
   await userEvent.click(saklar)
   expect(saklar).not.toBeChecked()

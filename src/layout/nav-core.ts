@@ -4,7 +4,8 @@ import type { Jabatan } from '../lib/db-types'
 export type TabDock = 'dashboard' | 'rab' | 'backup' | 'kerusakan' | 'analisa' | 'kurva' | 'laporan' | 'kontrak' | 'keuangan' | 'pbj' | 'logistik' | 'cetak'
 /** lihatSaja: tampil hanya karena "intip pekerjaan peran lain" (bukan jabatan sendiri). */
 export interface SubDock { label: string; ket?: string; ke: string; lihatSaja?: boolean }
-export interface ItemDock { tab: TabDock; label: string; ke: string; sub?: SubDock[]; lihatSaja?: boolean }
+/** pendek: label di dock HP bila label lengkapnya tidak muat. */
+export interface ItemDock { tab: TabDock; label: string; pendek?: string; ke: string; sub?: SubDock[]; lihatSaja?: boolean }
 export interface PeranMenu { teamLeader: boolean; jabatan: Jabatan[]; intip?: boolean }
 
 export function proyekDariPath(path: string): string | null {
@@ -46,7 +47,7 @@ export function indeksAktif(menu: ItemDock[], aktif: TabDock | null): number {
 
 type Pemilik = Jabatan | 'semua'
 interface SubDef extends SubDock { milik: Pemilik }
-interface TabDef { tab: TabDock; label: string; ke: string; milik?: Pemilik; sub?: SubDef[] }
+interface TabDef { tab: TabDock; label: string; pendek?: string; ke: string; milik?: Pemilik; sub?: SubDef[] }
 
 /** Susunan gabungan (Team Leader, tanpa peran, atau lebih dari satu jabatan). */
 function menuGabungan(id: string): TabDef[] {
@@ -59,7 +60,7 @@ function menuGabungan(id: string): TabDef[] {
       { label: 'Kurva S', ket: 'jadwal rencana', ke: `${d}/jadwal`, milik: 'perencana' },
       { label: 'Analisis kerusakan', ke: `${d}/kerusakan`, milik: 'perencana' },
     ] },
-    { tab: 'backup', label: 'Backup volume', ke: `${d}/rab/backup`, milik: 'perencana' },
+    { tab: 'backup', label: 'Backup volume', pendek: 'Volume', ke: `${d}/rab/backup`, milik: 'perencana' },
     { tab: 'laporan', label: 'Laporan', ke: `${d}/harian`, sub: [
       { label: 'Harian / Mingguan', ket: 'isi progres lapangan', ke: `${d}/harian`, milik: 'pengawas' },
       { label: 'Galeri foto', ke: `${d}/galeri`, milik: 'pengawas' },
@@ -70,7 +71,7 @@ function menuGabungan(id: string): TabDef[] {
       { label: 'Addendum / CCO', ke: `${d}/cco`, milik: 'pengawas' },
       { label: 'Revisi jadwal', ket: 'usulkan ke Team Leader', ke: `${d}/jadwal`, milik: 'pengawas' },
     ] },
-    { tab: 'keuangan', label: 'Keuangan', ke: `${d}/keuangan`, sub: [
+    { tab: 'keuangan', label: 'Keuangan', pendek: 'Uang', ke: `${d}/keuangan`, sub: [
       { label: 'Transaksi & buku', ke: `${d}/keuangan`, milik: 'admin' },
       { label: 'PBJ', ket: 'tujuh bukti per pembelian', ke: `${d}/pbj`, milik: 'admin' },
       { label: 'Logistik', ket: 'material masuk & keluar', ke: `${d}/logistik`, milik: 'admin' },
@@ -88,9 +89,9 @@ function menuPeran(id: string, j: Jabatan): ItemDock[] | null {
   const cetak: ItemDock = { tab: 'cetak', label: 'Cetak', ke: `${d}/laporan` }
   if (j === 'perencana') return [dash,
     { tab: 'rab', label: 'RAB', ke: `${d}/rab` },
-    { tab: 'backup', label: 'Backup volume', ke: `${d}/rab/backup` },
+    { tab: 'backup', label: 'Backup volume', pendek: 'Volume', ke: `${d}/rab/backup` },
     { tab: 'analisa', label: 'Analisa', ke: `${d}/analisa` },
-    { tab: 'kerusakan', label: 'Kerusakan', ke: `${d}/kerusakan` },
+    { tab: 'kerusakan', label: 'Kerusakan', pendek: 'Rusak', ke: `${d}/kerusakan` },
     { tab: 'kurva', label: 'Kurva S', ke: `${d}/jadwal` },
     cetak]
   if (j === 'pengawas') return [dash,
@@ -132,16 +133,17 @@ export function menuDock(id: string, o?: PeranMenu): ItemDock[] {
   const punya = (m: Pemilik) => semua || m === 'semua' || jabatan.includes(m as Jabatan)
   const hasil: ItemDock[] = []
   for (const t of menuGabungan(id)) {
+    const dasar = { tab: t.tab, label: t.label, ...(t.pendek ? { pendek: t.pendek } : {}) }
     if (!t.sub) {
-      if (punya(t.milik ?? 'semua')) hasil.push({ tab: t.tab, label: t.label, ke: t.ke })
-      else if (o?.intip) hasil.push({ tab: t.tab, label: t.label, ke: t.ke, lihatSaja: true })
+      if (punya(t.milik ?? 'semua')) hasil.push({ ...dasar, ke: t.ke })
+      else if (o?.intip) hasil.push({ ...dasar, ke: t.ke, lihatSaja: true })
       continue
     }
     const sub: SubDock[] = t.sub.flatMap(({ milik, ...s }) =>
       punya(milik) ? [s] : o?.intip ? [{ ...s, lihatSaja: true }] : [])
     if (!sub.length) continue
-    if (sub.length === 1) hasil.push({ tab: t.tab, label: t.label, ke: sub[0].ke, ...(sub[0].lihatSaja ? { lihatSaja: true } : {}) })
-    else hasil.push({ tab: t.tab, label: t.label, ke: t.ke, sub })
+    if (sub.length === 1) hasil.push({ ...dasar, ke: sub[0].ke, ...(sub[0].lihatSaja ? { lihatSaja: true } : {}) })
+    else hasil.push({ ...dasar, ke: t.ke, sub })
   }
   return hasil
 }

@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { useToast } from '../../layout/Toast'
 import { formatTanggal } from '../../lib/format'
 import { useRab } from '../ahsp-rab/api-rab'
@@ -68,7 +69,7 @@ export function HalamanRiwayat() {
       </div>
       {galat && <p className="field-error" role="alert">{galat}</p>}
       {q.isLoading ? <div className="card h-40 animate-pulse" aria-label="Memuat riwayat" />
-        : q.isError ? <p className="field-error" role="alert">Riwayat tidak bisa dimuat.</p>
+        : q.isError ? <GalatMuat teks="Riwayat tidak bisa dimuat." />
         : semua.length === 0 ? <p className="card text-sm">Belum ada perubahan tercatat{modul === 'semua' ? '' : ' di modul ini'}.</p>
         : (
           <ul className="space-y-4" aria-label="Riwayat perubahan">

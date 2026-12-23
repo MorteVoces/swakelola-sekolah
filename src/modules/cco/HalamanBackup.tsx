@@ -1,6 +1,7 @@
 // Backup data volume (Pengawas) ala RumpakaSupervisor: ukuran lapangan per segmen (Jml × P × L × T × Koef) per item RAB.
 // Volume realisasi jadi usulan volume CCO; item tanpa segmen memakai volume kontrak.
 // Backup volume rencana (Perencana) ada di HalamanBackupRencana (kolom perhitungan berupa rumus).
+import { GalatMuat } from '../../layout/GalatMuat'
 import { usePanduan } from '../../layout/panduan'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -49,7 +50,7 @@ export function HalamanBackup() {
 
   const panduan = usePanduan()
   if (qP.isLoading || qR.isLoading || qB.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat backup data" />
-  if (!qP.data || !qR.data) return <p className="list-row text-sm" role="alert">Backup data tidak bisa dimuat.</p>
+  if (!qP.data || !qR.data) return <GalatMuat teks="Backup data tidak bisa dimuat." />
 
   const segmenItem = (itemId: string): Draf[] => draf[itemId] ?? (server.get(itemId) ?? []).map((s) => ({
     label: s.label, qty: teks(s.qty), p: teks(s.p), l: teks(s.l), t: teks(s.t), koef: teks(s.koef),

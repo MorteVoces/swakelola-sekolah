@@ -1,4 +1,5 @@
 // Dokumen perencanaan dari RAB: BOQ (daftar kuantitas tanpa harga), RPD (rencana penggunaan dana; penarikan dana per minggu), RKS.
+import { GalatMuat } from '../../layout/GalatMuat'
 import { InputRupiah } from '../../layout/InputRupiah'
 import { useContext, useEffect, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -44,7 +45,7 @@ function Bingkai({ jenis, perluJadwal, orientasi, children }: { jenis: string; p
   const qR = useRab(id)
   const qG = usePengawasan(id!)
   if (qP.isLoading || qR.isLoading || (perluJadwal && qG.isLoading)) return <div className="card animate-pulse h-40" aria-label="Memuat" />
-  if (!qP.data || !qR.data) return <p className="list-row text-sm" role="alert">Data tidak bisa dimuat.</p>
+  if (!qP.data || !qR.data) return <GalatMuat teks="Data tidak bisa dimuat." />
   const d = { proyek: qP.data.proyek, pejabat: qP.data.pejabat, rab: qR.data }
   return <HalamanA4 namaFile={namaFileDokumen(jenis, d.proyek.nama_sekolah)} orientasi={orientasi}>{children(d, { pg: qG.data })}</HalamanA4>
 }

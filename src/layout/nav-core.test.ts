@@ -40,7 +40,7 @@ test('susunan per peran: perencana, pengawas, admin melihat pekerjaannya sendiri
   expect(label({ teamLeader: false, jabatan: ['perencana'] })).toEqual(['Dashboard', 'RAB', 'Backup volume', 'Analisa', 'Kerusakan', 'Kurva S', 'Cetak'])
   const pr = menuDock('p1', { teamLeader: false, jabatan: ['perencana'] })
   expect(pr[1]).toEqual({ tab: 'rab', label: 'RAB', ke: '/proyek/p1/rab' })
-  expect(pr[2]).toEqual({ tab: 'backup', label: 'Backup volume', ke: '/proyek/p1/rab/backup' })
+  expect(pr[2]).toEqual({ tab: 'backup', label: 'Backup volume', pendek: 'Volume', ke: '/proyek/p1/rab/backup' })
   expect(menuDock('p1', { teamLeader: false, jabatan: ['perencana'] }).find((x) => x.label === 'Kerusakan')?.ke).toBe('/proyek/p1/kerusakan')
   expect(label({ teamLeader: false, jabatan: ['pengawas'] })).toEqual(['Dashboard', 'Laporan', 'Kontrak', 'Cetak'])
   const kontrak = menuDock('p1', { teamLeader: false, jabatan: ['pengawas'] }).find((x) => x.label === 'Kontrak')!

@@ -2,6 +2,7 @@
 // dengan centang "Ikut cetak" per lembar, lalu satu tombol Cetak PDF di halaman yang sama.
 import { Fragment, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import { formatTanggal } from '../../lib/format'
 import { useIntip } from '../../layout/intip'
@@ -41,7 +42,7 @@ export function HalamanLaporan() {
   const [lepas, setLepas] = useState<Set<string>>(new Set())
   const [tanpaCetak, setTanpaCetak] = useState<Set<string>>(new Set())
   if (qP.isLoading || qG.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat laporan" />
-  if (!qP.data || !qG.data) return <p className="list-row text-sm" role="alert">Data tidak bisa dimuat.</p>
+  if (!qP.data || !qG.data) return <GalatMuat teks="Data tidak bisa dimuat." />
 
   const p = qP.data.proyek
   const tabs = daftarTabCetak({ teamLeader: !!pengguna?.team_leader, jabatan, intip })

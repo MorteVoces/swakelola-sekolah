@@ -1,5 +1,6 @@
 // Dokumen tahap akhir: CCO/adendum, laporan kemajuan 50%, laporan akhir 100%.
 import { useParams } from 'react-router-dom'
+import { GalatMuat } from '../../layout/GalatMuat'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
 import { angkaRupiah, formatRupiah, formatTanggal } from '../../lib/format'
 import { terbilang } from '../../lib/terbilang'
@@ -82,7 +83,7 @@ function LaporanKemajuan({ tahap }: { tahap: 50 | 100 }) {
   const c = useCco(id!)
   const pengawas = usePengawas(id!)
   if (p.isLoading || r.isLoading || g.isLoading || k.isLoading || c.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
-  if (!p.data || !r.data || !g.data || !k.data) return <p className="list-row text-sm" role="alert">Data tidak bisa dimuat.</p>
+  if (!p.data || !r.data || !g.data || !k.data) return <GalatMuat teks="Data tidak bisa dimuat." />
   return <IsiKemajuan tahap={tahap} proyek={p.data.proyek} pejabat={p.data.pejabat} rab={r.data} pg={g.data}
     masuk={k.data.transaksi.filter((t) => t.jenis === 'masuk').reduce((s, t) => s + t.nominal, 0)}
     keluar={k.data.transaksi.filter((t) => t.jenis === 'keluar').reduce((s, t) => s + t.nominal, 0)}

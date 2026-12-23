@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import { formatRupiah } from '../../lib/format'
 import { KartuRingkasanProyek, useRingkasanSemua } from '../dashboard/RingkasanProyek'
@@ -77,8 +78,8 @@ export function DaftarProyek() {
             <GrafikBatang judul="Realisasi pekerjaan per proyek" maks={100} kategori={ada.map((p) => p.nama_sekolah)} format={formatPersen}
               ke={(i) => `/proyek/${ada[i].id}`}
               seri={[
-                { nama: 'Rencana', nilai: ada.map((p) => ringkas.get(p.id)!.ring.rencanaSekarang ?? 0), warna: 'kedua' },
-                { nama: 'Realisasi', nilai: ada.map((p) => ringkas.get(p.id)!.ring.progresFisik), warna: 'utama' },
+                { nama: 'Rencana', nilai: ada.map((p) => ringkas.get(p.id)!.ring.rencanaSekarang ?? 0), warna: 'utama', garis: true },
+                { nama: 'Realisasi', nilai: ada.map((p) => ringkas.get(p.id)!.ring.progresFisik), warna: 'banding' },
               ]} />
           </div>
         )
@@ -98,10 +99,7 @@ export function DaftarProyek() {
 
       {q.isLoading && <div className="card animate-pulse h-20" aria-label="Memuat daftar proyek" />}
       {q.isError && (
-        <div className="list-row text-sm space-y-2" role="alert">
-          <p>Gagal memuat proyek: {(q.error as Error).message}</p>
-          <button type="button" className="btn btn-sm" onClick={() => void q.refetch()}>Coba lagi</button>
-        </div>
+        <GalatMuat teks={`Gagal memuat proyek: ${(q.error as Error).message}`} />
       )}
       {q.data && q.data.length === 0 && (
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>

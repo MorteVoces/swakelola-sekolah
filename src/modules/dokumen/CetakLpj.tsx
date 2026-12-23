@@ -1,6 +1,7 @@
 // LPJ keuangan final: ringkasan pertanggungjawaban dana bantuan + lampiran BKU per bulan.
 // Semua angka dihitung dari transaksi tercatat (buku resmi), bukan dari RAB.
 import { useParams } from 'react-router-dom'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { angkaRupiah, formatRupiah, formatTanggal } from '../../lib/format'
 import { terbilang } from '../../lib/terbilang'
 import { kebutuhanSumberDaya } from '../ahsp-rab/ahsp-core'
@@ -36,7 +37,7 @@ export function HalamanCetakLpj() {
   const qR = useRab(id!)
   const qB = usePbj(id!)
   if (qP.isLoading || qK.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
-  if (!qP.data || !qK.data) return <p className="list-row text-sm" role="alert">Data tidak bisa dimuat.</p>
+  if (!qP.data || !qK.data) return <GalatMuat teks="Data tidak bisa dimuat." />
   const { proyek, pejabat } = qP.data
   const k = qK.data
   const tglTrx = k.transaksi.map((t) => t.tanggal).concat(k.pajak.flatMap((p) => (p.disetor_pada ? [p.disetor_pada] : []))).sort()

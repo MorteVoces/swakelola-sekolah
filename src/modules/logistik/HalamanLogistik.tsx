@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import { bacaAngka } from '../../lib/angka-ketik'
 import { formatTanggal } from '../../lib/format'
@@ -39,7 +40,7 @@ export function HalamanLogistik() {
   const [proses, setProses] = useState(false)
 
   if (qP.isLoading || qK.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat logistik" />
-  if (!qP.data || !qK.data) return <p className="list-row text-sm" role="alert">Logistik tidak bisa dimuat.</p>
+  if (!qP.data || !qK.data) return <GalatMuat teks="Logistik tidak bisa dimuat." />
   const proyek = qP.data.proyek
   const mutasi = qK.data.material
   const buku = bukuMaterial(mutasi)

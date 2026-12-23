@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import { bacaAngka } from '../../lib/angka-ketik'
 import { useSimpanOtomatis } from '../../lib/useSimpanOtomatis'
@@ -28,7 +29,7 @@ export function HalamanKerusakan() {
   const qR = useRab(proyekId)
   const qK = useKerusakan(proyekId)
   if (qR.isLoading || qK.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
-  if (!qR.data) return <p className="list-row text-sm" role="alert">RAB tidak bisa dimuat.</p>
+  if (!qR.data) return <GalatMuat teks="RAB tidak bisa dimuat." />
   // Opsional: hanya ruang rehabilitasi (ruang lain yang terlanjur diisi tetap tampil supaya datanya tidak hilang dari pandangan).
   const menu = [...qR.data.menu].sort((a, b) => a.urutan - b.urutan).filter((m) => m.kategori === 'rehabilitasi' || qK.data?.some((k) => k.menu_id === m.id))
   return (

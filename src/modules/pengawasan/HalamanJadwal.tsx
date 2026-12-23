@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight } from 'lucide-react'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import type { Proyek } from '../../lib/db-types'
 import { formatTanggal } from '../../lib/format'
@@ -35,7 +36,7 @@ export function HalamanJadwal() {
   // otomatis di atas jadwal lama bisa menimpa jadwal yang sudah diatur orang lain.
   const basi = (q: { isFetching?: boolean; isFetchedAfterMount?: boolean }) => !!q.isFetching && !q.isFetchedAfterMount
   if (qP.isLoading || qR.isLoading || qG.isLoading || basi(qG) || basi(qP)) return <div className="card animate-pulse h-40" aria-label="Memuat kurva S" />
-  if (!qP.data || !qR.data || !qG.data) return <p className="list-row text-sm" role="alert">Kurva S tidak bisa dimuat.</p>
+  if (!qP.data || !qR.data || !qG.data) return <GalatMuat teks="Kurva S tidak bisa dimuat." />
   const proyek = qP.data.proyek
   const r = ringkasProgres(qR.data, qG.data, proyek, hariIniIso(), qC.data ? volumeKontrak(qC.data.cco, qC.data.item) : undefined)
   return <IsiJadwal key={proyek.status_jadwal ?? 'draf'} proyek={proyek} rab={qR.data} pg={qG.data} r={r} />

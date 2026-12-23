@@ -73,7 +73,7 @@
   .chip-pilih:hover { background: var(--bg-hover); color: var(--text-primary); }
   .chip-pilih:focus-within { outline: 2px solid var(--accent-line); outline-offset: 2px; }
   .chip-pilih.is-active { background: var(--bg-table-head); color: var(--text-primary); border-color: var(--accent-line); font-weight: 600; }
-  .seg-btn.is-active { border-color: var(--accent-line); color: var(--text-primary); box-shadow: inset 0 -2px 0 var(--accent-line); background: var(--bg-hover); }
+  .seg-btn.is-active { border-color: var(--accent-line); color: var(--text-primary); box-shadow: inset 0 -2px 0 var(--accent-line); background: linear-gradient(var(--bg-hover), var(--bg-hover)), var(--bg-surface-solid); }
   /* Saklar centang netral (Terapkan MC, Aktifkan CCO, Link Backup→MC) */
   .check-toggle {
     display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 12px;
@@ -263,6 +263,9 @@
   }
   .app-main { padding: 16px 12px 24px; max-width: 1400px; margin: 0 auto; }
   .app-main.ada-dock { padding-bottom: 104px; }
+  /* Isian yang sedang difokus tidak berhenti di belakang dock atau bar simpan */
+  html:has(.app-main.ada-dock) { scroll-padding-top: 72px; scroll-padding-bottom: calc(var(--ruang-dock) + 8px); }
+  html:has(.app-main.ada-dock .bar-simpan) { scroll-padding-bottom: calc(var(--ruang-dock) + 88px); }
 
   @media (min-width: 768px) {
     .app-sidebar { transform: none; }
@@ -316,6 +319,7 @@
     transition: background-color 0.15s ease, color 0.15s ease;
   }
   .dock-tab > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .dock-tab > .dock-label-pendek { display: none; }
   .dock-tab svg { width: 16px; height: 16px; flex-shrink: 0; stroke-width: 1.75; }
   .dock-tab:hover { background: var(--dock-hover); }
   .dock-tab:focus-visible, .dock-sub-item:focus-visible, .dock-fab:focus-visible, .dock-pill:focus-visible, .dock-kecil:focus-visible { outline: 2px solid var(--dock-accent); outline-offset: 2px; }
@@ -410,6 +414,13 @@
     box-shadow: var(--shadow-dock);
   }
   .dock-pill svg { width: 16px; height: 16px; }
+  /* HP: label panjang memakai bentuk pendeknya; ruang dibagi menurut panjang label */
+  @media (max-width: 767px) {
+    .dock-tab { flex: 1 1 auto; }
+    .dock-tab > .dock-label-panjang { display: none; }
+    .dock-tab > .dock-label-pendek { display: block; }
+  }
+  @media (max-width: 379px) { .dock { left: 4px; right: 4px; padding: 6px 2px; } .dock-tab { padding: 6px 0; letter-spacing: -0.02em; } }
   /* Tablet: dock di area konten (tidak menutupi sidebar), tumpuk ikon di atas label */
   @media (min-width: 768px) {
     .dock { left: calc(256px + 12px); right: 12px; bottom: 16px; }
@@ -630,21 +641,22 @@
 }
 .sel-minggu:hover { background: var(--bg-hover); }
 .sel-minggu:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
-.sel-minggu.is-on, .sel-minggu-baca { background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }
+.sel-minggu.is-on, .sel-minggu-baca { background: var(--accent-soft); color: var(--accent-soft-on); font-weight: 600; }
 .sel-minggu-isian {
   width: 100%; min-width: 52px; height: 40px; padding: 0 6px; text-align: right;
-  font-size: 16px; border: 0; background: var(--accent-soft); color: var(--text-primary);
+  font-size: 16px; border: 0; background: var(--accent-soft); color: var(--accent-soft-on);
 }
 .sel-minggu-isian:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 @media (min-width: 768px) { .sel-minggu-isian { font-size: 0.8125rem; } }
 
-/* Bar simpan menempel di bawah layar (isi mingguan) */
+/* Bar simpan menempel di bawah layar, di atas dock bila ada */
 .bar-simpan {
   position: sticky; bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); z-index: 20;
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
   padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card); background: var(--bg-surface-solid); box-shadow: var(--shadow-card);
 }
+.ada-dock .bar-simpan { bottom: var(--ruang-dock); }
 .grup-form-kepala {
   margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-4)) var(--space-3);
   padding: var(--space-2) var(--space-4);

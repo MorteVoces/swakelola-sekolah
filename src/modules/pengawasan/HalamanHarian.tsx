@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { usePanduan } from '../../layout/panduan'
 import { useSesi } from '../../auth/useSesi'
 import { formatTanggal } from '../../lib/format'
@@ -87,7 +88,7 @@ export function HalamanHarian() {
   }, [isiDariDock, boleh, setSp])
 
   if (qP.isLoading || qG.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat laporan harian" />
-  if (!qP.data || !qG.data) return <p className="list-row text-sm" role="alert">Laporan harian tidak bisa dimuat.</p>
+  if (!qP.data || !qG.data) return <GalatMuat teks="Laporan harian tidak bisa dimuat." />
   const proyek = qP.data.proyek
   const data = qG.data
   const hariIni = hariIniIso()
@@ -106,6 +107,12 @@ export function HalamanHarian() {
     if (hasil === 'terkirim') panduan('harian-tersimpan', proyekId)
     await segarkan()
     setForm((f) => ({ tanggal, n: f.n + 1 }))
+  }
+
+  function buangGagal(id: string, tanggal: string) {
+    if (!window.confirm(`Buang laporan ${formatTanggal(tanggal)} yang gagal terkirim? Isinya hanya ada di perangkat ini dan tidak bisa dikembalikan.`)) return
+    hapusGagalHarian(id)
+    segarGagal((n) => n + 1)
   }
 
   const riwayat = (
@@ -178,12 +185,12 @@ export function HalamanHarian() {
         <div key={g.laporan.id} className="list-row flex flex-wrap items-center gap-2 text-sm" role="alert">
           <span className="badge bad">Gagal terkirim</span>
           <span className="mr-auto">Laporan {formatTanggal(g.laporan.tanggal)} dari antrean ditolak: {g.pesan}</span>
-          <button type="button" className="btn btn-sm" onClick={() => { hapusGagalHarian(g.laporan.id); segarGagal((n) => n + 1) }}>Buang</button>
+          <button type="button" className="btn btn-sm" onClick={() => buangGagal(g.laporan.id, g.laporan.tanggal)}>Buang</button>
         </div>
       ))}
 
       {mode === 'mingguan' ? <DaftarMinggu proyekId={proyekId} boleh={boleh} /> : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] items-start">
+        <div className="grid gap-4 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_22rem] items-start">
           {boleh ? (
             <FormHarian key={`${form.tanggal}-${form.salinDari ?? ''}-${form.n}`} proyekId={proyekId} namaProyek={proyek.nama_sekolah}
               tanggal={form.tanggal} salinDari={form.salinDari} data={data} logistik={logistik} item={itemHarian}

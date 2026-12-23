@@ -1,3 +1,4 @@
+import { GalatMuat } from '../../layout/GalatMuat'
 import { KODE_REKENING } from './kode-rekening'
 import { InputRupiah } from '../../layout/InputRupiah'
 import { nomorBukuBaru, uraianRekening } from './kuitansi-core'
@@ -39,7 +40,7 @@ export function HalamanKeuangan() {
   const boleh = bisa({ teamLeader: tl, jabatan }, 'kelola_keuangan') || tl
 
   if (qP.isLoading || qK.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat keuangan" />
-  if (!qP.data || !qK.data) return <p className="list-row text-sm" role="alert">Keuangan tidak bisa dimuat.</p>
+  if (!qP.data || !qK.data) return <GalatMuat teks="Keuangan tidak bisa dimuat." />
   const proyek = qP.data.proyek
   const d = qK.data
   const hariIni = hariIniIso()

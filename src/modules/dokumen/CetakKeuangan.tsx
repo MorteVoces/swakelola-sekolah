@@ -1,6 +1,7 @@
 // Dokumen keuangan A4. Semua buku dihitung dari transaksi tercatat (anti-tujuan spec: buku tidak dirancang dari RAB).
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { GalatMuat } from '../../layout/GalatMuat'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
 import { angkaRupiah, formatRupiah, formatTanggal } from '../../lib/format'
 import { terbilang } from '../../lib/terbilang'
@@ -37,7 +38,7 @@ function Bingkai({ jenis, akhiran, orientasi, children }: { jenis: string; akhir
   const p = useProyek(id)
   const k = useKeuangan(id!)
   if (p.isLoading || k.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
-  if (!p.data || !k.data) return <p className="list-row text-sm" role="alert">Data tidak bisa dimuat.</p>
+  if (!p.data || !k.data) return <GalatMuat teks="Data tidak bisa dimuat." />
   const d = { proyek: p.data.proyek, pejabat: p.data.pejabat, k: k.data }
   return <HalamanA4 orientasi={orientasi} namaFile={namaFileDokumen(jenis, d.proyek.nama_sekolah, akhiran)}>{children(d)}</HalamanA4>
 }

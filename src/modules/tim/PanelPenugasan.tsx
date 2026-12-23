@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { JABATAN, type Jabatan, type Pengguna } from '../../lib/db-types'
 import { JudulLipat, useLipat } from '../../layout/KartuLipat'
 import { LABEL_JABATAN } from './akses-core'
@@ -77,7 +78,7 @@ export function PanelPenugasan({ proyekId, bisaUbah }: { proyekId: string; bisaU
   const qp = usePenugasan(proyekId)
 
   if (qa.isLoading || qp.isLoading) return <div className="card animate-pulse h-24" aria-label="Memuat tim" />
-  if (qa.isError || qp.isError) return <p className="list-row text-sm" role="alert">Gagal memuat tim proyek.</p>
+  if (qa.isError || qp.isError) return <GalatMuat teks="Gagal memuat tim proyek." />
 
   const peta: Record<string, Jabatan[]> = {}
   for (const t of qp.data ?? []) (peta[t.pengguna_id] ??= []).push(t.jabatan)

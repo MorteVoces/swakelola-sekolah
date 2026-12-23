@@ -128,7 +128,7 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
         {pengguna && (
           <label className="sidebar-item cursor-pointer" title="Setelah menyimpan, tampilkan saran pekerjaan berikutnya">
             <Lightbulb {...ikon} />
-            <span className="sidebar-label flex-1">Panduan langkah berikutnya</span>
+            <span className="sidebar-label flex-1">Panduan langkah</span>
             <input type="checkbox" className="sidebar-hide-collapsed" checked={panduan} onChange={(e) => setPanduan(e.target.checked)} />
           </label>
         )}

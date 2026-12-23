@@ -202,6 +202,7 @@ export function FormHarian({ proyekId, namaProyek, tanggal, salinDari, data, ite
     setOtomatis(null)
   }
   function buangDraf() {
+    if (!window.confirm(`Buang draf laporan ${formatTanggal(f.tanggal)}? Isian yang belum terkirim hilang dan tidak bisa dikembalikan.`)) return
     const b = isiTanggal(proyekId, f.tanggal, data)
     hapusDraf(); setIsi(b.isi); setDasar(potret(b.isi)); setOtomatis(b.otomatis); setDipulihkan(false)
   }
@@ -293,9 +294,9 @@ export function FormHarian({ proyekId, namaProyek, tanggal, salinDari, data, ite
         )}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3 items-start">
+      <div className="grid gap-4 grid-cols-[minmax(0,1fr)] xl:grid-cols-3 items-start">
         <GrupForm judul="1. Tenaga kerja" kegunaan={`mencatat jumlah orang per keahlian yang bekerja hari ini (total ${totalOrang} orang).`}>
-          <div className="grid gap-2 grid-cols-2">
+          <div className="grid gap-2 grid-cols-1 min-[360px]:grid-cols-2 xl:grid-cols-1">
             {f.tenaga.map((t) => <Stepper key={t.jenis} id={`hr-t-${t.jenis}`} label={LABEL_TENAGA_HARIAN[t.jenis]} nilai={t.jumlah} onUbah={(n) => ubahTenaga(t.jenis, n)} />)}
           </div>
         </GrupForm>
@@ -474,7 +475,7 @@ export function FormHarian({ proyekId, namaProyek, tanggal, salinDari, data, ite
       </GrupForm>
 
       {galat && <p className="field-error" role="alert">{galat}</p>}
-      <div className="card flex flex-wrap items-center justify-end gap-2" style={{ position: 'sticky', bottom: '4.5rem', zIndex: 5 }}>
+      <div className="bar-simpan justify-end">
         {tersimpan && <button type="button" className="btn btn-ghost btn-danger mr-auto" disabled={proses} onClick={() => void hapus()}>Hapus laporan</button>}
         <button type="button" className="btn" disabled={proses} onClick={() => void simpan(true)}>Simpan & kirim WA</button>
         <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpan(false)}>{proses ? 'Menyimpan…' : 'Simpan laporan'}</button>

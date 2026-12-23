@@ -61,7 +61,7 @@ export function DashboardAdmin({ proyek }: { proyek: Proyek }) {
           <h2 className="font-semibold text-lg">Arus kas per bulan</h2>
           {!d ? <Kerangka /> : bulanan.length === 0 ? <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada transaksi.</p> : (
             <GrafikBatang judul="Arus kas per bulan" kategori={bulanan.map((b) => labelBulan(b.bulan))} format={formatRupiah}
-              seri={[{ nama: 'Masuk', nilai: bulanan.map((b) => b.masuk), warna: 'utama' }, { nama: 'Keluar', nilai: bulanan.map((b) => b.keluar), warna: 'kedua' }]} />
+              seri={[{ nama: 'Masuk', nilai: bulanan.map((b) => b.masuk), warna: 'utama' }, { nama: 'Keluar', nilai: bulanan.map((b) => b.keluar), warna: 'banding', garis: true }]} />
           )}
         </div>
         <div className="card space-y-2">

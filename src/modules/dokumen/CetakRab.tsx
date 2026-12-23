@@ -1,4 +1,5 @@
 import { useParams } from 'react-router-dom'
+import { GalatMuat } from '../../layout/GalatMuat'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
 import { angkaRupiah, satuanTampil } from '../../lib/format'
 import { terbilang } from '../../lib/terbilang'
@@ -201,7 +202,7 @@ export function HalamanCetakRab() {
   const b = useBackup(id!)
   const a = useAhsp()
   if (p.isLoading || r.isLoading || b.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
-  if (!p.data || !r.data) return <p className="list-row text-sm" role="alert">Data tidak bisa dimuat.</p>
+  if (!p.data || !r.data) return <GalatMuat teks="Data tidak bisa dimuat." />
   const kode = new Map((a.data ?? []).map((x) => [x.id, x.kode]))
   return (
     <HalamanA4 namaFile={namaFileDokumen('RAB', p.data.proyek.nama_sekolah)}>
@@ -213,7 +214,7 @@ export function HalamanCetakRab() {
 export function HalamanCetakKebutuhan() {
   const { p, r } = useDataCetak()
   if (p.isLoading || r.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
-  if (!p.data || !r.data) return <p className="list-row text-sm" role="alert">Data tidak bisa dimuat.</p>
+  if (!p.data || !r.data) return <GalatMuat teks="Data tidak bisa dimuat." />
   return (
     <HalamanA4 namaFile={namaFileDokumen('Kebutuhan Material', p.data.proyek.nama_sekolah)}>
       <CetakKebutuhanIsi proyek={p.data.proyek} pejabat={p.data.pejabat} data={r.data} />

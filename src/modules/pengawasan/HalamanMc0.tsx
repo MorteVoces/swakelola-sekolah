@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import { formatDes } from '../ahsp-rab/desimal'
 import { useRab } from '../ahsp-rab/api-rab'
@@ -27,7 +28,7 @@ export function HalamanMc0() {
   const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'isi_harian') || !!pengguna?.team_leader
 
   if (qP.isLoading || qR.isLoading || qG.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat MC 0%" />
-  if (!qP.data || !qR.data || !qG.data) return <p className="list-row text-sm" role="alert">MC 0% tidak bisa dimuat.</p>
+  if (!qP.data || !qR.data || !qG.data) return <GalatMuat teks="MC 0% tidak bisa dimuat." />
   // key = proyek (bukan waktu muat) supaya isian volume tidak hilang saat data disegarkan di latar
   return <FormMc0 key={proyekId} proyekId={proyekId} nama={qP.data.proyek.nama_sekolah} boleh={boleh} rab={qR.data} pg={qG.data}
     segarkan={() => qc.invalidateQueries({ queryKey: ['pengawasan', proyekId] })} />

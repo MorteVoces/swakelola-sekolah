@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
+import { GalatMuat } from '../../layout/GalatMuat'
 import type { JenisSumberDaya } from '../../lib/db-types'
 import { angkaRupiah, satuanTampil } from '../../lib/format'
 import { kebutuhanSumberDaya, type Kebutuhan } from './ahsp-core'
@@ -21,7 +22,7 @@ export function HalamanKebutuhan() {
   const { id } = useParams()
   const q = useRab(id)
   if (q.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
-  if (!q.data) return <p className="list-row text-sm" role="alert">RAB tidak bisa dimuat.</p>
+  if (!q.data) return <GalatMuat teks="RAB tidak bisa dimuat." />
   const grup = kelompokKebutuhan(kebutuhanSumberDaya(keBarisRab(q.data.item, q.data.komponen)))
 
   return (

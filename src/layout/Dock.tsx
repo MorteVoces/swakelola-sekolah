@@ -68,7 +68,7 @@ export function Dock({ proyekId }: { proyekId: string }) {
     const Ikon = IKON[t.tab]
     const aktifIni = i === iAktif
     const kelas = `dock-tab${aktifIni ? ' is-active' : ''}`
-    const isi = <><Ikon aria-hidden="true" /><span>{t.label}</span></>
+    const isi = <><Ikon aria-hidden="true" /><span className={t.pendek && 'dock-label-panjang'}>{t.label}</span>{t.pendek && <span className="dock-label-pendek" aria-hidden="true">{t.pendek}</span>}</>
     const idPanel = `dock-sub-${t.tab}`
     return [
       i === posisiFab && cepat && (
@@ -86,7 +86,7 @@ export function Dock({ proyekId }: { proyekId: string }) {
       <span key={t.tab} className="contents">
         {t.sub ? (
           <>
-            <button type="button" className={kelas} aria-expanded={buka === t.tab} aria-controls={idPanel}
+            <button type="button" className={kelas} aria-label={t.label} aria-expanded={buka === t.tab} aria-controls={idPanel}
               ref={(el) => { if (el) pemicu.current.set(t.tab, el); else pemicu.current.delete(t.tab) }}
               onClick={() => setBuka(buka === t.tab ? null : t.tab)}>{isi}</button>
             {buka === t.tab && (
@@ -100,7 +100,7 @@ export function Dock({ proyekId }: { proyekId: string }) {
             )}
           </>
         ) : (
-          <Link to={t.ke} className={kelas} aria-current={aktifIni ? 'page' : undefined} title={t.lihatSaja ? `${t.label} (lihat saja)` : undefined}>{isi}</Link>
+          <Link to={t.ke} className={kelas} aria-label={t.label} aria-current={aktifIni ? 'page' : undefined} title={t.lihatSaja ? `${t.label} (lihat saja)` : undefined}>{isi}</Link>
         )}
       </span>,
     ]

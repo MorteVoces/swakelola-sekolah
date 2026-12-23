@@ -3,6 +3,13 @@ import { Navigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useSesi } from './useSesi'
 
+/** Server tidak terjangkau atau sedang bermasalah tidak boleh terbaca sebagai kata sandi salah. */
+function pesanMasuk(e: { name?: string; status?: number }): string {
+  if (e.name === 'AuthRetryableFetchError' || (e.status !== undefined && (e.status === 0 || e.status >= 500))) return 'Server tidak terjangkau. Periksa internet, lalu coba lagi.'
+  if (e.status === 429) return 'Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.'
+  return 'Email atau kata sandi salah.'
+}
+
 export function HalamanMasuk() {
   const { status, pesan } = useSesi()
   const [email, setEmail] = useState('')
@@ -29,7 +36,7 @@ export function HalamanMasuk() {
     setProses(true)
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: sandi })
     setProses(false)
-    if (error) setGalat('Email atau kata sandi salah.')
+    if (error) setGalat(pesanMasuk(error))
   }
 
   return (

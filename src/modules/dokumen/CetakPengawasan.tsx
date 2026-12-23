@@ -2,6 +2,7 @@
 // Semua angka dihitung dari laporan harian + RAB (tidak ada angka yang diketik ulang).
 import type { ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { GalatMuat } from '../../layout/GalatMuat'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
 import { angkaRupiah, formatRupiah, formatTanggal } from '../../lib/format'
 import { terbilang, terbilangAngka } from '../../lib/terbilang'
@@ -60,7 +61,7 @@ function useData(): { data: Data | null; muat: boolean } {
 function Bingkai({ jenis, akhiran, orientasi, children }: { jenis: string; akhiran?: string; orientasi?: 'portrait' | 'landscape'; children: (d: Data) => ReactNode }) {
   const { data, muat } = useData()
   if (muat) return <div className="card animate-pulse h-40" aria-label="Memuat" />
-  if (!data) return <p className="list-row text-sm" role="alert">Data tidak bisa dimuat.</p>
+  if (!data) return <GalatMuat teks="Data tidak bisa dimuat." />
   return <HalamanA4 orientasi={orientasi} namaFile={namaFileDokumen(jenis, data.proyek.nama_sekolah, akhiran)}>{children(data)}</HalamanA4>
 }
 

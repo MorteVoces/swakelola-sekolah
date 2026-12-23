@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import type { Foto } from '../../lib/db-types'
 import { formatTanggal } from '../../lib/format'
@@ -219,7 +220,7 @@ export function HalamanDokumenProyek() {
             <input id="dok-cari" className="input" type="search" placeholder="Cari berkas" value={cari} onChange={(e) => setCari(e.target.value)} /></div>
         </div>
         {q.isLoading ? <div className="h-24 animate-pulse rounded" style={{ background: 'var(--bg-hover)' }} aria-label="Memuat berkas" />
-          : q.isError ? <p className="field-error" role="alert">Daftar berkas tidak bisa dimuat.</p>
+          : q.isError ? <GalatMuat teks="Daftar berkas tidak bisa dimuat." />
           : (
             <ul className="divide-y" aria-label="Daftar berkas" style={{ borderColor: 'var(--border-subtle)' }}>
               {tampil.map((b) => (

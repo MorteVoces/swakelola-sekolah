@@ -172,7 +172,7 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
         <div className="card space-y-2">
           <h2 className="font-semibold text-lg">Progres per ruang</h2>
           <GrafikBatang judul="Progres per ruang" maks={100} kategori={q.data!.perMenu.map((m) => m.nama)} format={formatPersen}
-            seri={[{ nama: 'Realisasi', nilai: q.data!.perMenu.map((m) => m.progres), warna: 'utama' }]} />
+            seri={[{ nama: 'Realisasi', nilai: q.data!.perMenu.map((m) => m.progres), warna: 'banding' }]} />
         </div>
       )}
 

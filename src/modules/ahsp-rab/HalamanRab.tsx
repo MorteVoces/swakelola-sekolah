@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Undo2 } from 'lucide-react'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import { formatRupiah } from '../../lib/format'
 import { usePanduan } from '../../layout/panduan'
@@ -40,7 +41,7 @@ export function HalamanRab() {
   const proyekId = id!
   const q = useRab(proyekId)
   if (q.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat RAB" />
-  if (!q.data) return <p className="list-row text-sm" role="alert">RAB tidak bisa dimuat.</p>
+  if (!q.data) return <GalatMuat teks="RAB tidak bisa dimuat." />
   return <IsiHalaman key={proyekId} data={q.data} muatUlang={q.refetch} />
 }
 

@@ -23,7 +23,7 @@ export function KurvaS({ rencana, realisasi, mingguSekarang, cetak }: {
   const garis = (data: number[]) => ['M', x(0), y(0), ...data.flatMap((p, i) => ['L', x(i + 1), y(p)])].join(' ')
   const real = realisasi.slice(0, Math.max(0, mingguSekarang))
   const warnaRencana = cetak ? 'currentColor' : 'var(--accent-primary)'
-  const warnaReal = cetak ? 'currentColor' : 'var(--jump)'
+  const warnaReal = cetak ? 'currentColor' : 'var(--realisasi)'
   const teks = cetak ? 'currentColor' : 'var(--text-secondary)'
   const kisi = cetak ? 'currentColor' : 'var(--border-subtle)'
   const tampilRencana = cetak || !sembunyi.rencana

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { InputRupiah } from '../../layout/InputRupiah'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -35,7 +36,7 @@ export function HalamanCco() {
   const boleh = bisa({ teamLeader: tl, jabatan }, 'isi_harian') || tl
 
   if (qP.isLoading || qR.isLoading || qC.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat CCO" />
-  if (!qP.data || !qR.data || !qC.data) return <p className="list-row text-sm" role="alert">CCO tidak bisa dimuat.</p>
+  if (!qP.data || !qR.data || !qC.data) return <GalatMuat teks="CCO tidak bisa dimuat." />
   const proyek = qP.data.proyek
   const ring = ringkasProgres(qR.data, { harian: [], kegiatan: [], jadwal: [] }, proyek, hariIniIso())
   const hargaItem = new Map(ring.item.map((i) => [i.id, i.jumlah !== null && i.volume > 0 ? Math.round(Number(i.jumlah) / i.volume) : 0]))

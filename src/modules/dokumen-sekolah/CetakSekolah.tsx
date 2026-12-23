@@ -1,6 +1,7 @@
 // Dokumen administrasi pihak sekolah, cetak A4 (PDF) + Excel: Kuitansi BOSP, Laporan Pendahuluan, Laporan Kemajuan, BAST.
 import { useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { angkaRupiah } from '../../lib/format'
 import { hitungRab } from '../ahsp-rab/ahsp-core'
 import { useRab, type DataRab } from '../ahsp-rab/api-rab'
@@ -25,7 +26,6 @@ import { susunBast, susunKemajuan, susunKuitansi, susunPendahuluan, type DataKui
 import type { Foto } from '../../lib/db-types'
 
 const Memuat = () => <div className="card animate-pulse h-40" aria-label="Memuat" />
-const Galat = ({ teks }: { teks: string }) => <p className="list-row text-sm" role="alert">{teks}</p>
 const xlsx = (nama: string) => nama.replace(/\.pdf$/, '.xlsx')
 
 function TombolExcel({ buat, siap = true }: { buat: () => Promise<{ buf: ArrayBuffer; nama: string }>; siap?: boolean }) {
@@ -84,9 +84,9 @@ export function HalamanCetakKuitansi() {
   const p = useProyek(id)
   const k = useKeuangan(id!)
   if (p.isLoading || k.isLoading) return <Memuat />
-  if (!p.data || !k.data) return <Galat teks="Data tidak bisa dimuat." />
+  if (!p.data || !k.data) return <GalatMuat teks="Data tidak bisa dimuat." />
   const t = k.data.transaksi.find((x) => x.id === trxId && x.jenis === 'keluar')
-  if (!t) return <Galat teks="Transaksi pengeluaran tidak ditemukan." />
+  if (!t) return <GalatMuat teks="Transaksi pengeluaran tidak ditemukan." />
   const d = susunKuitansi({ proyek: p.data.proyek, pejabat: p.data.pejabat, nomorBuku: nomorBuku(t, k.data.transaksi), trx: t })
   const nama = namaFileDokumen('Kuitansi', p.data.proyek.nama_sekolah, d.nomorBuku)
   return (
@@ -117,7 +117,7 @@ type DataSekolah = NonNullable<ReturnType<typeof useDataSekolah>['d']>
 function Bingkai({ children }: { children: (d: DataSekolah) => ReactNode }) {
   const { memuat, d } = useDataSekolah()
   if (memuat) return <Memuat />
-  if (!d) return <Galat teks="Data tidak bisa dimuat." />
+  if (!d) return <GalatMuat teks="Data tidak bisa dimuat." />
   return <>{children(d)}</>
 }
 
@@ -242,7 +242,7 @@ function Kemajuan({ d }: { d: DataSekolah }) {
 // ---------- BAST hasil pekerjaan ----------
 export function HalamanCetakBast() {
   const { pihak } = useParams()
-  if (pihak !== 'p2sp' && pihak !== 'dinas') return <Galat teks="Jenis BAST tidak dikenal." />
+  if (pihak !== 'p2sp' && pihak !== 'dinas') return <GalatMuat teks="Jenis BAST tidak dikenal." />
   return <Bingkai>{(d) => <Bast d={d} pihak={pihak} />}</Bingkai>
 }
 
