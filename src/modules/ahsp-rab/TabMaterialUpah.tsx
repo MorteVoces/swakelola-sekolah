@@ -1,23 +1,41 @@
 // Tab "Harga dasar" di halaman Analisa: harga upah, material, dan alat per daerah/tahun, dikelompokkan per kategori
-// (seperti lembar Daftar Harga Bahan/Upah Excel tim), bisa disaring per jenis/kategori dan ditambah per kategori.
-import { Fragment, useMemo, useState } from 'react'
+// (seperti lembar Daftar Harga Bahan/Upah Excel tim). Baris bisa digeser ke kategori lain; yang belum rapi diberi tanda.
+import { Fragment, useMemo, useState, type DragEvent } from 'react'
 import { InputRupiah } from '../../layout/InputRupiah'
 import { PilihSatuan } from './PilihSatuan'
-import { Plus } from 'lucide-react'
+import { GripVertical, Pencil, Plus } from 'lucide-react'
 import type { JenisSumberDaya, Pustaka, SumberDaya } from '../../lib/db-types'
 import { angkaRupiah, parseRupiah, satuanTampil } from '../../lib/format'
-import { imporSumberDaya, simpanHargaDasar } from './api-pustaka'
+import { useToast } from '../../layout/Toast'
+import { imporSumberDaya, simpanHargaDasar, ubahSumberDaya, type AhspLengkap } from './api-pustaka'
+import { DialogMaterial } from './DialogMaterial'
 import { parseSumberDaya } from './excel-core'
-import { kategoriTampil, kelompokkanSd, kodeSdBerikut, LABEL_JENIS_SD } from './material-core'
+import { cariMirip, CONTOH_NAMA, kategoriTampil, kelompokkanSd, kodeSdBerikut, LABEL_JENIS_SD, perluDirapikan, pilihanKategori, rapikanNama, tebakKategori } from './material-core'
 import { PanelImpor } from './PanelImpor'
+import { PilihKategori } from './PilihKategori'
+import { SudahAda } from './SudahAda'
 
 /** Daftar panjang dipotong supaya HP tetap ringan; saring atau cari untuk mempersempit. */
 const BATAS_TAMPIL = 300
 const IKON = { 'aria-hidden': true, strokeWidth: 1.75, size: 14 } as const
 
-interface Baru { kode: string; nama: string; jenis: JenisSumberDaya; kategori: string; satuan: string; harga: string; kodeDiubah: boolean }
+interface Baru { kode: string; nama: string; jenis: JenisSumberDaya; kategori: string; satuan: string; harga: string; kodeDiubah: boolean; kategoriDipilih: boolean; tetapBaru: string }
 
-export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: Map<string, bigint>; boleh: boolean; daerah: string; tahun: number; segarkan: () => void }) {
+export function TabMaterialUpah(p: {
+  pustaka: Pustaka
+  sd: SumberDaya[]
+  /** Isi semua kumpulan kantor, untuk memeriksa nama yang mirip dan tujuan penggabungan. */
+  semuaSd: SumberDaya[]
+  resmiId: Set<string>
+  ahsp: AhspLengkap[]
+  harga: Map<string, bigint>
+  hargaSiap: boolean
+  boleh: boolean
+  daerah: string
+  tahun: number
+  segarkan: () => Promise<unknown> | void
+}) {
+  const toast = useToast()
   const [galat, setGalat] = useState<string | null>(null)
   const [cari, setCari] = useState('')
   const [jenis, setJenis] = useState<JenisSumberDaya | 'semua'>('semua')
@@ -26,15 +44,52 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
   const [proses, setProses] = useState(false)
   const siapDaerah = !!p.daerah.trim() && p.tahun >= 2000
   const kodeAda = useMemo(() => p.sd.map((s) => s.kode), [p.sd])
-  const semuaKategori = useMemo(() => [...new Set(p.sd.map(kategoriTampil))].sort((a, b) => a.localeCompare(b, 'id')), [p.sd])
+  // Kategori yang baru digeser langsung tampil, tanpa menunggu daftar dimuat ulang
+  const [pindah, setPindah] = useState<Record<string, string | null>>({})
+  const daftar = useMemo(() => p.sd.map((s) => (s.id in pindah ? { ...s, kategori: pindah[s.id] } : s)), [p.sd, pindah])
+  const semuaKategori = useMemo(() => [...new Set(daftar.map(kategoriTampil))].sort((a, b) => a.localeCompare(b, 'id')), [daftar])
+  const resmi = p.pustaka.jenis === 'acuan'
+  const sebanding = useMemo(() => p.semuaSd.filter((s) => s.pustaka_id === p.pustaka.id || (!resmi && p.resmiId.has(s.pustaka_id))), [p.semuaSd, p.pustaka.id, p.resmiId, resmi])
+  const rapikan = useMemo(() => perluDirapikan(daftar, (id) => !siapDaerah || !p.hargaSiap || p.harga.has(id), resmi ? null : sebanding), [daftar, siapDaerah, p.hargaSiap, p.harga, resmi, sebanding])
+  const [hanyaRapikan, setHanyaRapikan] = useState(false)
+  const saringRapikan = hanyaRapikan && rapikan.size > 0
+  const [ubah, setUbah] = useState<SumberDaya | null>(null)
+  const [seret, setSeret] = useState<SumberDaya | null>(null)
+  const [sorot, setSorot] = useState<string | null>(null)
   const q = cari.trim().toLowerCase()
-  const tersaring = p.sd.filter((s) => (jenis === 'semua' || s.jenis === jenis) && (!kategori || kategoriTampil(s) === kategori)
+  const tersaring = daftar.filter((s) => (!saringRapikan || rapikan.has(s.id)) && (jenis === 'semua' || s.jenis === jenis) && (!kategori || kategoriTampil(s) === kategori)
     && (!q || s.kode.toLowerCase().includes(q) || s.nama.toLowerCase().includes(q)))
   const grup = kelompokkanSd(tersaring)
   let sisa = BATAS_TAMPIL
 
   const bukaBaru = (j: JenisSumberDaya, kat: string) =>
-    setBaru({ kode: kodeSdBerikut(j, kodeAda), nama: '', jenis: j, kategori: kat, satuan: '', harga: '', kodeDiubah: false })
+    setBaru({ kode: kodeSdBerikut(j, kodeAda), nama: '', jenis: j, kategori: kat, satuan: '', harga: '', kodeDiubah: false, kategoriDipilih: !!kat, tetapBaru: '' })
+  const mirip = baru && baru.tetapBaru !== baru.nama.trim() ? cariMirip(baru.nama, baru.jenis, sebanding) : []
+
+  async function geser(s: SumberDaya, kat: string) {
+    setSeret(null)
+    setSorot(null)
+    if (kategoriTampil(s) === kat) return
+    const simpan = async (tujuan: string | null) => {
+      setGalat(null)
+      setPindah((x) => ({ ...x, [s.id]: tujuan }))
+      try {
+        await ubahSumberDaya(s.id, { kategori: tujuan })
+        await p.segarkan()
+      } catch (e) {
+        setGalat(e instanceof Error ? e.message : 'Gagal memindahkan')
+      }
+      setPindah(({ [s.id]: _, ...x }) => x)
+    }
+    await simpan(kat)
+    toast.tampilkan({ teks: `${s.nama} dipindah ke ${kat}`, durasi: 5000, aksi: { label: 'Urungkan', jalankan: () => void simpan(s.kategori ?? null) } })
+  }
+  /** Tempat lepas untuk satu kategori; hanya menerima baris yang sejenis. */
+  const lepas = (j: JenisSumberDaya, kat: string) => (seret?.jenis === j ? {
+    onDragEnter: (e: DragEvent) => { e.preventDefault(); setSorot(kat) },
+    onDragOver: (e: DragEvent) => { e.preventDefault(); if (sorot !== kat) setSorot(kat) },
+    onDrop: (e: DragEvent) => { e.preventDefault(); void geser(seret, kat) },
+  } : {})
 
   async function ubahHarga(s: SumberDaya, teks: string) {
     const n = parseRupiah(teks)
@@ -49,14 +104,14 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
   }
 
   async function simpanBaru() {
-    if (!baru) return
+    if (!baru || mirip.length) return
     const n = parseRupiah(baru.harga)
     if (!baru.kode.trim() || !baru.nama.trim() || !baru.satuan.trim() || n === null) return setGalat('Lengkapi kode, uraian, satuan, dan harga')
     if (kodeAda.some((k) => k.toLowerCase() === baru.kode.trim().toLowerCase())) return setGalat(`Kode ${baru.kode.trim()} sudah dipakai`)
     setProses(true)
     try {
       const kat = baru.kategori.trim().slice(0, 80)
-      await imporSumberDaya([{ kode: baru.kode.trim(), nama: baru.nama.trim(), jenis: baru.jenis, satuan: baru.satuan.trim(), harga: BigInt(n), ...(kat ? { kategori: kat } : {}) }],
+      await imporSumberDaya([{ kode: baru.kode.trim(), nama: rapikanNama(baru.nama), jenis: baru.jenis, satuan: baru.satuan.trim(), harga: BigInt(n), ...(kat ? { kategori: kat } : {}) }],
         p.daerah.trim(), p.tahun, p.pustaka.id)
       setBaru(null)
       setGalat(null)
@@ -70,7 +125,7 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
 
   return (
     <div className="card space-y-3">
-      <p className="form-ket">Digunakan untuk: daftar harga upah tenaga kerja, material, dan sewa alat di {p.daerah || "daerah"} tahun {p.tahun}, dikelompokkan per kategori.</p>
+      <p className="form-ket">Digunakan untuk: daftar harga upah tenaga kerja, material, dan sewa alat di {p.daerah || "daerah"} tahun {p.tahun}, dikelompokkan per kategori.{p.boleh && ' Geser baris, atau tekan ikon pensil, untuk memindahkannya ke kategori lain.'}</p>
       {p.boleh && siapDaerah && (
         <PanelImpor label="harga dasar" sheet="SUMBER_DAYA" parse={parseSumberDaya}
           ringkasan={(d) => `${d.length} item (${p.daerah} ${p.tahun})`}
@@ -103,30 +158,38 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
         )}
       </div>
 
+      {rapikan.size > 0 && (
+        <div className="pita-status is-perhatian">
+          <span className="text-sm mr-auto"><strong>{rapikan.size} item perlu dirapikan.</strong> Alasannya tertulis di bawah nama.</span>
+          <button type="button" className="btn btn-sm" aria-pressed={saringRapikan} onClick={() => setHanyaRapikan(!saringRapikan)}>{saringRapikan ? 'Tampilkan semua' : 'Lihat yang perlu dirapikan'}</button>
+        </div>
+      )}
+
       {baru && (
         <div className="grup-form space-y-2" aria-label="Item baru">
           <div className="grid gap-2 sm:grid-cols-6 items-end">
             <div><label className="label" htmlFor="sd-jenis">Jenis</label>
               <select id="sd-jenis" className="input" value={baru.jenis}
-                onChange={(e) => { const j = e.target.value as JenisSumberDaya; setBaru({ ...baru, jenis: j, kode: baru.kodeDiubah ? baru.kode : kodeSdBerikut(j, kodeAda) }) }}>
+                onChange={(e) => { const j = e.target.value as JenisSumberDaya; setBaru({ ...baru, jenis: j, kategori: tebakKategori({ jenis: j, nama: baru.nama }) ?? '', kategoriDipilih: false, kode: baru.kodeDiubah ? baru.kode : kodeSdBerikut(j, kodeAda) }) }}>
                 <option value="upah">Upah</option><option value="bahan">Material</option><option value="alat">Alat</option>
               </select></div>
             <div className="sm:col-span-2"><label className="label" htmlFor="sd-kategori">Kategori item</label>
-              <input id="sd-kategori" className="input" list="sd-kategori-list" value={baru.kategori} placeholder="Mis. Agregat & perekat"
-                onChange={(e) => setBaru({ ...baru, kategori: e.target.value })} />
-              <datalist id="sd-kategori-list">{semuaKategori.map((k) => <option key={k} value={k} />)}</datalist></div>
+              <PilihKategori key={baru.jenis} id="sd-kategori" pilihan={pilihanKategori(baru.jenis, daftar)} value={baru.kategori}
+                onChange={(kat) => setBaru({ ...baru, kategori: kat, kategoriDipilih: true })} /></div>
             <div><label className="label" htmlFor="sd-kode">Kode</label>
               <input id="sd-kode" className="input" value={baru.kode} onChange={(e) => setBaru({ ...baru, kode: e.target.value, kodeDiubah: true })} /></div>
             <div className="sm:col-span-2"><label className="label" htmlFor="sd-nama">Uraian</label>
-              <input id="sd-nama" className="input" value={baru.nama} onChange={(e) => setBaru({ ...baru, nama: e.target.value })} /></div>
+              <input id="sd-nama" className="input" value={baru.nama} placeholder={baru.jenis === 'bahan' ? `Mis. ${CONTOH_NAMA}` : undefined}
+                onChange={(e) => setBaru({ ...baru, nama: e.target.value, kategori: baru.kategoriDipilih ? baru.kategori : tebakKategori({ jenis: baru.jenis, nama: e.target.value }) ?? '' })} /></div>
             <div><label className="label" htmlFor="sd-satuan">Satuan</label>
               <PilihSatuan key={baru.jenis} id="sd-satuan" jenis={baru.jenis} value={baru.satuan} onChange={(v) => setBaru({ ...baru, satuan: v })} /></div>
             <div><label className="label" htmlFor="sd-harga">Harga dasar</label>
               <InputRupiah id="sd-harga" value={baru.harga} onChange={(e) => setBaru({ ...baru, harga: e.target.value })} /></div>
           </div>
+          {mirip.length > 0 && <SudahAda daftar={mirip} label={baru.nama.trim()} onTetapBaru={() => setBaru({ ...baru, tetapBaru: baru.nama.trim() })} />}
           <div className="flex gap-2 justify-end">
             <button type="button" className="btn" onClick={() => setBaru(null)}>Batal</button>
-            <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpanBaru()}>{proses ? 'Menyimpan' : 'Simpan item'}</button>
+            <button type="button" className="btn btn-primary" disabled={proses || mirip.length > 0} onClick={() => void simpanBaru()}>{proses ? 'Menyimpan' : 'Simpan item'}</button>
           </div>
         </div>
       )}
@@ -136,11 +199,11 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
       )}
       {!tersaring.length && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada item{q || kategori || jenis !== 'semua' ? ' yang cocok' : ''}.</p>}
       <div className="overflow-x-auto">
-        <table className="tabel tabel-rupiah tabel-isian w-full text-sm" aria-label="Harga dasar">
+        <table className="tabel tabel-rupiah tabel-isian w-full text-sm" style={{ minWidth: 640 }} aria-label="Harga dasar">
           <thead>
             <tr>
               <th scope="col" style={{ width: '12%' }}>Kode</th><th scope="col" className="kiri">Uraian</th>
-              <th scope="col" style={{ width: '10%' }}>Satuan</th><th scope="col" className="kanan" style={{ width: '24%' }}>Harga Dasar (Rp)</th>
+              <th scope="col" style={{ width: '10%' }}>Satuan</th><th scope="col" className="kanan" style={{ width: '24%' }}>Harga Dasar (Rp)</th>{p.boleh && <th scope="col" style={{ width: 52 }} aria-label="Aksi" />}
             </tr>
           </thead>
           <tbody>
@@ -150,8 +213,8 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
               sisa -= isi.length
               return (
                 <Fragment key={`${g.jenis}|${g.kategori}`}>
-                  <tr className="baris-judul" aria-label={`${g.kategori} · ${g.isi.length} item`}>
-                    <td colSpan={4} className="kiri">
+                  <tr className={`baris-judul${sorot === g.kategori ? ' is-sorot' : ''}`} aria-label={`${g.kategori} · ${g.isi.length} item`} {...lepas(g.jenis, g.kategori)}>
+                    <td colSpan={p.boleh ? 5 : 4} className="kiri">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold mr-auto">{g.kategori} <span className="badge">{LABEL_JENIS_SD[g.jenis]}</span> <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{g.isi.length} item</span></span>
                         {p.boleh && siapDaerah && (
@@ -165,15 +228,22 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
                   {isi.map((s) => {
                     const h = p.harga.get(s.id)
                     return (
-                      <tr key={s.id} aria-label={`${s.kode} ${s.nama}`}>
-                        <td>{s.kode}</td>
-                        <td className="kiri" style={{ overflowWrap: 'anywhere' }}>{s.nama}</td>
+                      <tr key={s.id} aria-label={`${s.kode} ${s.nama}`} className={`${p.boleh ? 'baris-geser' : ''}${seret?.id === s.id ? ' is-diseret' : ''}${sorot === g.kategori ? ' is-sorot' : ''}`}
+                        draggable={p.boleh || undefined} {...lepas(g.jenis, g.kategori)}
+                        // Di dalam isian harga, tarikan tetikus tetap memilih teks
+                        onMouseDown={(e) => { e.currentTarget.draggable = p.boleh && !(e.target as HTMLElement).closest('input') }}
+                        onDragStart={(e) => { e.dataTransfer.setData('text/plain', s.nama); e.dataTransfer.effectAllowed = 'move'; setTimeout(() => setSeret(s)) }}
+                        onDragEnd={() => { setSeret(null); setSorot(null) }}>
+                        <td>{p.boleh && <GripVertical {...IKON} className="pegangan" />}{s.kode}</td>
+                        <td className="kiri" style={{ overflowWrap: 'anywhere' }}>{s.nama}
+                          {rapikan.has(s.id) && <span className="mt-1 flex flex-wrap gap-1">{rapikan.get(s.id)!.map((a) => <span key={a} className="badge warn">{a}</span>)}</span>}</td>
                         <td>{satuanTampil(s.satuan)}</td>
                         <td className="kanan">
                           {p.boleh && siapDaerah ? (
                             <SelHarga key={`${s.id}|${p.daerah}|${p.tahun}|${h ?? ''}`} label={`Harga ${s.kode}`} awal={h === undefined ? '' : String(h)} onSimpan={(t) => void ubahHarga(s, t)} />
                           ) : h === undefined ? <span className="badge warn">Belum ada</span> : angkaRupiah(h)}
                         </td>
+                        {p.boleh && <td><button type="button" className="btn btn-icon btn-sm btn-ghost" aria-label={`Ubah ${s.kode} ${s.nama}`} onClick={() => setUbah(s)}><Pencil {...IKON} /></button></td>}
                       </tr>
                     )
                   })}
@@ -183,6 +253,18 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
           </tbody>
         </table>
       </div>
+      {seret && (
+        <div className="papan-lepas" role="group" aria-label="Pindahkan ke kategori">
+          <p className="text-sm">Lepas <strong>{seret.nama}</strong> di kategori tujuan</p>
+          <div className="flex flex-wrap gap-2">
+            {pilihanKategori(seret.jenis, daftar).filter((k) => k !== kategoriTampil(seret)).map((k) => <span key={k} className={`tujuan-lepas${sorot === k ? ' is-sorot' : ''}`} {...lepas(seret.jenis, k)}>{k}</span>)}
+          </div>
+        </div>
+      )}
+      {ubah && (
+        <DialogMaterial sd={ubah} resmi={resmi} semua={sebanding} ahsp={p.ahsp} harga={p.harga} ketHarga={`${p.daerah} ${p.tahun}`} pilihanKategori={pilihanKategori(ubah.jenis, daftar)}
+          onTutup={() => setUbah(null)} onSelesai={(pesan) => { setUbah(null); toast.tampilkan({ teks: pesan }); void p.segarkan() }} />
+      )}
     </div>
   )
 }

@@ -492,6 +492,17 @@
   .tabel .baris-kosong td, .tabel tbody .baris-kosong:hover td { background: var(--bg-surface-solid); }
   .tabel-isian td { vertical-align: middle; }
 
+  /* Harga dasar: baris yang bisa digeser ke kategori lain */
+  .baris-geser { cursor: grab; }
+  .baris-geser .pegangan { display: inline-block; margin-right: 6px; color: var(--text-muted); vertical-align: -2px; }
+  .baris-geser:hover .pegangan { color: var(--text-primary); }
+  .is-diseret > td { opacity: .45; }
+  .app-main table.tabel tbody tr.is-sorot > td, .tabel tbody tr.is-sorot > td { background: var(--baris-ruang); }
+  .papan-lepas { position: fixed; z-index: 50; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(960px, calc(100vw - 32px)); display: grid; gap: 10px; padding: 14px var(--space-4); background: var(--bg-surface-solid); color: var(--text-primary); border: 1px solid var(--accent-line); border-radius: var(--radius-card); box-shadow: var(--shadow-dock); }
+  .tujuan-lepas { padding: 10px 14px; border: 1px dashed var(--accent-line); border-radius: var(--radius-control, 6px); font-size: 13px; font-weight: 600; }
+  .tujuan-lepas.is-sorot { background: var(--baris-ruang); border-style: solid; }
+  @media (hover: none) { .baris-geser { cursor: auto; } .baris-geser .pegangan { display: none; } }
+
   /* Jendela kecil di dekat sel (menu baris, pilih analisa) */
   .popover { position: fixed; z-index: 55; max-width: calc(100vw - 16px); overflow: auto; background: var(--bg-surface-solid); color: var(--text-primary); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); box-shadow: var(--shadow-dock); font-size: 13px; }
   .popover-kepala, .popover-kaki { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--bg-canvas); }

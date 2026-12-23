@@ -120,6 +120,12 @@ export const apiPustaka = {
   daftarAhsp: async () => salin(S.sim.ahsp),
   daftarSumberDaya: async () => salin(S.sim.sumberDaya),
   useBolehKelolaPustaka: () => true,
+  ubahSumberDaya: async (sid: string, u: Obj) => { Object.assign(S.sim.sumberDaya.find((s) => s.id === sid)!, u) },
+  hapusSumberDaya: async (sid: string) => { S.sim.sumberDaya = S.sim.sumberDaya.filter((s) => s.id !== sid) },
+  gabungSumberDaya: async (asal: string, tujuan: string) => {
+    for (const a of S.sim.ahsp) for (const k of a.komponen as Obj[]) if (k.sumber_daya_id === asal) k.sumber_daya_id = tujuan
+    S.sim.sumberDaya = S.sim.sumberDaya.filter((s) => s.id !== asal)
+  },
   imporSumberDaya: async (data: { kode: string; nama: string; jenis: string; satuan: string; harga: bigint }[], daerah: string, tahun: number, pustakaId: string) => {
     for (const d of data) {
       const sid = id('s')
