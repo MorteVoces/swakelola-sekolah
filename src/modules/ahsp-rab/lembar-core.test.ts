@@ -1,4 +1,4 @@
-import { adaSelisih, bacaPapanKlip, bolehSub, hapusBaris, isiBlok, jadikan, keIsiDb, keLembar, larangan, normalkan, pindahBaris, selisihDb, susunTampilan, tambahBaris, tempel, terapkanSelisih, ujungJudul, ubahItem, ubahNama, type IsiRabDb, type Lembar } from './lembar-core'
+import { adaSelisih, bacaPapanKlip, bolehSub, hapusBaris, isiBlok, jadikan, keIsiDb, keLembar, larangan, normalkan, pindahBaris, selisihDb, susunTampilan, tambahBaris, tempel, terapkanSelisih, ujungJudul, ubahItem, ubahKategori, ubahNama, type IsiRabDb, type Lembar } from './lembar-core'
 
 const m = (id: string, urutan: number, nama: string, judul_draf: string[] = []) => ({ id, urutan, nama, kategori: 'rehabilitasi' as const, jumlah: 1, satuan: 'Ruang', judul_draf })
 const it = (id: string, menu_id: string, urutan: number, uraian: string, kelompok = '') => ({ id, menu_id, urutan, uraian, kelompok, satuan: 'm2', volume: '1.0000', ahsp_id: 'a1', harga_manual: null })
@@ -185,4 +185,11 @@ describe('menambah di akhir isi judul', () => {
     const u = tempel(l, null, 'uraian', [['Saklar', 'bh', '2'], ['Pekerjaan atap', '', ''], ['Genteng', 'm2', '10']], id(l, 'Panel'))!
     expect(teks(u.lembar).slice(4, 11)).toEqual(['# Pekerjaan listrik', 'Panel', 'Saklar', '## Instalasi', 'Kabel', '# Pekerjaan atap', 'Genteng'])
   })
+})
+
+test('ganti kategori ruang: satuan bawaan ikut, jumlah dan satuan yang ditentukan sendiri tetap', () => {
+  expect(ubahKategori(L, 'm1', 'persiapan')!.lembar[0]).toMatchObject({ kategori: 'persiapan', jumlah: 1, satuan: 'Ls' })
+  const impor = keLembar({ menu: [{ ...m('m1', 1, 'Kelas'), jumlah: 3, satuan: 'Lokal' }], item: [] })
+  expect(ubahKategori(impor, 'm1', 'bangun_baru')!.lembar[0]).toMatchObject({ kategori: 'bangun_baru', jumlah: 3, satuan: 'Lokal' })
+  expect(ubahKategori(L, 'm1', 'rehabilitasi')).toBeNull()
 })

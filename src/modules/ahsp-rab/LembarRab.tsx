@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronRight, EllipsisVertical } from 'lucide-react'
+import type { KategoriMenu } from '../../lib/db-types'
 import { angkaRupiah, formatRupiah, satuanTampil } from '../../lib/format'
 import { Dialog } from '../../layout/Dialog'
 import { useToast } from '../../layout/Toast'
@@ -12,10 +13,9 @@ import type { HasilRab } from './ahsp-core'
 import { susunAnalisa } from './analisa-core'
 import type { AhspLengkap } from './api-pustaka'
 import { bulatkan, desDb, formatDesTetap, keTeksDb, parseDesKetik } from './desimal'
-import { DialogRuang } from './DialogRuang'
 import { JendelaAnalisa } from './JendelaAnalisa'
 import {
-  bacaPapanKlip, bolehSub, hapusBaris, isiBlok, jadikan, namaBaris, pindahBaris, susunTampilan, tambahBaris, tanpaAnalisa, tempel, ujungJudul, ubahItem, ubahNama, ubahRuang,
+  bacaPapanKlip, bolehSub, hapusBaris, isiBlok, jadikan, namaBaris, pindahBaris, susunTampilan, tambahBaris, tanpaAnalisa, tempel, ujungJudul, ubahItem, ubahKategori, ubahNama,
   type BarisItem, type BarisTampil, type JenisPilihan, type KolomTempel, type Lembar, type Ubahan,
 } from './lembar-core'
 import { JENIS, MenuBaris, type AksiBaris } from './MenuBaris'
@@ -59,7 +59,6 @@ export function LembarRab({ hidup, hasil, bolehUbah, dariBackup, semuaAhsp, ahsp
   const [menu, setMenu] = useState<string | null>(null)
   const [pilih, setPilih] = useState<string | null>(null)
   const [rincian, setRincian] = useState<string | null>(null)
-  const [ruang, setRuang] = useState<string | null>(null)
   const [baru, setBaru] = useState<{ item: string; uraian: string } | null>(null)
   const elemen = useRef(new Map<string, HTMLElement>())
   const mintaFokus = useRef<string | null>(null)
@@ -166,7 +165,6 @@ export function LembarRab({ hidup, hasil, bolehUbah, dariBackup, semuaAhsp, ahsp
     const b = barisId(id)
     if (!b) return
     const nama = namaBaris(b)
-    if (a === 'rincian') return setRuang(id)
     if (a === 'analisa') return setRincian(id)
     if (a === 'sisip') { setLipat((x) => { const y = new Set(x); y.delete(baris.find((t) => t.baris.id === id)?.ruang ?? ''); return y }); return lanjut(lembar, id) }
     if (a === 'hapus') {
@@ -250,11 +248,18 @@ export function LembarRab({ hidup, hasil, bolehUbah, dariBackup, semuaAhsp, ahsp
               {ruangnya ? (
                 <div className="flex flex-wrap grow min-w-0">
                   {selUraian(nama)}
-                  {bolehUbah ? (
-                    <button type="button" className="sel-ket sel-rincian" aria-haspopup="dialog" title="Ubah kategori, jumlah, dan satuan" onClick={() => setRuang(b.id)}>
-                      {LABEL_KATEGORI[b.kategori]}, {b.jumlah} {b.satuan.toLowerCase()}<ChevronDown {...IKON} size={14} />
-                    </button>
-                  ) : <span className="sel-ket sel-rincian">{LABEL_KATEGORI[b.kategori]}, {b.jumlah} {b.satuan.toLowerCase()}</span>}
+                  <span className="sel-ket sel-kategori">
+                    <span aria-hidden={bolehUbah}>{LABEL_KATEGORI[b.kategori]}{b.jumlah > 1 && `, ${b.jumlah} ${b.satuan.toLowerCase()}`}</span>
+                    {bolehUbah && (
+                      <>
+                        <ChevronDown {...IKON} size={14} />
+                        <select aria-label={`Kategori ${nama}`} title="Ganti kategori" value={b.kategori}
+                          onChange={(e) => { const u = ubahKategori(lembar, b.id, e.target.value as KategoriMenu); if (u) terapkan(u) }}>
+                          {(Object.keys(LABEL_KATEGORI) as KategoriMenu[]).map((k) => <option key={k} value={k}>{LABEL_KATEGORI[k]}</option>)}
+                        </select>
+                      </>
+                    )}
+                  </span>
                 </div>
               ) : selUraian(nama)}
             </div>
@@ -317,7 +322,6 @@ export function LembarRab({ hidup, hasil, bolehUbah, dariBackup, semuaAhsp, ahsp
   const itemPilih = barisId(pilih)
   const itemRincian = data.item.find((i) => i.id === rincian)
   const barisMenu = barisId(menu)
-  const barisRuang = barisId(ruang)
   const jangkar = (id: string, k: Kolom) => elemen.current.get(sel(id, k))
   const belum = data.item.filter((i) => tanpaAnalisa(i)).length
 
@@ -387,9 +391,6 @@ export function LembarRab({ hidup, hasil, bolehUbah, dariBackup, semuaAhsp, ahsp
             )
           })()}
         </Dialog>
-      )}
-      {barisRuang?.jenis === 'ruang' && (
-        <DialogRuang ruang={barisRuang} onTutup={() => setRuang(null)} onSimpan={(u) => { setRuang(null); const x = ubahRuang(lembar, barisRuang.id, u); if (x) terapkan(x); fokus(sel(barisRuang.id, 'uraian')) }} />
       )}
     </>
   )

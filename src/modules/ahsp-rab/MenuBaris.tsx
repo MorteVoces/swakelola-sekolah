@@ -5,7 +5,7 @@ import { jenisPilihan, larangan, type BarisLembar, type JenisPilihan, type Lemba
 
 /** Jenis baris beserta namanya di layar, dari tingkat teratas. */
 export const JENIS: [JenisPilihan, string][] = [['ruang', 'Ruang'], ['judul', 'Judul'], ['sub', 'Sub judul'], ['item', 'Item']]
-export type AksiBaris = { jadikan: JenisPilihan } | 'rincian' | 'analisa' | 'sisip' | 'naik' | 'turun' | 'hapus'
+export type AksiBaris = { jadikan: JenisPilihan } | 'analisa' | 'sisip' | 'naik' | 'turun' | 'hapus'
 
 export function MenuBaris(p: { jangkar: HTMLElement; lembar: Lembar; baris: BarisLembar; adaAnalisa: boolean; onAksi: (a: AksiBaris) => void; onTutup: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -19,7 +19,6 @@ export function MenuBaris(p: { jangkar: HTMLElement; lembar: Lembar; baris: Bari
     xs[(i + (e.key === 'ArrowDown' ? 1 : -1) + xs.length) % xs.length]?.focus()
   }
   const lain: [AksiBaris, string][] = [
-    ...(kini === 'ruang' ? [['rincian', 'Rincian ruang'] as [AksiBaris, string]] : []),
     ...(p.adaAnalisa ? [['analisa', 'Lihat analisa'] as [AksiBaris, string]] : []),
     ['sisip', 'Sisipkan baris di bawah'], ['naik', 'Pindah ke atas'], ['turun', 'Pindah ke bawah'],
   ]

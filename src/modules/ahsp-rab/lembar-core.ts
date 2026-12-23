@@ -33,9 +33,11 @@ export const tanpaAnalisa = (b: { ahsp_id: string | null }) => b.ahsp_id === nul
 
 export const itemBaru = (uraian: string, o: Partial<BarisItem> = {}): BarisItem =>
   ({ jenis: 'item', id: idBaru(), uraian: uraian.trim(), satuan: '', volume: '0', ahsp_id: null, harga_manual: 0, ...o })
+/** Satu baris ruang = satu ruang (lebih dari satu dibuat baris sendiri), jadi jumlah tidak diisi dan satuannya mengikuti kategori. */
+const SATUAN_RUANG: Record<KategoriMenu, string> = { persiapan: 'Ls', perabot: 'Paket', rehabilitasi: 'Ruang', bangun_baru: 'Ruang' }
 export function ruangBaru(nama: string): BarisRuang {
   const kategori = kategoriMenu(nama)
-  return { jenis: 'ruang', id: idBaru(), nama: nama.trim(), kategori, jumlah: 1, satuan: kategori === 'persiapan' ? 'Ls' : 'Ruang' }
+  return { jenis: 'ruang', id: idBaru(), nama: nama.trim(), kategori, jumlah: 1, satuan: SATUAN_RUANG[kategori] }
 }
 
 // ---------- Database ↔ lembar ----------
@@ -222,11 +224,12 @@ export function ubahItem(l: Lembar, id: string, u: Partial<Omit<BarisItem, 'jeni
   return rapikan(l.map((x, j) => (j === i ? { ...b, ...u } : x)), i)
 }
 
-export function ubahRuang(l: Lembar, id: string, u: Partial<Omit<BarisRuang, 'jenis' | 'id'>>): Ubahan | null {
+/** Satuan ikut kategori, kecuali yang ditentukan sendiri (mis. dari Excel). Jumlah tidak disentuh. */
+export function ubahKategori(l: Lembar, id: string, kategori: KategoriMenu): Ubahan | null {
   const i = cari(l, id)
   const b = l[i]
-  if (!b || b.jenis !== 'ruang') return null
-  return rapikan(l.map((x, j) => (j === i ? { ...b, ...u } : x)), i)
+  if (!b || b.jenis !== 'ruang' || b.kategori === kategori) return null
+  return rapikan(l.map((x, j) => (j === i ? { ...b, kategori, satuan: b.satuan === SATUAN_RUANG[b.kategori] ? SATUAN_RUANG[kategori] : b.satuan } : x)), i)
 }
 
 export type JenisPilihan = 'ruang' | 'judul' | 'sub' | 'item'

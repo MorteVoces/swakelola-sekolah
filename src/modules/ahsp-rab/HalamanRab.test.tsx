@@ -245,17 +245,11 @@ describe('menu baris', () => {
     await waitFor(() => expect(S.sim.item).toHaveLength(0))
   })
 
-  test('rincian ruang mengubah kategori dan jumlah', async () => {
+  test('kategori ruang dipilih langsung di barisnya; satuannya ikut dan jumlah tidak ditampilkan', async () => {
     await tampil()
-    await userEvent.click(tombol('Menu baris A Ruang Kelas 1'))
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Rincian ruang' }))
-    const d = screen.getByRole('dialog', { name: 'Rincian Ruang Kelas 1' })
-    await userEvent.selectOptions(within(d).getByLabelText('Kategori'), 'bangun_baru')
-    await userEvent.click(within(d).getByRole('button', { name: 'Simpan' }))
-    await waitFor(() => expect(S.sim.menu[0].kategori).toBe('bangun_baru'))
-    // Keterangan di baris ruang juga membuka rincian yang sama
-    await userEvent.click(tombol(/, 1 ruang$/))
-    expect(screen.getByRole('dialog', { name: 'Rincian Ruang Kelas 1' })).toBeInTheDocument()
+    expect(screen.queryByText(/1 ruang/i)).toBeNull()
+    await userEvent.selectOptions(screen.getByLabelText('Kategori Ruang Kelas 1'), 'perabot')
+    await waitFor(() => expect(S.sim.menu[0]).toMatchObject({ kategori: 'perabot', jumlah: 1, satuan: 'Paket' }))
   })
 })
 
