@@ -1,4 +1,4 @@
-import { aksiCepat, geserDock, indeksAktif, jejakNav, menuDock, pindahProyek, proyekDariPath, tabAktif, tabDockAktif, urutkanDock } from './nav-core'
+import { aksiCepat, geserDock, indeksAktif, jejakNav, menuDock, pindahProyek, proyekDariPath, tabAktif, tabDockAktif, urutkanDock, judulTab } from './nav-core'
 
 test('id proyek diambil dari rute proyek (bukan /proyek/baru)', () => {
   expect(proyekDariPath('/proyek/abc/harian')).toBe('abc')
@@ -44,7 +44,7 @@ test('susunan per peran: perencana, pengawas, admin melihat pekerjaannya sendiri
   expect(menuDock('p1', { teamLeader: false, jabatan: ['perencana'] }).find((x) => x.label === 'Kerusakan')?.ke).toBe('/proyek/p1/kerusakan')
   expect(label({ teamLeader: false, jabatan: ['pengawas'] })).toEqual(['Dashboard', 'Laporan', 'Kontrak', 'Cetak'])
   const kontrak = menuDock('p1', { teamLeader: false, jabatan: ['pengawas'] }).find((x) => x.label === 'Kontrak')!
-  expect(kontrak.sub?.map((s) => s.label)).toEqual(['MC 0%', 'Backup volume', 'Addendum / CCO', 'Revisi jadwal'])
+  expect(kontrak.sub?.map((s) => s.label)).toEqual(['MC 0%', 'Backup volume', 'CCO / adendum', 'Revisi jadwal'])
   expect(label({ teamLeader: false, jabatan: ['admin'] })).toEqual(['Dashboard', 'Keuangan', 'PBJ', 'Logistik', 'Cetak'])
   expect(tujuan({ teamLeader: false, jabatan: [] })).toEqual(['', '/laporan'])
 })
@@ -136,4 +136,11 @@ test('urutan pilihan: geser tab, tab baru tetap di belakang tetangganya, tab per
   expect(tab(urutkanDock(m, u))).toEqual(['dashboard', 'rab', 'analisa', 'backup', 'kerusakan', 'kurva', 'cetak'])
   expect(tab(urutkanDock(m, ['cetak', 'dashboard', 'rab', 'analisa', 'kerusakan', 'kurva']))).toEqual(['cetak', 'dashboard', 'rab', 'backup', 'analisa', 'kerusakan', 'kurva'])
   expect(geserDock(m, 'dashboard', -1, [])).toEqual(tab(m))
+})
+
+test('judul tab: halaman, sekolah, aplikasi', () => {
+  expect(judulTab('/proyek/p1/rab', 'SDN 1')).toBe('RAB · SDN 1 · Revitalisasi Sekolah')
+  expect(judulTab('/proyek/p1', 'SDN 1')).toBe('Dashboard · SDN 1 · Revitalisasi Sekolah')
+  expect(judulTab('/proyek/p1/harian/minggu/6', 'SDN 1')).toBe('Minggu 6, Laporan harian · SDN 1 · Revitalisasi Sekolah')
+  expect(judulTab('/', undefined)).toBe('Semua proyek · Revitalisasi Sekolah')
 })

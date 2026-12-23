@@ -23,7 +23,7 @@ export function HalamanAnggota() {
     setProses(true)
     try {
       await tambahAnggota({ nama: nama.trim(), email: email.trim(), passwordSementara: sandi })
-      setInfo(`${nama.trim()} ditambahkan. Berikan password sementara kepadanya.`)
+      setInfo(`${nama.trim()} ditambahkan. Berikan kata sandi sementara kepadanya.`)
       setNama('')
       setEmail('')
       setSandi('')
@@ -59,7 +59,7 @@ export function HalamanAnggota() {
           <input id="ang-email" type="email" className="input" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <div>
-          <label className="label" htmlFor="ang-sandi">Password sementara</label>
+          <label className="label" htmlFor="ang-sandi">Kata sandi sementara</label>
           <input id="ang-sandi" className="input" autoComplete="new-password" value={sandi} onChange={(e) => setSandi(e.target.value)} />
         </div>
         <button type="submit" className="btn btn-primary" disabled={proses || !nama || !email || !sandi}>

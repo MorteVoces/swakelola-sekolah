@@ -66,10 +66,9 @@ export function HalamanKeuangan() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Keuangan · {proyek.nama_sekolah}</h1>
+        <h1 className="text-lg font-semibold mr-auto">Keuangan</h1>
         <Link to={`/proyek/${proyekId}/logistik`} className="btn btn-sm btn-ghost">Logistik (material)</Link>
         <Link to={`/proyek/${proyekId}/keuangan/cetak`} className="btn btn-sm btn-ghost">Cetak buku &amp; laporan</Link>
-        <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
         <Kartu label="Dana diterima" nilai={rp(masuk)} catatan={`dari ${rp(proyek.nilai_bantuan)}`} />

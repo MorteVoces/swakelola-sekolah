@@ -27,13 +27,15 @@ vi.mock('./api-pengawasan', async (asli) => ({
 vi.mock('../proyek/api', () => ({
   useProyek: () => ({ isLoading: false, data: { pejabat: [], proyek: { id: 'p1', nama_sekolah: 'SDN 1', tanggal_mulai: '2026-08-03', durasi_hari: 84, status_rab: 'disahkan' } } }),
 }))
+const rabTambah = vi.hoisted(() => ({ menu: [] as unknown[], item: [] as unknown[] }))
 vi.mock('../ahsp-rab/api-rab', () => ({
   useRab: () => ({ isLoading: false, data: {
     proyek: { id: 'p1', nama_sekolah: 'SDN 1', status_rab: 'disahkan' }, pengaturan: null,
-    menu: [{ id: 'm1', proyek_id: 'p1', urutan: 1, kategori: 'rehabilitasi', nama: 'Ruang Kelas', jumlah: 1, satuan: 'Ruang' }],
+    menu: [{ id: 'm1', proyek_id: 'p1', urutan: 1, kategori: 'rehabilitasi', nama: 'Ruang Kelas', jumlah: 1, satuan: 'Ruang' }, ...rabTambah.menu],
     item: [
       { id: 'i1', proyek_id: 'p1', menu_id: 'm1', urutan: 1, ahsp_id: null, uraian: 'Pasang keramik', satuan: 'm2', volume: '56', harga_manual: 100_000, kelompok: '', dibuat_oleh: null },
       { id: 'i2', proyek_id: 'p1', menu_id: 'm1', urutan: 2, ahsp_id: null, uraian: 'Cat dinding', satuan: 'm2', volume: '100', harga_manual: 20_000, kelompok: '', dibuat_oleh: null },
+      ...rabTambah.item,
     ],
     komponen: [],
   } }),
@@ -66,6 +68,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   antrean.isi = []
+  rabTambah.menu = []
+  rabTambah.item = []
   peran.jabatan = ['pengawas']
   ;(pg.simpanHarian as Mock).mockResolvedValue('terkirim')
 })
@@ -172,4 +176,21 @@ test('perencana/admin hanya melihat isi mingguan: isian nonaktif, tanpa tombol s
   expect(screen.getByText('Isi mingguan diisi Pengawas. Anda melihat saja.')).toBeInTheDocument()
   expect(screen.getByLabelText('Volume minggu ini Pasang keramik')).toBeDisabled()
   expect(screen.queryByRole('button', { name: 'Simpan minggu ke-2' })).toBeNull()
+})
+
+test('pekerjaan yang sama di dua ruang disebut bersama nama ruangnya', () => {
+  rabTambah.menu = [{ id: 'm2', proyek_id: 'p1', urutan: 2, kategori: 'rehabilitasi', nama: 'Ruang Guru', jumlah: 1, satuan: 'Ruang' }]
+  rabTambah.item = [{ id: 'i3', proyek_id: 'p1', menu_id: 'm2', urutan: 1, ahsp_id: null, uraian: 'Pasang keramik', satuan: 'm2', volume: '10', harga_manual: 100_000, kelompok: '', dibuat_oleh: null }]
+  tampil()
+  expect(within(screen.getByRole('region', { name: 'Pasang keramik, Ruang Kelas' })).getByText('Ruang Kelas')).toBeInTheDocument()
+})
+
+test('volume tidak terbaca saat simpan: fokus kembali ke isian yang salah', async () => {
+  tampil()
+  const v = screen.getByLabelText('Volume minggu ini Pasang keramik')
+  await userEvent.clear(v)
+  await userEvent.type(v, 'abc')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan minggu ke-2' }))
+  expect(v).toHaveFocus()
+  expect(pg.simpanHarian).not.toHaveBeenCalled()
 })

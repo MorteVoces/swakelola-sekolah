@@ -1,13 +1,15 @@
 // Isi mingguan ala RumpakaSupervisor: pengawas mengisi volume seminggu sekali; aplikasi membaginya ke laporan
 // harian tiap hari kerja. Draf tersimpan di HP sampai terkirim; simpan saat tanpa sinyal masuk antrean.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import type { Proyek } from '../../lib/db-types'
-import { formatTanggal } from '../../lib/format'
+import { fokusGalat } from '../../lib/fokus-galat'
+import { formatTanggal, satuanTampil } from '../../lib/format'
 import { usePenjagaKeluar } from '../../lib/penjaga-keluar'
 import { Dialog } from '../../layout/Dialog'
 import { useToast } from '../../layout/Toast'
@@ -154,6 +156,7 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
   const [pindahKe, setPindahKe] = useState<number | null>(null)
   const [proses, setProses] = useState(false)
   const [galat, setGalat] = useState<string | null>(null)
+  const isi = useRef<HTMLElement>(null)
   const [alatBaru, setAlatBaru] = useState('')
   const [foto, setFoto] = useState<{ files: File[]; sumber: SumberFoto } | null>(null)
   const kotor = boleh && JSON.stringify(draf) !== JSON.stringify(awal)
@@ -195,7 +198,11 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
   }
 
   async function simpan(): Promise<boolean> {
-    if (salah.length) { setGalat('Ada volume yang tidak terbaca. Periksa isian bertanda merah.'); return false }
+    if (salah.length) {
+      flushSync(() => { setGalat('Ada volume yang tidak terbaca. Periksa isian bertanda merah.'); setTab('progres'); setLainBuka(true) })
+      fokusGalat(isi.current)
+      return false
+    }
     setGalat(null)
     setProses(true)
     try {
@@ -217,6 +224,9 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
   const pindah = (ke: number) => { if (kotor) setPindahKe(ke); else navigasi(`/proyek/${proyekId}/harian/minggu/${ke}`) }
 
   const kartu = (i: ItemProgres) => {
+    const ruang = rab.menu.find((m) => m.id === i.menu_id)?.nama
+    // Pekerjaan yang sama bisa ada di beberapa ruang: sebut ruangnya supaya tidak tertukar
+    const sebut = ruang && r.item.some((x) => x.id !== i.id && x.uraian === i.uraian) ? `${i.uraian}, ${ruang}` : i.uraian
     const s = ringkasItemMinggu({ itemId: i.id, kontrak: kontrakItem(i), kegiatan, tanggalMinggu: tanggal })
     const v = volumeKirim(i)
     const kumulatif = s.sdLalu + (v === null ? 0 : Number(v))
@@ -225,29 +235,29 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
     const persen = !!draf.persen[i.id]
     const centang = !!teks.trim() || dibuka.has(i.id)
     return (
-      <section key={i.id} className="grup-form space-y-2" aria-label={i.uraian}>
+      <section key={i.id} className="grup-form space-y-2" aria-label={sebut}>
         <label className="flex items-start gap-2 cursor-pointer">
-          <input type="checkbox" className="mt-1" checked={centang} aria-label={`Dikerjakan minggu ini: ${i.uraian}`}
+          <input type="checkbox" className="mt-1" checked={centang} aria-label={`Dikerjakan minggu ini: ${sebut}`}
             onChange={(e) => {
               const s2 = new Set(dibuka)
               if (e.target.checked) s2.add(i.id); else { s2.delete(i.id); ubahVolume(i.id, '') }
               setDibuka(s2)
             }} />
-          <span className="font-semibold">{i.uraian} <span className="font-normal" style={{ color: 'var(--text-secondary)' }}>({i.satuan})</span></span>
+          <span className="font-semibold">{ruang && <span className="block form-ket font-normal">{ruang}</span>}{i.uraian} <span className="font-normal" style={{ color: 'var(--text-secondary)' }}>({satuanTampil(i.satuan)})</span></span>
         </label>
         <div className="flex flex-wrap items-end gap-2">
           <div>
             <span className="label">Volume minggu ini</span>
-            <input className="input num w-32" inputMode="decimal" aria-label={`Volume minggu ini ${i.uraian}`} value={teks} aria-invalid={v === null}
+            <input className="input num w-32" inputMode="decimal" aria-label={`Volume minggu ini ${sebut}`} value={teks} aria-invalid={v === null}
               onChange={(e) => { ubahVolume(i.id, e.target.value); if (e.target.value.trim()) setDibuka((x) => new Set(x).add(i.id)) }} placeholder="0" />
           </div>
-          <div role="group" aria-label={`Satuan isian ${i.uraian}`} className="flex gap-1">
-            <button type="button" className={`seg-btn${!persen ? ' is-active' : ''}`} aria-pressed={!persen} aria-label={`${i.uraian} dalam ${i.satuan}`}
-              onClick={() => setDraf((d) => ({ ...d, persen: { ...d.persen, [i.id]: false } }))}>{i.satuan}</button>
-            <button type="button" className={`seg-btn${persen ? ' is-active' : ''}`} aria-pressed={persen} aria-label={`${i.uraian} dalam persen`}
+          <div role="group" aria-label={`Satuan isian ${sebut}`} className="flex gap-1">
+            <button type="button" className={`seg-btn${!persen ? ' is-active' : ''}`} aria-pressed={!persen} aria-label={`${sebut} dalam ${satuanTampil(i.satuan)}`}
+              onClick={() => setDraf((d) => ({ ...d, persen: { ...d.persen, [i.id]: false } }))}>{satuanTampil(i.satuan)}</button>
+            <button type="button" className={`seg-btn${persen ? ' is-active' : ''}`} aria-pressed={persen} aria-label={`${sebut} dalam persen`}
               onClick={() => setDraf((d) => ({ ...d, persen: { ...d.persen, [i.id]: true } }))}>%</button>
           </div>
-          {persen && v !== null && v !== '0' && <span className="text-sm num" style={{ color: 'var(--text-secondary)' }}>= {angka(Number(v))} {i.satuan}</span>}
+          {persen && v !== null && v !== '0' && <span className="text-sm num" style={{ color: 'var(--text-secondary)' }}>= {angka(Number(v))} {satuanTampil(i.satuan)}</span>}
         </div>
         {v === null && <p className="field-error">Angka tidak terbaca</p>}
         <p className="text-xs num" style={{ color: 'var(--text-secondary)' }}>
@@ -265,7 +275,7 @@ function IsiMinggu({ proyek, rab, pg, minggu, kontrak }: { proyek: Proyek; rab: 
   const masuk = logistik.filter((m) => m.jenis === 'masuk' && tanggal.includes(m.tanggal))
 
   return (
-    <section className="space-y-4 pb-24">
+    <section ref={isi} className="space-y-4 pb-24">
       <div className="flex flex-wrap items-center gap-2">
         <Link to={`/proyek/${proyekId}/harian?mode=mingguan`} className="btn btn-sm btn-ghost" aria-label="Kembali ke laporan"><ChevronLeft {...IKON} /></Link>
         <div className="mr-auto min-w-0">

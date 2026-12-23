@@ -44,7 +44,7 @@ export default function HalamanPetaFoto() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Peta foto · {rab?.proyek.nama_sekolah ?? ''}</h1>
+        <h1 className="text-lg font-semibold mr-auto">Peta foto</h1>
         <Link to={`/proyek/${proyekId}/galeri`} className="btn btn-sm">Kembali ke galeri</Link>
       </div>
       {qF.isLoading ? <div className="card h-40 animate-pulse" aria-label="Memuat foto" /> : !batas ? (

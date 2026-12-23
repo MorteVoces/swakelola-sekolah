@@ -55,3 +55,10 @@ test('tombol nonaktif selama menyimpan; galat server tampil', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Koneksi terputus')
   expect(screen.getByRole('button', { name: 'Buat proyek' })).toBeEnabled()
 })
+
+test('gagal simpan karena isian wajib kosong: fokus pindah ke isian pertama yang salah', async () => {
+  const { u, onSimpan } = tampil()
+  await u.click(screen.getByRole('button', { name: 'Buat proyek' }))
+  expect(screen.getByLabelText(/Nama sekolah/)).toHaveFocus()
+  expect(onSimpan).not.toHaveBeenCalled()
+})

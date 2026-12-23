@@ -58,9 +58,8 @@ function DaftarPbj({ proyekId }: { proyekId: string }) {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">PBJ · {qP.data?.proyek.nama_sekolah}</h1>
+        <h1 className="text-lg font-semibold mr-auto">PBJ</h1>
         {boleh && <Link to={`/proyek/${proyekId}/pbj/baru`} className="btn btn-primary btn-sm">Paket PBJ baru</Link>}
-        <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
         Satu paket = satu pembelian. Tiap paket menghasilkan tujuh bukti PBJ: perencanaan, hasil pembandingan, negosiasi, surat pemesanan, surat hasil pemeriksaan, berita acara serah terima, dan bukti pembayaran.

@@ -1,5 +1,7 @@
 // Proyek baru: hanya lima isian wajib. Alamat, kontrak, dan pejabat lain dilengkapi belakangan di Data sekolah.
 import { useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
+import { fokusGalat } from '../../lib/fokus-galat'
 import { usePenjagaKeluar } from '../../lib/penjaga-keluar'
 import { atributIsian, Field, IsianIdentitas } from './IsianProyek'
 import { proyekInputKosong, validasiProyek, type ProyekInput } from './proyek-core'
@@ -20,9 +22,9 @@ export function FormProyekBaru({ onSimpan, onBatal }: { onSimpan: (i: ProyekInpu
 
   async function kirim(e: FormEvent) {
     e.preventDefault()
-    setSudahKirim(true)
-    setGalatSimpan(null)
-    if (Object.keys(semuaGalat).length > 0) return
+    const form = e.currentTarget as HTMLElement
+    flushSync(() => { setSudahKirim(true); setGalatSimpan(null) })
+    if (Object.keys(semuaGalat).length > 0) { fokusGalat(form); return }
     setProses(true)
     try {
       await onSimpan(i)

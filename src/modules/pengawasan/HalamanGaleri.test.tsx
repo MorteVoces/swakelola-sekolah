@@ -77,7 +77,7 @@ beforeEach(() => {
 test('menampilkan thumbnail foto server dan foto antrean bertanda "Menunggu dikirim"', async () => {
   siapkan()
   tampil()
-  expect(screen.getByRole('heading', { name: 'Galeri foto · SDN 1 Merdeka' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Galeri foto' })).toBeInTheDocument()
   const gambar = screen.getAllByRole('img')
   expect(gambar.map((g) => g.getAttribute('src'))).toEqual(expect.arrayContaining(['https://cdn/p1/f1-t.webp', 'https://cdn/p1/f2-t.webp']))
   expect(await screen.findByText('Menunggu dikirim')).toBeInTheDocument()

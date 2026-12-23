@@ -1,6 +1,7 @@
 // Backup data volume (Pengawas) ala RumpakaSupervisor: ukuran lapangan per segmen (Jml × P × L × T × Koef) per item RAB.
 // Volume realisasi jadi usulan volume CCO; item tanpa segmen memakai volume kontrak.
 // Backup volume rencana (Perencana) ada di HalamanBackupRencana (kolom perhitungan berupa rumus).
+import { satuanTampil } from '../../lib/format'
 import { GalatMuat } from '../../layout/GalatMuat'
 import { usePanduan } from '../../layout/panduan'
 import { useMemo, useState } from 'react'
@@ -93,7 +94,7 @@ export function HalamanBackup() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Backup data volume · {qP.data.proyek.nama_sekolah}</h1>
+        <h1 className="text-lg font-semibold mr-auto">Backup data volume</h1>
         <p className="form-ket w-full order-last">Digunakan untuk: mencatat ukuran lapangan per segmen sebagai dasar volume CCO.</p>
         <Link to={`/proyek/${proyekId}/cco`} className="btn btn-sm">Ke CCO</Link>
         {boleh && (
@@ -143,8 +144,8 @@ export function HalamanBackup() {
                         )}
                       </div>
                     </td>
-                    <td className="p-2 num" data-testid="vol-kontrak">{fmt(vk)} {i.satuan}</td>
-                    <td className="p-2 num" data-testid="vol-realisasi">{fmt(vb.volume)} {i.satuan}{!vb.dariSegmen && <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>dari kontrak</span>}</td>
+                    <td className="p-2 num" data-testid="vol-kontrak">{fmt(vk)} {satuanTampil(i.satuan)}</td>
+                    <td className="p-2 num" data-testid="vol-realisasi">{fmt(vb.volume)} {satuanTampil(i.satuan)}{!vb.dariSegmen && <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>dari kontrak</span>}</td>
                     <td className="p-2 num">{dev === 0 ? '0' : <span className={`badge ${dev > 0 ? 'ok' : 'warn'}`}>{dev > 0 ? '+' : ''}{fmt(dev)}</span>}</td>
                   </tr>,
                   ...segs.map((s, n) => (

@@ -11,7 +11,6 @@ import { Dialog } from '../../layout/Dialog'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { tanggalLokal } from '../pengawasan/FotoTanggal'
 import { LABEL_TAHAP } from '../pengawasan/foto-core'
-import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useAnggotaKantor } from '../tim/api'
 import { useJabatan } from '../tim/useJabatan'
@@ -125,7 +124,6 @@ export function HalamanDokumenProyek() {
   const { pengguna } = useSesi()
   const jabatan = useJabatan(proyekId)
   const tl = !!pengguna?.team_leader
-  const nama = useProyek(proyekId).data?.proyek.nama_sekolah ?? ''
   const q = useBerkas(proyekId)
   const anggota = useAnggotaKantor().data ?? []
   const [folder, setFolder] = useState<FolderBerkas | 'semua'>('semua')
@@ -182,9 +180,8 @@ export function HalamanDokumenProyek() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Dokumen proyek · {nama}</h1>
+        <h1 className="text-lg font-semibold mr-auto">Dokumen proyek</h1>
         <Link to={`/proyek/${proyekId}/galeri`} className="btn btn-sm btn-ghost">Galeri foto</Link>
-        <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
 
       <FotoEksterior proyekId={proyekId} boleh={bisa({ teamLeader: tl, jabatan }, 'unggah_foto')} />

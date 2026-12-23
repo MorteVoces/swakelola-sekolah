@@ -5,7 +5,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { GrupForm } from '../../layout/GrupForm'
-import { formatTanggal } from '../../lib/format'
+import { formatTanggal, satuanTampil } from '../../lib/format'
 import { usePenjagaKeluar } from '../../lib/penjaga-keluar'
 import type { MaterialMutasi } from '../keuangan/api-keuangan'
 import { hapusHarian, LABEL_CUACA, simpanHarian, type Cuaca, type DataPengawasan, type HarianKirim } from './api-pengawasan'
@@ -304,8 +304,8 @@ export function FormHarian({ proyekId, namaProyek, tanggal, salinDari, data, ite
         <GrupForm judul="2. Bahan diterima" kegunaan="melihat bahan yang masuk di tanggal ini menurut catatan Logistik (hanya-baca).">
           {masuk.length || material.length ? (
             <ul className="text-sm space-y-1">
-              {masuk.map((m) => <li key={m.id} className="list-row">{m.nama} · <span className="num">{Number(m.volume).toLocaleString('id-ID')}</span> {m.satuan}{m.nomor_bpb && <> · BPB {m.nomor_bpb}</>}</li>)}
-              {material.map((m, i) => <li key={`m${i}`} className="list-row">{m.nama} · <span className="num">{m.volume}</span> {m.satuan} <span style={{ color: 'var(--text-secondary)' }}>(dicatat di laporan)</span></li>)}
+              {masuk.map((m) => <li key={m.id} className="list-row">{m.nama} · <span className="num">{Number(m.volume).toLocaleString('id-ID')}</span> {satuanTampil(m.satuan)}{m.nomor_bpb && <> · BPB {m.nomor_bpb}</>}</li>)}
+              {material.map((m, i) => <li key={`m${i}`} className="list-row">{m.nama} · <span className="num">{m.volume}</span> {satuanTampil(m.satuan)} <span style={{ color: 'var(--text-secondary)' }}>(dicatat di laporan)</span></li>)}
             </ul>
           ) : <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada bahan masuk tanggal ini.</p>}
           <Link to={`/proyek/${proyekId}/logistik`} className="btn btn-sm">Catat bahan masuk di Logistik</Link>
@@ -428,7 +428,7 @@ export function FormHarian({ proyekId, namaProyek, tanggal, salinDari, data, ite
                       return (
                         <tr key={r.id} style={{ borderTop: '1px solid var(--border-subtle)' }}>
                           <td className="p-2">{r.uraian}{r.selesai && <> <span className="badge ok">100%</span></>}</td>
-                          <td className="p-2 text-center">{r.satuan}</td>
+                          <td className="p-2 text-center">{satuanTampil(r.satuan)}</td>
                           <td className="p-2 num">{desimal(r.volume)}</td>
                           <td className="p-2 num">{desimal(r.bobot)}</td>
                           <td className="p-2 num">

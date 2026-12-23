@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
+import { Gulir } from '../../layout/Gulir'
 import { GalatMuat } from '../../layout/GalatMuat'
 import type { JenisSumberDaya } from '../../lib/db-types'
 import { angkaRupiah, satuanTampil } from '../../lib/format'
@@ -28,7 +29,7 @@ export function HalamanKebutuhan() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Kebutuhan material dan HOK · {q.data.proyek.nama_sekolah}</h1>
+        <h1 className="text-lg font-semibold mr-auto">Kebutuhan material dan HOK</h1>
         <Link to={`/proyek/${id}/rab`} className="btn btn-sm">Kembali ke RAB</Link>
         <Link to={`/proyek/${id}/cetak/kebutuhan`} className="btn btn-sm">Cetak</Link>
       </div>
@@ -36,7 +37,7 @@ export function HalamanKebutuhan() {
       {grup.map((g) => (
         <article key={g.jenis} className="card space-y-2">
           <h2 className="font-semibold">{JUDUL_JENIS[g.jenis]}</h2>
-          <div className="overflow-x-auto">
+          <Gulir label={`${JUDUL_JENIS[g.jenis]}, geser ke samping`}>
             <table className="tabel tabel-rupiah w-full text-sm">
               <thead>
                 <tr>
@@ -64,7 +65,7 @@ export function HalamanKebutuhan() {
                 </tr>
               </tbody>
             </table>
-          </div>
+          </Gulir>
         </article>
       ))}
     </section>

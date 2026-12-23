@@ -57,3 +57,17 @@ Kelompok material sejenis di daftar **Harga dasar**, misalnya Semen dan agregat.
 
 **Perlu dirapikan**:
 Material yang belum punya kategori, belum punya harga, atau namanya sama dengan material lain bersatuan sama.
+
+## Nama yang dipakai di layar
+
+**Data sekolah**:
+Halaman identitas sekolah, kontrak, pejabat, dan tim satu proyek.
+_Avoid_: Info proyek
+
+**CCO / adendum**:
+Perubahan volume atau pekerjaan setelah **RAB** terkunci. Disebut CCO bila nilai kontrak tetap, dan adendum bila nilainya berubah.
+_Avoid_: Addendum
+
+**Menu bawah**:
+Deretan tombol pindah halaman di bagian bawah layar proyek.
+_Avoid_: Dock

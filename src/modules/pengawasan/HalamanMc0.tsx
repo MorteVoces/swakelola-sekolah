@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import { satuanTampil } from '../../lib/format'
 import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import { formatDes } from '../ahsp-rab/desimal'
@@ -30,13 +31,12 @@ export function HalamanMc0() {
   if (qP.isLoading || qR.isLoading || qG.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat MC 0%" />
   if (!qP.data || !qR.data || !qG.data) return <GalatMuat teks="MC 0% tidak bisa dimuat." />
   // key = proyek (bukan waktu muat) supaya isian volume tidak hilang saat data disegarkan di latar
-  return <FormMc0 key={proyekId} proyekId={proyekId} nama={qP.data.proyek.nama_sekolah} boleh={boleh} rab={qR.data} pg={qG.data}
+  return <FormMc0 key={proyekId} proyekId={proyekId} boleh={boleh} rab={qR.data} pg={qG.data}
     segarkan={() => qc.invalidateQueries({ queryKey: ['pengawasan', proyekId] })} />
 }
 
-function FormMc0({ proyekId, nama, boleh, rab, pg, segarkan }: {
+function FormMc0({ proyekId, boleh, rab, pg, segarkan }: {
   proyekId: string
-  nama: string
   boleh: boolean
   rab: NonNullable<ReturnType<typeof useRab>['data']>
   pg: NonNullable<ReturnType<typeof usePengawasan>['data']>
@@ -74,9 +74,8 @@ function FormMc0({ proyekId, nama, boleh, rab, pg, segarkan }: {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">MC 0% · {nama}</h1>
+        <h1 className="text-lg font-semibold mr-auto">MC 0%</h1>
         <Link to={`/proyek/${proyekId}/cetak/mc0`} className="btn btn-sm btn-ghost">Cetak BA MC 0%</Link>
-        <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
       <p className="form-ket">Digunakan untuk: mencatat ukur ulang volume di lapangan sebelum pekerjaan dimulai. Selisih dengan RAB menjadi dasar CCO bila perlu.</p>
       <div className="card grid gap-3 sm:grid-cols-3">
@@ -103,7 +102,7 @@ function FormMc0({ proyekId, nama, boleh, rab, pg, segarkan }: {
                 const selisih = v === null ? null : Number(v) - num(i.volume)
                 return (
                   <tr key={i.id} style={{ borderTop: '1px solid var(--border-subtle)' }}>
-                    <td className="p-2">{i.uraian}</td><td className="p-2 text-center">{i.satuan}</td>
+                    <td className="p-2">{i.uraian}</td><td className="p-2 text-center">{satuanTampil(i.satuan)}</td>
                     <td className="p-2 num">{formatDes(BigInt(Math.round(num(i.volume) * 1e6)))}</td>
                     <td className="p-2">{boleh
                       ? <input aria-label={`Volume MC ${i.uraian}`} className="input num w-28 ml-auto" inputMode="decimal" value={vol[i.id] ?? ''}

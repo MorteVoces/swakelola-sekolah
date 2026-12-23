@@ -415,7 +415,7 @@ export function HalamanCetakKeuanganHub() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Cetak keuangan · {pr.nama_sekolah}</h1>
+        <h1 className="text-lg font-semibold mr-auto">Cetak keuangan</h1>
         <Link to={`/proyek/${id}/keuangan`} className="btn btn-sm">Kembali ke keuangan</Link>
       </div>
       <div className="card space-y-3">

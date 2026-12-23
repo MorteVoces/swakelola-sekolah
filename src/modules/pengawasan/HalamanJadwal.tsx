@@ -145,7 +145,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Kurva S rencana · {proyek.nama_sekolah}</h1>
+        <h1 className="text-lg font-semibold mr-auto">Kurva S rencana</h1>
         <span className={`badge ${status === 'Draf' ? 'warn' : status === 'Terkunci' ? 'ok' : ''}`}>{status}</span>
         <Link to={`/proyek/${proyekId}/cetak/kurva-s`} className="btn btn-sm btn-ghost">Cetak kurva S</Link>
       </div>

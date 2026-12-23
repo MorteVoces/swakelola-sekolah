@@ -35,9 +35,8 @@ export function HalamanKerusakan() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Analisis kerusakan · {qR.data.proyek.nama_sekolah}</h1>
+        <h1 className="text-lg font-semibold mr-auto">Analisis kerusakan</h1>
         <Link to={`/proyek/${proyekId}/cetak/kerusakan`} className="btn btn-sm btn-ghost">Cetak</Link>
-        <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
       <p className="form-ket">Digunakan untuk: menilai tingkat kerusakan tiap ruang rehabilitasi sebagai dasar RAB.</p>
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>

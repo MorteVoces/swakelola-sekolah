@@ -30,26 +30,29 @@ export function JadwalKlasik({ baris, jadwal, nMinggu, tanggalMulai, realisasi }
   const titik = (xs: number[]) => xs.map((v, i) => `${i + 1},${100 - Math.max(0, Math.min(100, v))}`).join(' ')
   let r = kepala
   return (
-    <div className="jadwal-klasik" style={{ ...grid, position: 'relative' }} role="table" aria-label="Jadwal pelaksanaan">
-      {bulan.length > 0 && <>
-        <div style={sel({ gridColumn: `1 / ${kolomTetap + 1}`, gridRow: 1 })} />
+    <div className="jadwal-klasik" style={{ ...grid, position: 'relative' }}>
+      <div role="table" aria-label="Jadwal pelaksanaan" style={{ display: 'contents' }}>
+      {bulan.length > 0 && <div role="row" style={{ display: 'contents' }}>
+        <div role="cell" style={sel({ gridColumn: `1 / ${kolomTetap + 1}`, gridRow: 1 })} />
         {bulan.reduce<{ el: ReactElement[]; kol: number }>((a, b) => {
           a.el.push(<div key={b.label} role="columnheader" style={sel({ gridColumn: `${a.kol} / span ${b.span}`, gridRow: 1, textAlign: 'center', fontWeight: 700 })}>{b.label}</div>)
           a.kol += b.span
           return a
         }, { el: [], kol: kolomTetap + 1 }).el}
-      </>}
+      </div>}
+      <div role="row" style={{ display: 'contents' }}>
       {['No', 'Uraian pekerjaan', 'Jumlah (Rp)', 'Bobot (%)'].map((t, i) => (
         <div key={t} role="columnheader" style={sel({ gridColumn: i + 1, gridRow: kepala, fontWeight: 700, textAlign: 'center' })}>{t}</div>
       ))}
       {Array.from({ length: nMinggu }, (_, m) => (
         <div key={m} role="columnheader" style={sel({ gridColumn: kolomTetap + 1 + m, gridRow: kepala, fontWeight: 700, textAlign: 'center' })}>M{m + 1}</div>
       ))}
+      </div>
       {baris.flatMap((b, i) => {
         const el: ReactElement[] = []
         if (kelompokBaru(i)) {
           r++
-          el.push(<div key={`k-${i}`} role="row" style={sel({ gridColumn: `1 / -1`, gridRow: r, fontWeight: 700, fontStyle: 'italic' })}>{b.kelompok}</div>)
+          el.push(<div key={`k-${i}`} role="row" style={{ display: 'contents' }}><div role="cell" style={sel({ gridColumn: '1 / -1', gridRow: r, fontWeight: 700, fontStyle: 'italic' })}>{b.kelompok}</div></div>)
         }
         r++
         const per = j.perItem.get(b.id) ?? []
@@ -74,6 +77,7 @@ export function JadwalKlasik({ baris, jadwal, nMinggu, tanggalMulai, realisasi }
           ))}
         </div>
       ))}
+      </div>
       <svg aria-hidden="true" viewBox={`0 0 ${nMinggu} 100`} preserveAspectRatio="none"
         style={{ gridColumn: `${kolomTetap + 1} / -1`, gridRow: `${kepala + 1} / ${akhirTubuh + 1}`, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 1 }}>
         <polyline points={`0,100 ${titik(j.kumulatif)}`} fill="none" stroke="var(--kurva-rencana)" strokeWidth={1.2} vectorEffect="non-scaling-stroke" />

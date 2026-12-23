@@ -13,7 +13,7 @@ export function Breadcrumb() {
   const jejak = jejakNav(pathname, nama)
   if (!jejak.length) return null
   return (
-    <nav aria-label="Breadcrumb" className="breadcrumb no-print">
+    <nav aria-label="Breadcrumb" className={`breadcrumb no-print${jejak.length <= 3 ? ' breadcrumb-pendek' : ''}`}>
       <ol className="flex flex-wrap items-center gap-1 text-sm">
         {jejak.map((j, i) => (
           <Fragment key={`${i}-${j.label}`}>

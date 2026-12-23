@@ -74,8 +74,7 @@ export function HalamanLaporan() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Cetak dokumen · {p.nama_sekolah}</h1>
-        <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
+        <h1 className="text-lg font-semibold mr-auto">Cetak dokumen</h1>
       </div>
       {!tabs.length && <p className="list-row text-sm" role="status">Anda belum ditugaskan di proyek ini. Nyalakan "Intip pekerjaan peran lain" untuk melihat dokumen.</p>}
       <div role="tablist" aria-label="Jenis laporan" className="flex flex-wrap gap-2">

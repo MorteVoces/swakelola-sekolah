@@ -33,14 +33,14 @@ test('usulan CCO berupa tabel semua item RAB: volume CCO awal = kontrak, status 
   expect(within(screen.getByRole('row', { name: /^Papan informasi/ })).getByText('Tetap')).toBeInTheDocument()
 })
 
-test('ubah volume → status Tambah, ringkasan Addendum; ambil dari backup; samakan dengan kontrak', async () => {
+test('ubah volume → status Tambah, ringkasan Adendum; ambil dari backup; samakan dengan kontrak', async () => {
   tampil()
   await userEvent.click(screen.getByRole('button', { name: 'Usulkan CCO' }))
   const vol = screen.getByLabelText('Volume CCO Papan informasi')
   await userEvent.clear(vol)
   await userEvent.type(vol, '0')
   expect(within(screen.getByRole('row', { name: /^Papan informasi/ })).getByText('Dihapus')).toBeInTheDocument()
-  expect(screen.getByRole('status', { name: 'Ringkasan CCO' })).toHaveTextContent('Addendum')
+  expect(screen.getByRole('status', { name: 'Ringkasan CCO' })).toHaveTextContent('Adendum')
   await userEvent.click(screen.getByRole('button', { name: 'Ambil volume dari backup data' }))
   expect(screen.getByLabelText('Volume CCO Pasangan bata')).toHaveValue('15')
   expect(within(screen.getByRole('row', { name: /^Pasangan bata/ })).getByText('Tambah')).toBeInTheDocument()

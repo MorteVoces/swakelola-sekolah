@@ -217,3 +217,11 @@ test('tanpa breadcrumb di luar proyek', () => {
   tampil('/')
   expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull()
 })
+
+test('pindah halaman: judul tab berganti dan fokus pindah ke isi halaman', async () => {
+  tampil('/proyek/p1/info')
+  expect(document.title).toBe('Data sekolah · SD Negeri Bantarjati 5 · Revitalisasi Sekolah')
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Menu proyek' })).getByRole('link', { name: 'Dashboard' }))
+  expect(document.title).toBe('Dashboard · SD Negeri Bantarjati 5 · Revitalisasi Sekolah')
+  expect(screen.getByRole('main')).toHaveFocus()
+})

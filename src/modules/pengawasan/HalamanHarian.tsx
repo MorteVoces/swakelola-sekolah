@@ -169,7 +169,7 @@ export function HalamanHarian() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Laporan harian · {proyek.nama_sekolah}</h1>
+        <h1 className="text-lg font-semibold mr-auto">Laporan harian</h1>
         {antre > 0 && <span className="badge warn" role="status">{antre} laporan menunggu sinyal</span>}
         <div className="flex gap-1" role="group" aria-label="Tampilan laporan">
           {(['harian', 'mingguan'] as const).map((m) => (

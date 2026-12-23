@@ -5,7 +5,8 @@ import { ArrowLeft, Menu } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Breadcrumb } from './Breadcrumb'
 import { Dock } from './Dock'
-import { proyekDariPath } from './nav-core'
+import { useDaftarProyek } from '../modules/proyek/api'
+import { judulTab, proyekDariPath } from './nav-core'
 import { PemilihProyek, Sidebar } from './Sidebar'
 
 const KUNCI_SIDEBAR = 'rs-sidebar-kecil'
@@ -42,10 +43,21 @@ export function AppShell({ children }: { children: ReactNode }) {
     document.addEventListener('keydown', esc)
     return () => document.removeEventListener('keydown', esc)
   }, [laciTerbuka])
+  const utama = useRef<HTMLElement>(null)
+  const namaProyek = useDaftarProyek().data?.find((p) => p.id === proyekId)?.nama_sekolah
+  useEffect(() => { document.title = judulTab(pathname, namaProyek) }, [pathname, namaProyek])
+  // Pindah halaman: fokus ikut ke isi halaman baru, kecuali halaman itu sudah memfokuskan isiannya sendiri
+  const pathLama = useRef(pathname)
+  useEffect(() => {
+    if (pathLama.current === pathname) return
+    pathLama.current = pathname
+    if (!utama.current?.contains(document.activeElement)) utama.current?.focus({ preventScroll: true })
+  }, [pathname])
   const ubahKecil = (k: boolean) => { setKecil(k); localStorage.setItem(KUNCI_SIDEBAR, k ? '1' : '0') }
 
   return (
     <div className="min-h-screen">
+      <button type="button" className="btn lewati no-print" onClick={() => utama.current?.focus()}>Lewati ke isi halaman</button>
       <header className="app-topbar no-print" inert={laciTerbuka}>
         <button ref={tombolMenu} type="button" className="btn btn-icon shrink-0" style={{ width: 40, height: 40 }} aria-label="Buka menu navigasi" aria-expanded={laciTerbuka} onClick={() => setLaci(true)}>
           <Menu size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -60,7 +72,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {laci && <div className="sidebar-backdrop no-print md:hidden" onClick={() => setLaci(false)} aria-hidden="true" />}
       <Sidebar ref={refLaci} terbuka={laci} kecil={kecil} tersembunyi={hp && !laci} onTutup={() => setLaci(false)} onKecil={ubahKecil} />
       <div className={`app-main-wrap${kecil ? ' sidebar-kecil' : ''}`} inert={laciTerbuka}>
-        <main className={`app-main${proyekId ? ' ada-dock' : ''}`}>{proyekId && <Breadcrumb />}{children}</main>
+        <main ref={utama} tabIndex={-1} className={`app-main${proyekId ? ' ada-dock' : ''}`}>{proyekId && <Breadcrumb />}{children}</main>
         {proyekId && !laci && <div className={kecil ? 'sidebar-kecil' : undefined}><Dock proyekId={proyekId} /></div>}
       </div>
     </div>

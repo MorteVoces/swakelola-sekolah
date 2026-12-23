@@ -88,7 +88,7 @@ export function HalamanBackupRencana() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Backup volume RAB · {qP.data.proyek.nama_sekolah}</h1>
+        <h1 className="text-lg font-semibold mr-auto">Backup volume RAB</h1>
         <p className="form-ket w-full order-last">Digunakan untuk: menghitung volume tiap item RAB dengan rumus, seperti lembar perhitungan volume di Excel.</p>
         <Link to={`/proyek/${proyekId}/rab`} className="btn btn-sm">Ke RAB</Link>
         {boleh && (

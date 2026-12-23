@@ -144,7 +144,7 @@ export function HalamanGaleri() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Galeri foto · {rab?.proyek.nama_sekolah ?? ''}</h1>
+        <h1 className="text-lg font-semibold mr-auto">Galeri foto</h1>
         {bolehUnggah && (
           <>
             <PilihFile label="Ambil foto" sumber="kamera" utama={!pilihan} onPilih={(files, sumber) => setPilihan({ files, sumber })} />
@@ -152,7 +152,6 @@ export function HalamanGaleri() {
           </>
         )}
         <Link to={`/proyek/${proyekId}/galeri/peta`} className="btn btn-sm btn-ghost">Peta foto</Link>
-        <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
 
       {pilihan && pengguna && (

@@ -56,8 +56,7 @@ export function HalamanCco() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">CCO / adendum · {proyek.nama_sekolah}</h1>
-        <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
+        <h1 className="text-lg font-semibold mr-auto">CCO / adendum</h1>
       </div>
       <p className="form-ket">Digunakan untuk: mengusulkan perubahan volume atau pekerjaan setelah RAB dikunci pengawas; Team Leader yang menyetujui.</p>
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
@@ -229,7 +228,7 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
         </table>
       </div>
       <div role="status" aria-label="Ringkasan CCO" className="text-sm num space-y-1">
-        <p><span className={`badge ${ring.jenis === 'cco' ? 'ok' : 'warn'}`}>{ring.jenis === 'cco' ? 'CCO (nilai kontrak tetap)' : 'Addendum (nilai kontrak berubah)'}</span></p>
+        <p><span className={`badge ${ring.jenis === 'cco' ? 'ok' : 'warn'}`}>{ring.jenis === 'cco' ? 'CCO (nilai kontrak tetap)' : 'Adendum (nilai kontrak berubah)'}</span></p>
         <p>Nilai kontrak {formatRupiah(ring.nilaiKontrak)} → nilai CCO {formatRupiah(ring.nilaiCco)} · Tambah {formatRupiah(ring.tambah)} · Kurang {formatRupiah(ring.kurang)} · Perubahan {ring.persen.toLocaleString('id-ID')}%</p>
         {ring.lebih10 && <p><span className="badge bad">Perubahan kumulatif {ring.persenKumulatif.toLocaleString('id-ID')}% dari kontrak awal (lebih dari 10%)</span></p>}
         {pagu.melebihi && <p><span className="badge bad">Nilai baru {formatRupiah(pagu.baru)} melebihi nilai kontrak {formatRupiah(nilaiBantuan)}</span></p>}

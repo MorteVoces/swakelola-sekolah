@@ -46,7 +46,7 @@ function Riwayat({ proyekId, boleh }: { proyekId: string; boleh: boolean }) {
       <div className="flex flex-wrap items-start gap-2">
         <div className="mr-auto">
           <h2 className="font-semibold">Riwayat laporan harian</h2>
-          <Ket>Lima laporan terakhir; buka Harian di dock untuk semua laporan</Ket>
+          <Ket>Lima laporan terakhir; buka Laporan di menu bawah untuk semua laporan</Ket>
         </div>
         {boleh && <Link to={`/proyek/${proyekId}/harian?isi=hari-ini`} className="btn btn-primary">Laporan baru</Link>}
       </div>

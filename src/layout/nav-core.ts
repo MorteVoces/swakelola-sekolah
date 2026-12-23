@@ -68,7 +68,7 @@ function menuGabungan(id: string): TabDef[] {
     { tab: 'kontrak', label: 'Kontrak', ke: `${d}/mc0`, sub: [
       { label: 'MC 0%', ke: `${d}/mc0`, milik: 'pengawas' },
       { label: 'Backup volume', ket: 'ukuran lapangan per segmen', ke: `${d}/backup`, milik: 'pengawas' },
-      { label: 'Addendum / CCO', ke: `${d}/cco`, milik: 'pengawas' },
+      { label: 'CCO / adendum', ke: `${d}/cco`, milik: 'pengawas' },
       { label: 'Revisi jadwal', ket: 'usulkan ke Team Leader', ke: `${d}/jadwal`, milik: 'pengawas' },
     ] },
     { tab: 'keuangan', label: 'Keuangan', pendek: 'Uang', ke: `${d}/keuangan`, sub: [
@@ -102,7 +102,7 @@ function menuPeran(id: string, j: Jabatan): ItemDock[] | null {
     { tab: 'kontrak', label: 'Kontrak', ke: `${d}/mc0`, sub: [
       { label: 'MC 0%', ke: `${d}/mc0` },
       { label: 'Backup volume', ket: 'ukuran lapangan per segmen', ke: `${d}/backup` },
-      { label: 'Addendum / CCO', ke: `${d}/cco` },
+      { label: 'CCO / adendum', ke: `${d}/cco` },
       { label: 'Revisi jadwal', ket: 'usulkan ke Team Leader', ke: `${d}/jadwal` },
     ] },
     cetak]
@@ -198,12 +198,25 @@ export function pindahProyek(path: string, idBaru: string): string {
   return d
 }
 
+/** Judul tab peramban: halaman, sekolah, lalu nama aplikasi, supaya banyak tab bisa dibedakan. */
+export function judulTab(path: string, namaProyek: string | undefined): string {
+  const APP = 'Revitalisasi Sekolah'
+  if (proyekDariPath(path)) {
+    const jejak = jejakNav(path, namaProyek ?? 'Proyek')
+    const halaman = jejak.length > 2 ? jejak.slice(2).map((j) => j.label).reverse().join(', ') : 'Dashboard'
+    return [halaman, namaProyek, APP].filter(Boolean).join(' · ')
+  }
+  const halaman = path === '/' ? 'Semua proyek' : path === '/proyek/baru' ? 'Proyek baru'
+    : path.startsWith('/pustaka') ? 'Master Analisa & Harga Satuan' : path === '/anggota' ? 'Pengaturan tim' : ''
+  return [halaman, APP].filter(Boolean).join(' · ')
+}
+
 /** Satu langkah breadcrumb; tanpa `ke` = halaman sekarang. */
 export interface Jejak { label: string; ke?: string }
 
 const LABEL_HALAMAN: Record<string, string> = {
-  info: 'Info proyek', rab: 'RAB', kerusakan: 'Analisis kerusakan', analisa: 'Analisa', jadwal: 'Kurva S', harian: 'Laporan harian',
-  galeri: 'Galeri foto', mc0: 'MC 0%', backup: 'Backup volume', cco: 'Addendum / CCO', keuangan: 'Keuangan', pbj: 'PBJ',
+  info: 'Data sekolah', rab: 'RAB', kerusakan: 'Analisis kerusakan', analisa: 'Analisa', jadwal: 'Kurva S', harian: 'Laporan harian',
+  galeri: 'Galeri foto', mc0: 'MC 0%', backup: 'Backup volume', cco: 'CCO / adendum', keuangan: 'Keuangan', pbj: 'PBJ',
   logistik: 'Logistik', kebutuhan: 'Kebutuhan material & HOK', laporan: 'Cetak', dokumen: 'Dokumen', riwayat: 'Riwayat',
 }
 const LABEL_CETAK: Record<string, string> = {

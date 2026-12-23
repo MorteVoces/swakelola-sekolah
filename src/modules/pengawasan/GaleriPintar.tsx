@@ -67,7 +67,7 @@ export function GaleriPintar(p: {
           <span className="block text-xs num" style={{ color: 'var(--text-secondary)' }}>{formatTanggal(tanggalFoto(f))}{f.tanggal_laporan && ' (dipindah)'}</span>
         </button>
         {p.boleh && (
-          <input type="checkbox" className="absolute left-1 top-1 h-5 w-5" aria-label={`Pilih foto ${teks}`} checked={dipilih} onChange={(e) => alih([f.id], e.target.checked)} />
+          <input type="checkbox" className="absolute left-1 top-1 h-6 w-6" aria-label={`Pilih foto ${teks}`} checked={dipilih} onChange={(e) => alih([f.id], e.target.checked)} />
         )}
       </li>
     )

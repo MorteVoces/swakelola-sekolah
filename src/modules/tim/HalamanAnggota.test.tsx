@@ -25,12 +25,12 @@ test('menambah anggota memanggil tambahAnggota dengan isian form', async () => {
   tampil()
   await u.type(screen.getByLabelText(/Nama/), 'Rina')
   await u.type(screen.getByLabelText(/Email/), 'rina@contoh.id')
-  await u.type(screen.getByLabelText(/Password sementara/), 'rahasia123')
+  await u.type(screen.getByLabelText(/Kata sandi sementara/), 'rahasia123')
   await u.click(screen.getByRole('button', { name: 'Tambah anggota' }))
   await waitFor(() =>
     expect(api.tambahAnggota).toHaveBeenCalledWith({ nama: 'Rina', email: 'rina@contoh.id', passwordSementara: 'rahasia123' }),
   )
-  expect(await screen.findByText('Rina ditambahkan. Berikan password sementara kepadanya.')).toBeInTheDocument()
+  expect(await screen.findByText('Rina ditambahkan. Berikan kata sandi sementara kepadanya.')).toBeInTheDocument()
 })
 
 test('pesan galat dari server ditampilkan', async () => {
@@ -39,7 +39,7 @@ test('pesan galat dari server ditampilkan', async () => {
   tampil()
   await u.type(screen.getByLabelText(/Nama/), 'Rina')
   await u.type(screen.getByLabelText(/Email/), 'rina@contoh.id')
-  await u.type(screen.getByLabelText(/Password sementara/), 'rahasia123')
+  await u.type(screen.getByLabelText(/Kata sandi sementara/), 'rahasia123')
   await u.click(screen.getByRole('button', { name: 'Tambah anggota' }))
   expect(await screen.findByText('Email sudah terdaftar')).toBeInTheDocument()
 })

@@ -1,6 +1,7 @@
 // Grid kurva S rencana ala Rumpaka: baris item × kolom minggu. Klik sel menyalakan/mematikan minggu, atau ketik angkanya.
 // Di kedua mode angka di sel sama: bobot item yang jatuh di minggu itu (persen dari total proyek); jumlah baris = bobot item.
 import { Fragment, useMemo, useState } from 'react'
+import { Gulir } from '../../layout/Gulir'
 import type { RabMenu } from '../../lib/db-types'
 import type { JadwalBaru } from './api-pengawasan'
 import { dariBaru, polaJadwal, polaPorsi, porsiMingguan, terapkanBobot, toggleMinggu, type Pola } from './jadwal-core'
@@ -59,7 +60,7 @@ export function GridJadwal(p: {
   }
 
   return (
-    <div className="card p-0 overflow-x-auto">
+    <Gulir label="Jadwal kurva S, geser ke samping" className="card p-0">
       <table className="tabel tabel-jadwal w-full text-sm" aria-label="Jadwal kurva S rencana" style={{ minWidth: 600 + p.nMinggu * 56 }}>
         <thead>
           <tr>
@@ -149,6 +150,6 @@ export function GridJadwal(p: {
           </tr>
         </tfoot>
       </table>
-    </div>
+    </Gulir>
   )
 }

@@ -6,7 +6,7 @@ import { Trash2 } from 'lucide-react'
 import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import { bacaAngka } from '../../lib/angka-ketik'
-import { formatTanggal } from '../../lib/format'
+import { formatTanggal, satuanTampil } from '../../lib/format'
 import { kebutuhanSumberDaya } from '../ahsp-rab/ahsp-core'
 import { PilihSatuan } from '../ahsp-rab/PilihSatuan'
 import { useRab } from '../ahsp-rab/api-rab'
@@ -80,7 +80,7 @@ export function HalamanLogistik() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Logistik · {proyek.nama_sekolah}</h1>
+        <h1 className="text-lg font-semibold mr-auto">Logistik</h1>
         <Link to={`/proyek/${proyekId}/keuangan/cetak/material`} className="btn btn-sm">Cetak buku material</Link>
         <button type="button" className="btn btn-sm" disabled={!buku.length} onClick={() => void unduh()}>Unduh Excel</button>
       </div>
@@ -121,7 +121,7 @@ export function HalamanLogistik() {
             {buku.length === 0 && <tr><td colSpan={5} className="p-2" style={{ color: 'var(--text-secondary)' }}>Belum ada mutasi material.</td></tr>}
             {buku.map((b) => (
               <tr key={b.kunci}>
-                <td className="p-2">{b.nama}</td><td className="p-2 text-center">{b.satuan}</td>
+                <td className="p-2">{b.nama}</td><td className="p-2 text-center">{satuanTampil(b.satuan)}</td>
                 <td className="p-2 num">{angka(b.masuk)}</td><td className="p-2 num">{angka(b.keluar)}</td>
                 <td className="p-2 num">{b.sisa < 0 ? <span className="badge bad" title="Keluar melebihi masuk">{angka(b.sisa)}</span> : angka(b.sisa)}</td>
               </tr>
@@ -134,7 +134,7 @@ export function HalamanLogistik() {
         <div className="card space-y-3">
           <div className="max-w-sm"><label className="label" htmlFor="lg-buku">Buku material</label>
             <select id="lg-buku" className="input" value={aktif.kunci} onChange={(e) => setPilih(e.target.value)}>
-              {buku.map((b) => <option key={b.kunci} value={b.kunci}>{b.nama} ({b.satuan})</option>)}
+              {buku.map((b) => <option key={b.kunci} value={b.kunci}>{b.nama} ({satuanTampil(b.satuan)})</option>)}
             </select></div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm" aria-label={`Buku material ${aktif.nama}`}>
@@ -145,8 +145,8 @@ export function HalamanLogistik() {
                 {aktif.baris.map((r) => (
                   <tr key={r.id}>
                     <td className="p-2 text-center num">{r.no}</td><td className="p-2 text-center">{formatTanggal(r.tanggal)}</td><td className="p-2 text-center">{r.nomor_bpb}</td>
-                    <td className="p-2 num">{r.masuk == null ? '' : `${angka(r.masuk)} ${aktif.satuan}`}</td>
-                    <td className="p-2 num">{r.keluar == null ? '' : `${angka(r.keluar)} ${aktif.satuan}`}</td>
+                    <td className="p-2 num">{r.masuk == null ? '' : `${angka(r.masuk)} ${satuanTampil(aktif.satuan)}`}</td>
+                    <td className="p-2 num">{r.keluar == null ? '' : `${angka(r.keluar)} ${satuanTampil(aktif.satuan)}`}</td>
                     <td className="p-2 num">{angka(r.sisa)}</td><td className="p-2">{r.keterangan}</td>
                     {boleh && (
                       <td className="p-2 text-right">
