@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react'
 import { bacaSheet, unduhTemplate } from './excel-io'
-import type { Galat, Hasil, KOLOM_TEMPLATE } from './excel-core'
+import type { Galat, Hasil, JenisTemplate } from './excel-core'
+import type { AcuanTemplate } from './template-impor'
 
 interface Props<T> {
   /** dipakai untuk aria-label "Pilih file Excel <label>" */
   label: string
-  sheet: keyof typeof KOLOM_TEMPLATE
+  sheet: JenisTemplate
+  /** Kode/kategori dari web yang ikut ditaruh di template. */
+  acuan?: () => AcuanTemplate
   parse: (rows: unknown[][]) => Hasil<T>
   ringkasan: (data: T) => string
   simpan: (data: T) => Promise<void>
@@ -16,7 +19,7 @@ interface Props<T> {
   labelTombol?: string
 }
 
-export function PanelImpor<T>({ label, sheet, parse, ringkasan, simpan, baca, tanpaTemplate, labelTombol = 'Impor Excel' }: Props<T>) {
+export function PanelImpor<T>({ label, sheet, acuan, parse, ringkasan, simpan, baca, tanpaTemplate, labelTombol = 'Impor Excel' }: Props<T>) {
   const input = useRef<HTMLInputElement>(null)
   const [hasil, setHasil] = useState<Hasil<T> | null>(null)
   const [galatBaca, setGalatBaca] = useState<string | null>(null)
@@ -60,7 +63,7 @@ export function PanelImpor<T>({ label, sheet, parse, ringkasan, simpan, baca, ta
           <input ref={input} type="file" accept=".xlsx" className="sr-only" aria-label={`Pilih file Excel ${label}`}
             onChange={(e) => void pilih(e.target.files?.[0])} />
         </label>
-        {!tanpaTemplate && <button type="button" className="btn btn-sm btn-ghost" onClick={() => void unduhTemplate(sheet)}>Unduh template</button>}
+        {!tanpaTemplate && <button type="button" className="btn btn-sm btn-ghost" onClick={() => void unduhTemplate(sheet, acuan?.())}>Unduh template</button>}
       </div>
       {galatBaca && <p className="field-error" role="alert">{galatBaca}</p>}
       {selesai && <p className="badge ok" role="status">{selesai}</p>}

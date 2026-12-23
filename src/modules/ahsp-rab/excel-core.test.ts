@@ -1,16 +1,17 @@
 import { KOLOM_TEMPLATE, parseAhsp, parseRab, parseSumberDaya } from './excel-core'
 import { parseDes } from './desimal'
 
-const SD = [...KOLOM_TEMPLATE.SUMBER_DAYA]
-const AH = [...KOLOM_TEMPLATE.AHSP]
+/** Judul kolom template harga dasar dan analisa versi lama: tetap harus terbaca. */
+const SD = ['Kode', 'Uraian', 'Jenis', 'Satuan', 'Harga']
+const AH = ['Kode AHSP', 'Uraian', 'Satuan', 'Kode Sumber Daya', 'Koefisien']
 const RB = [...KOLOM_TEMPLATE.RAB]
 /** Template RAB versi lama: tetap harus terbaca. */
 const RB_LAMA = ['Kategori', 'Menu', 'Jumlah Menu', 'Satuan Menu', 'Kode AHSP', 'Uraian', 'Satuan', 'Volume', 'Harga Lumpsum']
 
 test('judul kolom template', () => {
-  expect(SD).toEqual(['Kode', 'Uraian', 'Jenis', 'Satuan', 'Harga'])
-  expect(AH).toEqual(['Kode AHSP', 'Uraian', 'Satuan', 'Kode Sumber Daya', 'Koefisien'])
-  expect(RB).toEqual(['Kategori', 'Ruang', 'Jumlah Ruang', 'Satuan Ruang', 'Judul', 'Sub Judul', 'Kode Analisa', 'Uraian Pekerjaan', 'Satuan', 'Volume', 'Harga Satuan'])
+  expect(KOLOM_TEMPLATE.SUMBER_DAYA).toEqual(['Kode', 'Uraian', 'Jenis', 'Kategori', 'Satuan', 'Harga Dasar (Rp)'])
+  expect(KOLOM_TEMPLATE.AHSP).toEqual(['Kode Analisa', 'Uraian', 'Satuan', 'Kode Harga Dasar', 'Koefisien'])
+  expect(RB).toEqual(['Kategori', 'Ruang', 'Jumlah Ruang', 'Satuan Ruang', 'Judul', 'Sub Judul', 'Kode Analisa', 'Uraian Pekerjaan', 'Satuan', 'Volume', 'Harga Satuan (Rp)'])
 })
 
 test('parseSumberDaya: harga teks gaya Indonesia dan angka, jenis sinonim, baris kosong dilewati', () => {
@@ -33,7 +34,7 @@ test('parseSumberDaya: harga teks gaya Indonesia dan angka, jenis sinonim, baris
 test('parseSumberDaya: galat per baris', () => {
   const r = parseSumberDaya([SD, ['M.01', 'Semen', 'besi', 'kg', 'mahal'], ['', 'Tanpa kode', 'bahan', 'kg', 1], ['M.01', 'Dobel', 'bahan', 'kg', 1]])
   expect(r.galat).toEqual([
-    { baris: 2, pesan: "Jenis 'besi' tidak dikenal (bahan, upah, alat)" },
+    { baris: 2, pesan: "Jenis 'besi' tidak dikenal (Upah, Material, Alat)" },
     { baris: 2, pesan: "Harga 'mahal' tidak terbaca" },
     { baris: 3, pesan: 'Kode wajib diisi' },
     { baris: 4, pesan: 'Kode M.01 ganda' },
@@ -64,8 +65,8 @@ test('parseAhsp: kode sumber daya tak dikenal, koefisien salah, komponen ganda',
   )
   expect(r.galat).toEqual([
     { baris: 2, pesan: "Koefisien '0' harus angka lebih dari 0" },
-    { baris: 3, pesan: 'Kode sumber daya X.99 tidak ada di pustaka' },
-    { baris: 5, pesan: 'Sumber daya L.01 ganda di AHSP A.1' },
+    { baris: 3, pesan: 'Kode harga dasar X.99 tidak ada di web' },
+    { baris: 5, pesan: 'Kode harga dasar L.01 ganda di analisa A.1' },
   ])
 })
 
@@ -104,7 +105,7 @@ test('parseRab: galat AHSP dan lumpsum', () => {
   )
   expect(r.galat).toEqual([
     { baris: 2, pesan: 'Isi Kode Analisa atau Harga Satuan, tidak keduanya' },
-    { baris: 3, pesan: 'Kode analisa Z.9 tidak ada di pustaka' },
+    { baris: 3, pesan: 'Kode analisa Z.9 tidak ada di web' },
     { baris: 5, pesan: "Kategori 'Atap' tidak dikenal (persiapan, bangun baru, rehabilitasi, perabot)" },
     { baris: 5, pesan: "Volume '1,2,3' tidak terbaca" },
   ])

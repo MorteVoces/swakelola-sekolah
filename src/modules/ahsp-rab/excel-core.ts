@@ -2,11 +2,24 @@
 import type { JenisSumberDaya, KategoriMenu } from '../../lib/db-types'
 import { keRupiah, parseDes, type Des } from './desimal'
 
+export type JenisTemplate = 'SUMBER_DAYA' | 'AHSP' | 'RAB'
+
 export const KOLOM_TEMPLATE = {
-  SUMBER_DAYA: ['Kode', 'Uraian', 'Jenis', 'Satuan', 'Harga'],
-  AHSP: ['Kode AHSP', 'Uraian', 'Satuan', 'Kode Sumber Daya', 'Koefisien'],
-  RAB: ['Kategori', 'Ruang', 'Jumlah Ruang', 'Satuan Ruang', 'Judul', 'Sub Judul', 'Kode Analisa', 'Uraian Pekerjaan', 'Satuan', 'Volume', 'Harga Satuan'],
-} as const satisfies Record<'SUMBER_DAYA' | 'AHSP' | 'RAB', readonly string[]>
+  SUMBER_DAYA: ['Kode', 'Uraian', 'Jenis', 'Kategori', 'Satuan', 'Harga Dasar (Rp)'],
+  AHSP: ['Kode Analisa', 'Uraian', 'Satuan', 'Kode Harga Dasar', 'Koefisien'],
+  RAB: ['Kategori', 'Ruang', 'Jumlah Ruang', 'Satuan Ruang', 'Judul', 'Sub Judul', 'Kode Analisa', 'Uraian Pekerjaan', 'Satuan', 'Volume', 'Harga Satuan (Rp)'],
+} as const satisfies Record<JenisTemplate, readonly string[]>
+
+/** Nama lembar isian = nama lembar yang sama di ekspor RAB, jadi hasil ekspor pun bisa diimpor lagi. */
+export const NAMA_LEMBAR: Record<JenisTemplate, string> = { SUMBER_DAYA: 'Harga Dasar', AHSP: 'Daftar Analisa', RAB: 'RAB' }
+
+/** Nama kolom di template versi lama; file lama tetap terbaca. */
+const ALIAS: Record<JenisTemplate, Record<string, readonly string[]>> = {
+  SUMBER_DAYA: { 'Harga Dasar (Rp)': ['Harga', 'Harga Dasar'] },
+  AHSP: { 'Kode Analisa': ['Kode AHSP'], 'Kode Harga Dasar': ['Kode Sumber Daya'] },
+  RAB: { Ruang: ['Menu'], 'Jumlah Ruang': ['Jumlah Menu'], 'Satuan Ruang': ['Satuan Menu'], 'Kode Analisa': ['Kode AHSP'], 'Uraian Pekerjaan': ['Uraian'], 'Harga Satuan (Rp)': ['Harga Satuan', 'Harga Lumpsum'] },
+}
+const OPSIONAL: Record<JenisTemplate, readonly string[]> = { SUMBER_DAYA: ['Kategori'], AHSP: [], RAB: ['Judul', 'Sub Judul'] }
 
 export interface Galat {
   baris: number
@@ -33,25 +46,22 @@ const KATEGORI: Record<string, KategoriMenu> = {
   perabot: 'perabot',
 }
 
-/**
- * Petakan judul kolom → indeks; galat baris 1 untuk kolom wajib yang hilang.
- * `alias` = nama lain kolom yang sama (template lama); `opsional` = kolom yang boleh tidak ada.
- */
-function petaKolom(rows: readonly (readonly unknown[])[], kolom: readonly string[], o: { alias?: Record<string, readonly string[]>; opsional?: readonly string[] } = {}): { idx: Record<string, number>; galat: Galat[] } {
+/** Petakan judul kolom → indeks; galat baris 1 untuk kolom wajib yang hilang. */
+function petaKolom(rows: readonly (readonly unknown[])[], jenis: JenisTemplate): { idx: Record<string, number>; galat: Galat[] } {
   const kepala = (rows[0] ?? []).map(norm)
   const idx: Record<string, number> = {}
   const galat: Galat[] = []
-  for (const k of kolom) {
-    const i = [k, ...(o.alias?.[k] ?? [])].map((n) => kepala.indexOf(norm(n))).find((x) => x >= 0) ?? -1
+  for (const k of KOLOM_TEMPLATE[jenis]) {
+    const i = [k, ...(ALIAS[jenis][k] ?? [])].map((n) => kepala.indexOf(norm(n))).find((x) => x >= 0) ?? -1
     if (i >= 0) idx[k] = i
-    else if (!o.opsional?.includes(k)) galat.push({ baris: 1, pesan: `Kolom '${k}' tidak ditemukan` })
+    else if (!OPSIONAL[jenis].includes(k)) galat.push({ baris: 1, pesan: `Kolom '${k}' tidak ditemukan` })
   }
+  if (!galat.length && barisIsi(rows).next().done) galat.push({ baris: 2, pesan: `Belum ada isian di bawah judul kolom. Isi dulu lembar ${NAMA_LEMBAR[jenis]}, lalu pilih ulang filenya` })
   return { idx, galat }
 }
 
-/** Template RAB lama memakai Menu / Jumlah Menu / Satuan Menu, Kode AHSP / Uraian / Harga Lumpsum; Judul & Sub Judul boleh tidak ada. */
-const ALIAS_RAB = { Ruang: ['Menu'], 'Jumlah Ruang': ['Jumlah Menu'], 'Satuan Ruang': ['Satuan Menu'], 'Kode Analisa': ['Kode AHSP'], 'Uraian Pekerjaan': ['Uraian'], 'Harga Satuan': ['Harga Lumpsum'] }
-const OPSIONAL_RAB = ['Judul', 'Sub Judul']
+/** Baris pertama lembar ini judul kolom template `jenis` (versi baru atau lama)? */
+export const kepalaCocok = (rows: readonly (readonly unknown[])[], jenis: JenisTemplate) => !petaKolom(rows, jenis).galat.some((g) => g.baris === 1)
 
 function* barisIsi(rows: readonly (readonly unknown[])[]) {
   for (let i = 1; i < rows.length; i++) {
@@ -71,27 +81,26 @@ export interface SumberDayaImpor {
 }
 
 export function parseSumberDaya(rows: readonly (readonly unknown[])[]): Hasil<SumberDayaImpor[]> {
-  const { idx, galat } = petaKolom(rows, KOLOM_TEMPLATE.SUMBER_DAYA)
+  const { idx, galat } = petaKolom(rows, 'SUMBER_DAYA')
   if (galat.length) return { data: [], galat }
   const data: SumberDayaImpor[] = []
   const lihat = new Set<string>()
-  const iKategori = (rows[0] ?? []).map(norm).indexOf(norm('Kategori'))
   for (const { r, no } of barisIsi(rows)) {
     const kode = teks(r[idx.Kode])
     const jenisTeks = teks(r[idx.Jenis])
     const jenis = JENIS[norm(jenisTeks)]
-    const hargaMentah = r[idx.Harga]
+    const hargaMentah = r[idx['Harga Dasar (Rp)']]
     const harga = parseDes(typeof hargaMentah === 'number' ? hargaMentah : teks(hargaMentah))
     const g0 = galat.length
     if (!kode) galat.push({ baris: no, pesan: 'Kode wajib diisi' })
     else if (lihat.has(kode)) galat.push({ baris: no, pesan: `Kode ${kode} ganda` })
     if (!teks(r[idx.Uraian])) galat.push({ baris: no, pesan: 'Uraian wajib diisi' })
-    if (!jenis) galat.push({ baris: no, pesan: `Jenis '${jenisTeks}' tidak dikenal (bahan, upah, alat)` })
+    if (!jenis) galat.push({ baris: no, pesan: `Jenis '${jenisTeks}' tidak dikenal (Upah, Material, Alat)` })
     if (!teks(r[idx.Satuan])) galat.push({ baris: no, pesan: 'Satuan wajib diisi' })
     if (harga === null || harga < 0n) galat.push({ baris: no, pesan: `Harga '${teks(hargaMentah)}' tidak terbaca` })
     if (kode) lihat.add(kode)
     if (galat.length === g0) {
-      const kategori = iKategori >= 0 ? teks(r[iKategori]).slice(0, 80) : ''
+      const kategori = idx.Kategori !== undefined ? teks(r[idx.Kategori]).slice(0, 80) : ''
       data.push({ kode, nama: teks(r[idx.Uraian]), jenis: jenis!, satuan: teks(r[idx.Satuan]), harga: keRupiah(harga!), ...(kategori ? { kategori } : {}) })
     }
   }
@@ -108,28 +117,28 @@ export interface AhspImpor {
 }
 
 export function parseAhsp(rows: readonly (readonly unknown[])[], kodeSumberDaya: Set<string>): Hasil<AhspImpor[]> {
-  const { idx, galat } = petaKolom(rows, KOLOM_TEMPLATE.AHSP)
+  const { idx, galat } = petaKolom(rows, 'AHSP')
   if (galat.length) return { data: [], galat }
   const peta = new Map<string, AhspImpor>()
   for (const { r, no } of barisIsi(rows)) {
-    const kode = teks(r[idx['Kode AHSP']])
-    const kodeSd = teks(r[idx['Kode Sumber Daya']])
+    const kode = teks(r[idx['Kode Analisa']])
+    const kodeSd = teks(r[idx['Kode Harga Dasar']])
     const koefMentah = r[idx.Koefisien]
     const koef = parseDes(typeof koefMentah === 'number' ? koefMentah : teks(koefMentah))
     if (!kode) {
-      galat.push({ baris: no, pesan: 'Kode AHSP wajib diisi' })
+      galat.push({ baris: no, pesan: 'Kode Analisa wajib diisi' })
       continue
     }
     let a = peta.get(kode)
     if (!a) {
       a = { kode, uraian: teks(r[idx.Uraian]), satuan: teks(r[idx.Satuan]), komponen: [] }
-      if (!a.uraian) galat.push({ baris: no, pesan: `Uraian AHSP ${kode} wajib diisi di baris pertamanya` })
+      if (!a.uraian) galat.push({ baris: no, pesan: `Uraian analisa ${kode} wajib diisi di baris pertamanya` })
       peta.set(kode, a)
     }
     const g0 = galat.length
     if (koef === null || koef <= 0n) galat.push({ baris: no, pesan: `Koefisien '${teks(koefMentah)}' harus angka lebih dari 0` })
-    if (!kodeSumberDaya.has(kodeSd)) galat.push({ baris: no, pesan: `Kode sumber daya ${kodeSd || '(kosong)'} tidak ada di pustaka` })
-    else if (a.komponen.some((k) => k.kode_sumber_daya === kodeSd)) galat.push({ baris: no, pesan: `Sumber daya ${kodeSd} ganda di AHSP ${kode}` })
+    if (!kodeSumberDaya.has(kodeSd)) galat.push({ baris: no, pesan: `Kode harga dasar ${kodeSd || '(kosong)'} tidak ada di web` })
+    else if (a.komponen.some((k) => k.kode_sumber_daya === kodeSd)) galat.push({ baris: no, pesan: `Kode harga dasar ${kodeSd} ganda di analisa ${kode}` })
     if (galat.length === g0) a.komponen.push({ kode_sumber_daya: kodeSd, koefisien: koef! })
   }
   return { data: [...peta.values()], galat }
@@ -142,7 +151,7 @@ export interface RabImpor {
 }
 
 export function parseRab(rows: readonly (readonly unknown[])[], kodeAhsp: Set<string>): Hasil<RabImpor> {
-  const { idx, galat } = petaKolom(rows, KOLOM_TEMPLATE.RAB, { alias: ALIAS_RAB, opsional: OPSIONAL_RAB })
+  const { idx, galat } = petaKolom(rows, 'RAB')
   const data: RabImpor = { menu: [], item: [] }
   if (galat.length) return { data, galat }
   const indeksMenu = new Map<string, number>()
@@ -155,7 +164,7 @@ export function parseRab(rows: readonly (readonly unknown[])[], kodeAhsp: Set<st
     const uraian = teks(r[idx['Uraian Pekerjaan']])
     const judul = idx.Judul === undefined ? '' : teks(r[idx.Judul]).replace(/›/g, '-')
     const subJudul = idx['Sub Judul'] === undefined ? '' : teks(r[idx['Sub Judul']]).replace(/›/g, '-')
-    const hargaMentah = r[idx['Harga Satuan']]
+    const hargaMentah = r[idx['Harga Satuan (Rp)']]
     const adaHarga = teks(hargaMentah) !== ''
     const harga = adaHarga ? parseDes(typeof hargaMentah === 'number' ? hargaMentah : teks(hargaMentah)) : null
     const volMentah = r[idx.Volume]
@@ -165,7 +174,7 @@ export function parseRab(rows: readonly (readonly unknown[])[], kodeAhsp: Set<st
     if (!kategori) galat.push({ baris: no, pesan: `Kategori '${katTeks}' tidak dikenal (persiapan, bangun baru, rehabilitasi, perabot)` })
     if (!namaMenu) galat.push({ baris: no, pesan: 'Ruang wajib diisi' })
     if (kode && adaHarga) galat.push({ baris: no, pesan: 'Isi Kode Analisa atau Harga Satuan, tidak keduanya' })
-    else if (kode && !kodeAhsp.has(kode)) galat.push({ baris: no, pesan: `Kode analisa ${kode} tidak ada di pustaka` })
+    else if (kode && !kodeAhsp.has(kode)) galat.push({ baris: no, pesan: `Kode analisa ${kode} tidak ada di web` })
     else if (adaHarga && (harga === null || harga < 0n)) galat.push({ baris: no, pesan: `Harga satuan '${teks(hargaMentah)}' tidak terbaca` })
     if (volume === null || volume < 0n) galat.push({ baris: no, pesan: `Volume '${teks(volMentah)}' tidak terbaca` })
     if (!uraian) galat.push({ baris: no, pesan: 'Uraian pekerjaan wajib diisi' })

@@ -51,7 +51,7 @@ export function ImporExcel(p: {
               <input type="file" accept=".xlsx" className="sr-only" aria-label="Pilih file Excel RAB" disabled={!!status || !p.ahsp}
                 onChange={(e) => { void baca(e.target.files?.[0]); e.target.value = '' }} />
             </label>
-            <button type="button" className="btn btn-ghost" onClick={() => void unduhTemplate('RAB')}>Unduh template</button>
+            <button type="button" className="btn btn-ghost" onClick={() => void unduhTemplate('RAB', { kode: p.ahsp })}>Unduh template</button>
           </div>
           {!isi && <p className="form-ket">Bisa file RAB lengkap dari tim, template web, atau tabel RAB biasa. Isinya ditambahkan di bawah RAB yang sudah ada.</p>}
           {!p.ahsp && <p className="text-sm" role="status">Memuat daftar analisa</p>}
