@@ -1,5 +1,5 @@
 // Kurva S templat klasik: tabel jadwal pelaksanaan (bobot per minggu sebagai batang) dengan garis kurva S di atas kolom minggu.
-// Grid CSS: area kolom minggu ditumpuk SVG kurva kumulatif (grid item yang menumpang di sel yang sama).
+// Grid CSS: kurva kumulatif menumpang di area kolom minggu yang sama.
 import type { CSSProperties, ReactElement } from 'react'
 import { angkaRupiah } from '../../lib/format'
 import { kolomBulan, susunJadwalKlasik } from './jadwal-klasik'
@@ -28,6 +28,17 @@ export function JadwalKlasik({ baris, jadwal, nMinggu, tanggalMulai, realisasi }
   const barisKelompok = baris.filter((_, i) => kelompokBaru(i)).length
   const akhirTubuh = kepala + baris.length + barisKelompok
   const titik = (xs: number[]) => xs.map((v, i) => `${i + 1},${100 - Math.max(0, Math.min(100, v))}`).join(' ')
+  // Garis kurva sebagai gambar latar: tidak meninggikan baris, dan tetap menyambung bila tabel berlanjut ke halaman berikutnya.
+  // Gambar latar tidak bisa membaca var(), jadi nilai token warna diambil dulu.
+  const kurva = (xs: number[], token: string, putus = ''): CSSProperties => {
+    const warna = getComputedStyle(document.documentElement).getPropertyValue(token).trim()
+    const gambar = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${nMinggu} 100" preserveAspectRatio="none"><polyline points="0,100 ${titik(xs)}" fill="none" stroke="${warna}" stroke-width="1.2" stroke-dasharray="${putus}" vector-effect="non-scaling-stroke"/></svg>`
+    return {
+      gridColumn: `${kolomTetap + 1} / -1`, gridRow: `${kepala + 1} / ${akhirTubuh + 1}`, zIndex: 1, pointerEvents: 'none',
+      background: `url("data:image/svg+xml,${encodeURIComponent(gambar)}") 0 0 / 100% 100% no-repeat`,
+      printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact',
+    }
+  }
   let r = kepala
   return (
     <div className="jadwal-klasik" style={{ ...grid, position: 'relative' }}>
@@ -78,11 +89,8 @@ export function JadwalKlasik({ baris, jadwal, nMinggu, tanggalMulai, realisasi }
         </div>
       ))}
       </div>
-      <svg aria-hidden="true" viewBox={`0 0 ${nMinggu} 100`} preserveAspectRatio="none"
-        style={{ gridColumn: `${kolomTetap + 1} / -1`, gridRow: `${kepala + 1} / ${akhirTubuh + 1}`, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 1 }}>
-        <polyline points={`0,100 ${titik(j.kumulatif)}`} fill="none" stroke="var(--kurva-rencana)" strokeWidth={1.2} vectorEffect="non-scaling-stroke" />
-        {realisasi?.length ? <polyline points={`0,100 ${titik(realisasi)}`} fill="none" stroke="var(--kurva-realisasi)" strokeWidth={1.2} strokeDasharray="3 2" vectorEffect="non-scaling-stroke" /> : null}
-      </svg>
+      <div data-kurva="rencana" aria-hidden="true" style={kurva(j.kumulatif, '--kurva-rencana')} />
+      {realisasi?.length ? <div data-kurva="realisasi" aria-hidden="true" style={kurva(realisasi, '--kurva-realisasi', '3 2')} /> : null}
     </div>
   )
 }
