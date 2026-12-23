@@ -4,11 +4,13 @@ import { parseDes } from './desimal'
 const SD = [...KOLOM_TEMPLATE.SUMBER_DAYA]
 const AH = [...KOLOM_TEMPLATE.AHSP]
 const RB = [...KOLOM_TEMPLATE.RAB]
+/** Template RAB versi lama: tetap harus terbaca. */
+const RB_LAMA = ['Kategori', 'Menu', 'Jumlah Menu', 'Satuan Menu', 'Kode AHSP', 'Uraian', 'Satuan', 'Volume', 'Harga Lumpsum']
 
 test('judul kolom template', () => {
   expect(SD).toEqual(['Kode', 'Uraian', 'Jenis', 'Satuan', 'Harga'])
   expect(AH).toEqual(['Kode AHSP', 'Uraian', 'Satuan', 'Kode Sumber Daya', 'Koefisien'])
-  expect(RB).toEqual(['Kategori', 'Menu', 'Jumlah Menu', 'Satuan Menu', 'Kode AHSP', 'Uraian', 'Satuan', 'Volume', 'Harga Lumpsum'])
+  expect(RB).toEqual(['Kategori', 'Menu', 'Jumlah Menu', 'Satuan Menu', 'Judul', 'Sub Judul', 'Kode Analisa', 'Uraian Pekerjaan', 'Satuan', 'Volume', 'Harga Satuan'])
 })
 
 test('parseSumberDaya: harga teks gaya Indonesia dan angka, jenis sinonim, baris kosong dilewati', () => {
@@ -40,7 +42,7 @@ test('parseSumberDaya: galat per baris', () => {
 
 test('judul kolom dikenali tanpa beda huruf besar dan spasi; kolom hilang = satu galat', () => {
   expect(parseSumberDaya([[' kode ', 'URAIAN', 'jenis', 'Satuan', 'harga'], ['A', 'B', 'bahan', 'kg', 1]]).galat).toEqual([])
-  expect(parseRab([RB.filter((k) => k !== 'Volume')], new Set()).galat).toEqual([{ baris: 1, pesan: "Kolom 'Volume' tidak ditemukan" }])
+  expect(parseRab([RB_LAMA.filter((k) => k !== 'Volume')], new Set()).galat).toEqual([{ baris: 1, pesan: "Kolom 'Volume' tidak ditemukan" }])
 })
 
 test('parseAhsp: mengelompokkan baris per kode walau berselang-seling', () => {
@@ -67,10 +69,10 @@ test('parseAhsp: kode sumber daya tak dikenal, koefisien salah, komponen ganda',
   ])
 })
 
-test('parseRab: menu dan item, kategori sinonim, lumpsum', () => {
+test('parseRab template lama (Kode AHSP, Uraian, Harga Lumpsum): menu dan item, kategori sinonim, harga satuan', () => {
   const r = parseRab(
     [
-      RB,
+      RB_LAMA,
       ['Persiapan', 'Pekerjaan persiapan', 1, 'LS', '', 'Papan informasi', 'set', 1, '1.200.000'],
       ['Rehab', 'Ruang Kelas', 2, 'Ruang', 'A.1', 'Pasangan bata', 'm2', '12,5', ''],
       ['Rehab', 'Ruang Kelas', 2, 'Ruang', 'A.2', 'Plester', 'm2', 25, null],
@@ -92,13 +94,13 @@ test('parseRab: menu dan item, kategori sinonim, lumpsum', () => {
 
 test('parseRab: galat AHSP dan lumpsum', () => {
   const r = parseRab(
-    [RB, ['Rehab', 'Kelas', 1, 'Ruang', 'A.1', 'X', 'm2', 1, 5000], ['Rehab', 'Kelas', 1, 'Ruang', 'Z.9', 'Y', 'm2', 1, ''], ['Rehab', 'Kelas', 1, 'Ruang', '', 'Z', 'ls', 1, ''], ['Atap', 'Kelas', 1, 'Ruang', 'A.1', 'X', 'm2', '1,2,3', '']],
+    [RB_LAMA, ['Rehab', 'Kelas', 1, 'Ruang', 'A.1', 'X', 'm2', 1, 5000], ['Rehab', 'Kelas', 1, 'Ruang', 'Z.9', 'Y', 'm2', 1, ''], ['Rehab', 'Kelas', 1, 'Ruang', '', 'Z', 'ls', 1, ''], ['Atap', 'Kelas', 1, 'Ruang', 'A.1', 'X', 'm2', '1,2,3', '']],
     new Set(['A.1']),
   )
   expect(r.galat).toEqual([
-    { baris: 2, pesan: 'Isi Kode AHSP atau Harga Lumpsum, tidak keduanya' },
-    { baris: 3, pesan: 'Kode AHSP Z.9 tidak ada di pustaka' },
-    { baris: 4, pesan: 'Baris tanpa Kode AHSP wajib punya Harga Lumpsum' },
+    { baris: 2, pesan: 'Isi Kode Analisa atau Harga Satuan, tidak keduanya' },
+    { baris: 3, pesan: 'Kode analisa Z.9 tidak ada di pustaka' },
+    { baris: 4, pesan: 'Baris tanpa Kode Analisa wajib punya Harga Satuan' },
     { baris: 5, pesan: "Kategori 'Atap' tidak dikenal (persiapan, bangun baru, rehabilitasi, perabot)" },
     { baris: 5, pesan: "Volume '1,2,3' tidak terbaca" },
   ])
@@ -106,13 +108,38 @@ test('parseRab: galat AHSP dan lumpsum', () => {
 
 test('parseRab: Jumlah/Satuan Menu berbeda untuk menu yang sama jadi galat per baris', () => {
   const r = parseRab(
-    [RB, ['Rehab', 'Kelas', 2, 'Ruang', '', 'Papan', 'ls', 1, 1000], ['Rehab', 'Kelas', 3, 'Ruang', '', 'Bowplank', 'ls', 1, 1000], ['Rehab', 'Kelas', 2, 'Unit', '', 'Pagar', 'ls', 1, 1000]],
+    [RB_LAMA, ['Rehab', 'Kelas', 2, 'Ruang', '', 'Papan', 'ls', 1, 1000], ['Rehab', 'Kelas', 3, 'Ruang', '', 'Bowplank', 'ls', 1, 1000], ['Rehab', 'Kelas', 2, 'Unit', '', 'Pagar', 'ls', 1, 1000]],
     new Set(),
   )
   expect(r.galat).toEqual([
     { baris: 3, pesan: 'Jumlah/Satuan Menu berbeda dengan baris sebelumnya untuk menu ini' },
     { baris: 4, pesan: 'Jumlah/Satuan Menu berbeda dengan baris sebelumnya untuk menu ini' },
   ])
+})
+
+test('parseRab template baru: Judul dan Sub Judul jadi jenjang RAB (Judul › Sub judul); kolom bisa berurutan bebas', () => {
+  const r = parseRab(
+    [
+      RB,
+      ['Rehabilitasi', 'Ruang Kelas 1', 1, 'Ruang', 'Pekerjaan beton', 'Sloof', 'A.1', 'Beton sloof 15/20', 'm3', '0,8', ''],
+      ['Rehabilitasi', 'Ruang Kelas 1', 1, 'Ruang', 'Pekerjaan beton', '', '', 'Uji beton', 'ls', 1, 500000],
+      ['Rehabilitasi', 'Ruang Kelas 1', 1, 'Ruang', '', '', '', 'Papan nama', 'bh', 1, 300000],
+    ],
+    new Set(['A.1']),
+  )
+  expect(r.galat).toEqual([])
+  expect(r.data.item.map((i) => [i.uraian, i.kelompok])).toEqual([
+    ['Beton sloof 15/20', 'Pekerjaan beton › Sloof'], ['Uji beton', 'Pekerjaan beton'], ['Papan nama', ''],
+  ])
+  const acak = [RB[7], RB[0], RB[1], RB[2], RB[3], RB[9], RB[8], RB[10], RB[6]]
+  const r2 = parseRab([acak, ['Papan', 'Persiapan', 'Umum', 1, 'Ls', 1, 'bh', 250000, '']], new Set())
+  expect(r2.galat).toEqual([])
+  expect(r2.data.item[0]).toMatchObject({ uraian: 'Papan', satuan: 'bh', harga_manual: 250000n, kelompok: '' })
+})
+
+test('parseRab: Sub Judul tanpa Judul jadi galat', () => {
+  const r = parseRab([RB, ['Rehabilitasi', 'Kelas', 1, 'Ruang', '', 'Sloof', '', 'X', 'ls', 1, 1000]], new Set())
+  expect(r.galat).toEqual([{ baris: 2, pesan: 'Sub Judul diisi tapi Judul kosong' }])
 })
 
 test('parseSumberDaya: Uraian dan Satuan wajib', () => {

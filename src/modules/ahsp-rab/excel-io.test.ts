@@ -16,6 +16,25 @@ test('template RAB berisi judul kolom KOLOM_TEMPLATE.RAB', async () => {
   expect((ws.getRow(1).values as unknown[]).slice(1)).toEqual([...KOLOM_TEMPLATE.RAB])
 })
 
+test('template RAB rapi: lembar Petunjuk lebih dulu, judul kolom beku dengan catatan, dropdown Kategori & Satuan, contoh di lembar sendiri', async () => {
+  const wb = await buka(await templateXlsx('RAB'))
+  expect(wb.worksheets.map((w) => w.name)).toEqual(['Petunjuk', 'RAB', 'Contoh'])
+  const ws = wb.getWorksheet('RAB')!
+  expect(ws.rowCount).toBe(1)
+  expect(ws.views[0]).toMatchObject({ state: 'frozen', ySplit: 1 })
+  const kol = (n: string) => KOLOM_TEMPLATE.RAB.indexOf(n as never) + 1
+  expect(ws.getRow(1).getCell(kol('Kode Analisa')).note).toBeTruthy()
+  const dv = (n: string) => ws.getCell(2, kol(n)).dataValidation
+  expect(dv('Kategori')).toMatchObject({ type: 'list', formulae: ['"Persiapan,Bangun baru,Rehabilitasi,Perabot"'] })
+  expect(dv('Satuan')).toMatchObject({ type: 'list' })
+  expect(dv('Satuan Menu')).toMatchObject({ type: 'list' })
+  expect(dv('Volume')).toMatchObject({ type: 'decimal' })
+  expect(teksSemua(wb.getWorksheet('Petunjuk')!)).toEqual(expect.arrayContaining(['Cara mengisi template RAB', 'Kolom', 'Wajib', 'Pilihan Kategori']))
+  const ct = wb.getWorksheet('Contoh')!
+  expect((ct.getRow(2).values as unknown[]).slice(1)).toEqual([...KOLOM_TEMPLATE.RAB])
+  expect(teksSemua(ct)).toEqual(expect.arrayContaining(['Pekerjaan beton', 'Sloof', 'Kolom']))
+})
+
 test('tulisRabXlsx menulis rumus jumlah, subtotal, total dengan nilai sama dengan hitungRab', async () => {
   const data = dataRabContoh({ lumpsum: true }) as unknown as DataRab
   const ws = (await buka(await tulisRabXlsx(data))).getWorksheet('RAB')!

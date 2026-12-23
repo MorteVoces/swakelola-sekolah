@@ -5,7 +5,7 @@ import { keRupiah, parseDes, type Des } from './desimal'
 export const KOLOM_TEMPLATE = {
   SUMBER_DAYA: ['Kode', 'Uraian', 'Jenis', 'Satuan', 'Harga'],
   AHSP: ['Kode AHSP', 'Uraian', 'Satuan', 'Kode Sumber Daya', 'Koefisien'],
-  RAB: ['Kategori', 'Menu', 'Jumlah Menu', 'Satuan Menu', 'Kode AHSP', 'Uraian', 'Satuan', 'Volume', 'Harga Lumpsum'],
+  RAB: ['Kategori', 'Menu', 'Jumlah Menu', 'Satuan Menu', 'Judul', 'Sub Judul', 'Kode Analisa', 'Uraian Pekerjaan', 'Satuan', 'Volume', 'Harga Satuan'],
 } as const satisfies Record<'SUMBER_DAYA' | 'AHSP' | 'RAB', readonly string[]>
 
 export interface Galat {
@@ -33,18 +33,25 @@ const KATEGORI: Record<string, KategoriMenu> = {
   perabot: 'perabot',
 }
 
-/** Petakan judul kolom → indeks; galat baris 1 untuk kolom yang hilang. */
-function petaKolom(rows: readonly (readonly unknown[])[], kolom: readonly string[]): { idx: Record<string, number>; galat: Galat[] } {
+/**
+ * Petakan judul kolom → indeks; galat baris 1 untuk kolom wajib yang hilang.
+ * `alias` = nama lain kolom yang sama (template lama); `opsional` = kolom yang boleh tidak ada.
+ */
+function petaKolom(rows: readonly (readonly unknown[])[], kolom: readonly string[], o: { alias?: Record<string, readonly string[]>; opsional?: readonly string[] } = {}): { idx: Record<string, number>; galat: Galat[] } {
   const kepala = (rows[0] ?? []).map(norm)
   const idx: Record<string, number> = {}
   const galat: Galat[] = []
   for (const k of kolom) {
-    const i = kepala.indexOf(norm(k))
-    if (i < 0) galat.push({ baris: 1, pesan: `Kolom '${k}' tidak ditemukan` })
-    else idx[k] = i
+    const i = [k, ...(o.alias?.[k] ?? [])].map((n) => kepala.indexOf(norm(n))).find((x) => x >= 0) ?? -1
+    if (i >= 0) idx[k] = i
+    else if (!o.opsional?.includes(k)) galat.push({ baris: 1, pesan: `Kolom '${k}' tidak ditemukan` })
   }
   return { idx, galat }
 }
+
+/** Template RAB lama memakai Kode AHSP / Uraian / Harga Lumpsum; Judul & Sub Judul boleh tidak ada. */
+const ALIAS_RAB = { 'Kode Analisa': ['Kode AHSP'], 'Uraian Pekerjaan': ['Uraian'], 'Harga Satuan': ['Harga Lumpsum'] }
+const OPSIONAL_RAB = ['Judul', 'Sub Judul']
 
 function* barisIsi(rows: readonly (readonly unknown[])[]) {
   for (let i = 1; i < rows.length; i++) {
@@ -130,11 +137,12 @@ export function parseAhsp(rows: readonly (readonly unknown[])[], kodeSumberDaya:
 
 export interface RabImpor {
   menu: { kategori: KategoriMenu; nama: string; jumlah: number; satuan: string }[]
-  item: { menuIndex: number; kode_ahsp: string | null; uraian: string; satuan: string; volume: Des; harga_manual: bigint | null }[]
+  /** `kelompok` = jenjang RAB "Judul › Sub judul" (kosong = ditebak dari uraian). */
+  item: { menuIndex: number; kelompok: string; kode_ahsp: string | null; uraian: string; satuan: string; volume: Des; harga_manual: bigint | null }[]
 }
 
 export function parseRab(rows: readonly (readonly unknown[])[], kodeAhsp: Set<string>): Hasil<RabImpor> {
-  const { idx, galat } = petaKolom(rows, KOLOM_TEMPLATE.RAB)
+  const { idx, galat } = petaKolom(rows, KOLOM_TEMPLATE.RAB, { alias: ALIAS_RAB, opsional: OPSIONAL_RAB })
   const data: RabImpor = { menu: [], item: [] }
   if (galat.length) return { data, galat }
   const indeksMenu = new Map<string, number>()
@@ -143,8 +151,11 @@ export function parseRab(rows: readonly (readonly unknown[])[], kodeAhsp: Set<st
     const katTeks = teks(r[idx.Kategori])
     const kategori = KATEGORI[norm(katTeks)]
     const namaMenu = teks(r[idx.Menu])
-    const kode = teks(r[idx['Kode AHSP']])
-    const hargaMentah = r[idx['Harga Lumpsum']]
+    const kode = teks(r[idx['Kode Analisa']])
+    const uraian = teks(r[idx['Uraian Pekerjaan']])
+    const judul = idx.Judul === undefined ? '' : teks(r[idx.Judul]).replace(/›/g, '-')
+    const subJudul = idx['Sub Judul'] === undefined ? '' : teks(r[idx['Sub Judul']]).replace(/›/g, '-')
+    const hargaMentah = r[idx['Harga Satuan']]
     const adaHarga = teks(hargaMentah) !== ''
     const harga = adaHarga ? parseDes(typeof hargaMentah === 'number' ? hargaMentah : teks(hargaMentah)) : null
     const volMentah = r[idx.Volume]
@@ -153,12 +164,13 @@ export function parseRab(rows: readonly (readonly unknown[])[], kodeAhsp: Set<st
 
     if (!kategori) galat.push({ baris: no, pesan: `Kategori '${katTeks}' tidak dikenal (persiapan, bangun baru, rehabilitasi, perabot)` })
     if (!namaMenu) galat.push({ baris: no, pesan: 'Menu wajib diisi' })
-    if (kode && adaHarga) galat.push({ baris: no, pesan: 'Isi Kode AHSP atau Harga Lumpsum, tidak keduanya' })
-    else if (kode && !kodeAhsp.has(kode)) galat.push({ baris: no, pesan: `Kode AHSP ${kode} tidak ada di pustaka` })
-    else if (!kode && !adaHarga) galat.push({ baris: no, pesan: 'Baris tanpa Kode AHSP wajib punya Harga Lumpsum' })
-    else if (adaHarga && (harga === null || harga < 0n)) galat.push({ baris: no, pesan: `Harga lumpsum '${teks(hargaMentah)}' tidak terbaca` })
+    if (kode && adaHarga) galat.push({ baris: no, pesan: 'Isi Kode Analisa atau Harga Satuan, tidak keduanya' })
+    else if (kode && !kodeAhsp.has(kode)) galat.push({ baris: no, pesan: `Kode analisa ${kode} tidak ada di pustaka` })
+    else if (!kode && !adaHarga) galat.push({ baris: no, pesan: 'Baris tanpa Kode Analisa wajib punya Harga Satuan' })
+    else if (adaHarga && (harga === null || harga < 0n)) galat.push({ baris: no, pesan: `Harga satuan '${teks(hargaMentah)}' tidak terbaca` })
     if (volume === null || volume < 0n) galat.push({ baris: no, pesan: `Volume '${teks(volMentah)}' tidak terbaca` })
-    if (!teks(r[idx.Uraian])) galat.push({ baris: no, pesan: 'Uraian wajib diisi' })
+    if (!uraian) galat.push({ baris: no, pesan: 'Uraian pekerjaan wajib diisi' })
+    if (subJudul && !judul) galat.push({ baris: no, pesan: 'Sub Judul diisi tapi Judul kosong' })
     if (!Number.isInteger(jumlahMenu) || jumlahMenu < 1) galat.push({ baris: no, pesan: 'Jumlah Menu harus bilangan bulat ≥ 1' })
     if (galat.length !== g0) continue
 
@@ -175,8 +187,9 @@ export function parseRab(rows: readonly (readonly unknown[])[], kodeAhsp: Set<st
     }
     data.item.push({
       menuIndex: mi,
+      kelompok: [judul, subJudul].filter(Boolean).join(' › ').slice(0, 80),
       kode_ahsp: kode || null,
-      uraian: teks(r[idx.Uraian]),
+      uraian,
       satuan: teks(r[idx.Satuan]),
       volume: volume!,
       harga_manual: harga === null ? null : keRupiah(harga),

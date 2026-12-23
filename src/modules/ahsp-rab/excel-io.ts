@@ -6,6 +6,7 @@ import { hitungRab } from './ahsp-core'
 import { keTeksDb } from './desimal'
 import { keBarisRab } from './rab-data'
 import { susunBerjenjang } from './rab-tabel-core'
+import { isiTemplateRab } from './template-rab'
 import { analisaTerpakai, HURUF_JENIS, LABEL_JENIS_ANALISA } from './analisa-core'
 import { jumlahMinggu, kurvaRencana } from '../pengawasan/progres-core'
 import { porsiMingguan, type JadwalBentuk } from '../pengawasan/jadwal-core'
@@ -83,12 +84,16 @@ export function unduhBuffer(buf: ArrayBuffer, namaFile: string): void {
 const CONTOH: Record<keyof typeof KOLOM_TEMPLATE, unknown[]> = {
   SUMBER_DAYA: ['M.01', 'Semen Portland', 'bahan', 'kg', 1300],
   AHSP: ['A.4.4.1', 'Pasangan dinding bata merah 1:4', 'm2', 'M.01', 11.5],
-  RAB: ['rehabilitasi', 'Ruang Kelas', 2, 'Ruang', 'A.4.4.1', 'Pasangan dinding bata merah 1:4', 'm2', 12.5, ''],
+  RAB: [],
 }
 
 export async function templateXlsx(jenis: keyof typeof KOLOM_TEMPLATE): Promise<ArrayBuffer> {
   const Excel = await muatExcel()
   const wb = new Excel.Workbook()
+  if (jenis === 'RAB') {
+    isiTemplateRab(wb)
+    return (await wb.xlsx.writeBuffer()) as ArrayBuffer
+  }
   const ws = wb.addWorksheet(jenis)
   ws.addRow([...KOLOM_TEMPLATE[jenis]])
   ws.addRow(CONTOH[jenis])
