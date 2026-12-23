@@ -1,5 +1,6 @@
 // Dialog modal sederhana: fokus masuk, Escape menutup, Tab berputar di dalam, fokus kembali saat ditutup.
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 export function Dialog({ judul, onTutup, lebar = 'max-w-3xl', children }: { judul: string; onTutup: () => void; lebar?: string; children: ReactNode }) {
   const kotak = useRef<HTMLDivElement>(null)
@@ -17,7 +18,8 @@ export function Dialog({ judul, onTutup, lebar = 'max-w-3xl', children }: { judu
     if (e.shiftKey && document.activeElement === pertama) { e.preventDefault(); terakhir.focus() }
     else if (!e.shiftKey && document.activeElement === terakhir) { e.preventDefault(); pertama.focus() }
   }
-  return (
+  // Dirender di body: .card memakai backdrop-filter, yang mengurung elemen fixed di dalam kartu pemanggilnya.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto p-4" style={{ background: 'var(--overlay)' }} onClick={(e) => { if (e.target === e.currentTarget) onTutup() }}>
       <div ref={kotak} role="dialog" aria-modal="true" aria-label={judul} className={`card w-full ${lebar} space-y-3`} onKeyDown={tombol}>
         <div className="flex items-center gap-2">
@@ -26,6 +28,7 @@ export function Dialog({ judul, onTutup, lebar = 'max-w-3xl', children }: { judu
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
