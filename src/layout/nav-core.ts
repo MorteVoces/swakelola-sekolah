@@ -1,7 +1,7 @@
 // Navigasi ala RumpakaSupervisor: tab dock bawah per proyek, tab aktif dari rute, aksi tombol + per jabatan.
 import type { Jabatan } from '../lib/db-types'
 
-export type TabDock = 'dashboard' | 'rab' | 'kerusakan' | 'analisa' | 'kurva' | 'laporan' | 'kontrak' | 'keuangan' | 'pbj' | 'logistik' | 'cetak'
+export type TabDock = 'dashboard' | 'rab' | 'backup' | 'kerusakan' | 'analisa' | 'kurva' | 'laporan' | 'kontrak' | 'keuangan' | 'pbj' | 'logistik' | 'cetak'
 /** lihatSaja: tampil hanya karena "intip pekerjaan peran lain" (bukan jabatan sendiri). */
 export interface SubDock { label: string; ket?: string; ke: string; lihatSaja?: boolean }
 export interface ItemDock { tab: TabDock; label: string; ke: string; sub?: SubDock[]; lihatSaja?: boolean }
@@ -20,6 +20,7 @@ export function tabAktif(path: string): TabDock | null {
   if (/^\/analisa\b/.test(s)) return 'analisa'
   if (/^\/jadwal\b|^\/cetak\/kurva-s\b/.test(s)) return 'kurva'
   if (/^\/kerusakan\b|^\/cetak\/kerusakan\b/.test(s)) return 'kerusakan'
+  if (/^\/rab\/backup\b/.test(s)) return 'backup'
   if (/^\/rab\b|^\/cetak\/(rab|boq|rpd|rpd-mingguan|rks)\b/.test(s)) return 'rab'
   if (/^\/(harian|galeri)\b|^\/cetak\/harian\b/.test(s)) return 'laporan'
   if (/^\/(mc0|cco|backup)\b|^\/cetak\/(mc0|cco|backup)\b/.test(s)) return 'kontrak'
@@ -57,8 +58,8 @@ function menuGabungan(id: string): TabDef[] {
       { label: 'Analisa', ket: 'harga dasar & analisa', ke: `${d}/analisa`, milik: 'perencana' },
       { label: 'Kurva S', ket: 'jadwal rencana', ke: `${d}/jadwal`, milik: 'perencana' },
       { label: 'Analisis kerusakan', ke: `${d}/kerusakan`, milik: 'perencana' },
-      { label: 'Backup volume rencana', ket: 'perhitungan volume per item', ke: `${d}/rab/backup`, milik: 'perencana' },
     ] },
+    { tab: 'backup', label: 'Backup volume', ke: `${d}/rab/backup`, milik: 'perencana' },
     { tab: 'laporan', label: 'Laporan', ke: `${d}/harian`, sub: [
       { label: 'Harian / Mingguan', ket: 'isi progres lapangan', ke: `${d}/harian`, milik: 'pengawas' },
       { label: 'Galeri foto', ke: `${d}/galeri`, milik: 'pengawas' },
@@ -86,12 +87,10 @@ function menuPeran(id: string, j: Jabatan): ItemDock[] | null {
   const dash: ItemDock = { tab: 'dashboard', label: 'Dashboard', ke: d }
   const cetak: ItemDock = { tab: 'cetak', label: 'Cetak', ke: `${d}/laporan` }
   if (j === 'perencana') return [dash,
-    { tab: 'rab', label: 'RAB', ke: `${d}/rab`, sub: [
-      { label: 'RAB', ket: 'susun & kunci', ke: `${d}/rab` },
-      { label: 'Backup volume rencana', ket: 'perhitungan volume per item', ke: `${d}/rab/backup` },
-    ] },
-    { tab: 'kerusakan', label: 'Kerusakan', ke: `${d}/kerusakan` },
+    { tab: 'rab', label: 'RAB', ke: `${d}/rab` },
+    { tab: 'backup', label: 'Backup volume', ke: `${d}/rab/backup` },
     { tab: 'analisa', label: 'Analisa', ke: `${d}/analisa` },
+    { tab: 'kerusakan', label: 'Kerusakan', ke: `${d}/kerusakan` },
     { tab: 'kurva', label: 'Kurva S', ke: `${d}/jadwal` },
     cetak]
   if (j === 'pengawas') return [dash,
@@ -147,6 +146,24 @@ export function menuDock(id: string, o?: PeranMenu): ItemDock[] {
   return hasil
 }
 
+/** Menu mengikuti urutan pilihan pengguna; tab yang belum pernah diatur tetap di belakang tetangga bawaannya. */
+export function urutkanDock(menu: ItemDock[], urutan: TabDock[]): ItemDock[] {
+  const hasil = urutan.flatMap((t) => menu.find((m) => m.tab === t) ?? [])
+  menu.forEach((m, i) => {
+    if (urutan.includes(m.tab)) return
+    hasil.splice(i === 0 ? 0 : hasil.indexOf(menu[i - 1]) + 1, 0, m)
+  })
+  return hasil
+}
+
+/** Geser satu tab ke kiri (-1) atau kanan (+1). Tab peran lain yang sedang tidak tampil tetap diingat di belakang. */
+export function geserDock(menu: ItemDock[], tab: TabDock, arah: -1 | 1, urutan: TabDock[]): TabDock[] {
+  const t = menu.map((m) => m.tab)
+  const i = t.indexOf(tab), j = i + arah
+  if (i >= 0 && j >= 0 && j < t.length) [t[i], t[j]] = [t[j], t[i]]
+  return [...t, ...urutan.filter((x) => !t.includes(x))]
+}
+
 /** Tombol + hanya untuk pengawas (pekerjaan lapangan yang berulang); peran lain tanpa tombol +. */
 export function aksiCepat(o: { teamLeader: boolean; jabatan: Jabatan[] }, id: string, mingguSekarang: number | null = null): { label: string; ke: string }[] | null {
   if (!o.jabatan.includes('pengawas')) return null
@@ -173,6 +190,7 @@ export function pindahProyek(path: string, idBaru: string): string {
   if (!id) return d
   const seg = path.slice(`/proyek/${id}`.length).split('/').filter(Boolean)
   if (!seg.length) return d
+  if (seg[0] === 'rab' && seg[1] === 'backup') return `${d}/rab/backup`
   if (HALAMAN_INDUK.includes(seg[0])) return `${d}/${seg[0]}`
   if (seg[0] === 'cetak') return `${d}/${INDUK_CETAK[seg[1]] ?? 'laporan'}`
   return d

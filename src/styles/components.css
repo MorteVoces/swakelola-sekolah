@@ -354,6 +354,15 @@
   }
   .dock-kecil:hover { color: var(--dock-on); background: var(--dock-hover); }
   .dock-kecil svg { width: 16px; height: 16px; }
+  .dock-kecil:disabled, .dock-sub-item:disabled { opacity: .35; cursor: not-allowed; }
+  .dock-kecil:disabled:hover, .dock-sub-item:disabled:hover { background: transparent; }
+  .dock-baris > .dock-kecil { min-width: 26px; }
+  .dock-urutan { max-height: calc(100dvh - 120px); overflow-y: auto; }
+  .dock-urutan-judul { padding: 6px 12px; font-size: 12px; font-weight: 700; color: var(--dock-on); }
+  .dock-urutan-baris { display: flex; align-items: center; gap: 4px; padding-left: 12px; font-size: 12px; font-weight: 600; color: var(--dock-text-sub); }
+  .dock-urutan-baris > span { margin-right: auto; }
+  .dock-urutan .dock-kecil { min-width: 40px; min-height: 40px; }
+  .dock-urutan > .dock-sub-item { border: 0; background: transparent; cursor: pointer; }
   .dock-sub {
     position: absolute;
     bottom: calc(100% + 10px);

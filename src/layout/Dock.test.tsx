@@ -46,3 +46,22 @@ test('pengawas: tombol + berada di tengah, antara Laporan dan Kontrak', () => {
     .map((e) => e.getAttribute('aria-label') ?? e.textContent)
   expect(urutan.slice(0, 5)).toEqual(['Dashboard', 'Laporan', 'Aksi cepat', 'Kontrak', 'Cetak'])
 })
+
+test('titik tiga: urutan menu bisa diatur, tersimpan di perangkat, dan bisa dikembalikan', async () => {
+  ;(useJabatan as Mock).mockReturnValue(['perencana'])
+  const { unmount } = tampil()
+  const urutan = () => within(screen.getByRole('navigation', { name: 'Menu proyek' })).getAllByRole('link').map((a) => a.textContent)
+  const awal = ['Dashboard', 'RAB', 'Backup volume', 'Analisa', 'Kerusakan', 'Kurva S', 'Cetak']
+  expect(urutan()).toEqual(awal)
+  await userEvent.click(screen.getByRole('button', { name: 'Atur urutan menu' }))
+  expect(screen.getByRole('button', { name: 'Majukan Dashboard' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Majukan Kurva S' }))
+  const baru = ['Dashboard', 'RAB', 'Backup volume', 'Analisa', 'Kurva S', 'Kerusakan', 'Cetak']
+  expect(urutan()).toEqual(baru)
+  unmount()
+  tampil()
+  expect(urutan()).toEqual(baru)
+  await userEvent.click(screen.getByRole('button', { name: 'Atur urutan menu' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Kembalikan urutan awal' }))
+  expect(urutan()).toEqual(awal)
+})

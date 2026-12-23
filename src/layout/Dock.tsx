@@ -1,18 +1,19 @@
 // Dock bawah hitam matte ala RumpakaSupervisor, hanya di dalam proyek. Isinya mengikuti peran (lihat nav-core.menuDock);
-// tombol + hanya untuk pengawas dan membuka tiga aksi cepat.
+// tombol + hanya untuk pengawas dan membuka tiga aksi cepat; titik tiga untuk mengatur urutan menu.
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { BookOpen, ChevronDown, ChevronUp, ClipboardCheck, ClipboardPen, Layers, LayoutDashboard, LineChart, ListChecks, Plus, Printer, ShoppingCart, Truck, Wallet } from 'lucide-react'
+import { ArrowDown, ArrowUp, BookOpen, Calculator, ChevronDown, ChevronUp, ClipboardCheck, ClipboardPen, EllipsisVertical, Layers, LayoutDashboard, LineChart, ListChecks, Plus, Printer, ShoppingCart, Truck, Wallet } from 'lucide-react'
 import { useSesi } from '../auth/useSesi'
 import { useJabatan } from '../modules/tim/useJabatan'
 import { useIntip } from './intip'
-import { aksiCepat, indeksAktif, menuDock, tabAktif, type TabDock } from './nav-core'
+import { aksiCepat, geserDock, indeksAktif, menuDock, tabAktif, urutkanDock, type TabDock } from './nav-core'
+import { useUrutanDock } from './urutan-dock'
 import { useProyek } from '../modules/proyek/api'
 import { jumlahMinggu, mingguKe } from '../modules/pengawasan/progres-core'
 import { hariIniIso } from '../modules/pengawasan/ringkas'
 
 const IKON: Record<TabDock, typeof Plus> = {
-  dashboard: LayoutDashboard, rab: ListChecks, kerusakan: ClipboardCheck, analisa: BookOpen, kurva: LineChart, laporan: ClipboardPen, kontrak: Layers,
+  dashboard: LayoutDashboard, rab: ListChecks, backup: Calculator, kerusakan: ClipboardCheck, analisa: BookOpen, kurva: LineChart, laporan: ClipboardPen, kontrak: Layers,
   keuangan: Wallet, pbj: ShoppingCart, logistik: Truck, cetak: Printer,
 }
 const KUNCI_KECIL = 'rs-dock-kecil'
@@ -21,14 +22,15 @@ export function Dock({ proyekId }: { proyekId: string }) {
   const { pathname, search } = useLocation()
   const { pengguna } = useSesi()
   const jabatan = useJabatan(proyekId)
-  const [buka, setBuka] = useState<TabDock | 'cepat' | null>(null)
+  const [buka, setBuka] = useState<TabDock | 'cepat' | 'urutan' | null>(null)
   const proyek = useProyek(proyekId).data?.proyek
   const [kecil, setKecil] = useState(() => localStorage.getItem(KUNCI_KECIL) === '1')
   const ref = useRef<HTMLElement>(null)
   const aktif = tabAktif(pathname)
   const [intip] = useIntip()
   const peran = { teamLeader: !!pengguna?.team_leader, jabatan }
-  const menu = menuDock(proyekId, { ...peran, intip })
+  const [urutan, setUrutan] = useUrutanDock()
+  const menu = urutkanDock(menuDock(proyekId, { ...peran, intip }), urutan)
   const hariIni = hariIniIso()
   const mingguSekarang = proyek?.tanggal_mulai && hariIni >= proyek.tanggal_mulai
     ? Math.min(jumlahMinggu(proyek.durasi_hari ?? 120), Math.max(1, mingguKe(proyek.tanggal_mulai, hariIni))) : null
@@ -37,7 +39,7 @@ export function Dock({ proyekId }: { proyekId: string }) {
   const posisiFab = Math.floor(menu.length / 2)
   const iAktif = indeksAktif(menu, aktif)
 
-  const pemicu = useRef(new Map<TabDock | 'cepat', HTMLButtonElement>())
+  const pemicu = useRef(new Map<TabDock | 'cepat' | 'urutan', HTMLButtonElement>())
   useEffect(() => setBuka(null), [pathname, search])
   useEffect(() => {
     if (!buka) return
@@ -109,6 +111,22 @@ export function Dock({ proyekId }: { proyekId: string }) {
       <div className="dock-baris">
         {menu.flatMap(tab)}
         <span className="dock-pisah" aria-hidden="true" />
+        <button type="button" className="dock-kecil" aria-label="Atur urutan menu" title="Atur urutan menu" aria-expanded={buka === 'urutan'} aria-controls="dock-sub-urutan"
+          ref={(el) => { if (el) pemicu.current.set('urutan', el); else pemicu.current.delete('urutan') }}
+          onClick={() => setBuka(buka === 'urutan' ? null : 'urutan')}><EllipsisVertical aria-hidden="true" /></button>
+        {buka === 'urutan' && (
+          <div id="dock-sub-urutan" role="group" className="dock-sub dock-urutan" aria-label="Atur urutan menu">
+            <p className="dock-urutan-judul">Urutan menu</p>
+            {menu.map((t, i) => (
+              <div key={t.tab} className="dock-urutan-baris">
+                <span>{t.label}</span>
+                <button type="button" className="dock-kecil" aria-label={`Majukan ${t.label}`} disabled={i === 0} onClick={() => setUrutan(geserDock(menu, t.tab, -1, urutan))}><ArrowUp aria-hidden="true" /></button>
+                <button type="button" className="dock-kecil" aria-label={`Mundurkan ${t.label}`} disabled={i === menu.length - 1} onClick={() => setUrutan(geserDock(menu, t.tab, 1, urutan))}><ArrowDown aria-hidden="true" /></button>
+              </div>
+            ))}
+            <button type="button" className="dock-sub-item" disabled={!urutan.length} onClick={() => setUrutan([])}>Kembalikan urutan awal</button>
+          </div>
+        )}
         <button type="button" className="dock-kecil" aria-label="Perkecil menu proyek" title="Perkecil menu" onClick={() => setUkuran(true)}><ChevronDown aria-hidden="true" /></button>
       </div>
     </nav>
