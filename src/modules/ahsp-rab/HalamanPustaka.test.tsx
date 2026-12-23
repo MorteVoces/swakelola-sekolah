@@ -225,7 +225,7 @@ test('AHSP baru di pustaka Custom: jendela analisa A–F, sumber daya acuan diru
   const d = screen.getByRole('dialog', { name: 'Analisa baru' })
   expect(within(d).getByLabelText('Kode')).toHaveValue('KST-0001')
   await userEvent.type(within(d).getByLabelText('Uraian analisa'), 'Pekerjaan khusus')
-  await userEvent.type(within(d).getByLabelText('Satuan analisa'), 'ls')
+  await userEvent.selectOptions(within(d).getByLabelText('Satuan analisa'), 'ls')
   await userEvent.type(within(d).getByLabelText('Cari material'), 'semen')
   await userEvent.click(within(d).getByRole('button', { name: /M\.SEMEN · M\.SEMEN/ }))
   await userEvent.type(within(d).getByLabelText('Koefisien M.SEMEN'), '2')
@@ -331,7 +331,7 @@ describe('Material dan Upah (bug report Morte)', () => {
     expect(screen.getByLabelText('Kategori item')).toHaveValue('Pasangan & perekat')
     expect(screen.getByLabelText('Kode')).toHaveValue('M.04')
     await userEvent.type(screen.getByLabelText('Uraian'), 'Pasir pasang')
-    await userEvent.type(screen.getByLabelText('Satuan'), 'm3')
+    await userEvent.selectOptions(screen.getByLabelText('Satuan'), 'm3')
     await userEvent.type(screen.getByLabelText('Harga'), '270.000')
     await userEvent.click(screen.getByRole('button', { name: 'Simpan item' }))
     await waitFor(() => expect(api.imporSumberDaya).toHaveBeenCalledWith(

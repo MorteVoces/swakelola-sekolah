@@ -57,14 +57,14 @@ test('simpan hanya mengirim item yang berubah dan pekerjaan baru', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Ambil volume dari backup data' }))
   await userEvent.click(screen.getByRole('button', { name: 'Tambah pekerjaan baru' }))
   await userEvent.type(screen.getByLabelText('Uraian pekerjaan baru 1'), 'Talang air')
-  await userEvent.type(screen.getByLabelText('Satuan pekerjaan baru 1'), 'm')
+  await userEvent.selectOptions(screen.getByLabelText('Satuan pekerjaan baru 1'), 'm1')
   await userEvent.type(screen.getByLabelText('Volume pekerjaan baru 1'), '6')
   await userEvent.type(screen.getByLabelText('Harga satuan pekerjaan baru 1'), '85.000')
   expect(within(screen.getByRole('row', { name: /Talang air/ })).getByText('Baru')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Simpan usulan' }))
   expect(apiCco.simpanCco).toHaveBeenCalledWith(expect.objectContaining({ alasan: 'Ukuran lapangan' }), [
     expect.objectContaining({ rab_item_id: 'i1', uraian: 'Pasangan bata', volume_semula: 12.5, volume_menjadi: 15 }),
-    { rab_item_id: null, uraian: 'Talang air', satuan: 'm', volume_semula: 0, volume_menjadi: 6, harga_satuan: 85_000 },
+    { rab_item_id: null, uraian: 'Talang air', satuan: 'm1', volume_semula: 0, volume_menjadi: 6, harga_satuan: 85_000 },
   ])
 })
 

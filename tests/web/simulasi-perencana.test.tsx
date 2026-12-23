@@ -54,7 +54,7 @@ test('perencana: RAB kosong → menu di tabel → item AHSP → judul + analisa 
   await userEvent.type(screen.getByRole('combobox', { name: 'Kode analisa item baru di Pekerjaan lisplang' }), 'Lisplang GRC')
   await userEvent.click(screen.getByRole('option', { name: 'Buat analisa baru "Lisplang GRC"' }))
   const d = screen.getByRole('dialog', { name: 'Analisa baru' })
-  await userEvent.type(within(d).getByLabelText('Satuan analisa'), 'm1')
+  await userEvent.selectOptions(within(d).getByLabelText('Satuan analisa'), 'm1')
   await userEvent.type(within(d).getByLabelText('Cari tenaga kerja'), 'tukang')
   await userEvent.click(within(d).getByRole('button', { name: /L\.02 · Tukang kayu/ }))
   await userEvent.type(within(d).getByLabelText('Koefisien Tukang kayu'), '0,2')
@@ -63,7 +63,7 @@ test('perencana: RAB kosong → menu di tabel → item AHSP → judul + analisa 
   await userEvent.click(screen.getByRole('button', { name: 'Tambah item ke Pekerjaan lisplang' }))
   expect(await screen.findByRole('button', { name: 'Ubah volume Lisplang GRC' })).toBeInTheDocument()
   expect(S.sim.item.find((i) => i.uraian === 'Lisplang GRC')).toMatchObject({ kelompok: 'Pekerjaan lisplang' })
-  expect(S.sim.ahsp.find((a) => a.kode === 'KST-0001')?.pustaka_id).toBe('pCustom')
+  expect(S.sim.ahsp.find((a) => a.kode === 'ATP-0001')?.pustaka_id).toBe('pCustom')
   // 4. Volume di sel: Esc membatalkan, Enter menyimpan
   await userEvent.click(screen.getByRole('button', { name: 'Ubah volume Lisplang GRC' }))
   await userEvent.type(screen.getByRole('textbox', { name: 'Ubah volume Lisplang GRC' }), '99{Escape}')

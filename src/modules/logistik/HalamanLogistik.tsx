@@ -7,6 +7,7 @@ import { useSesi } from '../../auth/useSesi'
 import { bacaAngka } from '../../lib/angka-ketik'
 import { formatTanggal } from '../../lib/format'
 import { kebutuhanSumberDaya } from '../ahsp-rab/ahsp-core'
+import { PilihSatuan } from '../ahsp-rab/PilihSatuan'
 import { useRab } from '../ahsp-rab/api-rab'
 import { unduhBuffer } from '../ahsp-rab/excel-io'
 import { keBarisRab } from '../ahsp-rab/rab-data'
@@ -96,7 +97,7 @@ export function HalamanLogistik() {
               onChange={(e) => { const nama = e.target.value; setF({ ...f, nama, satuan: f.satuan || saran.get(nama) || '' }) }} />
             <datalist id="lg-daftar">{[...saran.keys()].map((n) => <option key={n} value={n} />)}</datalist></div>
           <div><label className="label" htmlFor="lg-satuan">Satuan</label>
-            <input id="lg-satuan" className="input" value={f.satuan} onChange={(e) => setF({ ...f, satuan: e.target.value })} /></div>
+            <PilihSatuan id="lg-satuan" jenis="bahan" value={f.satuan} onChange={(v) => setF({ ...f, satuan: v })} /></div>
           <div><label className="label" htmlFor="lg-volume">Volume</label>
             <input id="lg-volume" className="input num" inputMode="decimal" value={f.volume} onChange={(e) => setF({ ...f, volume: e.target.value })} /></div>
           {f.jenis === 'masuk' && (

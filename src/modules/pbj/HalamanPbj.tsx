@@ -7,6 +7,7 @@ import { useSesi } from '../../auth/useSesi'
 import { formatRupiah, formatTanggal, rupiahKetik } from '../../lib/format'
 import { kebutuhanSumberDaya } from '../ahsp-rab/ahsp-core'
 import { useRab } from '../ahsp-rab/api-rab'
+import { PilihSatuan } from '../ahsp-rab/PilihSatuan'
 import { SKALA } from '../ahsp-rab/desimal'
 import { keBarisRab } from '../ahsp-rab/rab-data'
 import { useKeuangan } from '../keuangan/api-keuangan'
@@ -241,7 +242,7 @@ function FormPbj({ awal, baru, boleh, rab, trx }: { awal: Pbj; baru: boolean; bo
               {p.item.map((i, n) => (
                 <tr key={i.id} style={{ borderTop: '1px solid var(--border-subtle)' }}>
                   <td className="p-1"><input aria-label={`Nama barang ${n + 1}`} className="input" disabled={dis} value={i.nama} onChange={(e) => ubahItem(i.id, { nama: e.target.value })} /></td>
-                  <td className="p-1"><input aria-label={`Satuan barang ${n + 1}`} className="input w-20" disabled={dis} value={i.satuan} onChange={(e) => ubahItem(i.id, { satuan: e.target.value })} /></td>
+                  <td className="p-1" style={{ minWidth: '5.5rem' }}><PilihSatuan jenis="bahan" aria-label={`Satuan barang ${n + 1}`} disabled={dis} value={i.satuan} onChange={(v) => ubahItem(i.id, { satuan: v })} /></td>
                   <td className="p-1"><input aria-label={`Jumlah barang ${n + 1}`} className="input num w-24" inputMode="decimal" disabled={dis} defaultValue={teksAngka(i.jumlah)} onBlur={(e) => ubahItem(i.id, { jumlah: angka(e.target.value) })} /></td>
                   <td className="p-1"><input aria-label={`Spesifikasi barang ${n + 1}`} className="input" disabled={dis} value={i.spesifikasi} onChange={(e) => ubahItem(i.id, { spesifikasi: e.target.value })} /></td>
                   {boleh && <td className="p-1"><button type="button" className="btn btn-sm btn-ghost" aria-label={`Hapus barang ${i.nama || n + 1}`} onClick={() => setP((s) => ({ ...s, item: s.item.filter((x) => x.id !== i.id) }))}>Hapus</button></td>}

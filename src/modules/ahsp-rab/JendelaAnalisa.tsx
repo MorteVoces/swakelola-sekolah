@@ -1,13 +1,14 @@
 // Jendela analisa harga satuan format A–F (A tenaga, B material, C alat, D, E overhead + profit, F): membuat analisa
 // baru di AHSP custom tanpa meninggalkan RAB, atau membuat/mengubah AHSP di pustaka mana pun dari halaman Pustaka.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { InputRupiah } from '../../layout/InputRupiah'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import type { JenisSumberDaya, SumberDaya } from '../../lib/db-types'
 import { formatRupiah, parseRupiah } from '../../lib/format'
 import { Dialog } from '../../layout/Dialog'
-import { hitungAnalisa, kodeBerikut, kodeCustomBerikut } from './analisa-baru-core'
+import { hitungAnalisa, KATEGORI_KODE, kategoriKode, kodeBerikut, kodeKategoriBerikut, tenagaBawaan } from './analisa-baru-core'
+import { PilihSatuan } from './PilihSatuan'
 import { daftarAhsp, daftarSumberDaya, imporSumberDaya, simpanAhsp, useHargaDasar, usePustaka, useSumberDaya, type AhspLengkap, type KomponenSimpan } from './api-pustaka'
 import { formatDes, keTeksDb, parseDes, parseDesKetik } from './desimal'
 
@@ -57,15 +58,33 @@ export function JendelaAnalisa(p: {
     ? semuaSd.filter((s) => s.pustaka_id === custom.id)
     : semuaSd.filter((s) => s.pustaka_id === p.pustakaAcuan || s.pustaka_id === custom?.id || !p.pustakaAcuan)
   const ubahan = !!p.awal
-  const [kodeUsulan] = useState(() => p.awal?.kode ?? (custom?.jenis === 'acuan' ? '' : kodeCustomBerikut(p.kodeCustom)))
+  // Kode analisa custom per kategori pekerjaan (BTN-0001, ATP-0003, …); kategori ditebak dari uraian, tinggal dipilih
+  const pakaiKategori = !ubahan && custom?.jenis !== 'acuan'
+  const [kategori, setKategori] = useState(() => kategoriKode(p.awal?.uraian ?? p.uraianAwal))
+  const [kodeUsulan, setKodeUsulan] = useState(() => p.awal?.kode ?? (custom?.jenis === 'acuan' ? '' : kodeKategoriBerikut(kategori, p.kodeCustom)))
   const [kode, setKode] = useState(kodeUsulan)
+  const gantiKategori = (k: string) => { const usul = kodeKategoriBerikut(k, p.kodeCustom); setKategori(k); setKodeUsulan(usul); setKode(usul) }
   const [uraian, setUraian] = useState(p.awal?.uraian ?? p.uraianAwal)
   const [satuan, setSatuan] = useState(p.awal?.satuan ?? '')
   const [opTeks, setOpTeks] = useState(() => formatDes(parseDes(String(p.awal?.overhead_persen ?? 0)) ?? 0n, 2))
-  const [baris, setBaris] = useState<Baris[]>(() => (p.awal?.komponen ?? []).flatMap((k, i) => {
-    const sd = semuaSd.find((s) => s.id === k.sumber_daya_id)
-    return sd ? [{ kunci: -1 - i, jenis: sd.jenis, sd, nama: sd.nama, satuan: sd.satuan, hargaTeks: '', koefisien: formatDes(parseDes(String(k.koefisien)) ?? 0n, 6) }] : []
-  }))
+  // Analisa baru: tenaga kerja (pekerja, tukang, kepala tukang, mandor) langsung disiapkan dengan koefisien kosong
+  const barisTenaga = (xs: SumberDaya[]): Baris[] => tenagaBawaan(xs).map((sd, i) => ({ kunci: -1000 - i, jenis: 'upah', sd, nama: sd.nama, satuan: sd.satuan, hargaTeks: '', koefisien: '' }))
+  const tenagaTerisi = useRef(!!p.awal)
+  const [baris, setBaris] = useState<Baris[]>(() => {
+    if (!p.awal) { const t = barisTenaga(sdBoleh); if (t.length) tenagaTerisi.current = true; return t }
+    return p.awal.komponen.flatMap((k, i) => {
+      const sd = semuaSd.find((s) => s.id === k.sumber_daya_id)
+      return sd ? [{ kunci: -1 - i, jenis: sd.jenis, sd, nama: sd.nama, satuan: sd.satuan, hargaTeks: '', koefisien: formatDes(parseDes(String(k.koefisien)) ?? 0n, 6) }] : []
+    })
+  })
+  useEffect(() => {
+    // Daftar sumber daya sering datang setelah jendela terbuka
+    if (tenagaTerisi.current) return
+    const t = barisTenaga(sdBoleh)
+    if (!t.length) return
+    tenagaTerisi.current = true
+    setBaris((x) => [...t.filter((b) => !x.some((y) => y.sd?.id === b.sd?.id)), ...x])
+  })
   const [cari, setCari] = useState<Record<JenisSumberDaya, string>>({ upah: '', bahan: '', alat: '' })
   const [proses, setProses] = useState(false)
   const [galat, setGalat] = useState<string | null>(null)
@@ -75,7 +94,9 @@ export function JendelaAnalisa(p: {
   const op = parseDesKetik(opTeks.trim() || '0')
   const opSalah = op === null || op < 0n || op > 10_000_000n
   const opAngka = opSalah ? 0 : Number(op) / 1e6
-  const hasil = hitungAnalisa(baris.map((b) => ({ jenis: b.jenis, koefisien: b.koefisien, harga: hargaBaris(b) })), opAngka)
+  // Baris yang koefisiennya dikosongkan (mis. tenaga bawaan yang tidak dipakai) tidak ikut disimpan
+  const dipakai = baris.filter((b) => b.koefisien.trim() !== '')
+  const hasil = hitungAnalisa(dipakai.map((b) => ({ jenis: b.jenis, koefisien: b.koefisien, harga: hargaBaris(b) })), opAngka)
   const kodeDipakai = !ubahan && p.kodeCustom.some((k) => k.toLowerCase() === kode.trim().toLowerCase())
   const kurang = (b: Baris) => {
     const k = parseDesKetik(b.koefisien)
@@ -84,10 +105,13 @@ export function JendelaAnalisa(p: {
     if (!b.sd && parseRupiah(b.hargaTeks) === null) return 'Harga dasar tidak terbaca'
     return null
   }
-  const siap = !!custom && !!kode.trim() && !kodeDipakai && !opSalah && !!uraian.trim() && !!satuan.trim() && baris.length > 0 && baris.every((b) => !kurang(b))
-  const terisi = ubahan || baris.length > 0 || !!satuan.trim() || uraian !== p.uraianAwal
+  const barisBaruKosong = baris.some((b) => !b.sd && !b.koefisien.trim() && (b.nama.trim() || b.hargaTeks.trim()))
+  const siap = !!custom && !!kode.trim() && !kodeDipakai && !opSalah && !!uraian.trim() && !!satuan.trim() && dipakai.length > 0 && dipakai.every((b) => !kurang(b)) && !barisBaruKosong
+  const terisi = ubahan || dipakai.length > 0 || baris.some((b) => !b.sd) || !!satuan.trim() || uraian !== p.uraianAwal
 
   const tambahBaris = (jenis: JenisSumberDaya, sd: SumberDaya | null) => {
+    // Sumber daya yang sudah ada di analisa tidak digandakan
+    if (sd && baris.some((b) => b.sd?.id === sd.id)) { setCari((c) => ({ ...c, [jenis]: '' })); return }
     setBaris((x) => [...x, { kunci: nomor, jenis, sd, nama: sd?.nama ?? '', satuan: sd?.satuan ?? '', hargaTeks: '', koefisien: '' }])
     setNomor((n) => n + 1)
     if (sd) setCari((c) => ({ ...c, [jenis]: '' }))
@@ -110,13 +134,13 @@ export function JendelaAnalisa(p: {
       let k = kode.trim()
       if (!ubahan && kodeCustomSegar.some((x) => x.toLowerCase() === k.toLowerCase())) {
         if (k !== kodeUsulan) throw new Error(`Kode ${k} sudah dipakai di AHSP custom. Ganti kodenya.`)
-        k = kodeCustomBerikut(kodeCustomSegar)
+        k = kodeKategoriBerikut(kategori, kodeCustomSegar)
         setKode(k)
       }
       const kodeSdAda = sdSegar.filter((s) => s.pustaka_id === custom.id).map((s) => s.kode)
       const baru: { kode: string; nama: string; jenis: JenisSumberDaya; satuan: string; harga: bigint }[] = []
       const komponen: KomponenSimpan[] = []
-      for (const b of baris) {
+      for (const b of dipakai) {
         const koef = keTeksDb(parseDesKetik(b.koefisien)!)
         if (b.sd) { komponen.push({ sumber_daya_id: b.sd.id, koefisien: koef }); continue }
         const k = kodeBerikut('SDK', [...kodeSdAda, ...baru.map((x) => x.kode)])
@@ -144,13 +168,20 @@ export function JendelaAnalisa(p: {
         : 'Digunakan untuk: membuat analisa harga satuan baru di AHSP custom kantor, lalu langsung dipakai untuk item RAB ini.'}</p>
       {!custom && <p className="field-error" role="alert">Pustaka AHSP custom kantor belum tersedia. Hubungi Team Leader.</p>}
       <div className="grup-form grid gap-2 sm:grid-cols-4">
+        {pakaiKategori && (
+          <div className="sm:col-span-2"><label className="label" htmlFor="an-kat">Kategori pekerjaan</label>
+            <select id="an-kat" className="input" value={kategori} onChange={(e) => gantiKategori(e.target.value)}>
+              {KATEGORI_KODE.map((k) => <option key={k.nama} value={k.nama}>{k.nama} ({k.awalan})</option>)}
+            </select>
+            <p className="form-ket">Kode analisa dibuat otomatis per kategori.</p></div>
+        )}
         <div><label className="label" htmlFor="an-kode">Kode</label>
           <input id="an-kode" className="input" value={kode} readOnly={ubahan} onChange={(e) => setKode(e.target.value)} aria-invalid={kodeDipakai} />
           {kodeDipakai && <p className="field-error">Kode sudah dipakai di AHSP custom</p>}</div>
         <div className="sm:col-span-2"><label className="label" htmlFor="an-uraian">Uraian analisa</label>
           <input id="an-uraian" className="input" value={uraian} onChange={(e) => setUraian(e.target.value)} /></div>
         <div><label className="label" htmlFor="an-satuan">Satuan analisa</label>
-          <input id="an-satuan" className="input" value={satuan} onChange={(e) => setSatuan(e.target.value)} placeholder="m2, m1, bh" /></div>
+          <PilihSatuan id="an-satuan" jenis="pekerjaan" value={satuan} onChange={setSatuan} /></div>
       </div>
       {BAGIAN.map((g) => {
         const isi = baris.filter((b) => b.jenis === g.jenis)
@@ -177,12 +208,17 @@ export function JendelaAnalisa(p: {
                       return (
                         <tr key={b.kunci}>
                           <td className="p-1">
-                            {b.sd ? <>{b.sd.nama} <span style={{ color: 'var(--text-secondary)' }}>({b.sd.kode})</span></> : (
+                            {b.sd && b.jenis === 'upah' ? (
+                              <select className="input" aria-label={`Ganti ${b.sd.nama}`} value={b.sd.id}
+                                onChange={(e) => { const sd = sdBoleh.find((x) => x.id === e.target.value); if (sd) ubahBaris(b.kunci, { sd, nama: sd.nama, satuan: sd.satuan }) }}>
+                                {sdBoleh.filter((x) => x.jenis === 'upah' && (x.id === b.sd!.id || !baris.some((y) => y.sd?.id === x.id))).map((x) => <option key={x.id} value={x.id}>{x.kode} · {x.nama}</option>)}
+                              </select>
+                            ) : b.sd ? <>{b.sd.nama} <span style={{ color: 'var(--text-secondary)' }}>({b.sd.kode})</span></> : (
                               <input className="input" aria-label={`Nama ${g.baru.toLowerCase()}`} value={b.nama} onChange={(e) => ubahBaris(b.kunci, { nama: e.target.value })} placeholder="Nama" />
                             )}
                           </td>
                           <td className="p-1">
-                            {b.sd ? b.sd.satuan : <input className="input w-20" aria-label={`Satuan ${g.baru.toLowerCase()}`} value={b.satuan} onChange={(e) => ubahBaris(b.kunci, { satuan: e.target.value })} />}
+                            {b.sd ? b.sd.satuan : <PilihSatuan className="input w-24" jenis={b.jenis} aria-label={`Satuan ${g.baru.toLowerCase()}`} value={b.satuan} onChange={(v) => ubahBaris(b.kunci, { satuan: v })} />}
                           </td>
                           <td className="p-1 text-right">
                             <input className="input num w-24" inputMode="decimal" aria-label={`Koefisien ${label}`} value={b.koefisien}

@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useSesi } from '../../auth/useSesi'
 import { formatRupiah, formatTanggal, parseRupiah } from '../../lib/format'
 import { useRab } from '../ahsp-rab/api-rab'
+import { PilihSatuan } from '../ahsp-rab/PilihSatuan'
 import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
@@ -206,7 +207,7 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
               return (
                 <tr key={b.kunci}>
                   <td className="p-1"><input aria-label={`Uraian pekerjaan baru ${i + 1}`} className="input" value={b.uraian} onChange={(e) => setBarisBaru(i, { uraian: e.target.value })} /></td>
-                  <td className="p-1"><input aria-label={`Satuan pekerjaan baru ${i + 1}`} className="input" style={{ minWidth: '4rem' }} value={b.satuan} onChange={(e) => setBarisBaru(i, { satuan: e.target.value })} /></td>
+                  <td className="p-1" style={{ minWidth: '5.5rem' }}><PilihSatuan jenis="pekerjaan" aria-label={`Satuan pekerjaan baru ${i + 1}`} value={b.satuan} onChange={(v) => setBarisBaru(i, { satuan: v })} /></td>
                   <td className="p-2 num">0</td><td className="p-2 num">—</td>
                   <td className="p-1"><input aria-label={`Volume pekerjaan baru ${i + 1}`} className="input num" style={{ minWidth: '5.5rem' }} inputMode="decimal" value={b.volume} onChange={(e) => setBarisBaru(i, { volume: e.target.value })} /></td>
                   <td className="p-1"><InputRupiah aria-label={`Harga satuan pekerjaan baru ${i + 1}`} style={{ minWidth: '8rem' }} value={b.harga} onChange={(e) => setBarisBaru(i, { harga: e.target.value })} /></td>

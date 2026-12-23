@@ -10,6 +10,7 @@ import { bulatkan, keTeksDb, parseDesKetik, SKALA } from './desimal'
 import { JENIS_PEKERJAAN, kelompokOtomatis } from './kelompok-core'
 import { jalurKelompok } from './rab-tabel-core'
 import { JendelaAnalisa } from './JendelaAnalisa'
+import { PilihSatuan } from './PilihSatuan'
 
 const IKON = { 'aria-hidden': true, strokeWidth: 1.75, size: 15 } as const
 const rp = (n: number) => formatRupiah(n).replace(/^Rp\s?/, '')
@@ -123,7 +124,7 @@ export function BarisTambahItem(p: {
     }
   }
 
-  const tombol = (e: KeyboardEvent<HTMLInputElement>) => {
+  const tombol = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Enter') { e.preventDefault(); void simpan() }
     if (e.key === 'Escape') { e.preventDefault(); kosongkan(); refKode.current?.focus() }
   }
@@ -190,8 +191,8 @@ export function BarisTambahItem(p: {
         </td>
         <td className="p-2 align-top">
           {analisa ? <span className="block py-2">{analisa.satuan}</span> : (
-            <input className="input" aria-label={`Satuan item baru ${di}`} placeholder="ls" value={satuanTeks} disabled={proses}
-              onChange={(e) => setSatuanTeks(e.target.value)} onKeyDown={tombol} />
+            <PilihSatuan jenis="pekerjaan" aria-label={`Satuan item baru ${di}`} value={satuanTeks} disabled={proses}
+              onChange={setSatuanTeks} onKeyDown={tombol} />
           )}
         </td>
         <td className="p-2 align-top">

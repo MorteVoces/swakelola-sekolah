@@ -8,6 +8,7 @@ import { useSimpanOtomatis } from '../../lib/useSimpanOtomatis'
 import { StatusSimpanOtomatis } from '../../layout/StatusSimpan'
 import type { RabMenu } from '../../lib/db-types'
 import { useRab } from '../ahsp-rab/api-rab'
+import { PilihSatuan } from '../ahsp-rab/PilihSatuan'
 import { LABEL_KATEGORI } from '../ahsp-rab/rab-tabel-core'
 import { hariIniIso } from '../pengawasan/ringkas'
 import { bisa } from '../tim/akses-core'
@@ -132,7 +133,7 @@ function KartuRuang({ menu, proyekId, awal, boleh }: { menu: RabMenu; proyekId: 
                   <td className="p-1"><input aria-label={`Bobot ${c.nama} ${menu.nama}`} className="input num w-20" inputMode="decimal" disabled={dis} defaultValue={String(c.bobot).replace('.', ',')} onBlur={(e) => ubahK(i, { bobot: angka(e.target.value) })} /></td>
                   <td className="p-1"><input aria-label={`Tahap 1 ${c.nama} ${menu.nama}`} className="input" list={`${pid}-t1`} disabled={dis} value={c.tahap1 ?? ''} onChange={(e) => ubahK(i, { tahap1: e.target.value })} /></td>
                   {tahap2 && <>
-                    <td className="p-1"><input aria-label={`Satuan ${c.nama} ${menu.nama}`} className="input w-16" disabled={dis} value={c.satuan ?? ''} onChange={(e) => ubahK(i, { satuan: e.target.value })} /></td>
+                    <td className="p-1" style={{ minWidth: '5.5rem' }}><PilihSatuan jenis="pekerjaan" aria-label={`Satuan ${c.nama} ${menu.nama}`} disabled={dis} value={c.satuan ?? ''} onChange={(v) => ubahK(i, { satuan: v })} /></td>
                     <td className="p-1"><input aria-label={`Volume total ${c.nama} ${menu.nama}`} className="input num w-20" inputMode="decimal" disabled={dis}
                       defaultValue={c.volume ? String(c.volume).replace('.', ',') : ''} onChange={(e) => ubahK(i, { volume: angka(e.target.value) })} /></td>
                     {KELAS_RUSAK.map((x, n) => (

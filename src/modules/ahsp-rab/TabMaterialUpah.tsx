@@ -2,6 +2,7 @@
 // (seperti lembar Daftar Harga Bahan/Upah Excel tim), bisa disaring per jenis/kategori dan ditambah per kategori.
 import { Fragment, useMemo, useState } from 'react'
 import { InputRupiah } from '../../layout/InputRupiah'
+import { PilihSatuan } from './PilihSatuan'
 import { Plus } from 'lucide-react'
 import type { JenisSumberDaya, Pustaka, SumberDaya } from '../../lib/db-types'
 import { formatRupiah, parseRupiah } from '../../lib/format'
@@ -119,7 +120,7 @@ export function TabMaterialUpah(p: { pustaka: Pustaka; sd: SumberDaya[]; harga: 
             <div className="sm:col-span-2"><label className="label" htmlFor="sd-nama">Uraian</label>
               <input id="sd-nama" className="input" value={baru.nama} onChange={(e) => setBaru({ ...baru, nama: e.target.value })} /></div>
             <div><label className="label" htmlFor="sd-satuan">Satuan</label>
-              <input id="sd-satuan" className="input" value={baru.satuan} onChange={(e) => setBaru({ ...baru, satuan: e.target.value })} /></div>
+              <PilihSatuan key={baru.jenis} id="sd-satuan" jenis={baru.jenis} value={baru.satuan} onChange={(v) => setBaru({ ...baru, satuan: v })} /></div>
             <div><label className="label" htmlFor="sd-harga">Harga</label>
               <InputRupiah id="sd-harga" value={baru.harga} onChange={(e) => setBaru({ ...baru, harga: e.target.value })} /></div>
           </div>

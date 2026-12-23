@@ -16,6 +16,8 @@ const SD = [
   { id: 's1', kantor_id: 'k1', pustaka_id: 'pJabar', kode: 'L.01', nama: 'Pekerja', jenis: 'upah', satuan: 'OH' },
   { id: 's2', kantor_id: 'k1', pustaka_id: 'pJabar', kode: 'M.90', nama: 'Papan GRC', jenis: 'bahan', satuan: 'lbr' },
   { id: 's3', kantor_id: 'k1', pustaka_id: 'pDki', kode: 'L.01', nama: 'Pekerja DKI', jenis: 'upah', satuan: 'OH' },
+  { id: 's4', kantor_id: 'k1', pustaka_id: 'pJabar', kode: 'L.02', nama: 'Tukang batu', jenis: 'upah', satuan: 'OH' },
+  { id: 's5', kantor_id: 'k1', pustaka_id: 'pJabar', kode: 'L.03', nama: 'Tukang kayu', jenis: 'upah', satuan: 'OH' },
 ]
 vi.mock('./api-pustaka', () => ({
   usePustaka: () => ({ data: [
@@ -86,7 +88,7 @@ test('uraian bebas: nama yang diketik tetap dipakai walau analisanya dipilih dar
 test('mengetik uraian tidak memunculkan daftar AHSP', async () => {
   tampil()
   await userEvent.type(uraian(), 'rangka')
-  expect(screen.queryByRole('option')).toBeNull()
+  expect(screen.queryByRole('listbox', { name: 'Pilihan analisa' })).toBeNull()
 })
 
 test('panah bawah lalu Enter memilih AHSP tanpa mouse', async () => {
@@ -98,17 +100,26 @@ test('panah bawah lalu Enter memilih AHSP tanpa mouse', async () => {
   expect(rab.simpanItem).not.toHaveBeenCalled()
 })
 
-test('tanpa analisa = harga diketik langsung; satuan kosong dianggap ls; kelompok bisa diisi', async () => {
+test('tanpa analisa = harga diketik langsung; satuan dipilih dari dropdown; kelompok bisa diisi', async () => {
   tampil()
   await userEvent.type(uraian(), 'Papan nama proyek')
+  await userEvent.selectOptions(screen.getByLabelText('Satuan item baru di Ruang Kelas'), 'set')
   await userEvent.type(screen.getByLabelText('Harga satuan item baru di Ruang Kelas'), '750.000')
   await userEvent.type(screen.getByLabelText('Volume item baru di Ruang Kelas'), '1')
   expect(screen.getByTestId('jumlah-baru-m1')).toHaveTextContent('750.000')
   await userEvent.type(screen.getByLabelText('Kelompok item baru di Ruang Kelas'), 'Pekerjaan persiapan')
   await userEvent.click(screen.getByRole('button', { name: 'Tambah item ke Ruang Kelas' }))
   await waitFor(() => expect(rab.simpanItem).toHaveBeenCalledWith(expect.objectContaining({
-    ahsp_id: null, uraian: 'Papan nama proyek', satuan: 'ls', harga_manual: 750000, volume: '1', kelompok: 'Pekerjaan persiapan',
+    ahsp_id: null, uraian: 'Papan nama proyek', satuan: 'set', harga_manual: 750000, volume: '1', kelompok: 'Pekerjaan persiapan',
   })))
+})
+
+test('satuan item tanpa analisa yang tidak dipilih dianggap ls', async () => {
+  tampil()
+  await userEvent.type(uraian(), 'Mobilisasi')
+  await userEvent.type(screen.getByLabelText('Harga satuan item baru di Ruang Kelas'), '1000000')
+  await userEvent.type(screen.getByLabelText('Volume item baru di Ruang Kelas'), '1{Enter}')
+  await waitFor(() => expect(rab.simpanItem).toHaveBeenCalledWith(expect.objectContaining({ satuan: 'ls' })))
 })
 
 test('ditambah dari judul/sub judul: kelompok ikut judulnya, tanpa isian kelompok', async () => {
@@ -143,33 +154,52 @@ test('analisa tidak ditemukan: tawarkan buat analisa baru', async () => {
   expect(screen.getByRole('option', { name: 'Buat analisa baru "lisplang GRC"' })).toBeInTheDocument()
 })
 
-test('analisa baru di tempat: simpan ke AHSP custom lalu langsung terpilih untuk item', async () => {
-  const baru = { id: 'a9', kantor_id: 'k1', pustaka_id: 'pCustom', kode: 'KST-0002', uraian: 'Lisplang GRC', satuan: 'm1', komponen: [] }
+test('analisa baru di tempat: kode per kategori, tenaga kerja sudah disiapkan, simpan ke AHSP custom lalu langsung terpilih', async () => {
+  const baru = { id: 'a9', kantor_id: 'k1', pustaka_id: 'pCustom', kode: 'ATP-0001', uraian: 'Lisplang GRC', satuan: 'm1', komponen: [] }
   ;(pustaka.simpanAhsp as Mock).mockResolvedValue(undefined)
   ;(pustaka.daftarAhsp as Mock).mockResolvedValueOnce(AHSP).mockResolvedValue([...AHSP, baru])
   tampil()
   await userEvent.type(kode(), 'Lisplang GRC')
   await userEvent.click(screen.getByRole('option', { name: 'Buat analisa baru "Lisplang GRC"' }))
   const d = screen.getByRole('dialog', { name: 'Analisa baru' })
-  expect(within(d).getByLabelText('Kode')).toHaveValue('KST-0002')
+  // kategori ditebak dari uraian; kode mengikuti kategori
+  expect(within(d).getByLabelText('Kategori pekerjaan')).toHaveValue('Pekerjaan atap')
+  expect(within(d).getByLabelText('Kode')).toHaveValue('ATP-0001')
+  await userEvent.selectOptions(within(d).getByLabelText('Kategori pekerjaan'), 'Pekerjaan beton')
+  expect(within(d).getByLabelText('Kode')).toHaveValue('BTN-0001')
+  await userEvent.selectOptions(within(d).getByLabelText('Kategori pekerjaan'), 'Pekerjaan atap')
   expect(within(d).getByLabelText('Uraian analisa')).toHaveValue('Lisplang GRC')
-  await userEvent.type(within(d).getByLabelText('Satuan analisa'), 'm1')
-  await userEvent.type(within(d).getByLabelText('Cari tenaga kerja'), 'pekerja')
-  expect(within(d).queryByRole('button', { name: /Pekerja DKI/ })).toBeNull()
-  await userEvent.click(within(d).getByRole('button', { name: /L\.01 · Pekerja/ }))
+  await userEvent.selectOptions(within(d).getByLabelText('Satuan analisa'), 'm1')
+  // tenaga kerja bawaan dari pustaka acuan (bukan DKI); tinggal isi koefisien
+  expect(within(d).getByLabelText('Koefisien Pekerja')).toHaveValue('')
+  expect(within(d).getByLabelText('Koefisien Tukang batu')).toHaveValue('')
+  expect(within(d).queryByLabelText('Koefisien Pekerja DKI')).toBeNull()
   await userEvent.type(within(d).getByLabelText('Koefisien Pekerja'), '0,1')
   expect(within(d).getByTestId('analisa-D')).toHaveTextContent('10.000')
   await userEvent.click(within(d).getByRole('button', { name: 'Simpan & pakai di RAB' }))
   await waitFor(() => expect(pustaka.simpanAhsp).toHaveBeenCalledWith(
-    { kode: 'KST-0002', uraian: 'Lisplang GRC', satuan: 'm1', overhead_persen: 0, komponen: [{ sumber_daya_id: 's1', koefisien: '0.1' }] }, 'pCustom'))
+    { kode: 'ATP-0001', uraian: 'Lisplang GRC', satuan: 'm1', overhead_persen: 0, komponen: [{ sumber_daya_id: 's1', koefisien: '0.1' }] }, 'pCustom'))
   expect(pustaka.imporSumberDaya).not.toHaveBeenCalled()
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(screen.getByText(/KST-0002/)).toBeInTheDocument()
+  expect(screen.getByText(/ATP-0001/)).toBeInTheDocument()
   expect(uraian()).toHaveValue('Lisplang GRC')
 })
 
+test('analisa baru: tenaga bawaan bisa diganti; pilih dari pencarian tidak menggandakan baris', async () => {
+  tampil()
+  await userEvent.type(kode(), 'Lisplang GRC')
+  await userEvent.click(screen.getByRole('option', { name: 'Buat analisa baru "Lisplang GRC"' }))
+  const d = screen.getByRole('dialog', { name: 'Analisa baru' })
+  await userEvent.selectOptions(within(d).getByLabelText('Ganti Tukang batu'), 'L.03 · Tukang kayu')
+  expect(within(d).getByLabelText('Koefisien Tukang kayu')).toBeInTheDocument()
+  expect(within(d).queryByLabelText('Koefisien Tukang batu')).toBeNull()
+  await userEvent.type(within(d).getByLabelText('Cari tenaga kerja'), 'pekerja')
+  await userEvent.click(within(d).getByRole('button', { name: /L\.01 · Pekerja/ }))
+  expect(within(d).getAllByLabelText('Koefisien Pekerja')).toHaveLength(1)
+})
+
 test('analisa baru dengan bahan yang belum ada: bahan disimpan dulu dengan kode SDK', async () => {
-  const baru = { id: 'a9', kantor_id: 'k1', pustaka_id: 'pCustom', kode: 'KST-0002', uraian: 'Lisplang GRC', satuan: 'm1', komponen: [] }
+  const baru = { id: 'a9', kantor_id: 'k1', pustaka_id: 'pCustom', kode: 'ATP-0001', uraian: 'Lisplang GRC', satuan: 'm1', komponen: [] }
   ;(pustaka.imporSumberDaya as Mock).mockResolvedValue(undefined)
   ;(pustaka.simpanAhsp as Mock).mockResolvedValue(undefined)
   ;(pustaka.daftarAhsp as Mock).mockResolvedValueOnce(AHSP).mockResolvedValue([...AHSP, baru])
@@ -177,22 +207,22 @@ test('analisa baru dengan bahan yang belum ada: bahan disimpan dulu dengan kode 
   await userEvent.type(kode(), 'Lisplang GRC')
   await userEvent.click(screen.getByRole('option', { name: 'Buat analisa baru "Lisplang GRC"' }))
   const d = screen.getByRole('dialog', { name: 'Analisa baru' })
-  await userEvent.type(within(d).getByLabelText('Satuan analisa'), 'm1')
+  await userEvent.selectOptions(within(d).getByLabelText('Satuan analisa'), 'm1')
   await userEvent.click(within(d).getByRole('button', { name: 'Material baru' }))
   await userEvent.type(within(d).getByLabelText('Nama material baru'), 'Sekrup GRC')
-  await userEvent.type(within(d).getByLabelText('Satuan material baru'), 'bh')
+  await userEvent.selectOptions(within(d).getByLabelText('Satuan material baru'), 'bh')
   await userEvent.type(within(d).getByLabelText('Harga dasar material baru'), '300')
   await userEvent.type(within(d).getByLabelText('Koefisien Sekrup GRC'), '8')
   await userEvent.click(within(d).getByRole('button', { name: 'Simpan & pakai di RAB' }))
   await waitFor(() => expect(pustaka.imporSumberDaya).toHaveBeenCalledWith(
     [{ kode: 'SDK-0001', nama: 'Sekrup GRC', jenis: 'bahan', satuan: 'bh', harga: 300n }], 'Kota Bogor', 2026, 'pCustom'))
   expect(pustaka.simpanAhsp).toHaveBeenCalledWith(
-    { kode: 'KST-0002', uraian: 'Lisplang GRC', satuan: 'm1', overhead_persen: 0, komponen: [{ kode_sumber_daya: 'SDK-0001', koefisien: '8' }] }, 'pCustom')
+    { kode: 'ATP-0001', uraian: 'Lisplang GRC', satuan: 'm1', overhead_persen: 0, komponen: [{ kode_sumber_daya: 'SDK-0001', koefisien: '8' }] }, 'pCustom')
 })
 
 test('kode usulan yang ternyata sudah dipakai orang lain (daftar di HP basi) dinaikkan, analisa lain tidak tertimpa', async () => {
-  const milikLain = { id: 'a8', kantor_id: 'k1', pustaka_id: 'pCustom', kode: 'KST-0002', uraian: 'Talang PVC', satuan: 'm1', komponen: [] }
-  const baru = { id: 'a9', kantor_id: 'k1', pustaka_id: 'pCustom', kode: 'KST-0003', uraian: 'Lisplang GRC', satuan: 'm1', komponen: [] }
+  const milikLain = { id: 'a8', kantor_id: 'k1', pustaka_id: 'pCustom', kode: 'ATP-0001', uraian: 'Talang PVC', satuan: 'm1', komponen: [] }
+  const baru = { id: 'a9', kantor_id: 'k1', pustaka_id: 'pCustom', kode: 'ATP-0002', uraian: 'Lisplang GRC', satuan: 'm1', komponen: [] }
   ;(pustaka.simpanAhsp as Mock).mockResolvedValue(undefined)
   ;(pustaka.imporSumberDaya as Mock).mockResolvedValue(undefined)
   ;(pustaka.daftarAhsp as Mock).mockResolvedValueOnce([...AHSP, milikLain]).mockResolvedValue([...AHSP, milikLain, baru])
@@ -201,15 +231,15 @@ test('kode usulan yang ternyata sudah dipakai orang lain (daftar di HP basi) din
   await userEvent.type(kode(), 'Lisplang GRC')
   await userEvent.click(screen.getByRole('option', { name: 'Buat analisa baru "Lisplang GRC"' }))
   const d = screen.getByRole('dialog', { name: 'Analisa baru' })
-  expect(within(d).getByLabelText('Kode')).toHaveValue('KST-0002')
-  await userEvent.type(within(d).getByLabelText('Satuan analisa'), 'm1')
+  expect(within(d).getByLabelText('Kode')).toHaveValue('ATP-0001')
+  await userEvent.selectOptions(within(d).getByLabelText('Satuan analisa'), 'm1')
   await userEvent.click(within(d).getByRole('button', { name: 'Material baru' }))
   await userEvent.type(within(d).getByLabelText('Nama material baru'), 'Sekrup GRC')
-  await userEvent.type(within(d).getByLabelText('Satuan material baru'), 'bh')
+  await userEvent.selectOptions(within(d).getByLabelText('Satuan material baru'), 'bh')
   await userEvent.type(within(d).getByLabelText('Harga dasar material baru'), '300')
   await userEvent.type(within(d).getByLabelText('Koefisien Sekrup GRC'), '8')
   await userEvent.click(within(d).getByRole('button', { name: 'Simpan & pakai di RAB' }))
   await waitFor(() => expect(pustaka.simpanAhsp).toHaveBeenCalled())
   expect((pustaka.imporSumberDaya as Mock).mock.calls[0][0][0].kode).toBe('SDK-0002')
-  expect((pustaka.simpanAhsp as Mock).mock.calls[0][0]).toMatchObject({ kode: 'KST-0003', komponen: [{ kode_sumber_daya: 'SDK-0002', koefisien: '8' }] })
+  expect((pustaka.simpanAhsp as Mock).mock.calls[0][0]).toMatchObject({ kode: 'ATP-0002', komponen: [{ kode_sumber_daya: 'SDK-0002', koefisien: '8' }] })
 })

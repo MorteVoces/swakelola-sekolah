@@ -4,6 +4,7 @@ import { useState, type KeyboardEvent } from 'react'
 import { Plus } from 'lucide-react'
 import { KATEGORI_MENU, type KategoriMenu, type RabMenu } from '../../lib/db-types'
 import { LABEL_KATEGORI } from './rab-tabel-core'
+import { PilihSatuan } from './PilihSatuan'
 
 const IKON = { 'aria-hidden': true, strokeWidth: 1.75, size: 15 } as const
 type MenuBaru = Pick<RabMenu, 'kategori' | 'nama' | 'jumlah' | 'satuan'>
@@ -61,10 +62,10 @@ export function BarisMenuBaru(p: { kolom: number; awalTerbuka: boolean; onSimpan
             <input id="mb-jumlah" className="input num" inputMode="numeric" aria-label="Jumlah menu baru" value={jumlah} disabled={proses}
               aria-invalid={!/^[1-9]\d*$/.test(jumlah) || undefined} onChange={(e) => setJumlah(e.target.value.replace(/\D/g, ''))} onKeyDown={tombol} />
           </div>
-          <div style={{ width: '7rem' }}>
+          <div style={{ width: '8rem' }}>
             <label className="label" htmlFor="mb-satuan">Satuan</label>
-            <input id="mb-satuan" className="input" aria-label="Satuan menu baru" value={satuan} disabled={proses}
-              onChange={(e) => setSatuan(e.target.value)} onKeyDown={tombol} />
+            <PilihSatuan id="mb-satuan" jenis="menu" aria-label="Satuan menu baru" value={satuan} disabled={proses}
+              onChange={setSatuan} onKeyDown={tombol} />
           </div>
           <button type="button" className="btn" disabled={!ok || proses} onClick={simpan}>{proses ? 'Menyimpan…' : 'Tambah menu'}</button>
           {!p.awalTerbuka && <button type="button" className="btn btn-ghost" disabled={proses} onClick={() => setBuka(false)}>Batal</button>}
