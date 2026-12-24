@@ -1,29 +1,22 @@
-// Menu ⋮ satu baris RAB: ganti jenis baris, sisipkan, pindah, hapus. Panah atas/bawah berpindah pilihan.
-import { useRef, type KeyboardEvent } from 'react'
-import { Popover } from '../../layout/Popover'
+// Menu ⋮ atau klik kanan satu baris RAB: ganti jenis baris, sisipkan, pindah, hapus. Panah atas/bawah berpindah pilihan.
+import { useRef } from 'react'
+import { panahMenu, type Aksi } from '../../layout/MenuAksi'
+import { Popover, type Titik } from '../../layout/Popover'
 import { jenisPilihan, larangan, nomorJadi, type BarisItem, type BarisJudul, type JenisPilihan, type Lembar } from './lembar-core'
 
 /** Jenis baris beserta namanya di layar, dari tingkat teratas. */
 export const JENIS: [JenisPilihan, string][] = [['judul', 'Judul'], ['sub', 'Sub judul'], ['item', 'Item']]
 export type AksiBaris = { jadikan: JenisPilihan } | 'analisa' | 'sisip' | 'naik' | 'turun' | 'hapus'
 
-export function MenuBaris(p: { jangkar: HTMLElement; lembar: Lembar; baris: BarisJudul | BarisItem; adaAnalisa: boolean; onAksi: (a: AksiBaris) => void; onTutup: () => void }) {
+export function MenuBaris(p: { jangkar: HTMLElement; titik?: Titik; umum: Aksi[]; lembar: Lembar; baris: BarisJudul | BarisItem; adaAnalisa: boolean; onAksi: (a: AksiBaris) => void; onTutup: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const kini = jenisPilihan(p.baris)
-  const panah = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Tab') { p.onTutup(); return }
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-    e.preventDefault()
-    const xs = [...(ref.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])]
-    const i = xs.indexOf(document.activeElement as HTMLButtonElement)
-    xs[(i + (e.key === 'ArrowDown' ? 1 : -1) + xs.length) % xs.length]?.focus()
-  }
   const lain: [AksiBaris, string][] = [
     ...(p.adaAnalisa ? [['analisa', 'Lihat analisa'] as [AksiBaris, string]] : []),
     ['sisip', 'Sisipkan baris di bawah'], ['naik', 'Pindah ke atas'], ['turun', 'Pindah ke bawah'],
   ]
   return (
-    <Popover jangkar={p.jangkar} label="Menu baris" peran="menu" lebar={240} onTutup={p.onTutup} onKeyDown={panah}>
+    <Popover jangkar={p.jangkar} titik={p.titik} label="Menu baris" peran="menu" lebar={240} onTutup={p.onTutup} onKeyDown={(e) => panahMenu(e, ref.current, p.onTutup)}>
       <div ref={ref}>
         <p className="popover-kepala popover-ket" role="presentation">Jadikan baris ini</p>
         {JENIS.map(([j, nama]) => {
@@ -39,6 +32,7 @@ export function MenuBaris(p: { jangkar: HTMLElement; lembar: Lembar; baris: Bari
         })}
         <div className="popover-pisah" role="separator" />
         {lain.map(([a, nama]) => <button key={nama} type="button" role="menuitem" className="popover-pilihan" onClick={() => p.onAksi(a)}>{nama}</button>)}
+        {p.umum.map((a) => <button key={a.label} type="button" role="menuitem" className="popover-pilihan" onClick={() => { p.onTutup(); a.jalankan?.() }}>{a.label}</button>)}
         <button type="button" role="menuitem" className="popover-pilihan btn-danger" onClick={() => p.onAksi('hapus')}>Hapus baris</button>
       </div>
     </Popover>

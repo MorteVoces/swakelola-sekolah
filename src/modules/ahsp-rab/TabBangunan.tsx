@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { EllipsisVertical, Plus } from 'lucide-react'
 import { KATEGORI_MENU, type KategoriMenu } from '../../lib/db-types'
 import { Dialog } from '../../layout/Dialog'
-import { Popover } from '../../layout/Popover'
+import { MenuAksi } from '../../layout/MenuAksi'
+import type { Titik } from '../../layout/Popover'
 import { useToast } from '../../layout/Toast'
 import { daftarBangunan, duplikatBangunan, hapusBaris, isiBangunan, isiBlok, pindahBaris, samakanBangunan, tambahBangunan, ubahBangunan, type BarisRuang, type Lembar, type Ubahan } from './lembar-core'
 import { hurufMenu, LABEL_KATEGORI } from './rab-tabel-core'
@@ -35,7 +36,7 @@ export function TabBangunan({ lembar, aktif, bolehUbah = false, kategoriBaru = t
 }) {
   const toast = useToast()
   const bangunan = daftarBangunan(lembar)
-  const [menu, setMenu] = useState<{ id: string; jangkar: HTMLElement } | null>(null)
+  const [menu, setMenu] = useState<{ id: string; jangkar: HTMLElement; titik?: Titik } | null>(null)
   const [dialog, setDialog] = useState<{ jenis: 'tambah' } | { jenis: 'nama' | 'samakan'; id: string } | null>(null)
   const tabAktif = useRef<HTMLButtonElement>(null)
   useEffect(() => { tabAktif.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) }, [aktif, bangunan.length])
@@ -87,7 +88,7 @@ export function TabBangunan({ lembar, aktif, bolehUbah = false, kategoriBaru = t
             const buka = aktif === b.id
             const n = kurang.get(b.id) ?? 0
             return (
-              <span key={b.id} role="presentation" className={`tab-berisi${buka ? ' is-active' : ''}`} onContextMenu={(e) => { if (bolehUbah) { e.preventDefault(); setMenu({ id: b.id, jangkar: e.currentTarget }) } }}>
+              <span key={b.id} role="presentation" className={`tab-berisi${buka ? ' is-active' : ''}`} onContextMenu={(e) => { if (bolehUbah) { e.preventDefault(); setMenu({ id: b.id, jangkar: e.currentTarget, titik: e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined }) } }}>
                 <button ref={buka ? tabAktif : undefined} type="button" role="tab" aria-selected={buka} className={`tab-garis${buka ? ' is-active' : ''}`} title={LABEL_KATEGORI[b.kategori]} onClick={() => onPilih(b.id)}>
                   <span className="tab-huruf">{hurufMenu(i)}</span> {b.nama}
                   {n > 0 && <span className="tab-titik" title={`${n} ${ketKurang}`}><span className="sr-only">, {n} {ketKurang}</span></span>}
@@ -104,8 +105,11 @@ export function TabBangunan({ lembar, aktif, bolehUbah = false, kategoriBaru = t
       {children && <div role="tablist" aria-label="Gabungan" className="tab-gabungan">{children}</div>}
 
       {menu && iMenu >= 0 && (
-        <MenuTab jangkar={menu.jangkar} nama={bangunan[iMenu].nama} pertama={iMenu === 0} terakhir={iMenu === bangunan.length - 1} adaLain={bangunan.length > 1}
-          onAksi={(a) => jalankan(a, bangunan[iMenu])} onTutup={() => setMenu(null)} />
+        <MenuAksi jangkar={menu.jangkar} titik={menu.titik} label={`Menu ${bangunan[iMenu].nama}`} onTutup={() => setMenu(null)}
+          aksi={([
+            ['tambah', 'Tambah bangunan', false], ['duplikat', 'Duplikat', false], ['nama', 'Ganti nama atau kategori', false], ['samakan', 'Samakan dengan tab lain', bangunan.length < 2 && 'Belum ada tab lain'],
+            ['kiri', 'Geser ke kiri', iMenu === 0 && 'Sudah paling kiri'], ['kanan', 'Geser ke kanan', iMenu === bangunan.length - 1 && 'Sudah paling kanan'], ['hapus', 'Hapus', false],
+          ] as [Aksi, string, string | false][]).map(([a, label, mati]) => ({ label, mati, bahaya: a === 'hapus', jalankan: () => jalankan(a, bangunan[iMenu]) }))} />
       )}
       {(dialog?.jenis === 'tambah' || (dialog?.jenis === 'nama' && dipilih)) && (
         <DialogBangunan awal={dipilih} kategoriBaru={kategoriBaru} onTutup={() => setDialog(null)} onSimpan={(nama, kategori) => {
@@ -125,30 +129,6 @@ export function TabBangunan({ lembar, aktif, bolehUbah = false, kategoriBaru = t
           }} />
       )}
     </div>
-  )
-}
-
-function MenuTab(p: { jangkar: HTMLElement; nama: string; pertama: boolean; terakhir: boolean; adaLain: boolean; onAksi: (a: Aksi) => void; onTutup: () => void }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const panah = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Tab') return p.onTutup()
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-    e.preventDefault()
-    const xs = [...(ref.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])]
-    const i = xs.indexOf(document.activeElement as HTMLButtonElement)
-    xs[(i + (e.key === 'ArrowDown' ? 1 : -1) + xs.length) % xs.length]?.focus()
-  }
-  const pilihan: [Aksi, string, boolean][] = [
-    ['tambah', 'Tambah bangunan', false], ['duplikat', 'Duplikat', false], ['nama', 'Ganti nama atau kategori', false], ['samakan', 'Samakan dengan tab lain', !p.adaLain],
-    ['kiri', 'Geser ke kiri', p.pertama], ['kanan', 'Geser ke kanan', p.terakhir],
-  ]
-  return (
-    <Popover jangkar={p.jangkar} label={`Menu ${p.nama}`} peran="menu" lebar={240} onTutup={p.onTutup} onKeyDown={panah}>
-      <div ref={ref}>
-        {pilihan.map(([a, teks, mati], i) => <button key={a} type="button" role="menuitem" className="popover-pilihan" autoFocus={i === 0} disabled={mati} onClick={() => p.onAksi(a)}>{teks}</button>)}
-        <button type="button" role="menuitem" className="popover-pilihan btn-danger" onClick={() => p.onAksi('hapus')}>Hapus</button>
-      </div>
-    </Popover>
   )
 }
 

@@ -3,9 +3,11 @@
 // Backup volume rencana (Perencana) ada di HalamanBackupRencana (kolom perhitungan berupa rumus).
 import { satuanTampil } from '../../lib/format'
 import { GalatMuat } from '../../layout/GalatMuat'
+import { aksiAda } from '../../layout/MenuAksi'
+import { PilihBaris } from '../../layout/PilihBaris'
 import { usePanduan } from '../../layout/panduan'
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { useSesi } from '../../auth/useSesi'
@@ -33,6 +35,7 @@ export function HalamanBackup() {
   const { id } = useParams()
   const proyekId = id!
   const qc = useQueryClient()
+  const navigate = useNavigate()
   const { pengguna } = useSesi()
   const jabatan = useJabatan(proyekId)
   const qP = useProyek(proyekId)
@@ -91,6 +94,17 @@ export function HalamanBackup() {
   }
 
   const menu = [...qR.data.menu].sort((a, b) => a.urutan - b.urutan)
+  const itemUrut = menu.flatMap((m) => qR.data!.item.filter((i) => i.menu_id === m.id).sort((a, b) => a.urutan - b.urutan))
+  // Baris yang bisa dipilih: item ("<id>") dan segmennya ("<id>|<urutan>")
+  const urut = itemUrut.flatMap((i) => [i.id, ...segmenItem(i.id).map((_, n) => `${i.id}|${n}`)])
+  const pecah = (id: string) => { const [itemId, n] = id.split('|'); return { item: itemUrut.find((i) => i.id === itemId)!, n: n === undefined ? null : Number(n) } }
+  const tambahSegmen = (itemId: string) => { const s = segmenItem(itemId); ubahItem(itemId, [...s, { label: `Segmen ${s.length + 1}`, qty: '1', p: '', l: '', t: '', koef: '' }]) }
+  const hapusSegmen = (ids: string[], kosongkan: () => void) => {
+    if (ids.length > 1 && !window.confirm(`Hapus ${ids.length} segmen? Baru berlaku setelah disimpan.`)) return
+    kosongkan()
+    const buang = new Set(ids)
+    setDraf({ ...draf, ...Object.fromEntries([...new Set(ids.map((id) => pecah(id).item.id))].map((k) => [k, segmenItem(k).filter((_, n) => !buang.has(`${k}|${n}`))])) })
+  }
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -115,15 +129,34 @@ export function HalamanBackup() {
       <datalist id="koef-besi-sni">
         {KOEFISIEN_BESI.map((b) => <option key={b.nama} value={teks(b.koef)}>{b.nama} mm ({teks(b.koef)} kg/m)</option>)}
       </datalist>
+      <PilihBaris urut={urut} sebutan="baris" label={(id) => { const { item, n } = pecah(id); return n === null ? item.uraian : `segmen ${n + 1} ${item.uraian}` }}
+        aksi={(id, kosongkan) => {
+          const { item, n } = pecah(id)
+          return aksiAda(boleh && !proses && { label: 'Tambah segmen', jalankan: () => tambahSegmen(item.id) }, n === null && { label: 'Lihat foto', jalankan: () => navigate(`/proyek/${proyekId}/galeri`) },
+            boleh && !proses && n !== null && { label: 'Hapus segmen', bahaya: true, jalankan: () => hapusSegmen([id], kosongkan) })
+        }}
+        aksiBanyak={(ids, kosongkan) => { const s = ids.filter((id) => pecah(id).n !== null); return aksiAda(boleh && !proses && { label: 'Hapus segmen', bahaya: true, mati: !s.length && 'Tidak ada segmen yang dipilih', jalankan: () => hapusSegmen(s, kosongkan) }) }}
+        salin={{
+          kepala: ['Uraian / segmen', ...KOLOM.map(([, l]) => l), 'Vol. kontrak', 'Vol. realisasi', 'Satuan'],
+          baris: (id) => {
+            const { item, n } = pecah(id)
+            const segs = segmenItem(item.id)
+            if (n !== null) return [segs[n].label, ...KOLOM.map(([k]) => segs[n][k]), '', volumeSegmen(keSegmen(segs[n])), satuanTampil(item.satuan)]
+            const vk = kontrak.get(item.id) ?? Number(item.volume)
+            return [item.uraian, ...KOLOM.map(() => ''), vk, volumeBackup(vk, segs.map(keSegmen)).volume, satuanTampil(item.satuan)]
+          },
+        }}>
+      {(t) => (<>
+      <div className="flex justify-end">{t.tombol()}</div>
       <div className="card overflow-x-auto p-0">
         <table className="tabel w-full text-sm">
           <thead>
-            <tr><th className="p-2 text-left min-w-[14rem]">Uraian / segmen</th>{KOLOM.map(([k, l]) => <th key={k} className="p-2">{l}</th>)}
+            <tr>{t.kepala}<th className="p-2 text-left min-w-[14rem]">Uraian / segmen</th>{KOLOM.map(([k, l]) => <th key={k} className="p-2">{l}</th>)}
               <th className="p-2 text-right">Vol. kontrak</th><th className="p-2 text-right">Vol. realisasi</th><th className="p-2 text-right">Deviasi</th></tr>
           </thead>
           <tbody>
             {menu.map((m) => [
-              <tr key={m.id} className="baris-ruang"><td colSpan={9} className="p-2 font-semibold">{m.nama}</td></tr>,
+              <tr key={m.id} className="baris-ruang"><td colSpan={9 + t.kolom} className="p-2 font-semibold">{m.nama}</td></tr>,
               ...qR.data!.item.filter((i) => i.menu_id === m.id).sort((a, b) => a.urutan - b.urutan).flatMap((i) => {
                 const segs = segmenItem(i.id)
                 const vk = kontrak.get(i.id) ?? Number(i.volume)
@@ -131,14 +164,15 @@ export function HalamanBackup() {
                 const dev = deviasiBackup(vk, vb.volume)
                 const nFoto = foto.get(i.id) ?? 0
                 return [
-                  <tr key={i.id} className="baris-judul">
+                  <tr key={i.id} {...t.baris(i.id, 'baris-judul')}>
+                    {t.kotak(i.id)}
                     <td colSpan={6} className="p-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold mr-auto">{i.uraian}</span>
                         <Link to={`/proyek/${proyekId}/galeri`} className="btn btn-sm btn-ghost">Foto ({nFoto})</Link>
                         {boleh && (
                           <button type="button" className="btn btn-sm" aria-label={`Tambah segmen ${i.uraian}`} disabled={proses}
-                            onClick={() => ubahItem(i.id, [...segs, { label: `Segmen ${segs.length + 1}`, qty: '1', p: '', l: '', t: '', koef: '' }])}>
+                            onClick={() => tambahSegmen(i.id)}>
                             <Plus size={14} strokeWidth={1.75} aria-hidden="true" /> Segmen
                           </button>
                         )}
@@ -149,14 +183,15 @@ export function HalamanBackup() {
                     <td className="p-2 num">{dev === 0 ? '0' : <span className={`badge ${dev > 0 ? 'ok' : 'warn'}`}>{dev > 0 ? '+' : ''}{fmt(dev)}</span>}</td>
                   </tr>,
                   ...segs.map((s, n) => (
-                    <tr key={`${i.id}-${n}`}>
+                    <tr key={`${i.id}-${n}`} {...t.baris(`${i.id}|${n}`)}>
+                      {t.kotak(`${i.id}|${n}`)}
                       <td className="p-2 pl-6">
                         {boleh ? (
                           <div className="flex items-center gap-1.5">
                             <input aria-label={`Nama segmen ${n + 1} ${i.uraian}`} className="input" value={s.label} placeholder="A1 / As 1-2" disabled={proses}
                               onChange={(e) => ubahItem(i.id, segs.map((x, j) => (j === n ? { ...x, label: e.target.value } : x)))} />
                             <button type="button" className="btn btn-icon btn-ghost btn-danger" aria-label={`Hapus segmen ${n + 1} ${i.uraian}`} disabled={proses}
-                              onClick={() => ubahItem(i.id, segs.filter((_, j) => j !== n))}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" /></button>
+                              onClick={() => hapusSegmen([`${i.id}|${n}`], t.kosongkan)}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" /></button>
                           </div>
                         ) : s.label}
                       </td>
@@ -180,6 +215,8 @@ export function HalamanBackup() {
           </tbody>
         </table>
       </div>
+      </>)}
+      </PilihBaris>
     </section>
   )
 }

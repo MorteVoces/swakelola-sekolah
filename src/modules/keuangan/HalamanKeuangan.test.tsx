@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -18,7 +18,7 @@ const data: api.DataKeuangan = {
   pajak: [{ id: 'pj1', transaksi_id: 't2', jenis: 'pph22', nominal: 39_000, disetor_pada: null }],
   pekerja: [], hariKerja: [], material: [], transport: [], penerima: [], pelaksana: [], aktual: [],
 }
-vi.mock('./api-keuangan', async (asli) => ({ ...(await asli<typeof api>()), useKeuangan: () => ({ isLoading: false, data }), simpanTransaksi: vi.fn() }))
+vi.mock('./api-keuangan', async (asli) => ({ ...(await asli<typeof api>()), useKeuangan: () => ({ isLoading: false, data }), simpanTransaksi: vi.fn(), hapusTransaksi: vi.fn() }))
 vi.mock('../proyek/api', () => ({ useProyek: () => ({ isLoading: false, data: { pejabat: [], proyek: {
   id: 'p1', nama_sekolah: 'SDN 1', npsn: '20311677', jenjang: 'SD', tahun_anggaran: 2026, nilai_bantuan: 300_000_000, kabupaten: 'Kota Bogor', provinsi: 'Jawa Barat',
   tanggal_mulai: '2026-08-01', durasi_hari: 120,
@@ -168,4 +168,23 @@ test('panduan: setelah pengeluaran baru tersimpan muncul tautan cetak kuitansiny
   await waitFor(() => expect(api.simpanTransaksi).toHaveBeenCalled())
   const id = (api.simpanTransaksi as Mock).mock.calls[0][0].id
   expect(await screen.findByRole('link', { name: 'Cetak kuitansi' })).toHaveAttribute('href', `/proyek/p1/keuangan/cetak/kuitansi/${id}`)
+})
+
+test('hapus banyak transaksi: satu konfirmasi, kegagalan sebagian diberitahukan', async () => {
+  const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  ;(api.hapusTransaksi as Mock).mockImplementation(async (id: string) => { if (id === 't1') throw new Error('Tidak berhak') })
+  tampil(['admin'])
+  await userEvent.click(screen.getByRole('switch', { name: 'Pilih banyak' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Pilih semua transaksi' }))
+  await userEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'Hapus' }))
+  expect(konfirmasi).toHaveBeenCalledTimes(1)
+  expect(await screen.findByText('1 transaksi dihapus, 1 gagal: Tidak berhak')).toBeInTheDocument()
+  expect(api.hapusTransaksi).toHaveBeenCalledTimes(2)
+  konfirmasi.mockRestore()
+})
+
+test('tanpa hak kelola: klik kanan transaksi hanya cetak dan salin', () => {
+  tampil(['pengawas'])
+  fireEvent.contextMenu(screen.getByText('Semen 40 zak'))
+  expect(screen.getAllByRole('menuitem').map((x) => x.textContent)).toEqual(['Cetak kuitansi', 'Cetak Nota', 'Pilih baris ini', 'Salin baris'])
 })

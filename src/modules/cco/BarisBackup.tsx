@@ -2,6 +2,7 @@
 // sedangkan uraian, satuan, volume, dan keterangan menyatu setinggi semua barisnya.
 import { useState } from 'react'
 import { ChevronDown, Plus, Trash2 } from 'lucide-react'
+import type { TabelPilih } from '../../layout/PilihBaris'
 import { bacaAngka } from '../../lib/angka-ketik'
 import { satuanTampil } from '../../lib/format'
 import { BARIS_KOSONG, hitungBaris, hitungSemuaBaris, KOEFISIEN_BESI, namaBerikut, type BarisHitung } from './backup-core'
@@ -10,7 +11,7 @@ const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 3 
 const teksKoef = (n: number) => String(n).replace('.', ',')
 const IKON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
 
-export function BarisBackup({ nomor, uraian, satuan, baris, fokus, bolehUbah, proses, keterangan, onUbah, onKeterangan }: {
+export function BarisBackup({ nomor, uraian, satuan, baris, fokus, bolehUbah, proses, keterangan, pilihan, idBaris, onUbah, onKeterangan }: {
   nomor: string
   uraian: string
   satuan: string
@@ -21,6 +22,9 @@ export function BarisBackup({ nomor, uraian, satuan, baris, fokus, bolehUbah, pr
   proses: boolean
   /** undefined = kolom keterangan tidak ditampilkan. */
   keterangan?: string
+  /** Klik kanan dan centang per baris hitungan. */
+  pilihan: TabelPilih
+  idBaris: (n: number) => string
   onUbah: (baris: BarisHitung[]) => void
   onKeterangan: (teks: string) => void
 }) {
@@ -39,7 +43,8 @@ export function BarisBackup({ nomor, uraian, satuan, baris, fokus, bolehUbah, pr
     const koef = bacaAngka(b.koef ?? '').nilai
     const besi = KOEFISIEN_BESI.find((x) => x.koef === koef)
     return (
-      <tr key={n} aria-label={n === 0 ? uraian : `Baris ${n + 1} ${uraian}`}>
+      <tr key={n} {...pilihan.baris(idBaris(n))} aria-label={n === 0 ? uraian : `Baris ${n + 1} ${uraian}`}>
+        {pilihan.kotak(idBaris(n))}
         {n === 0 && <td rowSpan={gabung}>{nomor}</td>}
         {n === 0 && <td rowSpan={gabung} className="kiri" style={{ overflowWrap: 'anywhere' }}>{uraian}</td>}
         <td className="p-0">

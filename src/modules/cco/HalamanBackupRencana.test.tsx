@@ -202,3 +202,22 @@ test('tab per bangunan seperti RAB: berpindah tab tidak menghilangkan ketikan, t
     expect(api.simpanBackup).toHaveBeenCalledTimes(2)
   } finally { rab.menu.pop(); rab.item.pop() }
 })
+
+test('pilih banyak: baris hitungan terpilih dihapus dari draf, sisanya tetap', async () => {
+  const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  tampil()
+  await userEvent.type(screen.getByLabelText(`Perhitungan ${item.uraian}`), '10')
+  for (const [n, isi] of [[2, '20'], [3, '30']] as const) {
+    await userEvent.click(screen.getByRole('button', { name: `Tambah baris perhitungan ${item.uraian}` }))
+    await userEvent.type(screen.getByLabelText(`Perhitungan ${n} ${item.uraian}`), isi)
+  }
+  await userEvent.click(screen.getByRole('switch', { name: 'Pilih banyak' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: `Pilih ${item.uraian}` }))
+  await userEvent.click(screen.getByRole('checkbox', { name: `Pilih baris 3 ${item.uraian}` }))
+  await userEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'Hapus baris' }))
+  expect(konfirmasi).toHaveBeenCalledOnce()
+  expect(screen.getByLabelText(`Perhitungan ${item.uraian}`)).toHaveValue('20')
+  expect(screen.queryByLabelText(`Perhitungan 2 ${item.uraian}`)).toBeNull()
+  expect(screen.queryByRole('toolbar')).toBeNull()
+  konfirmasi.mockRestore()
+})

@@ -163,3 +163,16 @@ test('tanggal unggah memakai zona waktu perangkat, bukan UTC (02.30 WIB = 17 Des
     expect(screen.getByText('Malam.pdf').closest('li')).toHaveTextContent('17 Desember 2026')
   } finally { process.env.TZ = tz }
 })
+
+test('hapus banyak: hanya berkas milik sendiri yang dihapus, milik orang lain dilewati', async () => {
+  const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  ;(api.hapusBerkasProyek as Mock).mockResolvedValue(undefined)
+  tampil({ jabatan: ['admin'] })
+  await userEvent.click(screen.getByRole('switch', { name: 'Pilih banyak' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Pilih semua berkas' }))
+  await userEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'Hapus' }))
+  expect(konfirmasi.mock.calls[0][0]).toContain('1 berkas lain dilewati')
+  await waitFor(() => expect(api.hapusBerkasProyek).toHaveBeenCalledTimes(1))
+  expect((api.hapusBerkasProyek as Mock).mock.calls[0][0].id).toBe('b1')
+  konfirmasi.mockRestore()
+})

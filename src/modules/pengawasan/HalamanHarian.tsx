@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { GalatMuat } from '../../layout/GalatMuat'
+import { aksiAda } from '../../layout/MenuAksi'
+import { PilihBaris } from '../../layout/PilihBaris'
 import { usePanduan } from '../../layout/panduan'
 import { useSesi } from '../../auth/useSesi'
 import { formatTanggal } from '../../lib/format'
@@ -49,6 +51,7 @@ export function HalamanHarian() {
   const { id } = useParams()
   const proyekId = id!
   const qc = useQueryClient()
+  const navigate = useNavigate()
   const panduan = usePanduan()
   const { pengguna } = useSesi()
   const jabatan = useJabatan(proyekId)
@@ -115,6 +118,12 @@ export function HalamanHarian() {
     segarGagal((n) => n + 1)
   }
 
+  const rekapHari = (h: (typeof urut)[number]) => ({
+    orang: data.tenaga.filter((t) => t.laporan_id === h.id).reduce((s, t) => s + t.jumlah, 0),
+    keg: data.kegiatan.filter((k) => k.laporan_id === h.id).length,
+    foto: fotoPerTanggal.get(h.tanggal) ?? 0,
+  })
+  const hariPer = new Map(urut.map((h) => [h.id, h]))
   const riwayat = (
     <aside className="card space-y-2 lg:sticky lg:top-4">
       <h2 className="font-semibold">Riwayat & pratinjau</h2>
@@ -135,17 +144,24 @@ export function HalamanHarian() {
       )}
       {boleh && <p className="form-ket">Salin mengisi tenaga, cuaca, jam kerja, dan alat ke tanggal yang sedang dibuka (bila belum ada laporannya).</p>}
       {urut.length === 0 ? <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada laporan harian.</p> : (
+        <PilihBaris urut={urut.map((h) => h.id)} sebutan="laporan" label={(id) => `laporan ${formatTanggal(hariPer.get(id)!.tanggal)}`}
+          aksi={(id) => {
+            const h = hariPer.get(id)!
+            return aksiAda(boleh && { label: 'Ubah', jalankan: () => buka(h.tanggal) }, { label: 'Cetak', jalankan: () => navigate(`/proyek/${proyekId}/cetak/harian/${h.tanggal}`) },
+              boleh && !adaHariIni && h.tanggal !== hariIni && { label: 'Salin ke hari ini', jalankan: () => buka(hariIni, h.tanggal) })
+          }}
+          salin={{ kepala: ['Tanggal', 'Tenaga', 'Kegiatan', 'Foto', 'Cuaca siang'], baris: (id) => { const h = hariPer.get(id)!; const r = rekapHari(h); return [formatTanggal(h.tanggal), r.orang, r.keg, r.foto, h.cuaca_siang && LABEL_CUACA[h.cuaca_siang]] } }}>
+        {(t) => (<>
+        <div className="flex justify-end">{t.tombol(true)}</div>
         <ul className="space-y-2" aria-label="Riwayat laporan harian">
           {urut.map((h) => {
-            const orang = data.tenaga.filter((t) => t.laporan_id === h.id).reduce((s, t) => s + t.jumlah, 0)
-            const keg = data.kegiatan.filter((k) => k.laporan_id === h.id).length
-            const foto = fotoPerTanggal.get(h.tanggal) ?? 0
+            const { orang, keg, foto } = rekapHari(h)
             const kl = kelengkapanHarian({ tenaga: orang, kegiatan: keg, cuaca: !!(h.cuaca_pagi || h.cuaca_siang || h.cuaca_sore), foto })
             return (
-              <li key={h.id} className="list-row space-y-1" aria-current={h.tanggal === aktif ? 'date' : undefined}
+              <li key={h.id} {...t.baris(h.id, 'list-row space-y-1')} aria-current={h.tanggal === aktif ? 'date' : undefined}
                 style={h.tanggal === aktif ? { outline: '2px solid var(--accent-primary)' } : undefined}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-semibold mr-auto">{formatTanggal(h.tanggal)}</p>
+                  {t.centangan(h.id)}<p className="font-semibold mr-auto">{formatTanggal(h.tanggal)}</p>
                   {kl.lengkap ? <span className="badge ok">Lengkap</span> : <span className="badge warn">Belum: {kl.kurang.map((k) => LABEL_BAGIAN[k]).join(', ')}</span>}
                 </div>
                 <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
@@ -162,6 +178,8 @@ export function HalamanHarian() {
             )
           })}
         </ul>
+        </>)}
+        </PilihBaris>
       )}
     </aside>
   )
@@ -206,6 +224,7 @@ export function HalamanHarian() {
 
 /** Mode Mingguan: daftar minggu kontrak dengan rencana/realisasi kumulatif & deviasi. */
 function DaftarMinggu({ proyekId, boleh }: { proyekId: string; boleh: boolean }) {
+  const navigate = useNavigate()
   const qP = useProyek(proyekId)
   const qR = useRab(proyekId)
   const qG = usePengawasan(proyekId)
@@ -219,14 +238,25 @@ function DaftarMinggu({ proyekId, boleh }: { proyekId: string; boleh: boolean })
     tanggalLaporan: qG.data.harian.map((h) => h.tanggal), rencana: ring?.rencana ?? [], realisasi: ring?.realisasi ?? [],
   })
   const persen = (n: number | null) => (n === null ? '—' : `${n.toLocaleString('id-ID')}%`)
+  const LABEL_STATUS = { selesai: 'Selesai', berjalan: 'Berjalan', akan: 'Akan datang' } as const
+  const per = new Map(minggu.map((m) => [String(m.minggu), m]))
   return (
+    <PilihBaris urut={minggu.map((m) => String(m.minggu))} sebutan="minggu" label={(id) => `minggu ke-${id}`}
+      aksi={(id) => {
+        const akan = per.get(id)!.status === 'akan'
+        return aksiAda((boleh || !akan) && { label: boleh ? 'Isi' : 'Lihat', jalankan: () => navigate(`/proyek/${proyekId}/harian/minggu/${id}`) }, !akan && { label: 'Cetak', jalankan: () => navigate(`/proyek/${proyekId}/cetak/mingguan/${id}`) })
+      }}
+      salin={{ kepala: ['Minggu', 'Mulai', 'Selesai', 'Hari terisi', 'Rencana (%)', 'Realisasi (%)', 'Deviasi (%)', 'Status'], baris: (id) => { const m = per.get(id)!; return [m.minggu, formatTanggal(m.mulai), formatTanggal(m.selesai), m.hari, m.rencana, m.realisasi, m.deviasi, LABEL_STATUS[m.status]] } }}>
+    {(t) => (<>
+    <div className="flex justify-end">{t.tombol()}</div>
     <div className="card overflow-x-auto p-0">
       <table className="w-full text-sm" aria-label="Daftar minggu">
-        <thead><tr><th className="p-2 text-left">Minggu</th><th className="p-2 text-left">Periode</th><th className="p-2 text-right">Hari terisi</th>
+        <thead><tr>{t.kepala}<th className="p-2 text-left">Minggu</th><th className="p-2 text-left">Periode</th><th className="p-2 text-right">Hari terisi</th>
           <th className="p-2 text-right">Rencana</th><th className="p-2 text-right">Realisasi</th><th className="p-2 text-right">Deviasi</th><th className="p-2">Status</th><th className="p-2"><span className="sr-only">Aksi</span></th></tr></thead>
         <tbody>
           {minggu.map((m) => (
-            <tr key={m.minggu} style={{ borderTop: '1px solid var(--border-subtle)' }}>
+            <tr key={m.minggu} {...t.baris(String(m.minggu))} style={{ borderTop: '1px solid var(--border-subtle)' }}>
+              {t.kotak(String(m.minggu))}
               <td className="p-2">Minggu ke-{m.minggu}</td><td className="p-2">{formatTanggal(m.mulai)} – {formatTanggal(m.selesai)}</td>
               <td className="p-2 num">{m.hari}</td><td className="p-2 num">{persen(m.rencana)}</td><td className="p-2 num">{persen(m.realisasi)}</td>
               <td className="p-2 num">{m.deviasi === null ? '—' : <span className={`badge ${m.deviasi < 0 ? 'warn' : 'ok'}`}>{m.deviasi > 0 ? '+' : ''}{persen(m.deviasi)}</span>}</td>
@@ -242,5 +272,7 @@ function DaftarMinggu({ proyekId, boleh }: { proyekId: string; boleh: boolean })
         </tbody>
       </table>
     </div>
+    </>)}
+    </PilihBaris>
   )
 }

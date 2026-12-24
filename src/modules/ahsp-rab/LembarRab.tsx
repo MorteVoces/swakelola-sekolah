@@ -3,18 +3,22 @@
 // No sebelum mengetik, dan bisa diganti nanti dari menu ⋮.
 // Aturan perubahan ada di lembar-core.ts, penyimpanan di useLembarRab.ts.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { createPortal } from 'react-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ChevronDown, EllipsisVertical } from 'lucide-react'
 import { angkaRupiah, formatRupiah, satuanTampil } from '../../lib/format'
 import { Dialog } from '../../layout/Dialog'
+import { aksiAda } from '../../layout/MenuAksi'
+import { usePilihBaris } from '../../layout/PilihBaris'
+import type { Titik } from '../../layout/Popover'
 import { useToast } from '../../layout/Toast'
 import type { HasilRab } from './ahsp-core'
 import { susunAnalisa } from './analisa-core'
 import type { AhspLengkap } from './api-pustaka'
-import { desDb, formatDesTetap } from './desimal'
+import { desDb, formatDesTetap, keTeksDb } from './desimal'
 import { JendelaAnalisa } from './JendelaAnalisa'
 import {
-  bacaPapanKlip, hapusBaris, isiBangunan, isiBlok, jadikan, namaBaris, nomorBaru, pindahBaris, susunTampilan, tambahBaris, tanpaAnalisa, tempel, satuanLumpsum, ujungJudul, ubahItem, ubahNama,
+  bacaPapanKlip, hapusBanyakBaris, hapusBaris, isiBangunan, isiBlok, itemDalam, jadikan, namaBaris, nomorBaru, pindahBaris, susunTampilan, tambahBaris, tanpaAnalisa, tempel, satuanLumpsum, ujungJudul, ubahItem, ubahNama,
   type BarisItem, type BarisTampil, type JenisPilihan, type Lembar,
 } from './lembar-core'
 import { JENIS, MenuBaris, type AksiBaris } from './MenuBaris'
@@ -33,7 +37,7 @@ const sel = (id: string, k: Kolom) => `${id}|${k}`
 const IKON = { 'aria-hidden': true, strokeWidth: 1.75, size: 15 } as const
 type Arah = 'atas' | 'bawah' | 'kiri' | 'kanan'
 
-export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semuaAhsp, ahsp, sumber, daerah, tahun, pustakaAcuan, tampilKode }: {
+export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semuaAhsp, ahsp, sumber, daerah, tahun, pustakaAcuan, tampilKode, tempatPilih }: {
   hidup: LembarRabHidup
   /** Id bangunan yang sedang dibuka. */
   bangunan: string
@@ -49,13 +53,17 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
   tahun: number
   pustakaAcuan: string | null
   tampilKode: boolean
+  /** Tempat tombol "Pilih banyak" di bilah atas tabel. */
+  tempatPilih?: HTMLElement | null
 }) {
   const { lembar, tampil: data, terapkan, urungkan } = hidup
   const toast = useToast()
+  const navigate = useNavigate()
   const proyekId = data.proyek.id
   const [edit, setEdit] = useState<{ id: string; awal?: string } | null>(null)
   const [sisip, setSisip] = useState<string | null>(null)
-  const [menu, setMenu] = useState<string | null>(null)
+  const [menu, setMenuBaris] = useState<{ id: string; titik?: Titik } | null>(null)
+  const setMenu = (id: string | null, titik?: Titik) => setMenuBaris(id === null ? null : { id, titik })
   const [pilih, setPilih] = useState<string | null>(null)
   const [rincian, setRincian] = useState<string | null>(null)
   const [baru, setBaru] = useState<{ item: string; uraian: string } | null>(null)
@@ -79,7 +87,6 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
   const ahspPer = useMemo(() => new Map(semuaAhsp.map((a) => [a.id, a])), [semuaAhsp])
   const barisId = (id: string | null) => (id === null ? undefined : lembar.find((b) => b.id === id))
   const tkdn = useMemo(() => (data.pengaturan?.tkdn_aktif ? hitungTkdn(keBarisRab(data.item, data.komponen), hasil) : null), [data.pengaturan?.tkdn_aktif, data.item, data.komponen, hasil])
-  const kolom = 6 + (tampilKode ? 1 : 0) + (tkdn ? 2 : 0)
 
   /** Baris kosong yang menyambung isi judul tempat baris `id` berada; null bila judul itu hanya berisi sub judul. */
   const kosongUntuk = (semua: Lembar, id: string): string | null => {
@@ -179,6 +186,43 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
     if (u) { terapkan(u); fokus(u.fokus ? sel(u.fokus, 'uraian') : null) }
   }
 
+  const hapusTerpilih = (ids: string[]) => {
+    const item = itemDalam(lembar, ids)
+    const ikut = item.filter((id) => !ids.includes(id)).length
+    const cadangan = item.some((id) => dariBackup.has(id)) ? ' Hitungan backup volumenya ikut terhapus.' : ''
+    if (!window.confirm(`Hapus ${ids.length} baris${ikut ? ` beserta ${ikut} item di dalamnya` : ''} dari RAB?${cadangan}`)) return
+    const u = hapusBanyakBaris(lembar, ids)
+    if (!u) return
+    terapkan(u)
+    pilihan.kosongkan()
+    toast.tampilkan({ teks: `${ids.length} baris dihapus`, aksi: { label: 'Urungkan', jalankan: () => urungRef.current() }, durasi: 6000 })
+  }
+  const tampilPer = useMemo(() => new Map(baris.map((x) => [x.baris.id, x])), [baris])
+  const urut = useMemo(() => baris.map((x) => x.baris.id), [baris])
+  const pilihan = usePilihBaris({
+    urut, sebutan: 'baris', label: (id) => { const b = tampilPer.get(id); return b ? `${b.nomor} ${namaBaris(b.baris)}` : '' },
+    aksi: (id) => {
+      const b = barisId(id)
+      return aksiAda(b?.jenis === 'item' && b.ahsp_id !== null && { label: 'Lihat analisa', jalankan: () => setRincian(id) },
+        b?.jenis === 'item' && { label: 'Buka backup volume', jalankan: () => navigate(`/proyek/${proyekId}/rab/backup?tab=${bangunan}#${id}`) })
+    },
+    onMenu: bolehUbah ? (id, titik) => { setEdit(null); setMenu(id, titik) } : undefined,
+    aksiBanyak: (ids) => aksiAda(bolehUbah && { label: 'Hapus', bahaya: true, jalankan: () => hapusTerpilih(ids) }),
+    salin: {
+      kepala: ['No', ...(tampilKode ? ['Kode'] : []), 'Uraian pekerjaan', 'Satuan', 'Volume', 'Harga Satuan (Rp)', 'Jumlah Harga (Rp)', ...(tkdn ? ['TKDN (%)', 'Jumlah TKDN (Rp)'] : [])],
+      baris: (id) => {
+        const x = tampilPer.get(id)!
+        const b = x.baris
+        if (b.jenis !== 'item') return [x.nomor, ...(tampilKode ? [''] : []), namaBaris(b), '', '', '', x.jumlah]
+        const h = hasilPer.get(id)
+        const n = tkdn?.item.get(id)
+        return [x.nomor, ...(tampilKode ? [b.ahsp_id ? ahspPer.get(b.ahsp_id)?.kode : ''] : []), b.uraian, satuanTampil(b.satuan), keTeksDb(desDb(b.volume) ?? 0n).replace('.', ','),
+          h?.hargaSatuan ?? b.harga_manual, h?.jumlah, ...(tkdn ? [n?.persen == null ? '' : keTeksDb(n.persen).replace('.', ','), n?.nilai] : [])]
+      },
+    },
+  })
+  const kolom = 6 + pilihan.kolom + (tampilKode ? 1 : 0) + (tkdn ? 2 : 0)
+
   const tombolSel = (id: string, kolom: Kolom) => (e: KeyboardEvent<HTMLElement>) => {
     const arah = ({ ArrowUp: 'atas', ArrowDown: 'bawah', ArrowLeft: 'kiri', ArrowRight: 'kanan' } as Record<string, Arah>)[e.key]
     if (arah) { e.preventDefault(); const t = tetangga(lembar, id, kolom, arah); if (t) fokus(t); return }
@@ -194,7 +238,7 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
   }
 
   const barisKosong = (kunci: string, setelah: string | null, judul?: string) => (
-    <BarisKosong key={kunci} kode={tampilKode} tkdn={!!tkdn} pasang={pasang(sel(kunci, 'uraian'))} label={kunci === 'sisip' ? 'baris sisipan' : judul ? `baris baru di ${judul}` : 'baris baru'} sela={!!judul}
+    <BarisKosong key={kunci} centang={pilihan.aktif} kode={tampilKode} tkdn={!!tkdn} pasang={pasang(sel(kunci, 'uraian'))} label={kunci === 'sisip' ? 'baris sisipan' : judul ? `baris baru di ${judul}` : 'baris baru'} sela={!!judul}
       isi={isi} setelah={setelah} placeholder={judul ? `Tambah item di ${judul}` : 'Ketik pekerjaan berikutnya'}
       onTambah={(t, arah, jenis) => tambah(setelah, t, arah, jenis)} onTempel={(e) => tempelkan(e, null, setelah)}
       onPindah={(arah) => { const t = kunci === 'sisip' ? (arah === 'atas' ? sel(setelah!, 'uraian') : null) : tetangga(lembar, kunci, 'uraian', arah); if (t) fokus(t) }}
@@ -218,7 +262,7 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
     const selNo = (
       <td className="p-0 sel-no">
         {bolehUbah ? (
-          <button type="button" ref={pasang(sel(b.id, 'no'))} className="sel" aria-label={`Menu baris ${t.nomor} ${nama}`} aria-haspopup="menu" aria-expanded={menu === b.id}
+          <button type="button" ref={pasang(sel(b.id, 'no'))} className="sel" aria-label={`Menu baris ${t.nomor} ${nama}`} aria-haspopup="menu" aria-expanded={menu?.id === b.id}
             onClick={() => setMenu(b.id)} onKeyDown={tombolSel(b.id, 'no')}>
             <span className="sel-nomor">{t.nomor}</span><EllipsisVertical {...IKON} className="sel-titik" />
           </button>
@@ -236,8 +280,8 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
 
     if (b.jenis === 'judul') {
       return (
-        <tr key={b.id} className="baris-judul" data-tingkat={b.tingkat} aria-label={nama}>
-          {selNo}
+        <tr key={b.id} {...pilihan.baris(b.id, 'baris-judul')} data-tingkat={b.tingkat} aria-label={nama}>
+          {pilihan.kotak(b.id)}{selNo}
           {tampilKode && <td />}
           <th scope="row" className="p-0 kiri"><div style={{ paddingLeft: `${(b.tingkat - 1) * 1.25}rem` }}>{selUraian(nama)}</div></th>
           <td /><td /><td />
@@ -256,8 +300,8 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
       : kosong ? <>{!!b.harga_manual && <span>{angkaRupiah(b.harga_manual)}</span>}<span className="belum-diisi">Pilih analisa</span></>
         : kurang ? <span className="belum-diisi">Harga dasar belum ada</span> : <span>{angkaRupiah(h?.hargaSatuan)}</span>
     return (
-      <tr key={b.id} aria-label={b.uraian}>
-        {selNo}
+      <tr key={b.id} {...pilihan.baris(b.id)} aria-label={b.uraian}>
+        {pilihan.kotak(b.id)}{selNo}
         {tampilKode && <td className="text-xs" style={{ overflowWrap: 'anywhere' }}>{a?.kode ?? ''}</td>}
         <td className="p-0 kiri">
           {selUraian(b.uraian, kurang ? <span className="sel-ket belum-diisi">Harga belum ada: {h!.kurang.join(', ')}</span> : undefined)}
@@ -297,7 +341,7 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
   }
   const itemPilih = barisId(pilih)
   const itemRincian = data.item.find((i) => i.id === rincian)
-  const barisMenu = barisId(menu)
+  const barisMenu = barisId(menu?.id ?? null)
   const jangkar = (id: string, k: Kolom) => elemen.current.get(sel(id, k))
   const item = isi.filter((b): b is BarisItem => b.jenis === 'item')
   const belum = item.filter(tanpaAnalisa).length
@@ -305,11 +349,13 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
 
   return (
     <>
+      {tempatPilih && createPortal(pilihan.tombol(), tempatPilih)}
+      {pilihan.lapisan}
       <div className="lembar-gulir" onKeyDown={tombolTabel}>
         <table className="tabel tabel-rupiah lembar-rab" style={tkdn || tampilKode ? { minWidth: (tkdn ? 1100 : 860) + (tampilKode ? 110 : 0) } : undefined} aria-label="Tabel RAB">
           <thead>
             <tr>
-              <th scope="col" style={{ width: 56 }}>No</th>
+              {pilihan.kepala}<th scope="col" style={{ width: 56 }}>No</th>
               {tampilKode && <th scope="col" style={{ width: 110 }}>Kode</th>}
               <th scope="col" className="kiri">Uraian pekerjaan</th>
               <th scope="col" style={{ width: 80 }}>Satuan</th>
@@ -339,9 +385,9 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
         <span>Total RAB <strong className="num" data-testid="total-rab">{formatRupiah(Number(hasil.total))}</strong></span>
       </div>
 
-      {menu && barisMenu && barisMenu.jenis !== 'ruang' && jangkar(menu, 'no') && (
-        <MenuBaris jangkar={jangkar(menu, 'no')!} lembar={lembar} baris={barisMenu} adaAnalisa={barisMenu.jenis === 'item' && barisMenu.ahsp_id !== null}
-          onAksi={(a) => aksiMenu(menu, a)} onTutup={() => { setMenu(null); fokus(sel(menu, 'no')) }} />
+      {menu && barisMenu && barisMenu.jenis !== 'ruang' && jangkar(menu.id, 'no') && (
+        <MenuBaris jangkar={jangkar(menu.id, 'no')!} titik={menu.titik} umum={pilihan.aksiUmum(menu.id)} lembar={lembar} baris={barisMenu} adaAnalisa={barisMenu.jenis === 'item' && barisMenu.ahsp_id !== null}
+          onAksi={(a) => aksiMenu(menu.id, a)} onTutup={() => { setMenu(null); fokus(sel(menu.id, 'no')) }} />
       )}
       {pilih && itemPilih?.jenis === 'item' && jangkar(pilih, 'harga') && (
         <PilihAnalisa jangkar={jangkar(pilih, 'harga')!} uraian={itemPilih.uraian} ahsp={ahsp} sumber={sumber} daerah={daerah} tahun={tahun}
@@ -411,7 +457,7 @@ const CONTOH: Record<JenisPilihan, string> = { judul: 'misalnya Pekerjaan persia
 /** Baris kosong: pilih jenisnya di kolom No, nomor dan gaya barisnya langsung mengikuti; ketik, Enter. Tersimpan juga saat fokus keluar dari barisnya. */
 function BarisKosong(p: {
   /** Kolom tambahan yang sedang tampil. */
-  kode: boolean; tkdn: boolean
+  kode: boolean; tkdn: boolean; centang: boolean
   label: string; placeholder: string; pasang: (e: HTMLElement | null) => void
   /** Baris di akhir isi satu judul, tampil lebih ringkas. */
   sela: boolean
@@ -434,6 +480,7 @@ function BarisKosong(p: {
       if (teks.trim()) kirim(null)
       else { setJenis('item'); p.onTinggal?.() }
     }}>
+      {p.centang && <td className="kolom-pilih" />}
       <td className="p-0">
         <span className={`sel-jenis${jenis === 'item' ? '' : ' is-active'}`}>
           <span aria-hidden="true">{nomor[jenis]}</span><ChevronDown {...IKON} size={12} />

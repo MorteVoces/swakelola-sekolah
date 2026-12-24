@@ -13,6 +13,8 @@ import { samaSatuan } from './satuan-core'
 export function DialogMaterial(p: {
   sd: SumberDaya
   resmi: boolean
+  /** Langsung membuka bagian penggabungan. */
+  gabungAwal?: boolean
   /** Sumber daya yang boleh jadi tujuan penggabungan (kumpulan ini dan kumpulan resmi). */
   semua: SumberDaya[]
   ahsp: AhspLengkap[]
@@ -28,7 +30,7 @@ export function DialogMaterial(p: {
   const [satuan, setSatuan] = useState(sd.satuan)
   const kategoriAwal = kategoriTampil(sd)
   const [kategori, setKategori] = useState(kategoriAwal)
-  const [gabung, setGabung] = useState(false)
+  const [gabung, setGabung] = useState(!!p.gabungAwal)
   const [cari, setCari] = useState('')
   const [tujuan, setTujuan] = useState<SumberDaya | null>(null)
   const [proses, setProses] = useState(false)

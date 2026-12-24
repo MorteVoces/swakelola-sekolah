@@ -1,9 +1,12 @@
+import { aksiAda } from '../../layout/MenuAksi'
+import { PilihBaris } from '../../layout/PilihBaris'
+import { ringkasHasil, satuPerSatu } from '../../layout/pilih-baris-core'
 import { GalatMuat } from '../../layout/GalatMuat'
 import { KODE_REKENING } from './kode-rekening'
 import { InputRupiah } from '../../layout/InputRupiah'
 import { nomorBukuBaru, uraianRekening } from './kuitansi-core'
 import { useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { usePanduan } from '../../layout/panduan'
 import { useSesi } from '../../auth/useSesi'
@@ -104,6 +107,21 @@ function Bidang({ id, label, children }: { id: string; label: string; children: 
 
 type Jalankan = (f: () => Promise<unknown>) => Promise<boolean>
 
+/** Aksi hapus untuk baris yang dicentang, dipakai semua daftar di halaman ini. */
+const hapusBanyak = (sebutan: string, hapus: (id: string) => Promise<unknown>, jalankan: Jalankan) => (ids: string[]) => [{
+  label: 'Hapus', bahaya: true, jalankan: () => {
+    if (!window.confirm(`Hapus ${ids.length} ${sebutan}? Tidak bisa dikembalikan.`)) return
+    let hasil = ''
+    void jalankan(async () => {
+      const h = await satuPerSatu(ids, hapus)
+      if (h.gagal.length) hasil = ringkasHasil(h, sebutan)
+      // Kegagalan sebagian: daftar tetap dimuat ulang supaya yang sudah terhapus hilang dari layar
+      return h
+    }).then(() => { if (hasil) void jalankan(() => Promise.reject(new Error(hasil))) })
+  },
+}]
+const hapusSatu = (label: string, jalankan: () => void) => ({ label: 'Hapus', bahaya: true, jalankan: () => { if (window.confirm(`${label}?`)) jalankan() } })
+
 function TombolHapus({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" className="btn btn-icon btn-ghost btn-danger" aria-label={label} onClick={() => { if (window.confirm(`${label}?`)) onClick() }}>
@@ -117,11 +135,13 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
   // id dibuat di HP: kirim ulang setelah galat/ketuk dua kali memperbarui transaksi yang sama, tidak menggandakannya
   const kosong = () => ({ id: crypto.randomUUID() as string, tanggal: hariIniIso(), jenis: 'keluar' as JenisTrx, kas: 'tunai' as Kas, ke_kas: 'tunai' as Kas, kategori: 'bahan' as KategoriTrx, uraian: '', penerima: '', nominal: '', nomor_bukti: '', kode_rekening: '', kode_kegiatan: '', penerima_wakil: '', penerima_jabatan: '' })
   const [f, setF] = useState(kosong)
+  const navigate = useNavigate()
   const panduan = usePanduan()
   const [proses, setProses] = useState(false)
   const [pajak, setPajak] = useState<{ jenis: JenisPajak; nominal: string; disetor_pada?: string | null }[]>([])
   const [galat, setGalat] = useState<string | null>(null)
   const urut = [...d.transaksi].sort((a, b) => b.tanggal.localeCompare(a.tanggal))
+  const trxPer = new Map(urut.map((t) => [t.id, t]))
   const sedangUbah = d.transaksi.some((t) => t.id === f.id)
 
   async function simpan() {
@@ -243,11 +263,28 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
           </div>
         </div>
       )}
-      {urut.length === 0 ? <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada transaksi.</p> : urut.map((t) => {
+      {urut.length === 0 ? <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada transaksi.</p> : (
+      <PilihBaris urut={urut.map((t) => t.id)} sebutan="transaksi" label={(id) => `transaksi ${trxPer.get(id)!.uraian}`}
+        aksi={(id) => {
+          const t = trxPer.get(id)!
+          const cetak = (apa: string) => () => navigate(`/proyek/${proyekId}/keuangan/cetak/${apa}/${id}`)
+          return aksiAda(boleh && { label: 'Ubah', jalankan: () => ubah(t) },
+            t.jenis === 'keluar' && { label: 'Cetak kuitansi', jalankan: cetak('kuitansi') }, t.jenis === 'keluar' && { label: `Cetak ${BUKTI[jenisBukti(t.nominal)]}`, jalankan: cetak('bukti') },
+            t.jenis === 'masuk' && { label: 'Cetak surat dana masuk', jalankan: cetak('dana-masuk') }, boleh && hapusSatu(`Hapus transaksi ${t.uraian}`, () => void jalankan(() => hapusTransaksi(id))))
+        }}
+        aksiBanyak={boleh ? hapusBanyak('transaksi', hapusTransaksi, jalankan) : undefined}
+        salin={{
+          kepala: ['Tanggal', 'Jenis', 'Kategori', 'Kas', 'Uraian', 'Penerima', 'Nomor bukti', 'Nominal (Rp)'],
+          baris: (id) => { const t = trxPer.get(id)!; return [formatTanggal(t.tanggal), t.jenis === 'masuk' ? 'Masuk' : t.jenis === 'pindah' ? 'Pindah buku' : 'Keluar', LABEL_KATEGORI_TRX[t.kategori], t.jenis === 'pindah' ? `${t.kas} ke ${t.ke_kas}` : t.kas, t.uraian, t.penerima, t.nomor_bukti, t.nominal] },
+        }}>
+      {(pilihan) => (<>
+      <div className="flex justify-end">{pilihan.tombol(true)}</div>
+      {urut.map((t) => {
         const pj = d.pajak.filter((p) => p.transaksi_id === t.id)
         return (
-          <div key={t.id} className="list-row space-y-1">
+          <div key={t.id} {...pilihan.baris(t.id, 'list-row space-y-1')}>
             <div className="flex flex-wrap items-center gap-2">
+              {pilihan.centangan(t.id)}
               <span className={`badge ${t.jenis === 'masuk' ? 'ok' : t.jenis === 'pindah' ? 'info' : 'warn'}`}>{t.jenis === 'masuk' ? 'Masuk' : t.jenis === 'pindah' ? 'Pindah buku' : LABEL_KATEGORI_TRX[t.kategori]}</span>
               <span className="mr-auto">{t.uraian}</span>
               <span className="num font-semibold">{rp(t.nominal)}</span>
@@ -270,6 +307,9 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
           </div>
         )
       })}
+      </>)}
+      </PilihBaris>
+      )}
     </div>
   )
 }
@@ -284,6 +324,7 @@ function TabUpah({ proyekId, d, boleh, jalankan }: { proyekId: string; d: DataKe
   const [baru, setBaru] = useState({ nama: '', jenis: 'pekerja' as JenisTenaga, upah: '' })
   const [awal, setAwal] = useState(tambahHari(hariIniIso(), -6))
   const tanggal = Array.from({ length: 7 }, (_, i) => tambahHari(awal, i))
+  const pekerjaPer = new Map(d.pekerja.map((p) => [p.id, p]))
   const hari = new Map(d.hariKerja.map((h) => [`${h.pekerja_id}|${h.tanggal}`, h.hari]))
   return (
     <div className="space-y-3">
@@ -306,10 +347,17 @@ function TabUpah({ proyekId, d, boleh, jalankan }: { proyekId: string; d: DataKe
       <div className="flex flex-wrap items-end gap-2">
         <Bidang id="pk-awal" label="Minggu mulai tanggal"><input id="pk-awal" type="date" className="input" value={awal} onChange={(e) => setAwal(e.target.value)} /></Bidang>
       </div>
+      <PilihBaris urut={d.pekerja.map((p) => p.id)} sebutan="pekerja" label={(id) => pekerjaPer.get(id)!.nama}
+        aksi={(id) => aksiAda(boleh && hapusSatu(`Hapus pekerja ${pekerjaPer.get(id)!.nama}`, () => void jalankan(() => hapusPekerja(id))))}
+        aksiBanyak={boleh ? hapusBanyak('pekerja', hapusPekerja, jalankan) : undefined}
+        salin={{ kepala: ['Pekerja', 'Jenis', 'Upah harian (Rp)', ...tanggal.map(formatTanggal)], baris: (id) => { const p = pekerjaPer.get(id)!; return [p.nama, LABEL_TENAGA[p.jenis], p.upah_harian, ...tanggal.map((t) => hari.get(`${id}|${t}`))] } }}>
+      {(pilihan) => (<>
+      {d.pekerja.length > 0 && <div className="flex justify-end">{pilihan.tombol()}</div>}
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr style={{ background: 'var(--bg-table-head)' }}>
+              {pilihan.kepala}
               <th className="p-2 text-left">Pekerja</th>
               {tanggal.map((t) => <th key={t} className="p-2 num">{t.slice(8)}/{t.slice(5, 7)}</th>)}
               <th className="p-2" />
@@ -317,7 +365,8 @@ function TabUpah({ proyekId, d, boleh, jalankan }: { proyekId: string; d: DataKe
           </thead>
           <tbody>
             {d.pekerja.map((p) => (
-              <tr key={p.id} style={{ borderTop: '1px solid var(--border-subtle)' }}>
+              <tr key={p.id} {...pilihan.baris(p.id)} style={{ borderTop: '1px solid var(--border-subtle)' }}>
+                {pilihan.kotak(p.id)}
                 <td className="p-2">{p.nama}<br /><span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{LABEL_TENAGA[p.jenis]} · {rp(p.upah_harian)}</span></td>
                 {tanggal.map((t) => {
                   const v = hari.get(`${p.id}|${t}`)
@@ -337,12 +386,18 @@ function TabUpah({ proyekId, d, boleh, jalankan }: { proyekId: string; d: DataKe
         </table>
         {d.pekerja.length === 0 && <p className="text-sm p-2" style={{ color: 'var(--text-secondary)' }}>Belum ada pekerja.</p>}
       </div>
+      </>)}
+      </PilihBaris>
     </div>
   )
 }
 
 // ---------- Transport ----------
 function TabTransport({ proyekId, d, boleh, jalankan }: { proyekId: string; d: DataKeuangan; boleh: boolean; jalankan: Jalankan }) {
+  const navigate = useNavigate()
+  const urut = [...d.transport].sort((a, b) => b.tanggal.localeCompare(a.tanggal))
+  const per = new Map(urut.map((t) => [t.id, t]))
+  const orang = (id: string) => d.penerima.filter((p) => p.transport_id === id).length
   const [f, setF] = useState({ tanggal: hariIniIso(), kegiatan: '', nominal: '', penerima: '' })
   return (
     <div className="space-y-3">
@@ -368,10 +423,19 @@ function TabTransport({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
         </div>
       )}
       {d.transport.length === 0 && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada daftar transport.</p>}
-      {[...d.transport].sort((a, b) => b.tanggal.localeCompare(a.tanggal)).map((t) => {
-        const n = d.penerima.filter((p) => p.transport_id === t.id).length
+      {urut.length > 0 && (
+      <PilihBaris urut={urut.map((t) => t.id)} sebutan="daftar transport" label={(id) => `transport ${per.get(id)!.kegiatan}`}
+        aksi={(id) => aksiAda({ label: 'Cetak daftar', jalankan: () => navigate(`/proyek/${proyekId}/keuangan/cetak/transport/${id}`) },
+          boleh && hapusSatu(`Hapus transport ${per.get(id)!.kegiatan}`, () => void jalankan(() => hapusTransport(id))))}
+        aksiBanyak={boleh ? hapusBanyak('daftar transport', hapusTransport, jalankan) : undefined}
+        salin={{ kepala: ['Tanggal', 'Kegiatan', 'Penerima (orang)', 'Per orang (Rp)', 'Jumlah (Rp)'], baris: (id) => { const t = per.get(id)!; return [formatTanggal(t.tanggal), t.kegiatan, orang(id), t.nominal_per_orang, orang(id) * t.nominal_per_orang] } }}>
+      {(pilihan) => (<>
+      <div className="flex justify-end">{pilihan.tombol(true)}</div>
+      {urut.map((t) => {
+        const n = orang(t.id)
         return (
-          <div key={t.id} className="list-row flex flex-wrap items-center gap-2 text-sm">
+          <div key={t.id} {...pilihan.baris(t.id, 'list-row flex flex-wrap items-center gap-2 text-sm')}>
+            {pilihan.centangan(t.id)}
             <span className="mr-auto">{formatTanggal(t.tanggal)} · {t.kegiatan} · {n} orang</span>
             <span className="num">{rp(n * t.nominal_per_orang)}</span>
             <Link className="btn btn-sm btn-ghost" to={`/proyek/${proyekId}/keuangan/cetak/transport/${t.id}`}>Cetak daftar</Link>
@@ -379,6 +443,9 @@ function TabTransport({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
           </div>
         )
       })}
+      </>)}
+      </PilihBaris>
+      )}
     </div>
   )
 }
@@ -387,6 +454,9 @@ function TabTransport({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
 function TabAktual({ proyekId, d, jalankan }: { proyekId: string; d: DataKeuangan; jalankan: Jalankan }) {
   const [pl, setPl] = useState({ nama: '', plafon: '' })
   const [f, setF] = useState({ pelaksana_id: '', tanggal: hariIniIso(), uraian: '', kategori: 'bahan', nominal: '' })
+  const urut = [...d.aktual].sort((a, b) => b.tanggal.localeCompare(a.tanggal))
+  const per = new Map(urut.map((a) => [a.id, a]))
+  const pelaksana = (id: string) => d.pelaksana.find((p) => p.id === id)?.nama
   const pilih = f.pelaksana_id || d.pelaksana[0]?.id || ''
   return (
     <div className="space-y-3">
@@ -435,13 +505,24 @@ function TabAktual({ proyekId, d, jalankan }: { proyekId: string; d: DataKeuanga
           </div>
         </div>
       )}
-      {[...d.aktual].sort((a, b) => b.tanggal.localeCompare(a.tanggal)).map((a) => (
-        <div key={a.id} className="list-row flex items-center gap-2 text-sm">
-          <span className="mr-auto">{formatTanggal(a.tanggal)} · {a.uraian} · {d.pelaksana.find((p) => p.id === a.pelaksana_id)?.nama}</span>
+      {urut.length > 0 && (
+      <PilihBaris urut={urut.map((a) => a.id)} sebutan="pengeluaran" label={(id) => `pengeluaran ${per.get(id)!.uraian}`}
+        aksi={(id) => [hapusSatu(`Hapus pengeluaran ${per.get(id)!.uraian}`, () => void jalankan(() => hapusAktual(id)))]}
+        aksiBanyak={hapusBanyak('pengeluaran', hapusAktual, jalankan)}
+        salin={{ kepala: ['Tanggal', 'Uraian', 'Pelaksana', 'Kategori', 'Nominal (Rp)'], baris: (id) => { const a = per.get(id)!; return [formatTanggal(a.tanggal), a.uraian, pelaksana(a.pelaksana_id), LABEL_KATEGORI_TRX[a.kategori as KategoriTrx] ?? a.kategori, a.nominal] } }}>
+      {(pilihan) => (<>
+      <div className="flex justify-end">{pilihan.tombol(true)}</div>
+      {urut.map((a) => (
+        <div key={a.id} {...pilihan.baris(a.id, 'list-row flex items-center gap-2 text-sm')}>
+          {pilihan.centangan(a.id)}
+          <span className="mr-auto">{formatTanggal(a.tanggal)} · {a.uraian} · {pelaksana(a.pelaksana_id)}</span>
           <span className="num">{rp(a.nominal)}</span>
           <TombolHapus label={`Hapus pengeluaran ${a.uraian}`} onClick={() => void jalankan(() => hapusAktual(a.id))} />
         </div>
       ))}
+      </>)}
+      </PilihBaris>
+      )}
     </div>
   )
 }

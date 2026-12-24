@@ -1,4 +1,4 @@
-import { adaSelisih, daftarBangunan, duplikatBangunan, isiBangunan, samakanBangunan, tambahBangunan, tanpaAnalisa, ubahBangunan, bacaPapanKlip, bolehSub, hapusBaris, isiBlok, jadikan, keIsiDb, keLembar, larangan, nomorBaru, nomorJadi, normalkan, pindahBaris, selisihDb, susunTampilan, tambahBaris, tempel, terapkanSelisih, ujungJudul, ubahItem, ubahKategori, ubahNama, type IsiRabDb, type Lembar } from './lembar-core'
+import { adaSelisih, daftarBangunan, duplikatBangunan, isiBangunan, samakanBangunan, tambahBangunan, tanpaAnalisa, ubahBangunan, bacaPapanKlip, bolehSub, hapusBanyakBaris, hapusBaris, isiBlok, itemDalam, jadikan, keIsiDb, keLembar, larangan, nomorBaru, nomorJadi, normalkan, pindahBaris, selisihDb, susunTampilan, tambahBaris, tempel, terapkanSelisih, ujungJudul, ubahItem, ubahKategori, ubahNama, type IsiRabDb, type Lembar } from './lembar-core'
 
 const m = (id: string, urutan: number, nama: string, judul_draf: string[] = []) => ({ id, urutan, nama, kategori: 'rehabilitasi' as const, jumlah: 1, satuan: 'Ruang', judul_draf })
 const it = (id: string, menu_id: string, urutan: number, uraian: string, kelompok = '') => ({ id, menu_id, urutan, uraian, kelompok, satuan: 'm2', volume: '1.0000', ahsp_id: 'a1', harga_manual: null })
@@ -87,6 +87,15 @@ test('hapus judul/ruang beserta isinya; jumlah isi diketahui untuk konfirmasi', 
   expect([isiBlok(L, 'm1'), isiBlok(L, id(L, '# Pekerjaan dinding')), isiBlok(L, 'i1')]).toEqual([3, 2, 0])
   const u = hapusBaris(L, 'm1')!
   expect(selisihDb(DB, keIsiDb(u.lembar, DB))).toEqual({ menu: [], item: [], hapus_item: ['i1', 'i2', 'i3'], hapus_menu: ['m1'] })
+})
+
+test('hapus banyak: judul beserta isinya tidak dihitung dobel, bangunan dan baris lain tetap', () => {
+  const judul = id(L, '# Pekerjaan dinding')
+  expect(itemDalam(L, [judul, 'i1', 'i3'])).toEqual(['i1', 'i2', 'i3'])
+  expect(selisihDb(DB, keIsiDb(hapusBanyakBaris(L, [judul, 'i1'])!.lembar, DB)).hapus_item).toEqual(['i1', 'i2'])
+  const semua = hapusBanyakBaris(L, ['m2', 'i1', 'i3', 'tidak-ada'])!
+  expect(selisihDb(DB, keIsiDb(semua.lembar, DB))).toMatchObject({ hapus_item: ['i1', 'i3'], hapus_menu: [] })
+  expect(hapusBanyakBaris(L, ['m1'])).toBeNull()
 })
 
 test('urungkan hapus = menyimpan kembali baris dengan id yang sama', () => {

@@ -371,6 +371,34 @@ describe('Merapikan harga dasar', () => {
     expect(screen.queryByRole('group', { name: 'Pindahkan ke kategori' })).toBeNull()
   })
 
+  test('klik kanan: pindah kategori, dan hapus terkunci untuk yang masih dipakai analisa', async () => {
+    siapkanIsi()
+    tampil('/pustaka/pCustom')
+    fireEvent.contextMenu(screen.getByRole('row', { name: 'SDK-0001 Macan' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Pindah kategori' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Besi dan baja' }))
+    await waitFor(() => expect(api.ubahSumberDaya).toHaveBeenCalledWith('c2', { kategori: 'Besi dan baja' }))
+    fireEvent.contextMenu(screen.getByRole('row', { name: /^Cat dan pelapis ·/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Tambah item di Cat dan pelapis' }))
+    expect(screen.getByLabelText('Kategori item')).toHaveValue('Cat dan pelapis')
+  })
+
+  test('hapus banyak melewati yang masih dipakai analisa', async () => {
+    siapkanIsi()
+    const semua = (api.useAhsp as Mock)().data
+    ;(api.useAhsp as Mock).mockReturnValue({ data: [...semua, { id: 'ax', kantor_id: 'k1', pustaka_id: 'pCustom', kode: 'X', uraian: 'Pakai semen', satuan: 'm2', komponen: [{ ahsp_id: 'ax', sumber_daya_id: 'c1', koefisien: '1' }] }], isLoading: false })
+    const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    ;(api.hapusSumberDaya as Mock).mockResolvedValue(undefined)
+    tampil('/pustaka/pCustom')
+    for (const n of ['M.01 Semen', 'SDK-0001 Macan']) fireEvent.click(within(screen.getByRole('row', { name: n })).getByText(n.split(' ')[1]), { ctrlKey: true })
+    await userEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'Hapus' }))
+    expect(konfirmasi.mock.calls[0][0]).toContain('Hapus 1 item')
+    expect(konfirmasi.mock.calls[0][0]).toContain('1 item lain dilewati')
+    await waitFor(() => expect(api.hapusSumberDaya).toHaveBeenCalledTimes(1))
+    expect(api.hapusSumberDaya).toHaveBeenCalledWith('c2')
+    konfirmasi.mockRestore()
+  })
+
   test('gagal menggeser: pesan tampil dan baris kembali ke kategori semula', async () => {
     siapkanIsi()
     ;(api.ubahSumberDaya as Mock).mockRejectedValue(new Error('Tidak tersimpan'))

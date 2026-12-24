@@ -4,6 +4,9 @@ import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { GalatMuat } from '../../layout/GalatMuat'
+import { aksiAda } from '../../layout/MenuAksi'
+import { PilihBaris } from '../../layout/PilihBaris'
+import { ringkasHasil, satuPerSatu } from '../../layout/pilih-baris-core'
 import { useSesi } from '../../auth/useSesi'
 import { bacaAngka } from '../../lib/angka-ketik'
 import { formatTanggal, satuanTampil } from '../../lib/format'
@@ -68,6 +71,16 @@ export function HalamanLogistik() {
     if (ok) setF({ ...f, nama: '', satuan: '', volume: '', bpb: '', keterangan: '' })
   }
 
+  const hapus = (r: { id: string }) => { if (window.confirm('Hapus mutasi ini?')) void jalankan(() => hapusMaterial(r.id)) }
+  async function hapusBanyak(ids: string[]) {
+    if (!window.confirm(`Hapus ${ids.length} mutasi ${aktif.nama}? Tidak bisa dikembalikan.`)) return
+    let hasil: string | null = null
+    await jalankan(async () => { const h = await satuPerSatu(ids, hapusMaterial); if (h.gagal.length) hasil = ringkasHasil(h, 'mutasi') })
+    if (hasil) setGalat(hasil)
+  }
+  const bukuPer = new Map(buku.map((b) => [b.kunci, b]))
+  const mutasiPer = new Map((aktif?.baris ?? []).map((r) => [r.id, r]))
+
   async function unduh() {
     const cari = (p: string) => qP.data!.pejabat.find((x) => x.peran === p)
     const buf = await bukuMaterialKeExcel({
@@ -114,13 +127,19 @@ export function HalamanLogistik() {
       )}
       {galat && <p className="field-error" role="alert">{galat}</p>}
 
+      <PilihBaris urut={buku.map((b) => b.kunci)} sebutan="material" label={(id) => bukuPer.get(id)!.nama}
+        aksi={(id) => [{ label: 'Lihat buku materialnya', jalankan: () => { setPilih(id); document.getElementById('lg-buku')?.scrollIntoView?.({ block: 'center' }) } }]}
+        salin={{ kepala: ['Material', 'Satuan', 'Masuk', 'Keluar', 'Sisa'], baris: (id) => { const b = bukuPer.get(id)!; return [b.nama, satuanTampil(b.satuan), b.masuk, b.keluar, b.sisa] } }}>
+      {(t) => (<>
+      {buku.length > 0 && <div className="flex justify-end">{t.tombol()}</div>}
       <div className="card overflow-x-auto">
         <table className="w-full text-sm" aria-label="Sisa stok material">
-          <thead><tr><th className="p-2 text-left">Material</th><th className="p-2">Sat</th><th className="p-2 text-right">Masuk</th><th className="p-2 text-right">Keluar</th><th className="p-2 text-right">Sisa</th></tr></thead>
+          <thead><tr>{t.kepala}<th className="p-2 text-left">Material</th><th className="p-2">Sat</th><th className="p-2 text-right">Masuk</th><th className="p-2 text-right">Keluar</th><th className="p-2 text-right">Sisa</th></tr></thead>
           <tbody>
             {buku.length === 0 && <tr><td colSpan={5} className="p-2" style={{ color: 'var(--text-secondary)' }}>Belum ada mutasi material.</td></tr>}
             {buku.map((b) => (
-              <tr key={b.kunci}>
+              <tr key={b.kunci} {...t.baris(b.kunci)}>
+                {t.kotak(b.kunci)}
                 <td className="p-2">{b.nama}</td><td className="p-2 text-center">{satuanTampil(b.satuan)}</td>
                 <td className="p-2 num">{angka(b.masuk)}</td><td className="p-2 num">{angka(b.keluar)}</td>
                 <td className="p-2 num">{b.sisa < 0 ? <span className="badge bad" title="Keluar melebihi masuk">{angka(b.sisa)}</span> : angka(b.sisa)}</td>
@@ -129,6 +148,8 @@ export function HalamanLogistik() {
           </tbody>
         </table>
       </div>
+      </>)}
+      </PilihBaris>
 
       {aktif && (
         <div className="card space-y-3">
@@ -136,14 +157,21 @@ export function HalamanLogistik() {
             <select id="lg-buku" className="input" value={aktif.kunci} onChange={(e) => setPilih(e.target.value)}>
               {buku.map((b) => <option key={b.kunci} value={b.kunci}>{b.nama} ({satuanTampil(b.satuan)})</option>)}
             </select></div>
+          <PilihBaris key={aktif.kunci} urut={aktif.baris.map((r) => r.id)} sebutan="mutasi" label={(id) => `mutasi ${aktif.nama} nomor ${mutasiPer.get(id)!.no}`}
+            aksi={(id) => aksiAda(boleh && { label: 'Hapus mutasi', bahaya: true, jalankan: () => hapus({ id }) })}
+            aksiBanyak={(ids) => aksiAda(boleh && { label: 'Hapus', bahaya: true, jalankan: () => void hapusBanyak(ids) })}
+            salin={{ kepala: ['No', 'Tanggal', 'No. urut BPB', 'Masuk', 'Keluar', 'Sisa', 'Satuan', 'Keterangan'], baris: (id) => { const r = mutasiPer.get(id)!; return [r.no, formatTanggal(r.tanggal), r.nomor_bpb, r.masuk, r.keluar, r.sisa, satuanTampil(aktif.satuan), r.keterangan] } }}>
+          {(t) => (<>
+          <div className="flex justify-end">{t.tombol()}</div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm" aria-label={`Buku material ${aktif.nama}`}>
               <thead>
-                <tr><th className="p-2">No</th><th className="p-2">Tanggal</th><th className="p-2">No. urut BPB</th><th className="p-2 text-right">Masuk</th><th className="p-2 text-right">Keluar</th><th className="p-2 text-right">Sisa</th><th className="p-2 text-left">Keterangan</th>{boleh && <th className="p-2"><span className="sr-only">Aksi</span></th>}</tr>
+                <tr>{t.kepala}<th className="p-2">No</th><th className="p-2">Tanggal</th><th className="p-2">No. urut BPB</th><th className="p-2 text-right">Masuk</th><th className="p-2 text-right">Keluar</th><th className="p-2 text-right">Sisa</th><th className="p-2 text-left">Keterangan</th>{boleh && <th className="p-2"><span className="sr-only">Aksi</span></th>}</tr>
               </thead>
               <tbody>
                 {aktif.baris.map((r) => (
-                  <tr key={r.id}>
+                  <tr key={r.id} {...t.baris(r.id)}>
+                    {t.kotak(r.id)}
                     <td className="p-2 text-center num">{r.no}</td><td className="p-2 text-center">{formatTanggal(r.tanggal)}</td><td className="p-2 text-center">{r.nomor_bpb}</td>
                     <td className="p-2 num">{r.masuk == null ? '' : `${angka(r.masuk)} ${satuanTampil(aktif.satuan)}`}</td>
                     <td className="p-2 num">{r.keluar == null ? '' : `${angka(r.keluar)} ${satuanTampil(aktif.satuan)}`}</td>
@@ -151,7 +179,7 @@ export function HalamanLogistik() {
                     {boleh && (
                       <td className="p-2 text-right">
                         <button type="button" className="btn btn-icon btn-ghost btn-danger" aria-label={`Hapus mutasi ${aktif.nama} ${formatTanggal(r.tanggal)}`}
-                          onClick={() => { if (window.confirm('Hapus mutasi ini?')) void jalankan(() => hapusMaterial(r.id)) }}>
+                          onClick={() => hapus(r)}>
                           <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
                         </button>
                       </td>
@@ -161,6 +189,8 @@ export function HalamanLogistik() {
               </tbody>
             </table>
           </div>
+          </>)}
+          </PilihBaris>
         </div>
       )}
     </section>

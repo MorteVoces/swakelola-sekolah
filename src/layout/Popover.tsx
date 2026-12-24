@@ -3,11 +3,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-const JARAK = 4
+const JARAK_SEL = 4
 const TEPI = 8
+/** Posisi kursor di layar. */
+export interface Titik { x: number; y: number }
 
-export function Popover({ jangkar, label, peran = 'dialog', lebar = 300, rata = 'kiri', onTutup, onKeyDown, children }: {
+export function Popover({ jangkar, titik, label, peran = 'dialog', lebar = 300, rata = 'kiri', onTutup, onKeyDown, children }: {
   jangkar: HTMLElement
+  /** Buka di titik ini (klik kanan), bukan menempel pada jangkar. */
+  titik?: Titik
   label: string
   peran?: 'dialog' | 'menu'
   lebar?: number
@@ -23,7 +27,8 @@ export function Popover({ jangkar, label, peran = 'dialog', lebar = 300, rata = 
   tutup.current = onTutup
   useLayoutEffect(() => {
     const atur = () => {
-      const a = jangkar.getBoundingClientRect()
+      const a = titik ? { left: titik.x, right: titik.x, top: titik.y, bottom: titik.y } : jangkar.getBoundingClientRect()
+      const JARAK = titik ? 0 : JARAK_SEL
       const tinggi = ref.current?.scrollHeight ?? 0
       const w = Math.min(lebar, window.innerWidth - 2 * TEPI)
       const left = Math.max(TEPI, Math.min(rata === 'kanan' ? a.right - w : a.left, window.innerWidth - w - TEPI))
@@ -37,9 +42,9 @@ export function Popover({ jangkar, label, peran = 'dialog', lebar = 300, rata = 
     const amati = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(atur)
     if (ref.current) amati?.observe(ref.current)
     return () => amati?.disconnect()
-  }, [jangkar, lebar, rata])
+  }, [jangkar, titik, lebar, rata])
   useEffect(() => {
-    const luar = (e: Event) => { if (!ref.current?.contains(e.target as Node) && !jangkar.contains(e.target as Node)) tutup.current() }
+    const luar = (e: Event) => { if (!ref.current?.contains(e.target as Node) && (titik || !jangkar.contains(e.target as Node))) tutup.current() }
     // Keyboard HP mengubah tinggi layar: hanya perubahan lebar yang menutup
     const lebarAwal = window.innerWidth
     const ubah = () => { if (window.innerWidth !== lebarAwal) tutup.current() }
@@ -51,7 +56,7 @@ export function Popover({ jangkar, label, peran = 'dialog', lebar = 300, rata = 
       document.removeEventListener('scroll', luar, true)
       window.removeEventListener('resize', ubah)
     }
-  }, [jangkar])
+  }, [jangkar, titik])
   return createPortal(
     <div ref={ref} role={peran} aria-label={label} className="popover" style={{ left: pos.left, top: pos.top, width: lebar, maxHeight: pos.maks }}
       onKeyDown={(e) => { onKeyDown?.(e); if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); onTutup() } }}>

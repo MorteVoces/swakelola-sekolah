@@ -4,7 +4,10 @@ import { useMemo, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { GalatMuat } from '../../layout/GalatMuat'
+import { aksiAda } from '../../layout/MenuAksi'
+import { PilihBaris } from '../../layout/PilihBaris'
 import { useSesi } from '../../auth/useSesi'
+import { satuanTampil } from '../../lib/format'
 import { usePenjagaKeluar } from '../../lib/penjaga-keluar'
 import { useRab } from '../ahsp-rab/api-rab'
 import { daftarBangunan, isiBangunan, keLembar, susunTampilan } from '../ahsp-rab/lembar-core'
@@ -13,7 +16,7 @@ import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { segmenPerItem, simpanBackup, simpanKeteranganVolume, useBackup } from './api-backup'
-import { barisRencana, barisTerisi, hitungSemuaBaris, segmenRencana, type BarisHitung } from './backup-core'
+import { BARIS_KOSONG, barisRencana, barisTerisi, hitungBaris, hitungSemuaBaris, namaBerikut, segmenRencana, type BarisHitung } from './backup-core'
 import { BarisBackup } from './BarisBackup'
 
 /** Isi yang berarti saja, supaya menambah baris kosong tidak dianggap perubahan. */
@@ -102,6 +105,16 @@ export function HalamanBackupRencana() {
   const kurang = new Map<string, number>()
   for (const i of items) if (!terisi(i.id)) kurang.set(i.menu_id, (kurang.get(i.menu_id) ?? 0) + 1)
   const kolom = adaKet ? 9 : 8
+  // Satu baris yang bisa dipilih = satu baris hitungan: "<id item>|<urutan>"
+  const isiHitung = (itemId: string) => { const b = barisItem(itemId); return b.length ? b : [BARIS_KOSONG] }
+  const urut = tampil.flatMap(({ baris: b }) => (b.jenis === 'item' ? isiHitung(b.id).map((_, n) => `${b.id}|${n}`) : []))
+  const pecah = (id: string) => { const [itemId, n] = id.split('|'); return { itemId, n: Number(n) } }
+  const hapusHitungan = (ids: string[], kosongkan: () => void) => {
+    if (ids.length > 1 && !window.confirm(`Hapus ${ids.length} baris perhitungan? Baru berlaku setelah disimpan.`)) return
+    kosongkan()
+    const buang = new Set(ids)
+    setDraf({ ...draf, ...Object.fromEntries([...new Set(ids.map((id) => pecah(id).itemId))].map((k) => [k, isiHitung(k).filter((_, n) => !buang.has(`${k}|${n}`))])) })
+  }
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -134,11 +147,24 @@ export function HalamanBackupRencana() {
             <p className="text-sm">Bangunan dan pekerjaan ditambahkan di halaman RAB, lalu volumenya diisi di sini.</p>
           </div>
         ) : (
+          <PilihBaris urut={urut} sebutan="baris" label={(id) => { const { itemId, n } = pecah(id); return `${n ? `baris ${n + 1} ` : ''}${items.find((i) => i.id === itemId)?.uraian ?? ''}` }}
+            aksi={(id, kosongkan) => {
+              const { itemId, n } = pecah(id)
+              return aksiAda(boleh && !proses && { label: 'Tambah baris perhitungan', jalankan: () => { const x = isiHitung(itemId); setDraf({ ...draf, [itemId]: [...x, { ...BARIS_KOSONG, nama: namaBerikut(x) }] }) } },
+                boleh && !proses && { label: 'Hapus baris', bahaya: true, mati: n === 0 && isiHitung(itemId).length === 1 && !barisTerisi(isiHitung(itemId)[0]) && 'Barisnya masih kosong', jalankan: () => hapusHitungan([id], kosongkan) })
+            }}
+            aksiBanyak={(ids, kosongkan) => aksiAda(boleh && !proses && { label: 'Hapus baris', bahaya: true, jalankan: () => hapusHitungan(ids, kosongkan) })}
+            salin={{
+              kepala: ['No', 'Uraian pekerjaan', 'Nama', 'Perhitungan', 'Koef. besi (kg/m)', 'Hasil', 'Satuan'],
+              baris: (id) => { const { itemId, n } = pecah(id); const it = tampil.find((x) => x.baris.id === itemId)!; const b = isiHitung(itemId)[n]; return [it.nomor, it.baris.jenis === 'item' ? it.baris.uraian : '', b.nama, b.rumus, b.koef, hitungBaris(b).nilai, it.baris.jenis === 'item' ? satuanTampil(it.baris.satuan) : ''] },
+            }}>
+          {(t) => (<>
+          <div className="bilah-alat justify-end">{t.tombol()}</div>
           <div className="lembar-gulir">
             <table className="tabel tabel-rupiah lembar-backup" style={{ minWidth: adaKet ? 1000 : 840 }} aria-label="Tabel backup volume">
               <thead>
                 <tr>
-                  <th style={{ width: 52 }}>No</th>
+                  {t.kepala}<th style={{ width: 52 }}>No</th>
                   <th className="kiri">Uraian pekerjaan</th>
                   <th style={{ width: 84 }}>Nama</th>
                   <th className="kiri" style={{ width: '22%' }}>Perhitungan</th>
@@ -152,17 +178,20 @@ export function HalamanBackupRencana() {
               <tbody>
                 {tampil.map(({ baris: b, nomor }) => (b.jenis !== 'item' ? (
                   <tr key={b.id} className="baris-judul" data-tingkat={b.jenis === 'judul' ? b.tingkat : 1}>
-                    <td>{nomor}</td>
+                    {t.kotakKosong}<td>{nomor}</td>
                     <th scope="row" colSpan={kolom - 1} className="kiri"><div style={{ paddingLeft: b.jenis === 'judul' ? `${(b.tingkat - 1) * 1.25}rem` : undefined }}>{b.nama}</div></th>
                   </tr>
                 ) : (
                   <BarisBackup key={b.id} nomor={nomor} uraian={b.uraian} satuan={b.satuan} baris={barisItem(b.id)} fokus={b.id === fokus} bolehUbah={boleh} proses={proses}
                     keterangan={adaKet ? drafKet[b.id] ?? ketServer(b.id) : undefined}
-                    onUbah={(x) => setDraf({ ...draf, [b.id]: x })} onKeterangan={(t) => setDrafKet({ ...drafKet, [b.id]: t })} />
+                    pilihan={t} idBaris={(n) => `${b.id}|${n}`}
+                    onUbah={(x) => { if (x.length < isiHitung(b.id).length) t.kosongkan(); setDraf({ ...draf, [b.id]: x }) }} onKeterangan={(t) => setDrafKet({ ...drafKet, [b.id]: t })} />
                 )))}
               </tbody>
             </table>
           </div>
+          </>)}
+          </PilihBaris>
         )}
       </div>
     </section>

@@ -1,9 +1,11 @@
 // Analisa yang dipakai di RAB satu proyek, dengan harga satuan yang sama persis dengan di RAB. Hanya baca: analisa
 // dipilih di RAB dan isinya diubah di kumpulan analisanya.
 import { Fragment, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import { GalatMuat } from '../../layout/GalatMuat'
+import { aksiAda } from '../../layout/MenuAksi'
+import { usePilihBaris } from '../../layout/PilihBaris'
 import type { Pustaka } from '../../lib/db-types'
 import { angkaRupiah, satuanTampil } from '../../lib/format'
 import { analisaTerpakai } from './analisa-core'
@@ -29,11 +31,22 @@ export function AnalisaTerpakai({ proyekId, ahsp, pustaka }: { proyekId: string;
       })
       .sort((a, b) => a.nomor - b.nomor)
   }, [q.data])
+  const navigate = useNavigate()
+  const per = useMemo(() => new Map(ahsp?.map((a) => [a.id, a])), [ahsp])
+  const custom = new Set(pustaka.filter((x) => x.jenis === 'custom').map((x) => x.id))
+  const dariId = (id: string) => isi.find((t) => t.ahsp_id === id)!
+  const pilihan = usePilihBaris({
+    urut: isi.map((t) => t.ahsp_id), sebutan: 'analisa', label: (id) => per.get(id)?.uraian ?? dariId(id).uraian,
+    aksi: (id) => aksiAda({ label: buka === id ? 'Tutup rincian' : 'Lihat rincian', jalankan: () => setBuka(buka === id ? null : id) },
+      per.has(id) && { label: 'Buka kumpulan analisanya', jalankan: () => navigate(`/proyek/${proyekId}/analisa/${per.get(id)!.pustaka_id}`) }),
+    salin: {
+      kepala: ['Kode', 'Uraian', 'Sumber', 'Satuan', 'Dipakai di (pekerjaan)', 'Harga Satuan (Rp)'],
+      baris: (id) => { const t = dariId(id); const a = per.get(id); return [a?.kode, a?.uraian ?? t.uraian, a && (custom.has(a.pustaka_id) ? 'Custom' : 'Resmi'), satuanTampil(a?.satuan ?? t.satuan), t.pekerjaan.length, t.hargaSatuan] },
+    },
+  })
   if (q.isLoading || (!q.isError && !ahsp)) return <div className="card animate-pulse h-40" aria-label="Memuat analisa yang dipakai" />
   if (!q.data) return <GalatMuat teks="Analisa yang dipakai di RAB tidak bisa dimuat." />
 
-  const per = new Map(ahsp?.map((a) => [a.id, a]))
-  const custom = new Set(pustaka.filter((x) => x.jenis === 'custom').map((x) => x.id))
   const belum = q.data.item.filter(tanpaAnalisa).length
   const keRab = <Link to={`/proyek/${proyekId}/rab`} className="btn btn-sm ml-auto">Buka RAB</Link>
   if (!isi.length) {
@@ -41,11 +54,13 @@ export function AnalisaTerpakai({ proyekId, ahsp, pustaka }: { proyekId: string;
   }
   return (
     <div className="card panel">
+      {pilihan.lapisan}
+      <div className="bilah-alat justify-end">{pilihan.tombol()}</div>
       <div className="overflow-x-auto">
         <table className="tabel tabel-rupiah tabel-isian text-sm" style={{ width: '100%', minWidth: 860 }} aria-label="Analisa yang dipakai di RAB">
           <thead>
             <tr>
-              <th scope="col" style={{ width: 110 }}>Kode</th><th scope="col" className="kiri">Uraian</th><th scope="col" style={{ width: 100 }}>Sumber</th>
+              {pilihan.kepala}<th scope="col" style={{ width: 110 }}>Kode</th><th scope="col" className="kiri">Uraian</th><th scope="col" style={{ width: 100 }}>Sumber</th>
               <th scope="col" style={{ width: 80 }}>Satuan</th><th scope="col" style={{ width: 120 }}>Dipakai di</th><th scope="col" style={{ width: 170 }}>Harga Satuan (Rp)</th>
             </tr>
           </thead>
@@ -58,7 +73,8 @@ export function AnalisaTerpakai({ proyekId, ahsp, pustaka }: { proyekId: string;
               const terbuka = buka === ahspId
               return (
                 <Fragment key={ahspId}>
-                  <tr aria-label={nama}>
+                  <tr aria-label={nama} {...pilihan.baris(ahspId)}>
+                    {pilihan.kotak(ahspId)}
                     <td style={{ overflowWrap: 'anywhere' }}>{a?.kode}</td>
                     <td className="kiri">
                       <button type="button" className="judul-lipat" aria-expanded={terbuka} onClick={() => setBuka(terbuka ? null : ahspId)}>
@@ -72,7 +88,7 @@ export function AnalisaTerpakai({ proyekId, ahsp, pustaka }: { proyekId: string;
                   </tr>
                   {terbuka && (
                     <tr>
-                      <td colSpan={6} className="kiri space-y-3">
+                      <td colSpan={6 + pilihan.kolom} className="kiri space-y-3">
                         <div className="flex flex-wrap items-start gap-2">
                           <div className="mr-auto">
                             <p className="font-semibold">Dipakai di pekerjaan</p>

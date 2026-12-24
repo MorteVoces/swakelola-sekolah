@@ -57,6 +57,7 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
   const jabatan = useJabatan(proyekId)
   const qAhsp = useAhsp()
   const daftarPustaka = usePustaka().data ?? []
+  const [tempatPilih, setTempatPilih] = useState<HTMLElement | null>(null)
   const [galat, setGalat] = useState<string | null>(null)
   const [proses, setProses] = useState(false)
   const [ubahHarga, setUbahHarga] = useState(false)
@@ -213,6 +214,7 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
               {gabungan && <span className="mr-auto">{gabungan === 'rekap' ? 'Rekapitulasi semua bangunan' : 'Rencana penggunaan dana'}</span>}
               {dibuka && (
                 <div className="flex items-center gap-2">
+                  <span ref={setTempatPilih} />
                   {hak.ubah && <button type="button" className="btn btn-icon btn-sm btn-ghost" aria-label="Urungkan perubahan terakhir" title="Urungkan (Ctrl+Z)" disabled={!hidup.bisaUrung} onClick={hidup.urungkan}><Undo2 aria-hidden="true" strokeWidth={1.75} size={15} /></button>}
                   <button type="button" role="switch" aria-checked={tampilKode} aria-labelledby="rab-kode" className={`saklar${tampilKode ? ' is-on' : ''}`} onClick={gantiKode}><span /></button>
                   <span id="rab-kode">Tampilkan kode analisa</span>
@@ -233,7 +235,7 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
               </div>
             ) : (
               <LembarRab key={dibuka.id} bangunan={dibuka.id} hidup={hidup} hasil={hasil} bolehUbah={hak.ubah} dariBackup={dariBackup} semuaAhsp={semuaAhsp} ahsp={ahsp} sumber={sumber}
-                daerah={atur.daerah} tahun={atur.tahun} pustakaAcuan={acuan} tampilKode={tampilKode} />
+                daerah={atur.daerah} tahun={atur.tahun} pustakaAcuan={acuan} tampilKode={tampilKode} tempatPilih={tempatPilih} />
             )}
           </div>
         </>

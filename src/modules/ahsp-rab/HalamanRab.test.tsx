@@ -512,3 +512,41 @@ test('galat memuat ditampilkan', async () => {
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/proyek/p1/rab']}><Routes><Route path="/proyek/:id/rab" element={<HalamanRab />} /></Routes></MemoryRouter></QueryClientProvider>)
   expect(screen.getByRole('alert')).toHaveTextContent('RAB tidak bisa dimuat.')
 })
+
+describe('klik kanan dan pilih banyak', () => {
+  const baris = (n: string) => screen.getByRole('row', { name: n })
+
+  test('klik kanan di sel mana pun membuka menu baris RAB', async () => {
+    await tampil()
+    fireEvent.contextMenu(within(baris('Pasang plafon gypsum')).getByText('1.445.000,00'), { clientX: 300, clientY: 200 })
+    const menu = screen.getByRole('menu', { name: 'Menu baris' })
+    expect(within(menu).getByRole('menuitem', { name: 'Sisipkan baris di bawah' })).toBeInTheDocument()
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Hapus baris' }))
+    await waitFor(() => expect(isi('Pasang plafon gypsum')).toBeUndefined())
+  })
+
+  test('Ctrl + klik dua item lalu hapus sekaligus; bisa diurungkan', async () => {
+    siapkan({ item: [plafon, papan] })
+    await tampil()
+    fireEvent.click(tombol('Uraian Pasang plafon gypsum'), { ctrlKey: true })
+    fireEvent.click(tombol('Uraian Papan nama'), { ctrlKey: true })
+    expect(screen.queryByRole('textbox', { name: 'Uraian Papan nama' })).toBeNull()
+    await userEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'Hapus' }))
+    expect(window.confirm).toHaveBeenCalledWith('Hapus 2 baris dari RAB?')
+    await waitFor(() => expect(S.sim.item).toHaveLength(0))
+    await userEvent.click(screen.getByRole('button', { name: 'Urungkan' }))
+    await waitFor(() => expect(S.sim.item).toHaveLength(2))
+  })
+
+  test('RAB terkunci: tidak ada hapus, salin tetap bisa', async () => {
+    siapkan({ proyek: { ...S.sim.proyek, status_rab: 'disahkan' } })
+    await tampil()
+    fireEvent.click(within(baris('Pasang plafon gypsum')).getByText('m²'), { ctrlKey: true })
+    const bilah = screen.getByRole('toolbar')
+    expect(within(bilah).queryByRole('button', { name: 'Hapus' })).toBeNull()
+    expect(within(bilah).getByRole('button', { name: 'Salin' })).toBeInTheDocument()
+    fireEvent.contextMenu(within(baris('Pasang plafon gypsum')).getByText('m²'))
+    expect(screen.getByRole('menuitem', { name: 'Lihat analisa' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Hapus baris' })).toBeNull()
+  })
+})

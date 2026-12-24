@@ -1,7 +1,10 @@
+import { aksiAda } from '../../layout/MenuAksi'
+import { PilihBaris } from '../../layout/PilihBaris'
+import { ringkasHasil, satuPerSatu } from '../../layout/pilih-baris-core'
 import { useState } from 'react'
 import { GalatMuat } from '../../layout/GalatMuat'
 import { InputRupiah } from '../../layout/InputRupiah'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSesi } from '../../auth/useSesi'
 import { angkaRupiah, satuanTampil, formatRupiah, formatTanggal, parseRupiah } from '../../lib/format'
@@ -24,6 +27,7 @@ export function HalamanCco() {
   const { id } = useParams()
   const proyekId = id!
   const qc = useQueryClient()
+  const navigate = useNavigate()
   const { pengguna } = useSesi()
   const jabatan = useJabatan(proyekId)
   const qP = useProyek(proyekId)
@@ -53,6 +57,20 @@ export function HalamanCco() {
   const bersihDisetujui = (kecuali?: string) => qC.data!.cco.filter((c) => c.status === 'disetujui' && c.id !== kecuali)
     .reduce((s, c) => s + nilaiCco(qC.data!.item.filter((x) => x.cco_id === c.id)).bersih, 0)
 
+  const ccoPer = new Map(qC.data.cco.map((c) => [c.id, c]))
+  const nilaiPer = (id: string) => nilaiCco(qC.data!.item.filter((x) => x.cco_id === id))
+  const bisaHapus = (c: Cco) => c.status === 'usulan' && boleh
+  const setujui = (c: Cco) => { if (window.confirm('Setujui CCO ini? Setelah disetujui tidak bisa diubah.')) void jalankan(() => setujuiCco(c.id)) }
+  const hapus = (c: Cco) => { if (window.confirm('Hapus usulan CCO ini?')) void jalankan(() => hapusCco(c.id)) }
+  const hapusBanyak = async (ids: string[]) => {
+    const bisa = ids.filter((id) => bisaHapus(ccoPer.get(id)!))
+    const lewat = ids.length - bisa.length
+    if (!window.confirm(`Hapus ${bisa.length} usulan CCO?${lewat ? ` ${lewat} CCO yang sudah disetujui dilewati.` : ''}`)) return
+    const h = await satuPerSatu(bisa, hapusCco)
+    await segarkan()
+    setGalat(h.gagal.length ? ringkasHasil(h, 'usulan CCO') : null)
+  }
+
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -77,20 +95,36 @@ export function HalamanCco() {
           onBatal={() => setUbah(null)} onSimpan={async (c, it) => { if (await jalankan(() => simpanCco(c, it))) setUbah(null) }} />
       )}
       {qC.data.cco.length === 0 && !ubah && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada CCO.</p>}
+      {qC.data.cco.length > 0 && (
+      <PilihBaris urut={qC.data.cco.map((c) => c.id)} sebutan="CCO" label={(id) => `${ccoPer.get(id)!.nomor || 'CCO'} ${formatTanggal(ccoPer.get(id)!.tanggal)}`}
+        aksi={(id) => {
+          const c = ccoPer.get(id)!
+          const usulan = c.status === 'usulan'
+          return aksiAda(usulan && boleh && { label: 'Ubah', jalankan: () => setUbah(c) }, { label: 'Cetak', jalankan: () => navigate(`/proyek/${proyekId}/cetak/cco/${id}`) },
+            usulan && tl && { label: 'Setujui', jalankan: () => setujui(c) }, bisaHapus(c) && { label: 'Hapus', bahaya: true, jalankan: () => hapus(c) })
+        }}
+        aksiBanyak={(ids) => aksiAda(boleh && { label: 'Hapus', bahaya: true, mati: !ids.some((id) => bisaHapus(ccoPer.get(id)!)) && 'CCO yang disetujui tidak bisa dihapus', jalankan: () => void hapusBanyak(ids) })}
+        salin={{ kepala: ['Status', 'Nomor', 'Tanggal', 'Alasan', 'Tambah (Rp)', 'Kurang (Rp)'], baris: (id) => { const c = ccoPer.get(id)!; const n = nilaiPer(id); return [c.status === 'disetujui' ? 'Disetujui' : 'Usulan', c.nomor, formatTanggal(c.tanggal), c.alasan, n.tambah, n.kurang] } }}>
+      {(t) => (<>
+      <div className="flex justify-end">{t.tombol(true)}</div>
       {qC.data.cco.map((c) => {
-        const n = nilaiCco(qC.data.item.filter((x) => x.cco_id === c.id))
+        const n = nilaiPer(c.id)
         return (
-          <div key={c.id} className="list-row flex flex-wrap items-center gap-2">
+          <div key={c.id} {...t.baris(c.id, 'list-row flex flex-wrap items-center gap-2')}>
+            {t.centangan(c.id)}
             <span className={`badge ${c.status === 'disetujui' ? 'ok' : 'warn'}`}>{c.status === 'disetujui' ? 'Disetujui' : 'Usulan'}</span>
             <span className="mr-auto">{c.nomor || 'CCO'} · {formatTanggal(c.tanggal)} · {c.alasan}</span>
             <span className="num text-sm">+{formatRupiah(n.tambah)} / −{formatRupiah(n.kurang)}</span>
             <Link to={`/proyek/${proyekId}/cetak/cco/${c.id}`} className="btn btn-sm btn-ghost">Cetak</Link>
             {c.status === 'usulan' && boleh && <button type="button" className="btn btn-sm" onClick={() => setUbah(c)}>Ubah</button>}
-            {c.status === 'usulan' && tl && <button type="button" className="btn btn-sm" onClick={() => { if (window.confirm('Setujui CCO ini? Setelah disetujui tidak bisa diubah.')) void jalankan(() => setujuiCco(c.id)) }}>Setujui</button>}
-            {c.status === 'usulan' && boleh && <button type="button" className="btn btn-sm btn-ghost btn-danger" onClick={() => { if (window.confirm('Hapus usulan CCO ini?')) void jalankan(() => hapusCco(c.id)) }}>Hapus</button>}
+            {c.status === 'usulan' && tl && <button type="button" className="btn btn-sm" onClick={() => setujui(c)}>Setujui</button>}
+            {c.status === 'usulan' && boleh && <button type="button" className="btn btn-sm btn-ghost btn-danger" onClick={() => hapus(c)}>Hapus</button>}
           </div>
         )
       })}
+      </>)}
+      </PilihBaris>
+      )}
     </section>
   )
 }

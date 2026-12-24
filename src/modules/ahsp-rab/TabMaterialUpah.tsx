@@ -6,8 +6,12 @@ import { PilihSatuan } from './PilihSatuan'
 import { GripVertical, Pencil, Plus } from 'lucide-react'
 import type { JenisSumberDaya, Pustaka, SumberDaya } from '../../lib/db-types'
 import { angkaRupiah, parseRupiah, satuanTampil } from '../../lib/format'
+import { aksiAda, MenuAksi } from '../../layout/MenuAksi'
+import { usePilihBaris } from '../../layout/PilihBaris'
+import { ringkasHasil, satuPerSatu } from '../../layout/pilih-baris-core'
+import type { Titik } from '../../layout/Popover'
 import { useToast } from '../../layout/Toast'
-import { imporSumberDaya, simpanHargaDasar, ubahSumberDaya, type AhspLengkap } from './api-pustaka'
+import { hapusSumberDaya, imporSumberDaya, simpanHargaDasar, ubahSumberDaya, type AhspLengkap } from './api-pustaka'
 import { DialogMaterial } from './DialogMaterial'
 import { parseSumberDaya } from './excel-core'
 import { cariMirip, CONTOH_NAMA, kategoriTampil, kelompokkanSd, kodeSdBerikut, LABEL_JENIS_SD, perluDirapikan, pilihanKategori, rapikanNama, tebakKategori } from './material-core'
@@ -56,7 +60,8 @@ export function TabMaterialUpah(p: {
   const rapikan = useMemo(() => perluDirapikan(daftar, (id) => !siapDaerah || !p.hargaSiap || p.harga.has(id), resmi ? null : sebanding), [daftar, siapDaerah, p.hargaSiap, p.harga, resmi, sebanding])
   const [hanyaRapikan, setHanyaRapikan] = useState(false)
   const saringRapikan = hanyaRapikan && rapikan.size > 0
-  const [ubah, setUbah] = useState<SumberDaya | null>(null)
+  const [ubah, setUbah] = useState<{ sd: SumberDaya; gabung?: boolean } | null>(null)
+  const [menuKategori, setMenuKategori] = useState<{ jenis: JenisSumberDaya; kategori: string; jangkar: HTMLElement; titik: Titik } | null>(null)
   const [seret, setSeret] = useState<SumberDaya | null>(null)
   const [sorot, setSorot] = useState<string | null>(null)
   const q = cari.trim().toLowerCase()
@@ -69,29 +74,65 @@ export function TabMaterialUpah(p: {
     setBaru({ kode: kodeSdBerikut(j, kodeAda), nama: '', jenis: j, kategori: kat, satuan: '', harga: '', kodeDiubah: false, kategoriDipilih: !!kat, tetapBaru: '' })
   const mirip = baru && baru.tetapBaru !== baru.nama.trim() ? cariMirip(baru.nama, baru.jenis, sebanding) : []
 
-  async function geser(s: SumberDaya, kat: string) {
+  /** Pindahkan satu atau beberapa item ke satu kategori, dengan tombol urungkan. */
+  async function geser(xs: SumberDaya[], kat: string) {
     setSeret(null)
     setSorot(null)
-    if (kategoriTampil(s) === kat) return
-    const simpan = async (tujuan: string | null) => {
+    const isi = xs.filter((s) => kategoriTampil(s) !== kat)
+    if (!isi.length) return
+    const simpan = async (tujuan: (s: SumberDaya) => string | null) => {
       setGalat(null)
-      setPindah((x) => ({ ...x, [s.id]: tujuan }))
-      try {
-        await ubahSumberDaya(s.id, { kategori: tujuan })
-        await p.segarkan()
-      } catch (e) {
-        setGalat(e instanceof Error ? e.message : 'Gagal memindahkan')
-      }
-      setPindah(({ [s.id]: _, ...x }) => x)
+      setPindah((x) => ({ ...x, ...Object.fromEntries(isi.map((s) => [s.id, tujuan(s)])) }))
+      const h = await satuPerSatu(isi, (s) => ubahSumberDaya(s.id, { kategori: tujuan(s) }))
+      if (h.gagal.length) setGalat(isi.length === 1 ? h.gagal[0].pesan : ringkasHasil(h, 'item', 'dipindah'))
+      await p.segarkan()
+      setPindah((x) => Object.fromEntries(Object.entries(x).filter(([id]) => !isi.some((s) => s.id === id))))
+      return h.berhasil.length
     }
-    await simpan(kat)
-    toast.tampilkan({ teks: `${s.nama} dipindah ke ${kat}`, durasi: 5000, aksi: { label: 'Urungkan', jalankan: () => void simpan(s.kategori ?? null) } })
+    const n = await simpan(() => kat)
+    if (n) toast.tampilkan({ teks: `${isi.length === 1 ? isi[0].nama : `${n} item`} dipindah ke ${kat}`, durasi: 5000, aksi: { label: 'Urungkan', jalankan: () => void simpan((s) => s.kategori ?? null) } })
   }
+  const dipakai = useMemo(() => new Set(p.ahsp.flatMap((a) => a.komponen.map((k) => k.sumber_daya_id))), [p.ahsp])
+  async function hapus(xs: SumberDaya[]) {
+    const bisa = xs.filter((s) => !dipakai.has(s.id))
+    const lewat = xs.length - bisa.length
+    if (!bisa.length) return
+    if (!window.confirm(`Hapus ${xs.length === 1 ? xs[0].nama : `${bisa.length} item`} beserta harga dasarnya di semua daerah dan tahun?${lewat ? ` ${lewat} item lain dilewati karena masih dipakai di analisa.` : ''}`)) return
+    setGalat(null)
+    const h = await satuPerSatu(bisa, (s) => hapusSumberDaya(s.id))
+    if (h.gagal.length) setGalat(ringkasHasil(h, 'item'))
+    else toast.tampilkan({ teks: `${xs.length === 1 ? xs[0].nama : `${bisa.length} item`} dihapus${lewat ? `, ${lewat} dilewati karena masih dipakai di analisa` : ''}`, durasi: 5000 })
+    if (xs.length > 1) pilihan.kosongkan()
+    await p.segarkan()
+  }
+  // Urutan tampil: per kelompok, dipotong di batas yang sama dengan tabelnya
+  const urut = grup.flatMap((g) => g.isi).slice(0, BATAS_TAMPIL)
+  const per = new Map(urut.map((s) => [s.id, s]))
+  const keKategori = (xs: SumberDaya[]) => pilihanKategori(xs[0].jenis, daftar).filter((k) => xs.some((s) => kategoriTampil(s) !== k)).map((k) => ({ label: k, jalankan: () => void geser(xs, k) }))
+  const pilihan = usePilihBaris({
+    urut: urut.map((s) => s.id), sebutan: 'item', label: (id) => { const s = per.get(id); return s ? `${s.kode} ${s.nama}` : '' },
+    aksi: (id) => {
+      const s = per.get(id)!
+      return aksiAda(p.boleh && { label: 'Ubah', jalankan: () => setUbah({ sd: s }) }, p.boleh && { label: 'Pindah kategori', anak: keKategori([s]) },
+        p.boleh && !resmi && { label: 'Gabungkan dengan yang lain', jalankan: () => setUbah({ sd: s, gabung: true }) },
+        p.boleh && !resmi && { label: 'Hapus', bahaya: true, mati: dipakai.has(id) && 'Masih dipakai di analisa', jalankan: () => void hapus([s]) })
+    },
+    aksiBanyak: (ids) => {
+      const xs = ids.map((id) => per.get(id)!)
+      const campur = xs.some((s) => s.jenis !== xs[0].jenis)
+      return aksiAda(p.boleh && { label: 'Pindah kategori', mati: campur && 'Pilih satu jenis saja: upah, material, atau alat', anak: campur ? [] : keKategori(xs) },
+        p.boleh && !resmi && { label: 'Hapus', bahaya: true, mati: xs.every((s) => dipakai.has(s.id)) && 'Semuanya masih dipakai di analisa', jalankan: () => void hapus(xs) })
+    },
+    salin: {
+      kepala: ['Kode', 'Uraian', 'Jenis', 'Kategori', 'Satuan', 'Harga Dasar (Rp)', ...(p.tkdn ? ['TKDN (%)'] : [])],
+      baris: (id) => { const s = per.get(id)!; return [s.kode, s.nama, LABEL_JENIS_SD[s.jenis], kategoriTampil(s), satuanTampil(s.satuan), p.harga.get(id), ...(p.tkdn ? [teksTkdn(s)] : [])] },
+    },
+  })
   /** Tempat lepas untuk satu kategori; hanya menerima baris yang sejenis. */
   const lepas = (j: JenisSumberDaya, kat: string) => (seret?.jenis === j ? {
     onDragEnter: (e: DragEvent) => { e.preventDefault(); setSorot(kat) },
     onDragOver: (e: DragEvent) => { e.preventDefault(); if (sorot !== kat) setSorot(kat) },
-    onDrop: (e: DragEvent) => { e.preventDefault(); void geser(seret, kat) },
+    onDrop: (e: DragEvent) => { e.preventDefault(); void geser([seret], kat) },
   } : {})
 
   async function ubahHarga(s: SumberDaya, teks: string) {
@@ -138,7 +179,7 @@ export function TabMaterialUpah(p: {
 
   return (
     <div className="card space-y-3">
-      <p className="form-ket">Digunakan untuk: daftar harga upah tenaga kerja, material, dan sewa alat di {p.daerah || "daerah"} tahun {p.tahun}, dikelompokkan per kategori.{p.boleh && ' Geser baris, atau tekan ikon pensil, untuk memindahkannya ke kategori lain.'}</p>
+      <p className="form-ket">Digunakan untuk: daftar harga upah tenaga kerja, material, dan sewa alat di {p.daerah || "daerah"} tahun {p.tahun}, dikelompokkan per kategori.{p.boleh && ' Geser baris, klik kanan, atau tekan ikon pensil untuk memindahkannya ke kategori lain.'}</p>
       {p.boleh && siapDaerah && (
         <PanelImpor label="harga dasar" sheet="SUMBER_DAYA" acuan={() => ({ kategori: [...new Set((['bahan', 'upah', 'alat'] as const).flatMap((j) => pilihanKategori(j, daftar)))] })} parse={parseSumberDaya}
           ringkasan={(d) => `${d.length} item (${p.daerah} ${p.tahun})`}
@@ -207,6 +248,10 @@ export function TabMaterialUpah(p: {
         </div>
       )}
 
+      {pilihan.lapisan}
+      {tersaring.length > 0 && <div className="flex justify-end">{pilihan.tombol()}</div>}
+      {menuKategori && <MenuAksi jangkar={menuKategori.jangkar} titik={menuKategori.titik} label={`Menu ${menuKategori.kategori}`} onTutup={() => setMenuKategori(null)}
+        aksi={[{ label: `Tambah item di ${menuKategori.kategori}`, jalankan: () => bukaBaru(menuKategori.jenis, menuKategori.kategori) }]} />}
       {tersaring.length > BATAS_TAMPIL && (
         <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Menampilkan {BATAS_TAMPIL} dari {tersaring.length}. Saring atau cari untuk mempersempit.</p>
       )}
@@ -215,7 +260,7 @@ export function TabMaterialUpah(p: {
         <table className="tabel tabel-rupiah tabel-isian w-full text-sm" style={{ minWidth: 640 }} aria-label="Harga dasar">
           <thead>
             <tr>
-              <th scope="col" style={{ width: '12%' }}>Kode</th><th scope="col" className="kiri">Uraian</th>
+              {pilihan.kepala}<th scope="col" style={{ width: '12%' }}>Kode</th><th scope="col" className="kiri">Uraian</th>
               <th scope="col" style={{ width: '10%' }}>Satuan</th><th scope="col" className="kanan" style={{ width: '24%' }}>Harga Dasar (Rp)</th>{p.tkdn && <th scope="col" style={{ width: 110 }}>TKDN (%)</th>}{p.boleh && <th scope="col" style={{ width: 52 }} aria-label="Aksi" />}
             </tr>
           </thead>
@@ -226,8 +271,9 @@ export function TabMaterialUpah(p: {
               sisa -= isi.length
               return (
                 <Fragment key={`${g.jenis}|${g.kategori}`}>
-                  <tr className={`baris-judul${sorot === g.kategori ? ' is-sorot' : ''}`} aria-label={`${g.kategori} · ${g.isi.length} item`} {...lepas(g.jenis, g.kategori)}>
-                    <td colSpan={4 + (p.boleh ? 1 : 0) + (p.tkdn ? 1 : 0)} className="kiri">
+                  <tr className={`baris-judul${sorot === g.kategori ? ' is-sorot' : ''}`} aria-label={`${g.kategori} · ${g.isi.length} item`}
+                    onContextMenu={(e) => { if (!p.boleh || !siapDaerah) return; e.preventDefault(); setMenuKategori({ jenis: g.jenis, kategori: g.kategori, jangkar: e.currentTarget, titik: { x: e.clientX, y: e.clientY } }) }} {...lepas(g.jenis, g.kategori)}>
+                    <td colSpan={4 + pilihan.kolom + (p.boleh ? 1 : 0) + (p.tkdn ? 1 : 0)} className="kiri">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold mr-auto">{g.kategori} <span className="badge">{LABEL_JENIS_SD[g.jenis]}</span> <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{g.isi.length} item</span></span>
                         {p.boleh && siapDaerah && (
@@ -241,13 +287,13 @@ export function TabMaterialUpah(p: {
                   {isi.map((s) => {
                     const h = p.harga.get(s.id)
                     return (
-                      <tr key={s.id} aria-label={`${s.kode} ${s.nama}`} className={`${p.boleh ? 'baris-geser' : ''}${seret?.id === s.id ? ' is-diseret' : ''}${sorot === g.kategori ? ' is-sorot' : ''}`}
+                      <tr key={s.id} aria-label={`${s.kode} ${s.nama}`} {...pilihan.baris(s.id, `${p.boleh ? 'baris-geser' : ''}${seret?.id === s.id ? ' is-diseret' : ''}${sorot === g.kategori ? ' is-sorot' : ''}`)}
                         draggable={p.boleh || undefined} {...lepas(g.jenis, g.kategori)}
                         // Di dalam isian harga, tarikan tetikus tetap memilih teks
                         onMouseDown={(e) => { e.currentTarget.draggable = p.boleh && !(e.target as HTMLElement).closest('input') }}
                         onDragStart={(e) => { e.dataTransfer.setData('text/plain', s.nama); e.dataTransfer.effectAllowed = 'move'; setTimeout(() => setSeret(s)) }}
                         onDragEnd={() => { setSeret(null); setSorot(null) }}>
-                        <td>{p.boleh && <GripVertical {...IKON} className="pegangan" />}{s.kode}</td>
+                        {pilihan.kotak(s.id)}<td>{p.boleh && <GripVertical {...IKON} className="pegangan" />}{s.kode}</td>
                         <td className="kiri" style={{ overflowWrap: 'anywhere' }}>{s.nama}
                           {rapikan.has(s.id) && <span className="mt-1 flex flex-wrap gap-1">{rapikan.get(s.id)!.map((a) => <span key={a} className="badge warn">{a}</span>)}</span>}</td>
                         <td>{satuanTampil(s.satuan)}</td>
@@ -259,7 +305,7 @@ export function TabMaterialUpah(p: {
                         {p.tkdn && (
                           <td>{p.boleh ? <SelTkdn key={`${s.id}|${s.tkdn_persen ?? ''}`} label={`TKDN ${s.kode}`} awal={teksTkdn(s)} onSimpan={(t) => void ubahTkdn(s, t)} /> : teksTkdn(s) || <span className="belum-diisi">Belum diisi</span>}</td>
                         )}
-                        {p.boleh && <td><button type="button" className="btn btn-icon btn-sm btn-ghost" aria-label={`Ubah ${s.kode} ${s.nama}`} onClick={() => setUbah(s)}><Pencil {...IKON} /></button></td>}
+                        {p.boleh && <td><button type="button" className="btn btn-icon btn-sm btn-ghost" aria-label={`Ubah ${s.kode} ${s.nama}`} onClick={() => setUbah({ sd: s })}><Pencil {...IKON} /></button></td>}
                       </tr>
                     )
                   })}
@@ -278,7 +324,7 @@ export function TabMaterialUpah(p: {
         </div>
       )}
       {ubah && (
-        <DialogMaterial sd={ubah} resmi={resmi} semua={sebanding} ahsp={p.ahsp} harga={p.harga} ketHarga={`${p.daerah} ${p.tahun}`} pilihanKategori={pilihanKategori(ubah.jenis, daftar)}
+        <DialogMaterial sd={ubah.sd} gabungAwal={ubah.gabung} resmi={resmi} semua={sebanding} ahsp={p.ahsp} harga={p.harga} ketHarga={`${p.daerah} ${p.tahun}`} pilihanKategori={pilihanKategori(ubah.sd.jenis, daftar)}
           onTutup={() => setUbah(null)} onSelesai={(pesan) => { setUbah(null); toast.tampilkan({ teks: pesan }); void p.segarkan() }} />
       )}
     </div>

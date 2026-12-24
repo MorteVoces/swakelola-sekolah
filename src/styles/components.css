@@ -728,3 +728,25 @@
 .breadcrumb-tautan:hover { color: var(--accent-strong); text-decoration: underline; }
 .breadcrumb-tautan:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .breadcrumb [aria-current='page'] { color: var(--text-primary); }
+
+/* Klik kanan dan pilih banyak baris (layout/PilihBaris.tsx) */
+.kotak-pilih { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; cursor: pointer; }
+.kotak-pilih input { width: 16px; height: 16px; accent-color: var(--accent-primary); cursor: pointer; }
+.kotak-pilih input:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+.tabel .kolom-pilih, .app-main table.w-full .kolom-pilih { width: 40px; padding: 6px 4px; text-align: center; vertical-align: middle; }
+.app-main table tbody tr.is-pilih > *, .app-main table.tabel tbody tr.is-pilih > *, .app-main table.tabel tbody tr.is-pilih:hover > * { background: linear-gradient(var(--bg-hover), var(--bg-hover)), var(--baris-ruang); }
+.app-main table.tabel tbody tr.is-pilih > :first-child, .app-main table tbody tr.is-pilih > :first-child { box-shadow: inset 3px 0 0 var(--accent-line); }
+.app-main table tbody tr.is-menu:not(.is-pilih) > *, .app-main table.tabel tbody tr.is-menu:not(.is-pilih) > *, .app-main table.tabel tbody tr.is-menu:not(.is-pilih):hover > * { background: linear-gradient(var(--bg-hover), var(--bg-hover)), var(--bg-surface-solid); }
+.list-row.is-pilih, li.is-pilih { background: linear-gradient(var(--bg-hover), var(--bg-hover)), var(--baris-ruang); box-shadow: inset 3px 0 0 var(--accent-line); }
+.list-row.is-menu:not(.is-pilih), li.is-menu:not(.is-pilih) { background: var(--bg-hover); }
+.popover-pilihan.is-pisah { border-top-width: 3px; }
+.popover-balik { font-weight: 600; background: var(--bg-canvas); }
+.bilah-pilih { position: fixed; z-index: 46; left: 50%; bottom: calc(88px + var(--naik-bilah, 0px) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; width: max-content; max-width: calc(100vw - 16px); padding: 8px 12px; background: var(--bg-surface-solid); color: var(--text-primary); border: 1px solid var(--accent-line); border-radius: var(--radius-card); box-shadow: var(--shadow-dock); font-size: 13px; }
+body:has(.bilah-pilih) .toast-wilayah { bottom: calc(152px + var(--naik-bilah, 0px) + env(safe-area-inset-bottom, 0px)) !important; }
+/* Ruang ekstra supaya baris terakhir tidak tertutup bilah */
+body:has(.bilah-pilih) .app-main.ada-dock { padding-bottom: 168px; }
+body:has(.bar-simpan) { --naik-bilah: 72px; }
+/* HP: tekan lama memilih baris, bukan menyorot teks */
+@media (hover: none) { .bisa-pilih { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } }
+/* Sejajar dengan dock di area isi */
+@media (min-width: 1024px) { body:has(.app-sidebar) .bilah-pilih { left: calc(50% + 128px); } body:has(.sidebar-kecil) .bilah-pilih { left: calc(50% + 32px); } }

@@ -368,6 +368,25 @@ export function hapusBaris(l: Lembar, id: string): Ubahan | null {
   const sisa = [...l.slice(0, i), ...l.slice(akhirBlok(l, i))]
   return rapikan(sisa, sisa.length ? Math.min(i, sisa.length - 1) : null)
 }
+/** Id baris terpilih beserta seluruh isi judulnya. */
+function denganIsi(l: Lembar, ids: Iterable<string>): Set<string> {
+  const s = new Set<string>()
+  for (const id of ids) {
+    const i = cari(l, id)
+    if (i >= 0) for (const b of l.slice(i, akhirBlok(l, i))) s.add(b.id)
+  }
+  return s
+}
+/** Item yang ikut terhapus bila semua baris ini dihapus, tanpa dihitung dobel. */
+export const itemDalam = (l: Lembar, ids: Iterable<string>): string[] => {
+  const s = denganIsi(l, ids)
+  return l.filter((b) => b.jenis === 'item' && s.has(b.id)).map((b) => b.id)
+}
+/** Hapus beberapa baris sekaligus; judul terhapus beserta isinya. Bangunan (tab) tidak ikut terhapus. */
+export function hapusBanyakBaris(l: Lembar, ids: Iterable<string>): Ubahan | null {
+  const s = denganIsi(l, [...ids].filter((id) => l.some((b) => b.id === id && b.jenis !== 'ruang')))
+  return s.size ? rapikan(l.filter((b) => !s.has(b.id)), null) : null
+}
 /** Banyaknya item yang ikut terhapus bersama baris ini (0 untuk item biasa). */
 export function isiBlok(l: Lembar, id: string): number {
   const i = cari(l, id)
