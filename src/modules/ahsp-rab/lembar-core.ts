@@ -344,6 +344,15 @@ function adaJudul(l: Lembar, i: number): boolean {
 /** Sub judul hanya bisa ditambahkan di bawah `setelah` (null = paling bawah) bila sudah ada judul di bangunannya. */
 export const bolehSub = (l: Lembar, setelah: string | null) => adaJudul(l, setelah === null ? l.length - 1 : cari(l, setelah))
 
+const nomorFokus = (u: Ubahan | null): string => (u && susunTampilan(u.lembar, new Map()).find((x) => x.baris.id === u.fokus)?.nomor) || ''
+/** Nomor yang didapat ketikan baru di bawah `setelah` untuk tiap jenis; '' bila jenis itu tidak bisa dipilih. */
+export function nomorBaru(l: Lembar, setelah: string | null): Record<JenisPilihan, string> {
+  const no = (ke: JenisPilihan) => nomorFokus(tambahBaris(l, setelah, 'Baris baru', ke))
+  return { judul: no('judul'), sub: bolehSub(l, setelah) ? no('sub') : '', item: no('item') }
+}
+/** Nomor yang didapat baris `id` bila dijadikan jenis itu; '' bila tidak bisa. */
+export const nomorJadi = (l: Lembar, id: string, ke: JenisPilihan) => nomorFokus(jadikan(l, id, ke))
+
 export function jadikan(l: Lembar, id: string, ke: JenisPilihan): Ubahan | null {
   const i = cari(l, id)
   const b = l[i]

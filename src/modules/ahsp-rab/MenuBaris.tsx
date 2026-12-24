@@ -1,7 +1,7 @@
 // Menu ⋮ satu baris RAB: ganti jenis baris, sisipkan, pindah, hapus. Panah atas/bawah berpindah pilihan.
 import { useRef, type KeyboardEvent } from 'react'
 import { Popover } from '../../layout/Popover'
-import { jenisPilihan, larangan, type BarisItem, type BarisJudul, type JenisPilihan, type Lembar } from './lembar-core'
+import { jenisPilihan, larangan, nomorJadi, type BarisItem, type BarisJudul, type JenisPilihan, type Lembar } from './lembar-core'
 
 /** Jenis baris beserta namanya di layar, dari tingkat teratas. */
 export const JENIS: [JenisPilihan, string][] = [['judul', 'Judul'], ['sub', 'Sub judul'], ['item', 'Item']]
@@ -31,7 +31,9 @@ export function MenuBaris(p: { jangkar: HTMLElement; lembar: Lembar; baris: Bari
           return (
             <button key={j} type="button" role="menuitemradio" aria-checked={j === kini} className={`popover-pilihan${j === kini ? ' is-active' : ''}`} autoFocus={j === kini}
               disabled={!!alasan} title={alasan ?? undefined} onClick={() => (j === kini ? p.onTutup() : p.onAksi({ jadikan: j }))}>
-              <span className="grow">{nama}</span>{j === kini && <span className="popover-ket">sekarang</span>}
+              <span className="grow">{nama}</span>{j === kini ? <span className="popover-ket">sekarang</span>
+                : alasan ? <span className="popover-ket">perlu judul di atasnya</span>
+                  : <span className="popover-ket">jadi <span className="num">{nomorJadi(p.lembar, p.baris.id, j)}</span></span>}
             </button>
           )
         })}

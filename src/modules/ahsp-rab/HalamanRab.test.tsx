@@ -195,8 +195,15 @@ describe('baris kosong di akhir tiap judul', () => {
   test('jenis dipilih sebelum mengetik: judul baru dibuat lalu kursor siap mengisi itemnya', async () => {
     await tampil()
     const jenis = screen.getByLabelText('Jenis baris baru di Pekerjaan plafon')
+    expect([...jenis.querySelectorAll('option')].map((o) => o.textContent!.split(',')[0])).toEqual(['II  Judul', 'A  Sub judul', '3  Item'])
+    const baris = jenis.closest('tr')!
+    await userEvent.selectOptions(jenis, 'sub')
+    expect(baris).toHaveClass('baris-judul')
+    expect(baris).toHaveAttribute('data-tingkat', '2')
     await userEvent.selectOptions(jenis, 'judul')
-    expect(screen.getByPlaceholderText('Ketik nama judul')).toHaveFocus()
+    expect(baris).toHaveAttribute('data-tingkat', '1')
+    expect(within(baris).getByText('II')).toBeVisible()
+    expect(screen.getByPlaceholderText(/^Ketik nama judul/)).toHaveFocus()
     await userEvent.keyboard('Pekerjaan lantai{Enter}')
     const baru = await screen.findByLabelText('Uraian baris baru di Pekerjaan lantai')
     expect(baru).toHaveFocus()
@@ -219,6 +226,7 @@ describe('baris kosong di akhir tiap judul', () => {
     await userEvent.selectOptions(jenis, 'judul')
     await userEvent.keyboard('{Escape}')
     expect(jenis).toHaveValue('item')
+    expect(jenis.closest('tr')).not.toHaveClass('baris-judul')
   })
 
   test('sisipan di tengah tetap di tengah', async () => {
@@ -241,7 +249,7 @@ describe('menu baris', () => {
     expect(screen.getByLabelText('Uraian baris baru')).toHaveFocus()
     await userEvent.keyboard('Pekerjaan cat{Enter}')
     await userEvent.click(await screen.findByRole('button', { name: /^Menu baris 2 Pekerjaan cat/ }))
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Judul' }))
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /^Judul/ }))
     await waitFor(() => expect(S.sim.menu[0].judul_draf).toEqual(['Pekerjaan plafon', 'Pekerjaan cat']))
     expect(isi('Pekerjaan cat')).toBeUndefined()
 

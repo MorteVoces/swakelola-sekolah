@@ -14,7 +14,7 @@ import type { AhspLengkap } from './api-pustaka'
 import { bulatkan, desDb, formatDesTetap, keTeksDb, parseDesKetik } from './desimal'
 import { JendelaAnalisa } from './JendelaAnalisa'
 import {
-  bacaPapanKlip, bolehSub, hapusBaris, isiBangunan, isiBlok, jadikan, namaBaris, pindahBaris, susunTampilan, tambahBaris, tanpaAnalisa, tempel, satuanLumpsum, ujungJudul, ubahItem, ubahNama,
+  bacaPapanKlip, hapusBaris, isiBangunan, isiBlok, jadikan, namaBaris, nomorBaru, pindahBaris, susunTampilan, tambahBaris, tanpaAnalisa, tempel, satuanLumpsum, ujungJudul, ubahItem, ubahNama,
   type BarisItem, type BarisTampil, type JenisPilihan, type KolomTempel, type Lembar, type Ubahan,
 } from './lembar-core'
 import { JENIS, MenuBaris, type AksiBaris } from './MenuBaris'
@@ -205,7 +205,7 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
 
   const barisKosong = (kunci: string, setelah: string | null, judul?: string) => (
     <BarisKosong key={kunci} kode={tampilKode} tkdn={!!tkdn} pasang={pasang(sel(kunci, 'uraian'))} label={kunci === 'sisip' ? 'baris sisipan' : judul ? `baris baru di ${judul}` : 'baris baru'} sela={!!judul}
-      bolehSub={bolehSub(lembar, setelah)} placeholder={judul ? `Tambah item di ${judul}` : 'Ketik pekerjaan berikutnya'}
+      isi={isi} setelah={setelah} placeholder={judul ? `Tambah item di ${judul}` : 'Ketik pekerjaan berikutnya'}
       onTambah={(t, arah, jenis) => tambah(setelah, t, arah, jenis)} onTempel={(e) => tempelkan(e, null, 'uraian', setelah)}
       onPindah={(arah) => { const t = kunci === 'sisip' ? (arah === 'atas' ? sel(setelah!, 'uraian') : null) : tetangga(lembar, kunci, 'uraian', arah); if (t) fokus(t) }}
       onBatal={kunci === 'sisip' ? () => { setSisip(null); fokus(sel(setelah!, 'uraian')) } : undefined}
@@ -325,7 +325,7 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
   return (
     <>
       <div className="lembar-gulir" onKeyDown={tombolTabel}>
-        <table className="tabel tabel-rupiah lembar-rab" style={tkdn ? { minWidth: 1100 } : undefined} aria-label="Tabel RAB">
+        <table className="tabel tabel-rupiah lembar-rab" style={tkdn || tampilKode ? { minWidth: (tkdn ? 1100 : 860) + (tampilKode ? 110 : 0) } : undefined} aria-label="Tabel RAB">
           <thead>
             <tr>
               <th scope="col" style={{ width: 56 }}>No</th>
@@ -433,16 +433,17 @@ function IsianSel(p: {
   )
 }
 
-const PENDEK: Record<JenisPilihan, string> = { judul: 'Judul', sub: 'Sub', item: 'Item' }
+const CONTOH: Record<JenisPilihan, string> = { judul: 'misalnya Pekerjaan persiapan', sub: 'misalnya Pembersihan', item: 'pekerjaan dengan volume dan harga' }
 
-/** Baris kosong: pilih jenisnya di kolom No (bila bukan item), ketik, Enter. Tersimpan juga saat fokus keluar dari barisnya. */
+/** Baris kosong: pilih jenisnya di kolom No, nomor dan gaya barisnya langsung mengikuti; ketik, Enter. Tersimpan juga saat fokus keluar dari barisnya. */
 function BarisKosong(p: {
   /** Kolom tambahan yang sedang tampil. */
   kode: boolean; tkdn: boolean
   label: string; placeholder: string; pasang: (e: HTMLElement | null) => void
   /** Baris di akhir isi satu judul, tampil lebih ringkas. */
   sela: boolean
-  bolehSub: boolean
+  /** Isi bangunan dan baris di atasnya, untuk menghitung nomor yang akan didapat. */
+  isi: Lembar; setelah: string | null
   onTambah: (teks: string, arah: 'bawah' | 'kanan' | null, jenis: JenisPilihan) => void; onTempel: (e: ClipboardEvent) => boolean; onPindah: (arah: 'atas' | 'bawah') => void
   onBatal?: () => void; onTinggal?: () => void
 }) {
@@ -453,29 +454,30 @@ function BarisKosong(p: {
   const pakaiMouse = useRef(false)
   const kirim = (arah: 'bawah' | 'kanan' | null) => { const t = teks; setTeks(''); setJenis('item'); p.onTambah(t, arah, jenis) }
   const nama = JENIS.find(([j]) => j === jenis)![1].toLowerCase()
+  const nomor = useMemo(() => nomorBaru(p.isi, p.setelah), [p.isi, p.setelah])
   return (
-    <tr className={`baris-kosong${p.sela ? ' is-sela' : ''}`} onBlur={(e) => {
+    <tr className={`baris-kosong${jenis !== 'item' ? ' baris-judul' : p.sela ? ' is-sela' : ''}`} data-tingkat={jenis === 'item' ? undefined : jenis === 'judul' ? 1 : 2} onBlur={(e) => {
       if (e.currentTarget.contains(e.relatedTarget)) return
       if (teks.trim()) kirim(null)
       else { setJenis('item'); p.onTinggal?.() }
     }}>
       <td className="p-0">
         <span className={`sel-jenis${jenis === 'item' ? '' : ' is-active'}`}>
-          <span aria-hidden="true">{PENDEK[jenis]}</span><ChevronDown {...IKON} size={12} />
+          <span aria-hidden="true">{nomor[jenis]}</span><ChevronDown {...IKON} size={12} />
           <select ref={pilihan} aria-label={`Jenis ${p.label}`} title="Jenis baris" value={jenis} onPointerDown={() => { pakaiMouse.current = true }}
             onChange={(e) => { setJenis(e.target.value as JenisPilihan); if (pakaiMouse.current) isian.current?.focus() }}
             onKeyDown={(e) => {
               pakaiMouse.current = false
               if (e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); isian.current?.focus() }
             }}>
-            {JENIS.map(([j, n]) => <option key={j} value={j} disabled={j === 'sub' && !p.bolehSub}>{n}</option>)}
+            {JENIS.map(([j, n]) => <option key={j} value={j} disabled={!nomor[j]}>{nomor[j] ? `${nomor[j]}  ${n}, ${CONTOH[j]}` : `${n} (perlu judul di atasnya)`}</option>)}
           </select>
         </span>
       </td>
       {p.kode && <td />}
       <td className="p-0 kiri">
-        <input ref={(e) => { isian.current = e; p.pasang(e) }} className="sel sel-isian kiri" aria-label={`Uraian ${p.label}`} autoComplete="off" value={teks} onChange={(e) => setTeks(e.target.value)}
-          placeholder={jenis === 'item' ? p.placeholder : `Ketik nama ${nama}`}
+        <input ref={(e) => { isian.current = e; p.pasang(e) }} className="sel sel-isian kiri" style={jenis === 'sub' ? { paddingLeft: 'calc(1.25rem + 10px)' } : undefined} aria-label={`Uraian ${p.label}`} autoComplete="off" value={teks} onChange={(e) => setTeks(e.target.value)}
+          placeholder={jenis === 'item' ? p.placeholder : `Ketik nama ${nama}, ${CONTOH[jenis]}`}
           onPaste={(e) => { if (p.onTempel(e)) setTeks('') }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return

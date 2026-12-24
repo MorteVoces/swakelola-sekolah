@@ -1,4 +1,4 @@
-import { adaSelisih, daftarBangunan, duplikatBangunan, isiBangunan, samakanBangunan, tambahBangunan, tanpaAnalisa, ubahBangunan, bacaPapanKlip, bolehSub, hapusBaris, isiBlok, jadikan, keIsiDb, keLembar, larangan, normalkan, pindahBaris, selisihDb, susunTampilan, tambahBaris, tempel, terapkanSelisih, ujungJudul, ubahItem, ubahKategori, ubahNama, type IsiRabDb, type Lembar } from './lembar-core'
+import { adaSelisih, daftarBangunan, duplikatBangunan, isiBangunan, samakanBangunan, tambahBangunan, tanpaAnalisa, ubahBangunan, bacaPapanKlip, bolehSub, hapusBaris, isiBlok, jadikan, keIsiDb, keLembar, larangan, nomorBaru, nomorJadi, normalkan, pindahBaris, selisihDb, susunTampilan, tambahBaris, tempel, terapkanSelisih, ujungJudul, ubahItem, ubahKategori, ubahNama, type IsiRabDb, type Lembar } from './lembar-core'
 
 const m = (id: string, urutan: number, nama: string, judul_draf: string[] = []) => ({ id, urutan, nama, kategori: 'rehabilitasi' as const, jumlah: 1, satuan: 'Ruang', judul_draf })
 const it = (id: string, menu_id: string, urutan: number, uraian: string, kelompok = '') => ({ id, menu_id, urutan, uraian, kelompok, satuan: 'm2', volume: '1.0000', ahsp_id: 'a1', harga_manual: null })
@@ -214,4 +214,19 @@ describe('bangunan (tab)', () => {
     expect([x('Ls', 5), x('paket', 5), x('Lump Sum', 5), x('m2', null, 'a')]).toEqual([false, false, false, false])
     expect([x('Ls', 0), x('m2', 5), x('bh', null)]).toEqual([true, true, true])
   })
+})
+
+test('nomor yang ditawarkan sebelum mengetik sama dengan nomor yang didapat', () => {
+  const nomor = (l: Lembar, id: string | null) => susunTampilan(l, new Map()).find((x) => x.baris.id === id)?.nomor
+  const kosong: Lembar = L.filter((b) => b.jenis === 'ruang').slice(0, 1)
+  expect(nomorBaru(kosong, null)).toEqual({ judul: 'I', sub: '', item: '1' })
+  for (const b of L) for (const ke of ['judul', 'sub', 'item'] as const) {
+    const n = nomorBaru(L, b.id)[ke]
+    if (!n) { expect(ke).toBe('sub'); continue }
+    const u = tambahBaris(L, b.id, 'Pekerjaan lain', ke)!
+    expect(n).toBe(nomor(u.lembar, u.fokus))
+  }
+  const item = L.find((b) => b.jenis === 'item')!
+  const j = jadikan(L, item.id, 'judul')!
+  expect(nomorJadi(L, item.id, 'judul')).toBe(nomor(j.lembar, j.fokus))
 })
