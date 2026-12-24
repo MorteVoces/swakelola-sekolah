@@ -48,22 +48,15 @@ export function StrukturTim() {
     try { await navigator.clipboard.writeText(teksPembagian(proyek?.nama_sekolah ?? 'semua sekolah', kursi)); tampilkan({ teks: 'Pembagian tugas disalin. Tinggal tempel di grup.' }) }
     catch { tampilkan({ teks: 'Tidak bisa menyalin di peramban ini' }) }
   }
-  const kotak = (k: Kursi) => (
-    <article key={k.peran} className={`kartu-peran${peranSaya.has(k.peran) ? ' is-saya' : ''}`} aria-label={LABEL_PERAN[k.peran]}>
-      <header className="space-y-1">
-        <p className="flex flex-wrap items-center gap-2"><strong>{LABEL_PERAN[k.peran]}</strong>{peranSaya.has(k.peran) && <span className="badge info">Peran Anda</span>}</p>
-        <p className="form-ket">{JOBDESK[k.peran].ringkas}</p>
-      </header>
-      {k.orang.length > 0 ? (
-        <ul className="space-y-1.5">{k.orang.map((o) => (
-          <li key={o.id} className="flex items-center gap-2 text-sm"><Avatar id={o.id} nama={o.nama} /><span className="min-w-0"><span className="block font-medium" style={{ overflowWrap: 'anywhere' }}>{o.nama}</span>
-            {tl && !proyek && k.peran !== 'tl' && <span className="block form-ket">{o.sekolah ? `${o.sekolah} sekolah` : 'Belum ditugaskan'}</span>}</span></li>
-        ))}</ul>
-      ) : <p><span className="badge warn">Belum ada petugas</span></p>}
-      <ul className="daftar-tugas" aria-label={`Tugas ${LABEL_PERAN[k.peran]}`}>{JOBDESK[k.peran].tugas.map((t) => <li key={t}>{t}</li>)}</ul>
-      <p className="form-ket">Hasil: {JOBDESK[k.peran].hasil}.</p>
-    </article>
-  )
+  const orang = (k: Kursi) => k.orang.map((o) => (
+    <li key={o.id} className={`simpul simpul-orang${o.id === pengguna.id ? ' is-saya' : ''}`}>
+      <Avatar id={o.id} nama={o.nama} />
+      <span className="min-w-0"><span className="block font-medium" style={{ overflowWrap: 'anywhere' }}>{o.nama}{o.id === pengguna.id && ' (Anda)'}</span>
+        {tl && !proyek && k.peran !== 'tl' && <span className="block form-ket">{o.sekolah ? `${o.sekolah} sekolah` : 'Belum ditugaskan'}</span>}</span>
+    </li>
+  ))
+  const kosong = <li className="simpul simpul-kosong">Belum ada petugas</li>
+  const [atas, ...cabang] = kursi
   return (
     <div className="space-y-4">
       {!tl && (
@@ -81,9 +74,30 @@ export function StrukturTim() {
           <select id="st-sekolah" className="input" value={proyek?.id ?? ''} onChange={(e) => setPilih(e.target.value)}><option value="">{tl ? 'Semua sekolah' : 'Semua sekolah Anda'}</option>{sekolah.map((p) => <option key={p.id} value={p.id}>{p.nama_sekolah}</option>)}</select></div>
         <button type="button" className="btn sm:ml-auto" onClick={() => void salin()}><Copy aria-hidden="true" /> Salin untuk grup</button>
       </div>
-      <section className="organigram" aria-label="Struktur tim">
-        <div className="organigram-atas">{kotak(kursi[0])}</div>
-        <div className="organigram-cabang">{kursi.slice(1).map(kotak)}</div>
+      <section className="card bagan" aria-label="Diagram organisasi">
+        <div className="bagan-atas" role="group" aria-label={LABEL_PERAN[atas.peran]}>
+          <p className="simpul simpul-peran">{LABEL_PERAN[atas.peran]}</p>
+          <ul className="bagan-pimpinan">{atas.orang.length ? orang(atas) : kosong}</ul>
+        </div>
+        <div className="bagan-cabang">{cabang.map((k) => (
+          <div key={k.peran} className="bagan-kolom" role="group" aria-label={LABEL_PERAN[k.peran]}>
+            <p className="simpul simpul-peran">{LABEL_PERAN[k.peran]}</p>
+            <ul className="bagan-orang">{k.orang.length ? orang(k) : kosong}</ul>
+          </div>
+        ))}</div>
+      </section>
+      <section className="space-y-3" aria-label="Rincian tugas">
+        <h2 className="font-semibold">Rincian tugas</h2>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{kursi.map(({ peran }) => (
+          <article key={peran} className={`kartu-peran${peranSaya.has(peran) ? ' is-saya' : ''}`} aria-label={`Tugas ${LABEL_PERAN[peran]}`}>
+            <header className="space-y-1">
+              <p className="flex flex-wrap items-center gap-2"><strong>{LABEL_PERAN[peran]}</strong>{peranSaya.has(peran) && <span className="badge info">Peran Anda</span>}</p>
+              <p className="form-ket">{JOBDESK[peran].ringkas}</p>
+            </header>
+            <ul className="daftar-tugas">{JOBDESK[peran].tugas.map((t) => <li key={t}>{t}</li>)}</ul>
+            <p className="form-ket mt-auto">Hasil: {JOBDESK[peran].hasil}.</p>
+          </article>
+        ))}</div>
       </section>
       <section className="card panel" aria-label="Urutan kerja">
         <div className="panel-kepala"><h2 className="font-semibold">Urutan kerja</h2></div>

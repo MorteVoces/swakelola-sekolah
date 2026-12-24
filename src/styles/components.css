@@ -915,20 +915,36 @@ button.kartu-orang-isi:focus-visible, .chip-lepas:focus-visible { outline: 2px s
 @media (max-width: 767px) { .chip-lepas { width: 36px; height: 36px; } }
 @media (prefers-reduced-motion: reduce) { .kartu-orang, .kotak-tugas { transition: none; } .kartu-orang[draggable='true']:hover { transform: none; } .chip-orang { animation: none; } }
 
-/* Struktur tim: Team Leader di atas, garis turun ke tiga peran (modules/tim/StrukturTim.tsx) */
+/* Struktur tim: diagram organisasi dan rincian tugas (modules/tim/StrukturTim.tsx) */
 .kartu-peran { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--bg-surface-solid); border: 1px solid var(--border-subtle); border-top: 3px solid var(--kepala-tabel); border-radius: var(--radius-card); }
 .kartu-peran.is-saya { border-color: var(--accent-line); }
 .daftar-tugas { display: grid; gap: 6px; padding-top: 10px; padding-left: 18px; font-size: 13px; list-style: disc; border-top: 1px solid var(--border-subtle); }
 .daftar-tugas li::marker { color: var(--accent-primary); }
-.organigram-atas { position: relative; padding-bottom: 32px; }
-.organigram-atas > .kartu-peran { max-width: 520px; margin: 0 auto; }
-.organigram-atas::after { content: ''; position: absolute; left: 50%; bottom: 0; height: 32px; border-left: 2px solid var(--border-control); }
-.organigram-cabang { display: grid; gap: 16px; }
-@media (min-width: 768px) {
-  .organigram-atas { padding-bottom: 20px; }
-  .organigram-atas::after { height: 20px; }
-  .organigram-cabang { position: relative; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 20px; }
-  .organigram-cabang::before { content: ''; position: absolute; top: 0; left: calc((100% - 32px) / 6); right: calc((100% - 32px) / 6); border-top: 2px solid var(--border-control); }
-  .organigram-cabang > .kartu-peran { position: relative; }
-  .organigram-cabang > .kartu-peran::before { content: ''; position: absolute; top: -22px; left: 50%; height: 20px; border-left: 2px solid var(--border-control); }
+/* Diagram organisasi. --turun = panjang garis penghubung antar tingkat */
+.bagan { --turun: 24px; --garis: 2px solid var(--border-control); --sela: 24px; padding: 20px; }
+.simpul { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 12px; font-size: 13px; background: var(--bg-surface-solid); border: 1px solid var(--border-control); border-radius: var(--radius-control); }
+.simpul-peran { justify-content: center; font-weight: 700; text-align: center; color: var(--kepala-tabel-teks); background: var(--kepala-tabel); border-color: var(--kepala-tabel); }
+.simpul-orang.is-saya { border-color: var(--accent-line); box-shadow: inset 3px 0 0 var(--accent-line); }
+.simpul-kosong { justify-content: center; text-align: center; color: var(--warning); border-style: dashed; }
+.bagan-atas { position: relative; display: flex; flex-direction: column; align-items: center; padding-bottom: var(--turun); }
+.bagan-atas::after { content: ''; position: absolute; left: calc(50% - 1px); bottom: 0; height: var(--turun); border-left: var(--garis); }
+.bagan-atas > .simpul-peran { min-width: 160px; border-radius: var(--radius-control) var(--radius-control) 0 0; }
+.bagan-pimpinan { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 100%; padding: 8px; border: 1px solid var(--kepala-tabel); border-radius: var(--radius-control); }
+.bagan-cabang { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sela); padding-top: var(--turun); }
+/* Garis mendatar dari tengah kolom pertama ke tengah kolom terakhir */
+.bagan-cabang::before { content: ''; position: absolute; top: 0; left: calc((100% - 2 * var(--sela)) / 6); right: calc((100% - 2 * var(--sela)) / 6); border-top: var(--garis); }
+.bagan-kolom { position: relative; min-width: 0; }
+.bagan-kolom::before { content: ''; position: absolute; left: calc(50% - 1px); top: calc(-1 * var(--turun)); height: var(--turun); border-left: var(--garis); }
+/* Orang bergantung pada garis di kiri kolom perannya */
+.bagan-orang { display: grid; gap: 10px; padding: 12px 0 0 28px; }
+.bagan-orang > li { position: relative; }
+.bagan-orang > li::before { content: ''; position: absolute; left: -17px; top: -13px; width: 16px; height: calc(50% + 13px); border-left: var(--garis); border-bottom: var(--garis); }
+.bagan-orang > li:not(:last-child)::after { content: ''; position: absolute; left: -17px; top: 0; bottom: 0; border-left: var(--garis); }
+@media (max-width: 767px) {
+  .bagan { --sela: 8px; padding: 12px 8px; }
+  .bagan-orang { padding-left: 0; }
+  .bagan-orang > li { flex-direction: column; gap: 4px; padding: 8px 4px; text-align: center; font-size: 12px; }
+  .bagan-orang > li::before { left: calc(50% - 1px); width: 0; height: 12px; border-bottom: 0; }
+  .bagan-orang > li:not(:last-child)::after { display: none; }
+  .bagan-cabang .simpul-peran { padding: 8px 4px; }
 }
