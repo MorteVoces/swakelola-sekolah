@@ -25,9 +25,9 @@ test('tiga kelompok dengan subtotal biaya', () => {
   expect(screen.getByRole('heading', { name: 'Upah (HOK)' })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Alat' })).not.toBeInTheDocument() // tidak ada alat di contoh
   // bahan: bata 875×750=656.250; semen 143,75×1300=186.875; pasir 0,5375×270000=145.125 → 988.250
-  expect(screen.getByTestId('subtotal-bahan')).toHaveTextContent('Rp 988.250')
+  expect(screen.getByTestId('subtotal-bahan')).toHaveTextContent('988.250,00')
   // upah: 3,75×105000 + 1,25×120000 + 0,125×130000 + 0,1875×135000 = 393.750+150.000+16.250+25.313 = 585.313
-  expect(screen.getByTestId('subtotal-upah')).toHaveTextContent('Rp 585.313')
+  expect(screen.getByTestId('subtotal-upah')).toHaveTextContent('585.313,00')
 })
 
 test('kuantitas memakai format Indonesia', () => {

@@ -1,6 +1,7 @@
 // Grid kurva S rencana ala Rumpaka: baris item × kolom minggu. Klik sel menyalakan/mematikan minggu, atau ketik angkanya.
 // Di kedua mode angka di sel sama: bobot item yang jatuh di minggu itu (persen dari total proyek); jumlah baris = bobot item.
 import { Fragment, useMemo, useState } from 'react'
+import { Gulir } from '../../layout/Gulir'
 import type { RabMenu } from '../../lib/db-types'
 import type { JadwalBaru } from './api-pengawasan'
 import { dariBaru, polaJadwal, polaPorsi, porsiMingguan, terapkanBobot, toggleMinggu, type Pola } from './jadwal-core'
@@ -59,15 +60,15 @@ export function GridJadwal(p: {
   }
 
   return (
-    <div className="card p-0 overflow-x-auto">
-      <table className="tabel-rab tabel-jadwal w-full text-sm" aria-label="Jadwal kurva S rencana" style={{ minWidth: 600 + p.nMinggu * 56 }}>
+    <Gulir label="Jadwal kurva S, geser ke samping" className="card p-0">
+      <table className="tabel tabel-jadwal w-full text-sm" aria-label="Jadwal kurva S rencana" style={{ minWidth: 600 + p.nMinggu * 56 }}>
         <thead>
-          <tr style={{ background: 'var(--bg-table-head)' }}>
+          <tr>
             <th scope="col" className="p-2 text-left" style={{ minWidth: 240, width: '26%' }}>Item pekerjaan</th>
             <th scope="col" className="p-2 text-right">Bobot (%)</th>
             <th scope="col" className="p-2 text-center">Mulai</th>
             <th scope="col" className="p-2 text-center">Selesai</th>
-            {minggu.map((m) => <th key={m} scope="col" className="p-1 text-center num" style={{ minWidth: 56 }}>M{m}</th>)}
+            {minggu.map((m) => <th key={m} scope="col" className="p-1 text-center num tengah" style={{ minWidth: 56 }}>M{m}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -77,7 +78,7 @@ export function GridJadwal(p: {
             const bobotMenu = isi.reduce((s, i) => s + i.bobot, 0)
             return (
               <Fragment key={mn.id}>
-                <tr className="baris-menu" aria-label={mn.nama}>
+                <tr className="baris-ruang" aria-label={mn.nama}>
                   <th scope="row" className="p-2 text-left font-semibold">{mn.nama}</th>
                   <td className="p-2 num font-semibold">{dua(bobotMenu)}</td>
                   <td /><td />
@@ -139,16 +140,16 @@ export function GridJadwal(p: {
           })}
         </tbody>
         <tfoot>
-          <tr style={{ background: 'var(--bg-table-group)' }}>
+          <tr>
             <th scope="row" className="p-2 text-left" colSpan={4}>Rencana mingguan (%)</th>
             {mingguan.map((v, i) => <td key={i} className="p-1 num text-xs text-center">{dua(v)}</td>)}
           </tr>
-          <tr style={{ background: 'var(--bg-table-group)' }}>
+          <tr>
             <th scope="row" className="p-2 text-left" colSpan={4}>Rencana kumulatif (%)</th>
             {kumulatif.map((v, i) => <td key={i} className="p-1 num text-xs text-center font-semibold">{dua(v)}</td>)}
           </tr>
         </tfoot>
       </table>
-    </div>
+    </Gulir>
   )
 }

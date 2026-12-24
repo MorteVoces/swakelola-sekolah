@@ -1,11 +1,11 @@
 // Tipe baris tabel — sama persis dengan supabase/migrations/20261210000001_fondasi.sql
 
-export type Jenjang = 'SD' | 'SLB' | 'TK-PAUD'
+export type Jenjang = 'TK-PAUD' | 'SD' | 'SMP' | 'SMA' | 'SLB'
 export type Jabatan = 'perencana' | 'pengawas' | 'admin'
 export type PeranPejabat = 'kepala_sekolah' | 'bendahara' | 'ketua_p2sp' | 'pelaksana' | 'sekretaris' | 'ppk'
 export type StatusRab = 'draf' | 'disahkan'
 
-export const JENJANG: readonly Jenjang[] = ['SD', 'SLB', 'TK-PAUD']
+export const JENJANG: readonly Jenjang[] = ['TK-PAUD', 'SD', 'SMP', 'SMA', 'SLB']
 export const JABATAN: readonly Jabatan[] = ['perencana', 'pengawas', 'admin']
 export const PERAN_PEJABAT: readonly PeranPejabat[] = ['kepala_sekolah', 'bendahara', 'ketua_p2sp', 'pelaksana', 'sekretaris', 'ppk']
 
@@ -22,6 +22,8 @@ export interface Pengguna {
   email: string
   team_leader: boolean
   aktif: boolean
+  /** Peran utama yang diberikan Team Leader; hak per proyek tetap dari penugasan. */
+  jabatan_utama?: Jabatan | null
   /** Akun demo boleh berganti mode peran (lihat demo_ganti_mode). */
   demo?: boolean
   dibuat_pada: string
@@ -29,6 +31,8 @@ export interface Pengguna {
 
 export interface Proyek {
   id: string
+  /** Terisi = diarsipkan: disembunyikan dari daftar proyek, isinya tetap. */
+  diarsipkan_pada?: string | null
   kantor_id: string
   nama_sekolah: string
   npsn: string
@@ -46,6 +50,11 @@ export interface Proyek {
   tanggal_mulai: string | null
   durasi_hari: number | null
   status_rab: StatusRab
+  /** Terisi = RAB menunggu dicek (hanya-baca). */
+  rab_diajukan_pada?: string | null
+  rab_diajukan_oleh?: string | null
+  /** Catatan pengawas saat mengembalikan RAB. */
+  rab_catatan?: string | null
   /** Kurva S rencana: draf (perencana menyusun) / disahkan (perubahan lewat revisi jadwal). */
   status_jadwal?: 'draf' | 'disahkan'
   /** Kop surat sekolah (migrasi 20261220000001_kop_ttd.sql); berkas di bucket 'berkas'. */
@@ -76,8 +85,10 @@ export interface Penugasan {
 
 // ---------- Tahap 3: pustaka AHSP & RAB (supabase/migrations/20261211000001_ahsp_rab.sql) ----------
 export type JenisSumberDaya = 'bahan' | 'upah' | 'alat'
-export type KategoriMenu = 'persiapan' | 'bangun_baru' | 'rehabilitasi' | 'perabot'
-export const KATEGORI_MENU: readonly KategoriMenu[] = ['persiapan', 'bangun_baru', 'rehabilitasi', 'perabot']
+/** Kategori bangunan. `perabot` tampil sebagai Mebeler; `persiapan` hanya ada di RAB lama (digantikan Management). */
+export type KategoriMenu = 'persiapan' | 'bangun_baru' | 'rehabilitasi' | 'perabot' | 'management' | 'sanitasi'
+/** Kategori yang bisa dipilih untuk bangunan baru, urut seperti di popup. */
+export const KATEGORI_MENU: readonly KategoriMenu[] = ['rehabilitasi', 'bangun_baru', 'sanitasi', 'management', 'perabot']
 /** PostgREST mengirim numeric sebagai number; ubah ke Des sebelum dihitung. */
 export type Numerik = string | number
 
@@ -100,6 +111,8 @@ export interface SumberDaya {
   satuan: string
   /** Kelompok tampilan "Material dan Upah" (mis. Agregat & perekat); kosong = bawaan per jenis. */
   kategori?: string | null
+  /** Tingkat komponen dalam negeri 0 sampai 100; kosong = belum diisi. */
+  tkdn_persen?: Numerik | null
   dibuat_oleh: string | null
   dibuat_pada: string
 }
@@ -139,6 +152,8 @@ export interface RabPengaturan {
   /** PPN di rekap RAB (default mati). */
   ppn_aktif: boolean
   ppn_persen: number | string
+  /** Kolom TKDN ditampilkan di proyek ini; tidak ada bila database belum punya kolomnya. */
+  tkdn_aktif?: boolean
 }
 
 export interface RabMenu {
@@ -149,6 +164,8 @@ export interface RabMenu {
   nama: string
   jumlah: number
   satuan: string
+  /** Urutan judul termasuk yang belum berisi item ("Judul › Sub judul"); kosong = ikut urutan item. */
+  judul_draf?: string[]
   dibuat_oleh: string | null
 }
 
@@ -162,11 +179,17 @@ export interface RabItem {
   satuan: string
   volume: Numerik
   harga_manual: number | null
+  /** TKDN (%) yang diketik untuk item berharga langsung (Ls); kosong = belum diisi. */
+  tkdn_persen?: Numerik | null
   /** Sub-judul (kelompok pekerjaan); kosong = ditebak dari uraian. */
   kelompok?: string
+  /** Catatan cara menghitung volume; tidak ada bila database belum punya kolomnya. */
+  keterangan_volume?: string
   /** O&P (%) yang berlaku: dari AHSP selama draf, nilai beku setelah RAB disahkan (diisi ambilRab). */
   overhead_persen?: Numerik | null
   dibuat_oleh: string | null
+  /** Terisi = pekerjaan baru dari CCO yang disetujui, bukan bagian RAB awal. */
+  cco_item_id?: string | null
 }
 
 /** Baris view v_rab_komponen */
@@ -181,10 +204,21 @@ export interface RabKomponen {
   koefisien: Numerik
   harga: number | null
   sumber: 'pustaka' | 'beku'
+  tkdn_persen?: Numerik | null
 }
 
 export type TahapFoto = 'nol' | 'dua_lima' | 'progres' | 'lima_puluh' | 'seratus'
 export type SumberFoto = 'kamera' | 'galeri'
+/** Hanya 'disetujui' yang mengubah volume kontrak; 'draf' belum diajukan. */
+export type StatusCcoDok = 'draf' | 'usulan' | 'disetujui'
+/** Pemakaian tambahan sebuah foto; satu baris satu tujuan (tanggal laporan harian, item backup volume, atau CCO). */
+export interface FotoPakai {
+  id: string
+  tanggal: string | null
+  rab_item_id: string | null
+  cco_id: string | null
+  cco?: { nomor: string; tanggal: string } | null
+}
 export interface Foto {
   id: string
   proyek_id: string
@@ -196,6 +230,8 @@ export interface Foto {
   diambil_pada: string | null
   /** Tanggal laporan harian yang memakai foto (diatur di Smart Gallery); kosong = tanggal diambil. */
   tanggal_laporan?: string | null
+  /** Pemakaian tambahan (tabel foto_pakai), dibaca bersama fotonya. */
+  pakai?: FotoPakai[]
   lat: Numerik | null
   lng: Numerik | null
   sumber: SumberFoto

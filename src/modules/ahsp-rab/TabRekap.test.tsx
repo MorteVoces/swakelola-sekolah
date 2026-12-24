@@ -26,11 +26,12 @@ const tampil = (d: DataRab, bolehUbah = true) => {
 
 beforeEach(() => vi.clearAllMocks())
 
-test('rekap per menu: baris A, jumlah, PPN tidak dihitung, total, dibulatkan, terbilang', () => {
+test('rekap per bangunan: baris A, jumlah, PPN mati tidak punya baris, total, dibulatkan, terbilang', () => {
   tampil(data())
   const tabel = screen.getByRole('table', { name: 'Rekapitulasi RAB' })
   expect(within(tabel).getByRole('row', { name: /^A Rehabilitasi · Ruang Kelas/ })).toHaveTextContent('2.000.000')
-  expect(within(tabel).getByRole('row', { name: /PPN \(tidak dihitung\)/ })).toBeInTheDocument()
+  expect(within(tabel).queryByRole('row', { name: /PPN/ })).toBeNull()
+  expect(within(tabel).queryByText('TKDN (%)')).toBeNull()
   expect(within(tabel).getByRole('row', { name: /Dibulatkan/ })).toHaveTextContent('2.000.000')
   expect(screen.getByText(/Terbilang: Dua Juta Rupiah/)).toBeInTheDocument()
 })
@@ -42,10 +43,40 @@ test('PPN aktif: tarif tampil dan masuk total', () => {
   expect(within(tabel).getByRole('row', { name: /^Total/ })).toHaveTextContent('2.220.000')
 })
 
-test('PPN selalu dihitung: tidak ada saklar; mengubah tarif menyimpan PPN aktif', async () => {
+test('PPN bisa dimatikan dan dinyalakan per proyek; tarifnya hanya tampil saat menyala', async () => {
   ;(api.simpanPpn as Mock).mockResolvedValue(undefined)
   tampil(data({ aktif: true, persen: 11 }))
-  expect(screen.queryByRole('switch')).toBeNull()
+  await userEvent.click(screen.getByRole('switch', { name: 'Hitung PPN' }))
+  expect(api.simpanPpn).toHaveBeenCalledWith('p1', false, '11')
+})
+
+test('PPN mati: saklar mati, tarif disembunyikan, menyalakan memakai tarif tersimpan', async () => {
+  ;(api.simpanPpn as Mock).mockResolvedValue(undefined)
+  tampil(data())
+  expect(screen.queryByLabelText('Tarif PPN (%)')).toBeNull()
+  await userEvent.click(screen.getByRole('switch', { name: 'Hitung PPN' }))
+  expect(api.simpanPpn).toHaveBeenCalledWith('p1', true, '11')
+})
+
+test('TKDN menyala: kolom TKDN per bangunan dan total; yang belum diisi ditulis apa adanya', () => {
+  const d = data()
+  Object.assign(d.pengaturan!, { tkdn_aktif: true })
+  d.menu.push({ ...d.menu[0], id: 'm2', urutan: 2, nama: 'Toilet' })
+  d.item[0] = { ...d.item[0], tkdn_persen: 40 }
+  d.item.push({ ...d.item[0], id: 'i2', menu_id: 'm2', harga_manual: 1_000_000, volume: '2', tkdn_persen: null })
+  tampil(d)
+  const tabel = screen.getByRole('table', { name: 'Rekapitulasi RAB' })
+  const a = within(tabel).getByRole('row', { name: /^A / })
+  expect(a).toHaveTextContent('40,00')
+  expect(a).toHaveTextContent('800.000')
+  expect(within(tabel).getByRole('row', { name: /^B / })).toHaveTextContent('Belum diisi')
+  expect(within(tabel).getByRole('row', { name: 'Jumlah' })).toHaveTextContent('20,00')
+  expect(within(tabel).getByRole('row', { name: 'Total' })).toHaveTextContent('4.000.000')
+})
+
+test('mengubah tarif menyimpan PPN aktif', async () => {
+  ;(api.simpanPpn as Mock).mockResolvedValue(undefined)
+  tampil(data({ aktif: true, persen: 11 }))
   const tarif = screen.getByLabelText('Tarif PPN (%)')
   await userEvent.clear(tarif)
   await userEvent.type(tarif, '12{Enter}')
@@ -62,6 +93,7 @@ test('tarif PPN tak terbaca tidak disimpan', async () => {
 })
 
 test('RAB disahkan: pengaturan PPN terkunci', () => {
-  tampil(data(), false)
+  tampil(data({ aktif: true, persen: 11 }), false)
+  expect(screen.getByRole('switch', { name: 'Hitung PPN' })).toBeDisabled()
   expect(screen.getByLabelText('Tarif PPN (%)')).toBeDisabled()
 })

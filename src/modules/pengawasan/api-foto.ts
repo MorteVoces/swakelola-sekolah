@@ -39,7 +39,7 @@ export const apiPengirim: PengirimApi = {
     let r = await kirim(baris)
     // Menu/item dihapus perencana selama foto masih di antrean: simpan fotonya tanpa tag itu daripada kehilangan foto.
     if (r.error?.code === '23503' && (baris.menu_id || baris.rab_item_id)) {
-      r = await kirim({ ...baris, menu_id: null, rab_item_id: null, keterangan: `${baris.keterangan} (menu RAB sudah dihapus)`.trim() })
+      r = await kirim({ ...baris, menu_id: null, rab_item_id: null, keterangan: `${baris.keterangan} (ruang di RAB sudah dihapus)`.trim() })
     }
     // postgrest-js menaruh status HTTP di respons, bukan di objek galat.
     if (r.error) throw petakan({ ...r.error, status: r.status }, 'Data foto ditolak')
@@ -50,7 +50,7 @@ export const apiPengirim: PengirimApi = {
 
 export const daftarFoto = (proyekId: string) =>
   ambilSemua<Foto>((a, z) =>
-    supabase.from('foto').select('*').eq('proyek_id', proyekId).order('dibuat_pada', { ascending: false }).order('id').range(a, z))
+    supabase.from('foto').select('*, pakai:foto_pakai(id, tanggal, rab_item_id, cco_id, cco(nomor, tanggal))').eq('proyek_id', proyekId).order('dibuat_pada', { ascending: false }).order('id').range(a, z))
 
 export const useFoto = (proyekId: string) => useQuery({ queryKey: ['foto', proyekId], queryFn: () => daftarFoto(proyekId) })
 

@@ -8,7 +8,7 @@ const cek = <T>(r: { data: T | null; error: { message: string } | null }): T => 
   if (r.error) throw new Error(r.error.message)
   return r.data as T
 }
-const wajibBaris = (d: unknown[] | null, pesan = 'Tidak tersimpan: kurva S sudah disahkan atau Anda tidak berhak mengubahnya') => {
+const wajibBaris = (d: unknown[] | null, pesan = 'Tidak tersimpan: kurva S sudah dikunci atau Anda tidak berhak mengubahnya') => {
   if (!d || d.length === 0) throw new Error(pesan)
 }
 const baris = (proyekId: string, j: JadwalBaru) => ({
@@ -50,13 +50,13 @@ export async function bukaKunciJadwal(proyekId: string): Promise<void> {
 export async function ajukanRevisiJadwal(proyekId: string, alasan: string, isi: JadwalBaru[]): Promise<void> {
   if (!alasan.trim()) throw new Error('Tulis alasan revisi')
   wajibBaris(cek(await supabase.from('jadwal_revisi').insert({ proyek_id: proyekId, alasan: alasan.trim(), isi }).select('id')),
-    'Revisi tidak terkirim: hanya pengawas atau Team Leader, dan kurva S harus sudah disahkan')
+    'Revisi tidak terkirim: hanya pengawas atau Team Leader, dan kurva S harus sudah dikunci')
 }
 export async function setujuiRevisiJadwal(id: string): Promise<void> {
   cek(await supabase.rpc('setujui_revisi_jadwal', { r: id }))
 }
-export async function tolakRevisiJadwal(id: string): Promise<void> {
-  cek(await supabase.rpc('tolak_revisi_jadwal', { r: id }))
+export async function tolakRevisiJadwal(id: string, catatan: string): Promise<void> {
+  cek(await supabase.rpc('tolak_revisi_jadwal', { r: id, p_catatan: catatan }))
 }
 
 export async function tarikRevisiJadwal(id: string): Promise<void> {

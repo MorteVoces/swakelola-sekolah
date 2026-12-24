@@ -1,19 +1,26 @@
-import { useState } from 'react'
+// MC 0%: ukur ulang volume sebelum pekerjaan dimulai. Semua volume sudah terisi sama dengan RAB, jadi pengawas hanya
+// mengubah yang hasil ukurnya beda. Satu tab satu bangunan, sama seperti RAB.
+import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import { formatTanggal, satuanTampil } from '../../lib/format'
+import { usePenjagaKeluar } from '../../lib/penjaga-keluar'
+import { GalatMuat } from '../../layout/GalatMuat'
+import { useLayarHp } from '../../layout/useLayarHp'
 import { useSesi } from '../../auth/useSesi'
-import { formatDes } from '../ahsp-rab/desimal'
 import { useRab } from '../ahsp-rab/api-rab'
+import { daftarBangunan, isiBangunan, keLembar, susunTampilan } from '../ahsp-rab/lembar-core'
+import { TabBangunan } from '../ahsp-rab/TabBangunan'
+import { bacaAngka } from '../../lib/angka-ketik'
 import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { simpanMc0, usePengawasan } from './api-pengawasan'
+import { bedaMc0, ringkasMc0, selisihMc0 } from './mc0-core'
 import { hariIniIso, num } from './ringkas'
 
-const angka = (t: string) => {
-  const s = t.trim().replace(/\s/g, '').replace(',', '.')
-  return /^\d+(\.\d+)?$/.test(s) ? s : null
-}
+const desimal = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 4 })
+const teksVol = (n: number) => String(n).replace('.', ',')
 
 export function HalamanMc0() {
   const { id } = useParams()
@@ -27,40 +34,57 @@ export function HalamanMc0() {
   const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'isi_harian') || !!pengguna?.team_leader
 
   if (qP.isLoading || qR.isLoading || qG.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat MC 0%" />
-  if (!qP.data || !qR.data || !qG.data) return <p className="list-row text-sm" role="alert">MC 0% tidak bisa dimuat.</p>
+  if (!qP.data || !qR.data || !qG.data) return <GalatMuat teks="MC 0% tidak bisa dimuat." />
   // key = proyek (bukan waktu muat) supaya isian volume tidak hilang saat data disegarkan di latar
-  return <FormMc0 key={proyekId} proyekId={proyekId} nama={qP.data.proyek.nama_sekolah} boleh={boleh} rab={qR.data} pg={qG.data}
+  return <FormMc0 key={proyekId} proyekId={proyekId} boleh={boleh} rab={qR.data} pg={qG.data}
     segarkan={() => qc.invalidateQueries({ queryKey: ['pengawasan', proyekId] })} />
 }
 
-function FormMc0({ proyekId, nama, boleh, rab, pg, segarkan }: {
+function FormMc0({ proyekId, boleh, rab, pg, segarkan }: {
   proyekId: string
-  nama: string
   boleh: boolean
   rab: NonNullable<ReturnType<typeof useRab>['data']>
   pg: NonNullable<ReturnType<typeof usePengawasan>['data']>
   segarkan: () => Promise<void>
 }) {
-  const ada = new Map(pg.mc0Item.map((i) => [i.rab_item_id, i]))
+  const awal = useMemo(() => {
+    const ada = new Map(pg.mc0Item.map((i) => [i.rab_item_id, i]))
+    return Object.fromEntries(rab.item.map((i) => [i.id, teksVol(num(ada.get(i.id)?.volume ?? i.volume))]))
+  }, [pg.mc0Item, rab.item])
   const [tanggal, setTanggal] = useState(pg.mc0?.tanggal ?? hariIniIso())
   const [nomor, setNomor] = useState(pg.mc0?.nomor ?? '')
   const [notulen, setNotulen] = useState(pg.mc0?.notulen ?? '')
-  const [vol, setVol] = useState<Record<string, string>>(() =>
-    Object.fromEntries(rab.item.map((i) => [i.id, ada.has(i.id) ? String(num(ada.get(i.id)!.volume)) : String(num(i.volume))])))
+  /** Hanya volume yang diketik; sisanya memakai MC tersimpan atau volume RAB. */
+  const [ketik, setKetik] = useState<Record<string, string>>({})
+  const [bedaSaja, setBedaSaja] = useState(false)
+  const [tab, setTab] = useState<string | null>(null)
   const [galat, setGalat] = useState<string | null>(null)
   const [pesan, setPesan] = useState<string | null>(null)
   const [proses, setProses] = useState(false)
-  const menu = [...rab.menu].sort((a, b) => a.urutan - b.urutan)
+  const hp = useLayarHp()
+  const kotor = Object.keys(ketik).some((k) => bacaAngka(ketik[k]).nilai !== bacaAngka(awal[k] ?? '').nilai) || tanggal !== (pg.mc0?.tanggal ?? tanggal) || nomor !== (pg.mc0?.nomor ?? '') || notulen !== (pg.mc0?.notulen ?? '')
+  usePenjagaKeluar(boleh && kotor)
+
+  const isian = (id: string) => ketik[id] ?? awal[id] ?? ''
+  const lembar = keLembar(rab)
+  const bangunan = daftarBangunan(lembar)
+  const dibuka = bangunan.find((b) => b.id === tab) ?? bangunan[0]
+  const beda = new Map<string, number>()
+  for (const i of rab.item) if (bedaMc0(num(i.volume), isian(i.id))) beda.set(i.menu_id, (beda.get(i.menu_id) ?? 0) + 1)
+  const r = ringkasMc0(rab.item.map((i) => ({ volumeRab: num(i.volume), isian: isian(i.id) })))
+  // Baris yang sedang diketik tetap tampil walau angkanya sempat sama dengan RAB
+  const tampil = (dibuka ? susunTampilan(isiBangunan(lembar, dibuka.id), new Map()).slice(1) : [])
+    .filter(({ baris: b }) => !bedaSaja || (b.jenis === 'item' && (b.id in ketik || bedaMc0(num(b.volume), isian(b.id)))))
 
   async function simpan() {
     setGalat(null)
     setPesan(null)
-    const salah = rab.item.find((i) => angka(vol[i.id] ?? '') === null)
-    if (salah) return setGalat(`Volume MC "${salah.uraian}" tidak terbaca`)
+    const salah = rab.item.find((i) => bacaAngka(isian(i.id)).nilai === null)
+    if (salah) { setTab(salah.menu_id); return setGalat(`Volume lapangan "${salah.uraian}" kosong atau tidak terbaca`) }
     setProses(true)
     try {
       await simpanMc0({ proyek_id: proyekId, tanggal, nomor: nomor.trim(), notulen: notulen.trim() },
-        rab.item.map((i) => ({ rab_item_id: i.id, volume: angka(vol[i.id])!, keterangan: '' })))
+        rab.item.map((i) => ({ rab_item_id: i.id, volume: String(bacaAngka(isian(i.id)).nilai), keterangan: '' })))
       await segarkan()
       setPesan('MC 0% tersimpan.')
     } catch (e) {
@@ -70,55 +94,88 @@ function FormMc0({ proyekId, nama, boleh, rab, pg, segarkan }: {
     }
   }
 
+  const selisih = (id: string, volume: number) => {
+    const s = selisihMc0(volume, isian(id))
+    if (s === null) return <span className="badge bad">Belum benar</span>
+    return s === 0 ? '0' : <span className={`badge num ${s > 0 ? 'jump' : 'info'}`}>{s > 0 ? '+' : '−'}{desimal(Math.abs(s))}</span>
+  }
+  const isianVolume = (id: string, uraian: string) => (boleh
+    ? <input id={`mc-v-${id}`} aria-label={`Volume lapangan ${uraian}`} className={`input ${hp ? 'num' : 'text-center'}`} inputMode="decimal" value={isian(id)} disabled={proses}
+      aria-invalid={bacaAngka(isian(id)).nilai === null || undefined} onChange={(e) => setKetik({ ...ketik, [id]: e.target.value })} />
+    : <span className="num">{isian(id)}</span>)
+
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">MC 0% · {nama}</h1>
-        <Link to={`/proyek/${proyekId}/cetak/mc0`} className="btn btn-sm btn-ghost">Cetak BA MC 0%</Link>
-        <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
+        <h1 className="text-lg font-semibold mr-auto">MC 0%</h1>
+        <Link to={`/proyek/${proyekId}/cetak/mc0`} className="btn btn-sm">Cetak berita acara</Link>
       </div>
-      <p className="form-ket">Digunakan untuk: mencatat ukur ulang volume di lapangan sebelum pekerjaan dimulai. Selisih dengan RAB menjadi dasar CCO bila perlu.</p>
-      <div className="card grid gap-3 sm:grid-cols-3">
+      <p className="form-ket">Digunakan untuk: mengukur ulang volume sebelum pekerjaan dimulai. Ubah hanya yang hasil ukurnya beda dari RAB.</p>
+      <div className="card panel">
+        <TabBangunan lembar={lembar} aktif={dibuka?.id ?? null} kurang={beda} ketKurang="item beda dari RAB" onPilih={setTab} />
+        <div className="bilah-alat">
+          <div className="flex gap-1" role="group" aria-label="Saring item">
+            {([[false, 'Semua'], [true, 'Yang beda saja']] as const).map(([k, t]) => (
+              <button key={t} type="button" aria-pressed={bedaSaja === k} className={`seg-btn${bedaSaja === k ? ' is-active' : ''}`} style={hp ? { height: 40 } : undefined} onClick={() => setBedaSaja(k)}>{t}</button>
+            ))}
+          </div>
+        </div>
+        {!tampil.length ? <p className="panel-isi text-sm">{!rab.item.length ? 'RAB belum berisi item.' : bedaSaja ? `Volume ${dibuka?.nama ?? ''} sama semua dengan RAB.` : 'Belum ada pekerjaan di bangunan ini.'}</p>
+          : hp ? (
+            <ul className="space-y-2 p-3" aria-label="Volume lapangan">
+              {tampil.map(({ baris: b }) => (b.jenis !== 'item' ? <li key={b.id} className="sel-ket pt-1">{b.nama}</li> : (
+                <li key={b.id} className={`kartu-item space-y-2 p-3${bedaMc0(num(b.volume), isian(b.id)) ? ' is-isi' : ''}`}>
+                  <p className="font-semibold text-sm">{b.uraian}</p>
+                  <div className="grid grid-cols-2 items-end gap-3">
+                    <p className="sel-ket">RAB <span className="num">{desimal(num(b.volume))}</span> {satuanTampil(b.satuan)}<span className="block pt-1">Selisih {selisih(b.id, num(b.volume))}</span></p>
+                    <div><label className="label" htmlFor={`mc-v-${b.id}`}>Volume lapangan</label>{isianVolume(b.id, b.uraian)}</div>
+                  </div>
+                </li>
+              )))}
+            </ul>
+          ) : (
+            <div className="lembar-gulir">
+              <table className="tabel tabel-rupiah tabel-isian w-full text-sm" aria-label="Volume lapangan" style={{ tableLayout: 'fixed', minWidth: 640 }}>
+                <colgroup><col style={{ width: 52 }} /><col /><col style={{ width: 72 }} /><col style={{ width: 120 }} /><col style={{ width: 140 }} /><col style={{ width: 120 }} /></colgroup>
+                <thead><tr>
+                  <th scope="col">No</th><th scope="col" className="kiri">Uraian item</th><th scope="col">Sat</th><th scope="col">Volume RAB</th><th scope="col">Volume lapangan</th><th scope="col">Selisih</th>
+                </tr></thead>
+                <tbody>
+                  {tampil.map(({ baris: b, nomor: no }) => (b.jenis !== 'item' ? (
+                    <tr key={b.id} className="baris-judul" data-tingkat={b.jenis === 'judul' ? b.tingkat : 1}><td>{no}</td><th scope="row" colSpan={5} className="kiri">{b.nama}</th></tr>
+                  ) : (
+                    <tr key={b.id}>
+                      <td>{no}</td><td className="kiri">{b.uraian}</td><td>{satuanTampil(b.satuan)}</td><td>{desimal(num(b.volume))}</td>
+                      <td className="p-1">{isianVolume(b.id, b.uraian)}</td>
+                      <td>{selisih(b.id, num(b.volume))}</td>
+                    </tr>
+                  )))}
+                </tbody>
+              </table>
+            </div>
+          )}
+      </div>
+      <details className="card">
+        <summary className="cursor-pointer font-semibold">Data berita acara <span className="font-normal text-sm" style={{ color: 'var(--text-secondary)' }}>{[tanggal && formatTanggal(tanggal), nomor].filter(Boolean).join(' · ')}</span></summary>
+        <div className="grid gap-3 pt-3 sm:grid-cols-[11rem_16rem_minmax(0,1fr)]">
         <div><label className="label" htmlFor="mc-tanggal">Tanggal MC</label>
           <input id="mc-tanggal" type="date" className="input" readOnly={!boleh} value={tanggal} onChange={(e) => setTanggal(e.target.value)} /></div>
-        <div className="sm:col-span-2"><label className="label" htmlFor="mc-nomor">Nomor berita acara</label>
+        <div><label className="label" htmlFor="mc-nomor">Nomor berita acara</label>
           <input id="mc-nomor" className="input" readOnly={!boleh} value={nomor} onChange={(e) => setNomor(e.target.value)} /></div>
-        <div className="sm:col-span-3"><label className="label" htmlFor="mc-notulen">Notulen rapat MC</label>
-          <textarea id="mc-notulen" className="input" rows={4} readOnly={!boleh} value={notulen} onChange={(e) => setNotulen(e.target.value)} /></div>
+        <div><label className="label" htmlFor="mc-notulen">Notulen rapat MC</label>
+          <textarea id="mc-notulen" className="input" rows={2} readOnly={!boleh} value={notulen} onChange={(e) => setNotulen(e.target.value)} /></div>
       </div>
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr style={{ background: 'var(--bg-table-head)' }}>
-              <th className="p-2 text-left">Item pekerjaan</th><th className="p-2">Sat</th><th className="p-2 text-right">Volume RAB</th>
-              <th className="p-2 text-right">Volume MC</th><th className="p-2 text-right">Selisih</th>
-            </tr>
-          </thead>
-          <tbody>
-            {menu.map((m) => [
-              <tr key={m.id} style={{ background: 'var(--bg-table-group)' }}><td colSpan={5} className="p-2 font-semibold">{m.nama}</td></tr>,
-              ...rab.item.filter((i) => i.menu_id === m.id).sort((a, b) => a.urutan - b.urutan).map((i) => {
-                const v = angka(vol[i.id] ?? '')
-                const selisih = v === null ? null : Number(v) - num(i.volume)
-                return (
-                  <tr key={i.id} style={{ borderTop: '1px solid var(--border-subtle)' }}>
-                    <td className="p-2">{i.uraian}</td><td className="p-2 text-center">{i.satuan}</td>
-                    <td className="p-2 num">{formatDes(BigInt(Math.round(num(i.volume) * 1e6)))}</td>
-                    <td className="p-2">{boleh
-                      ? <input aria-label={`Volume MC ${i.uraian}`} className="input num w-28 ml-auto" inputMode="decimal" value={vol[i.id] ?? ''}
-                        onChange={(e) => setVol({ ...vol, [i.id]: e.target.value })} />
-                      : <span className="num block">{vol[i.id]}</span>}</td>
-                    <td className="p-2 num">{selisih === null ? '—' : selisih === 0 ? '0' : <span className={`badge ${selisih > 0 ? 'jump' : 'info'}`}>{selisih > 0 ? '+' : ''}{selisih.toLocaleString('id-ID', { maximumFractionDigits: 4 })}</span>}</td>
-                  </tr>
-                )
-              }),
-            ])}
-          </tbody>
-        </table>
+      </details>
+      <div className="bar-simpan">
+        <p className="text-sm mr-auto" role="status" aria-label="Ringkasan MC 0%">
+          <strong className="num">{r.bertambah}</strong> bertambah · <strong className="num">{r.berkurang}</strong> berkurang · <strong className="num">{r.sama}</strong> sama
+          {r.salah > 0 && <> · <span className="badge bad">{r.salah} belum benar</span></>}
+        </p>
+        {galat && <p className="field-error w-full" role="alert">{galat}</p>}
+        {pesan && !galat && <p className="badge ok" role="status">{pesan}</p>}
+        <Link to={`/proyek/${proyekId}/cco`} className="btn">Lanjut ke CCO</Link>
+        {boleh && <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan MC 0%'}</button>}
       </div>
-      {galat && <p className="field-error" role="alert">{galat}</p>}
-      {pesan && <p className="badge ok" role="status">{pesan}</p>}
-      {boleh && <div className="flex justify-end"><button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan MC 0%'}</button></div>}
     </section>
   )
 }

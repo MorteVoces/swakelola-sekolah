@@ -6,6 +6,7 @@ import { vi, type Mock } from 'vitest'
 import { HalamanPbj } from './HalamanPbj'
 import { HalamanCetakPbj } from '../dokumen/CetakPbj'
 import * as api from './api-pbj'
+import * as apiKeuangan from '../keuangan/api-keuangan'
 import { useSesi } from '../../auth/useSesi'
 import type { Pbj } from './pbj-core'
 
@@ -24,8 +25,11 @@ vi.mock('../proyek/api', () => ({ useProyek: () => ({ isLoading: false, data: {
   pejabat: [{ id: 'j1', proyek_id: 'p1', peran: 'pelaksana', nama: 'Tarno', nip: null }, { id: 'j2', proyek_id: 'p1', peran: 'kepala_sekolah', nama: 'Wawan', nip: null }],
 } }) }))
 vi.mock('../ahsp-rab/api-rab', () => ({ useRab: () => ({ data: undefined }) }))
-vi.mock('../keuangan/api-keuangan', () => ({ useKeuangan: () => ({ data: { transaksi: [
-  { id: 't1', tanggal: '2026-08-19', uraian: 'Bayar semen', nominal: 5_400_000, jenis: 'keluar', penerima: 'TB. Agung' },
+vi.mock('../keuangan/api-keuangan', () => ({ simpanTransaksi: vi.fn(), tambahMaterialBanyak: vi.fn(), useKeuangan: () => ({ data: { pajak: [], material: [
+  { id: 'm1', nama: 'Pasir', satuan: 'm3', jenis: 'masuk', nomor_bpb: '4', pbj_id: null },
+], transaksi: [
+  { id: 't0', tanggal: '2026-08-01', uraian: 'Dana', nominal: 50_000_000, jenis: 'masuk', kas: 'bank', ke_kas: null, penerima: '', nomor_bukti: '' },
+  { id: 't1', tanggal: '2026-08-19', uraian: 'Bayar semen', nominal: 5_400_000, jenis: 'keluar', kas: 'bank', ke_kas: null, penerima: 'TB. Agung', nomor_bukti: 'BNU 001/VIII/2026' },
 ] } }) }))
 vi.mock('../tim/useJabatan', () => ({ useJabatan: () => ['admin'] }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: vi.fn() }))
@@ -49,7 +53,7 @@ test('daftar paket menampilkan kategori, nilai hasil negosiasi, dan kemajuan lan
   tampil('/proyek/p1/pbj')
   const kartu = screen.getByRole('link', { name: /Semen/ })
   expect(kartu).toHaveTextContent('6/7 langkah')
-  expect(kartu).toHaveTextContent('Rp 5.400.000')
+  expect(kartu).toHaveTextContent('Rp 5.400.000,00')
   expect(kartu).toHaveTextContent('Berikutnya: bukti pembayaran')
 })
 
@@ -85,9 +89,9 @@ test('cetak negosiasi: harga penawaran vs nego, biaya kirim, total & terbilang, 
   tampil('/proyek/p1/pbj/k1/cetak/negosiasi')
   expect(screen.getByText('DOKUMEN NEGOSIASI')).toBeInTheDocument()
   const baris = screen.getByRole('row', { name: /Semen PCC/ })
-  expect(within(baris).getByText('Rp 54.000')).toBeInTheDocument()
-  expect(within(baris).getByText('Rp 53.000')).toBeInTheDocument()
-  expect(within(baris).getByText('Rp 5.300.000')).toBeInTheDocument()
+  expect(within(baris).getByText('54.000,00')).toBeInTheDocument()
+  expect(within(baris).getByText('53.000,00')).toBeInTheDocument()
+  expect(within(baris).getByText('5.300.000,00')).toBeInTheDocument()
   expect(screen.getByText('Lima Juta Empat Ratus Ribu Rupiah')).toBeInTheDocument()
   expect(screen.getByText('Calon Penyedia,')).toBeInTheDocument()
   expect(screen.getByText('Tarno')).toBeInTheDocument()
@@ -112,6 +116,7 @@ test('nominal rupiah diketik angka per angka tetap terbaca (Rp10.000 ke atas tid
   await userEvent.clear(kirim)
   await userEvent.type(kirim, '125000')
   expect(kirim).toHaveValue('Rp 125.000')
+  expect(alokasi).toHaveValue('Rp 6.250.000,00')
 })
 
 test('jumlah barang: titik desimal dibaca desimal, titik ribuan tetap ribuan', async () => {
@@ -124,4 +129,23 @@ test('jumlah barang: titik desimal dibaca desimal, titik ribuan tetap ribuan', a
   await userEvent.click(screen.getByRole('button', { name: 'Simpan paket' }))
   await waitFor(() => expect(api.simpanPbj).toHaveBeenCalledTimes(1))
   expect(((api.simpanPbj as Mock).mock.calls[0][0] as Pbj).item[0].jumlah).toBe(2.5)
+})
+
+test('pembayaran dicatat ke Keuangan dari paket PBJ dan langsung ditautkan', async () => {
+  tampil('/proyek/p1/pbj/k1')
+  await userEvent.click(screen.getByRole('button', { name: 'Catat Rp 5.400.000,00 ke Keuangan' }))
+  await screen.findByText('Pembayaran tercatat di Keuangan dan ditautkan ke paket ini.')
+  const t = (apiKeuangan.simpanTransaksi as Mock).mock.calls[0][0]
+  expect(t).toMatchObject({ proyek_id: 'p1', jenis: 'keluar', kas: 'bank', kategori: 'bahan', nominal: 5_400_000, penerima: 'TB. Agung', uraian: 'Pembelian Semen', tanggal: '2026-08-18' })
+  expect(t.nomor_bukti).toMatch(/^BNU /)
+  expect((api.simpanPbj as Mock).mock.calls[0][0].transaksi_id).toBe(t.id)
+})
+
+test('barang yang sudah diserahterimakan dimasukkan ke Logistik tanpa diketik ulang', async () => {
+  tampil('/proyek/p1/pbj/k1')
+  await userEvent.click(screen.getByRole('button', { name: 'Masukkan ke Logistik' }))
+  await screen.findByText('1 barang masuk ke Logistik.')
+  expect(apiKeuangan.tambahMaterialBanyak).toHaveBeenCalledWith([{
+    proyek_id: 'p1', pbj_id: 'k1', tanggal: '2026-08-18', nama: 'Semen PCC', satuan: 'zak', jenis: 'masuk', volume: 100, keterangan: 'Dari TB. Agung, PBJ Semen', nomor_bpb: '5',
+  }])
 })

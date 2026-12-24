@@ -50,4 +50,7 @@ test('boleh membuat proyek: Team Leader, atau perencana di salah satu proyek', (
   expect(bolehBuatProyek(false, new Map([['p1', ['pengawas'], ], ['p2', ['perencana']]]))).toBe(true)
   expect(bolehBuatProyek(false, new Map([['p1', ['pengawas', 'admin']]]))).toBe(false)
   expect(bolehBuatProyek(false, new Map())).toBe(false)
+  expect(bolehBuatProyek(false, new Map(), 'perencana')).toBe(true)
+  expect(bolehBuatProyek(false, new Map(), 'pengawas')).toBe(false)
+  expect(labelPeran({ teamLeader: false, jabatan: [], utama: 'pengawas' })).toBe('Pengawas · belum ditugaskan')
 })

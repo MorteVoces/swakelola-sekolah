@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { tanya } from '../../layout/Tanya'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSesi } from '../../auth/useSesi'
 import type { Foto, SumberFoto, TahapFoto } from '../../lib/db-types'
@@ -7,67 +8,25 @@ import { useRab } from '../ahsp-rab/api-rab'
 import { useAnggotaKantor } from '../tim/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
-import { ambilBerkas, buangDariAntrean, cobaLagi, daftarAntrean, EVENT_BERUBAH, type ItemAntrean } from './antrean-foto'
+import { buangDariAntrean, cobaLagi, type ItemAntrean } from './antrean-foto'
+import { GambarLokal, useAntreanProyek } from './AntreanProyek'
 import { hapusFoto, ubahTag, useFoto, useUrlTanda } from './api-foto'
 import { DetailFoto } from './DetailFoto'
 import { belumDitag, KATEGORI_FOTO, kategoriFoto, LABEL_TAHAP, saringFoto, URUTAN_TAHAP, type FilterGaleri } from './foto-core'
 import { Dialog } from '../../layout/Dialog'
+import type { StateFoto } from '../../layout/Dock'
 import { FormUnggah } from './FormUnggah'
 import { GaleriPintar } from './GaleriPintar'
-import { useFotoGrup } from './api-galeri'
+import { PilihFile } from './PilihFile'
+import { aturTanggalLaporan, useFotoGrup } from './api-galeri'
+import { usePengawasan } from './api-pengawasan'
 import { useProyek } from '../proyek/api'
+import { useCco } from '../cco/api-cco'
 import { jumlahMinggu } from './progres-core'
 
 type Tampilan = 'grup' | 'semua' | 'kategori'
 const KUNCI_TAMPILAN = 'rs-galeri-tampilan'
 const bacaTampilan = (): Tampilan => { try { const v = localStorage.getItem(KUNCI_TAMPILAN); return v === 'semua' || v === 'kategori' ? v : 'grup' } catch { return 'grup' } }
-
-function useAntreanProyek(proyekId: string): ItemAntrean[] {
-  const [xs, setXs] = useState<ItemAntrean[]>([])
-  useEffect(() => {
-    let hidup = true
-    const muat = () => void daftarAntrean(proyekId).then((r) => hidup && setXs(r)).catch(() => undefined)
-    muat()
-    window.addEventListener(EVENT_BERUBAH, muat)
-    return () => {
-      hidup = false
-      window.removeEventListener(EVENT_BERUBAH, muat)
-    }
-  }, [proyekId])
-  return xs
-}
-
-function GambarLokal({ id, alt }: { id: string; alt: string }) {
-  const [src, setSrc] = useState<string | null>(null)
-  useEffect(() => {
-    let u: string | null = null
-    let hidup = true
-    void ambilBerkas(id).then((b) => {
-      if (!hidup || !b) return
-      u = URL.createObjectURL(b.thumb)
-      setSrc(u)
-    })
-    return () => {
-      hidup = false
-      if (u) URL.revokeObjectURL(u)
-    }
-  }, [id])
-  return src ? <img src={src} alt={alt} className="aspect-square w-full rounded object-cover" /> : null
-}
-
-function PilihFile({ label, sumber, utama, onPilih }: { label: string; sumber: SumberFoto; utama: boolean; onPilih: (f: File[], s: SumberFoto) => void }) {
-  return (
-    <label className={`btn ${utama ? 'btn-primary' : ''} cursor-pointer focus-within:ring-2`}>
-      {label}
-      <input type="file" accept="image/*" multiple className="sr-only" {...(sumber === 'kamera' ? { capture: 'environment' } : {})}
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? [])
-          e.target.value = ''
-          if (files.length) onPilih(files, sumber)
-        }} />
-    </label>
-  )
-}
 
 export function HalamanGaleri() {
   const proyekId = useParams().id!
@@ -83,14 +42,27 @@ export function HalamanGaleri() {
   const [pilihan, setPilihan] = useState<{ files: File[]; sumber: SumberFoto } | null>(null)
   const [buka, setBuka] = useState<Foto | null>(null)
   const [tampilan, setTampilanState] = useState<Tampilan>(bacaTampilan)
+  // Foto dari tombol + di dock: langsung ke formulir unggah
+  const lokasi = useLocation()
+  const navigate = useNavigate()
+  const dariDock = (lokasi.state as StateFoto | null)?.foto
+  useEffect(() => {
+    if (!dariDock?.length) return
+    setPilihan({ files: dariDock, sumber: 'kamera' })
+    navigate(lokasi.pathname, { replace: true, state: null })
+  }, [dariDock, lokasi.pathname, navigate])
   const setTampilan = (t: Tampilan) => { setTampilanState(t); try { localStorage.setItem(KUNCI_TAMPILAN, t) } catch { /* abaikan */ } }
   const proyek = useProyek(proyekId).data?.proyek
+  const harian = usePengawasan(proyekId).data?.harian
+  const tanggalLaporan = useMemo(() => harian && new Set(harian.map((h) => h.tanggal)), [harian])
   const grupFoto = useFotoGrup(proyekId).data ?? { grup: [], isi: [] }
+
+  const cco = useCco(proyekId).data?.cco ?? []
 
   const tl = !!pengguna?.team_leader
   const bolehUnggah = bisa({ teamLeader: tl, jabatan }, 'unggah_foto')
   const menu = rab?.menu ?? []
-  const item = rab?.item ?? []
+  const item = rab ? [...rab.item, ...(rab.itemCco ?? [])] : []
   const namaMenu = new Map(menu.map((m) => [m.id, m.nama]))
   const semua = qFoto.data ?? []
   const tampil = useMemo(() => saringFoto(semua, filter), [semua, filter])
@@ -133,7 +105,7 @@ export function HalamanGaleri() {
           <div className="flex gap-1">
             <button type="button" className="btn btn-sm" onClick={() => void cobaLagi(a.id)}>Coba lagi</button>
             <button type="button" className="btn btn-sm btn-ghost"
-              onClick={() => { if (window.confirm('Buang foto ini dari antrean? Foto belum terkirim dan akan hilang.')) void buangDariAntrean(a.id) }}>Buang</button>
+              onClick={async () => { if (await tanya('Buang foto ini dari antrean? Foto belum terkirim dan akan hilang.')) void buangDariAntrean(a.id) }}>Buang</button>
           </div>
         </div>
       )}
@@ -144,7 +116,7 @@ export function HalamanGaleri() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Galeri foto · {rab?.proyek.nama_sekolah ?? ''}</h1>
+        <h1 className="text-lg font-semibold mr-auto">Galeri foto</h1>
         {bolehUnggah && (
           <>
             <PilihFile label="Ambil foto" sumber="kamera" utama={!pilihan} onPilih={(files, sumber) => setPilihan({ files, sumber })} />
@@ -152,7 +124,6 @@ export function HalamanGaleri() {
           </>
         )}
         <Link to={`/proyek/${proyekId}/galeri/peta`} className="btn btn-sm btn-ghost">Peta foto</Link>
-        <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
 
       {pilihan && pengguna && (
@@ -170,39 +141,41 @@ export function HalamanGaleri() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div>
-          <label className="label" htmlFor="filter-kategori">Filter kategori</label>
-          <select id="filter-kategori" className="input" value={filter.kategori ?? 'semua'}
-            onChange={(e) => setFilter({ ...filter, kategori: e.target.value as FilterGaleri['kategori'] })}>
-            <option value="semua">Semua kategori</option>
-            {KATEGORI_FOTO.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="label" htmlFor="filter-tahap">Filter tahap</label>
-          <select id="filter-tahap" className="input" value={filter.tahap}
-            onChange={(e) => setFilter({ ...filter, tahap: e.target.value as FilterGaleri['tahap'] })}>
-            <option value="semua">Semua tahap</option>
-            {URUTAN_TAHAP.map((t) => <option key={t} value={t}>{LABEL_TAHAP[t]}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="label" htmlFor="filter-menu">Filter menu</label>
-          <select id="filter-menu" className="input" value={filter.menuId}
-            onChange={(e) => setFilter({ ...filter, menuId: e.target.value })}>
-            <option value="semua">Semua menu</option>
-            <option value="umum">Umum (tanpa menu)</option>
-            {menu.map((m) => <option key={m.id} value={m.id}>{m.nama}</option>)}
-          </select>
-        </div>
-      </div>
-
       <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Tampilan galeri">
         {([['grup', 'Per grup'], ['semua', 'Semua foto'], ['kategori', 'Per kategori']] as const).map(([k, t]) => (
           <button key={k} type="button" aria-pressed={tampilan === k} className={`seg-btn${tampilan === k ? ' is-active' : ''}`} onClick={() => setTampilan(k)}>{t}</button>
         ))}
       </div>
+      <details open={!modePulau || undefined}>
+        <summary className="cursor-pointer text-sm font-semibold">Saring foto</summary>
+        <div className="flex flex-wrap items-end gap-3 pt-2">
+          <div>
+            <label className="label" htmlFor="filter-kategori">Filter kategori</label>
+            <select id="filter-kategori" className="input" value={filter.kategori ?? 'semua'}
+              onChange={(e) => setFilter({ ...filter, kategori: e.target.value as FilterGaleri['kategori'] })}>
+              <option value="semua">Semua kategori</option>
+              {KATEGORI_FOTO.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="filter-tahap">Filter tahap</label>
+            <select id="filter-tahap" className="input" value={filter.tahap}
+              onChange={(e) => setFilter({ ...filter, tahap: e.target.value as FilterGaleri['tahap'] })}>
+              <option value="semua">Semua tahap</option>
+              {URUTAN_TAHAP.map((t) => <option key={t} value={t}>{LABEL_TAHAP[t]}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="filter-menu">Filter ruang</label>
+            <select id="filter-menu" className="input" value={filter.menuId}
+              onChange={(e) => setFilter({ ...filter, menuId: e.target.value })}>
+              <option value="semua">Semua ruang</option>
+              <option value="umum">Umum (tanpa ruang)</option>
+              {menu.map((m) => <option key={m.id} value={m.id}>{m.nama}</option>)}
+            </select>
+          </div>
+        </div>
+      </details>
 
       {qFoto.isLoading ? (
         <div className="card h-40 animate-pulse" aria-label="Memuat foto" />
@@ -215,7 +188,7 @@ export function HalamanGaleri() {
             </section>
           )}
           <GaleriPintar proyekId={proyekId} foto={tampil} url={url} mulai={proyek?.tanggal_mulai ?? null} nMinggu={jumlahMinggu(proyek?.durasi_hari ?? 120)}
-            menu={menu} item={item} grup={grupFoto} boleh={bolehUnggah} tampilan={tampilan}
+            menu={menu} item={item} grup={grupFoto} cco={cco} tanggalLaporan={tanggalLaporan} boleh={bolehUnggah} tampilan={tampilan}
             label={(f) => label(f.tahap, f.menu_id, f.keterangan)} onBuka={setBuka} />
         </div>
       ) : modePulau ? (
@@ -269,7 +242,7 @@ export function HalamanGaleri() {
       )}
 
       {buka && (
-        <DetailFoto foto={buka} menu={menu} item={item}
+        <DetailFoto foto={semua.find((f) => f.id === buka.id) ?? buka} tanggalLaporan={tanggalLaporan} onAsal={async () => { await aturTanggalLaporan([buka.id], null); await segarkan() }} menu={menu} item={item}
           namaPengunggah={anggota.find((a) => a.id === buka.dibuat_oleh)?.nama ?? null}
           bolehUbah={bolehUnggah}
           bolehHapus={tl || (bolehUnggah && buka.dibuat_oleh === pengguna?.id)}

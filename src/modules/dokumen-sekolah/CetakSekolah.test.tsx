@@ -1,5 +1,6 @@
 import type React from 'react'
 import { render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
 import { HalamanCetakBast, HalamanCetakKemajuanSekolah, HalamanCetakKuitansi, HalamanCetakPendahuluanSekolah } from './CetakSekolah'
@@ -49,7 +50,9 @@ vi.mock('../tim/api', () => ({
 }))
 
 const tampil = (path: string, pola: string, el: React.ReactElement) => render(
-  <MemoryRouter initialEntries={[path]}><Routes><Route path={pola} element={el} /></Routes></MemoryRouter>,
+  <QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter initialEntries={[path]}><Routes><Route path={pola} element={el} /></Routes></MemoryRouter>
+  </QueryClientProvider>,
 )
 
 test('kuitansi BOSP: kode, nomor buku otomatis, terbilang, tiga penanda tangan, tombol Excel', () => {
@@ -58,7 +61,7 @@ test('kuitansi BOSP: kode, nomor buku otomatis, terbilang, tiga penanda tangan, 
   expect(screen.getByText('BNU 1/REVIT/IX/2026')).toBeInTheDocument()
   expect(screen.getByText('5.1.02.01.01.0001')).toBeInTheDocument()
   expect(screen.getByText('Enam Ratus Empat Puluh Tiga Ribu Dua Ratus Rupiah')).toBeInTheDocument()
-  expect(screen.getByText('643.200')).toBeInTheDocument()
+  expect(screen.getByText('643.200,00')).toBeInTheDocument()
   expect(screen.getByText('Kota Bogor, 2 September 2026')).toBeInTheDocument()
   for (const n of ['Rina', 'Komang Ruta', 'Wawan, S.Pd.']) expect(screen.getByText(n)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Unduh Excel' })).toBeInTheDocument()
@@ -73,7 +76,7 @@ test('laporan pendahuluan sekolah: tabel bantuan, dana tahap I, penanda tangan, 
   tampil('/proyek/p1/cetak/sekolah/pendahuluan', '/proyek/:id/cetak/sekolah/pendahuluan', <HalamanCetakPendahuluanSekolah />)
   expect(screen.getByText('LAPORAN PENDAHULUAN (0%)')).toBeInTheDocument()
   expect(screen.getByText('Rehabilitasi')).toBeInTheDocument()
-  expect(screen.getByText('Rp 210.000.000')).toBeInTheDocument()
+  expect(screen.getByText('Rp 210.000.000,00')).toBeInTheDocument()
   expect(screen.getByText('Budi Pengawas')).toBeInTheDocument()
   expect(screen.getByAltText('Ruang Kelas 1 arah 1')).toHaveAttribute('src', 'https://foto.test/p1/a.webp')
 })
@@ -93,6 +96,6 @@ test('BAST sekolah ke PPK: pihak dari data pejabat, dasar CCO terakhir, nilai ak
   expect(screen.getByText('Pejabat Pembuat Komitmen Direktorat Sekolah Dasar')).toBeInTheDocument()
   expect(screen.getAllByText('Zimmy, S.E.').length).toBeGreaterThan(0)
   expect(screen.getByText(/Berita Acara Perubahan Pekerjaan \(CCO\) Nomor CCO-01 tanggal 20 September 2026/)).toBeInTheDocument()
-  expect(screen.getAllByText('Rp 13.500.000').length).toBeGreaterThan(0)
+  expect(screen.getAllByText('13.500.000,00').length).toBeGreaterThan(0)
   expect(screen.getByText('BELUM 100%')).toBeInTheDocument()
 })

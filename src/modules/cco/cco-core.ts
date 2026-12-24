@@ -17,3 +17,9 @@ export function cekPagu(nilaiRab: number, bersih: number, nilaiBantuan: number) 
   const baru = nilaiRab + bersih
   return { baru, melebihi: baru > nilaiBantuan }
 }
+
+/** Nomor CCO berikutnya: CCO-01, CCO-02, ... melanjutkan yang tertinggi (format lain dihitung dari jumlahnya). */
+export function nomorCco(cco: { nomor: string }[]): string {
+  const n = Math.max(cco.length, ...cco.map((c) => Number(/^CCO-(\d+)$/i.exec(c.nomor.trim())?.[1] ?? 0)))
+  return `CCO-${String(n + 1).padStart(2, '0')}`
+}

@@ -14,7 +14,9 @@ import { HalamanBackupRencana } from './modules/cco/HalamanBackupRencana'
 import { HalamanKerusakan } from './modules/perencanaan/HalamanKerusakan'
 
 const HalamanPetaFoto = lazy(() => import('./modules/pengawasan/HalamanPetaFoto'))
+import { HalamanGantiSandi } from './modules/akun/HalamanGantiSandi'
 import { HalamanAnggota } from './modules/tim/HalamanAnggota'
+import { HalamanTim } from './modules/tim/StrukturTim'
 import { HalamanPustaka } from './modules/ahsp-rab/HalamanPustaka'
 import { HalamanRab } from './modules/ahsp-rab/HalamanRab'
 import { HalamanGaleri } from './modules/pengawasan/HalamanGaleri'
@@ -27,8 +29,10 @@ import { HalamanLaporan } from './modules/pengawasan/HalamanLaporan'
 import { HalamanDokumenProyek } from './modules/dokumen-proyek/HalamanDokumenProyek'
 import { HalamanRiwayat } from './modules/riwayat/HalamanRiwayat'
 import { RUTE_DOKUMEN } from './modules/dokumen/rute-cetak'
+import { RuteDokumen } from './modules/dokumen/AturDokumen'
 import { HalamanBundel } from './modules/dokumen/HalamanBundel'
 import { HalamanKeuangan } from './modules/keuangan/HalamanKeuangan'
+import { HalamanUangTl } from './modules/uang-tl/HalamanUangTl'
 import { HalamanCco } from './modules/cco/HalamanCco'
 import { HalamanCetakKeuanganHub } from './modules/dokumen/CetakKeuangan'
 
@@ -56,7 +60,10 @@ export default function App() {
                 <Route path="/proyek/:id/rab/backup" element={<HalamanBackupRencana />} />
                 <Route path="/proyek/:id/pbj/:pbjId" element={<HalamanPbj />} />
                 <Route path="/proyek/:id/kerusakan" element={<HalamanKerusakan />} />
+                <Route path="/ganti-sandi" element={<HalamanGantiSandi />} />
+                <Route path="/keuangan" element={<HalamanUangTl />} />
                 <Route path="/anggota" element={<HalamanAnggota />} />
+                <Route path="/tim" element={<HalamanTim />} />
                 <Route path="/pustaka" element={<HalamanPustaka />} />
                 <Route path="/pustaka/:pustakaId" element={<HalamanPustaka />} />
                 <Route path="/proyek/:id/analisa" element={<HalamanPustaka />} />
@@ -69,14 +76,17 @@ export default function App() {
                 <Route path="/proyek/:id/harian/minggu/:n" element={<HalamanIsiMingguan />} />
                 <Route path="/proyek/:id/jadwal" element={<HalamanJadwal />} />
                 <Route path="/proyek/:id/mc0" element={<HalamanMc0 />} />
-                <Route path="/proyek/:id/laporan" element={<HalamanLaporan />} />
                 <Route path="/proyek/:id/dokumen" element={<HalamanDokumenProyek />} />
                 <Route path="/proyek/:id/riwayat" element={<HalamanRiwayat />} />
                 <Route path="/proyek/:id/keuangan" element={<HalamanKeuangan />} />
                 <Route path="/proyek/:id/cco" element={<HalamanCco />} />
                 <Route path="/proyek/:id/keuangan/cetak" element={<HalamanCetakKeuanganHub />} />
-                {RUTE_DOKUMEN.map((r) => <Route key={r.pola} path={r.pola} element={r.el} />)}
-                <Route path="/proyek/:id/cetak/bundel" element={<HalamanBundel />} />
+                {/* Atur TTD & live edit tersedia di semua halaman dokumen */}
+                <Route element={<RuteDokumen />}>
+                  <Route path="/proyek/:id/laporan" element={<HalamanLaporan />} />
+                  {RUTE_DOKUMEN.map((r) => <Route key={r.pola} path={r.pola} element={r.el} />)}
+                  <Route path="/proyek/:id/cetak/bundel" element={<HalamanBundel />} />
+                </Route>
                 <Route path="*" element={<BelumAda judul="Halaman tidak ditemukan." />} />
               </Routes>
             </AppShell>

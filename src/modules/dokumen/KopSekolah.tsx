@@ -5,6 +5,10 @@ export function judulProgram(p: Pick<Proyek, 'jenjang' | 'tahun_anggaran'>): str
   switch (p.jenjang) {
     case 'SD':
       return [`PROGRAM REVITALISASI SATUAN PENDIDIKAN SEKOLAH DASAR TAHUN ${p.tahun_anggaran}`]
+    case 'SMP':
+      return [`PROGRAM REVITALISASI SATUAN PENDIDIKAN SEKOLAH MENENGAH PERTAMA TAHUN ${p.tahun_anggaran}`]
+    case 'SMA':
+      return [`PROGRAM REVITALISASI SATUAN PENDIDIKAN SEKOLAH MENENGAH ATAS TAHUN ${p.tahun_anggaran}`]
     case 'SLB':
       return [
         `PROGRAM REVITALISASI SATUAN PENDIDIKAN TAHUN ${p.tahun_anggaran}`,

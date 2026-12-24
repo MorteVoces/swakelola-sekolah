@@ -1,8 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useSesi } from '../../auth/useSesi'
-import { FormProyek } from './FormProyek'
+import { FormProyekBaru } from './FormProyekBaru'
 import { bolehBuatProyek } from '../tim/akses-core'
+import { useAnggotaKantor } from '../tim/api'
+import { InfoTimBawaan } from '../tim/TimBawaan'
 import { usePenugasanSaya } from '../tim/useJabatan'
 import { simpanProyek } from './api'
 import type { ProyekInput } from './proyek-core'
@@ -12,7 +14,8 @@ export function HalamanProyekBaru() {
   const nav = useNavigate()
   const qc = useQueryClient()
   const penugasan = usePenugasanSaya()
-  if (!bolehBuatProyek(!!pengguna?.team_leader, penugasan)) return <p className="text-sm">Hanya perencana atau Team Leader yang bisa membuat proyek.</p>
+  const orang = useAnggotaKantor().data ?? []
+  if (!bolehBuatProyek(!!pengguna?.team_leader, penugasan, pengguna?.jabatan_utama)) return <p className="text-sm">Hanya perencana atau Team Leader yang bisa membuat proyek.</p>
   const simpan = async (i: ProyekInput) => {
     const id = await simpanProyek(i)
     await Promise.all([qc.invalidateQueries({ queryKey: ['proyek'] }), qc.invalidateQueries({ queryKey: ['penugasan'] })])
@@ -20,8 +23,9 @@ export function HalamanProyekBaru() {
   }
   return (
     <section className="space-y-4">
-      <h1 className="text-lg font-semibold">Proyek baru</h1>
-      <FormProyek bisaUbah onSimpan={simpan} onBatal={() => nav('/')} />
+      <h1 className="text-xl font-semibold">Proyek baru</h1>
+      <InfoTimBawaan orang={orang} />
+      <FormProyekBaru onSimpan={simpan} onBatal={() => nav('/')} />
     </section>
   )
 }

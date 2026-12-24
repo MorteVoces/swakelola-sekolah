@@ -78,7 +78,7 @@ test('kebutuhan tanpa harga: biaya null, kuantitas tetap', () => {
 test('baris AHSP tanpa komponen ditandai dan membuat RAB tidak lengkap', () => {
   const kosong: BarisRab = { id: 'k', menu_id: 'm1', uraian: 'Kosong', satuan: 'm2', volume: parseDes('3')!, harga_manual: null, komponen: [] }
   const h = hitungRab([kosong, lumpsum('Papan', '1', 1000n)])
-  expect(h.baris[0]).toMatchObject({ hargaSatuan: null, jumlah: null, kurang: ['(AHSP tanpa komponen)'] })
+  expect(h.baris[0]).toMatchObject({ hargaSatuan: null, jumlah: null, kurang: ['(analisa tanpa komponen)'] })
   expect(h.lengkap).toBe(false)
   expect(h.total).toBe(1000n)
 })

@@ -6,6 +6,7 @@ Pemilik: Haidar. Chat pakai bahasa Indonesia santai (gua/lu). Output dokumen apl
 ## Acuan
 - Spec: `docs/superpowers/specs/2026-12-10-revit-sekolah-design.md` (acuan tertinggi).
 - Rencana kerja per tahap: `docs/superpowers/plans/`.
+- Istilah: `GLOSSARY.md`. Keputusan besar: `docs/adr/`.
 
 ## Stack
 TypeScript (strict) · React + Vite (PWA) · Tailwind 3 · Supabase (Postgres, Auth, Storage, RLS) · Cloudflare Pages.

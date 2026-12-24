@@ -30,19 +30,27 @@ export function masaPelaksanaan(hari: number | null): string {
 export interface PengaturanRpd { persen_perencanaan: number; persen_pengawasan: number; persen_pengelolaan: number }
 export interface RpdMenu { menu_id: string; volume: number | null; satuan: string | null; mebelair: number }
 export const RPD_BAWAAN: PengaturanRpd = { persen_perencanaan: 2.28, persen_pengawasan: 2.75, persen_pengelolaan: 3.1 }
-export interface BarisRpdGuna { no: string; uraian: string; volume: number | null; satuan: string; hargaSatuan: number | null; jumlah: number; persen?: number }
+export interface BarisRpdGuna {
+  no: string; uraian: string; volume: number | null; satuan: string; hargaSatuan: number | null; jumlah: number; persen?: number
+  /** Asal baris: bangunan atau item Management; kosong untuk biaya persen dan mebelair yang diketik per bangunan. */
+  menuId?: string; itemId?: string; mebelairDari?: string
+}
+/** Item di bangunan Management, menjadi rincian biaya administrasi di RPD. */
+export interface ItemManagement { id: string; uraian: string; volume: number; satuan: string; jumlah: number }
 
 const persenTeks = (n: number) => `${n.toFixed(2).replace('.', ',')}%`
 
 /**
- * RPD (Rencana Penggunaan Dana) format klien: A biaya fisik per menu RAB (tanpa PPN), B biaya administrasi = % × sub total A,
- * C mebelair (menu perabot dari RAB + mebelair per menu yang diisi perencana). Total dibulatkan ke bawah ke ribuan.
+ * RPD (Rencana Penggunaan Dana) format klien: A biaya fisik per bangunan (tanpa PPN), B biaya administrasi = isi bangunan
+ * Management, C mebelair = bangunan Mebeler. RAB lama tanpa bangunan Management memakai % × sub total A untuk B, dan
+ * mebelair yang dulu diketik per bangunan tetap ikut di C. Total dibulatkan ke bawah ke ribuan.
  */
 export function susunRpd(o: {
   menu: { id: string; urutan: number; kategori: string; nama: string; jumlah: number; satuan: string }[]
   nilai: Map<string, number>
   pengaturan: PengaturanRpd | null
   rpdMenu: RpdMenu[]
+  itemManagement?: ItemManagement[]
 }) {
   const atur = o.pengaturan ?? RPD_BAWAAN
   const per = new Map(o.rpdMenu.map((r) => [r.menu_id, r]))
@@ -51,22 +59,23 @@ export function susunRpd(o: {
     const r = per.get(m.id)
     return { volume: Number(r?.volume ?? m.jumlah) || null, satuan: r?.satuan || m.satuan }
   }
-  const baris = (no: number, uraian: string, v: { volume: number | null; satuan: string }, jumlah: number): BarisRpdGuna => ({
-    no: romawi(no), uraian, volume: v.volume, satuan: v.satuan, hargaSatuan: v.volume ? jumlah / v.volume : null, jumlah,
+  const baris = (no: number, uraian: string, v: { volume: number | null; satuan: string }, jumlah: number, asal: Partial<BarisRpdGuna> = {}): BarisRpdGuna => ({
+    ...asal, no: romawi(no), uraian, volume: v.volume, satuan: v.satuan, hargaSatuan: v.volume ? jumlah / v.volume : null, jumlah,
   })
-  const a = urut.filter((m) => m.kategori !== 'perabot').map((m, i) => baris(i + 1, m.nama, vol(m), o.nilai.get(m.id) ?? 0))
+  const a = urut.filter((m) => m.kategori !== 'perabot' && m.kategori !== 'management').map((m, i) => baris(i + 1, m.nama, vol(m), o.nilai.get(m.id) ?? 0, { menuId: m.id }))
   const subA = a.reduce((s, x) => s + x.jumlah, 0)
-  const b: BarisRpdGuna[] = ([['BIAYA PERENCANAAN', atur.persen_perencanaan], ['BIAYA PENGAWASAN', atur.persen_pengawasan], ['BIAYA PENGELOLAAN', atur.persen_pengelolaan]] as const)
+  const dariManagement = urut.some((m) => m.kategori === 'management')
+  const b: BarisRpdGuna[] = dariManagement ? (o.itemManagement ?? []).map((x, i) => baris(i + 1, x.uraian, x, x.jumlah, { itemId: x.id })) : ([['BIAYA PERENCANAAN', atur.persen_perencanaan], ['BIAYA PENGAWASAN', atur.persen_pengawasan], ['BIAYA PENGELOLAAN', atur.persen_pengelolaan]] as const)
     .map(([u, p], i) => ({ no: romawi(i + 1), uraian: `${u} (${persenTeks(Number(p))})`, volume: null, satuan: '', hargaSatuan: null, jumlah: Math.round((subA * Number(p)) / 100), persen: Number(p) }))
   const subB = b.reduce((s, x) => s + x.jumlah, 0)
   const isiC = [
-    ...urut.filter((m) => (per.get(m.id)?.mebelair ?? 0) > 0).map((m) => ({ uraian: `Mebelair - ${m.nama}`, v: vol(m), jumlah: Number(per.get(m.id)!.mebelair) })),
-    ...urut.filter((m) => m.kategori === 'perabot').map((m) => ({ uraian: m.nama, v: vol(m), jumlah: o.nilai.get(m.id) ?? 0 })),
+    ...urut.filter((m) => (per.get(m.id)?.mebelair ?? 0) > 0).map((m) => ({ uraian: `Mebelair - ${m.nama}`, v: vol(m), jumlah: Number(per.get(m.id)!.mebelair), asal: { mebelairDari: m.id } })),
+    ...urut.filter((m) => m.kategori === 'perabot').map((m) => ({ uraian: m.nama, v: vol(m), jumlah: o.nilai.get(m.id) ?? 0, asal: { menuId: m.id } })),
   ]
-  const c = isiC.map((x, i) => baris(i + 1, x.uraian, x.v, x.jumlah))
+  const c = isiC.map((x, i) => baris(i + 1, x.uraian, x.v, x.jumlah, x.asal))
   const subC = c.reduce((s, x) => s + x.jumlah, 0)
   const total = subA + subB + subC
-  return { a, subA, b, subB, c, subC, total, dibulatkan: Math.floor(total / 1000) * 1000, pengaturan: atur }
+  return { a, subA, b, subB, c, subC, total, dibulatkan: Math.floor(total / 1000) * 1000, pengaturan: atur, dariManagement }
 }
 
 export interface BabRks { judul: string; poin: string[]; /** uraian pekerjaan RAB yang tercakup (tanpa duplikat) */ lingkup?: string[] }
@@ -120,9 +129,9 @@ const TEKNIS: { judul: string; kunci: RegExp; poin: string[] }[] = [
     'Instalasi listrik memakai kabel berstandar SNI, dalam pipa pelindung, dengan sambungan di dalam kotak sambung.',
     'Seluruh titik lampu dan stop kontak diuji menyala dan aman sebelum serah terima.',
   ] },
-  { judul: 'Pekerjaan perabot', kunci: /meja|kursi|lemari|papan tulis|perabot|mebel|rak/i, poin: [
-    'Perabot baru, sesuai spesifikasi dan jumlah dalam RAB, diperiksa bersama sebelum diterima.',
-    'Perabot yang cacat atau tidak sesuai dikembalikan kepada penyedia untuk diganti.',
+  { judul: 'Pekerjaan mebeler', kunci: /meja|kursi|lemari|papan tulis|perabot|mebel|rak/i, poin: [
+    'Mebeler baru, sesuai spesifikasi dan jumlah dalam RAB, diperiksa bersama sebelum diterima.',
+    'Mebeler yang cacat atau tidak sesuai dikembalikan kepada penyedia untuk diganti.',
   ] },
 ]
 

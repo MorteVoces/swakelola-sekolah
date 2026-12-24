@@ -93,3 +93,18 @@ export function teksWaHarian(o: {
   ]
   return baris.filter(Boolean).join('\n')
 }
+
+/** Item yang ditaruh paling atas: yang dikerjakan di laporan terakhir sebelum tanggal ini, ditambah isi laporan ini yang sudah tersimpan. */
+export function itemTerakhir(
+  harian: { id: string; tanggal: string }[],
+  kegiatan: { laporan_id: string; rab_item_id: string; volume: number | string }[],
+  laporanId: string,
+  tanggal: string,
+): Set<string> {
+  const sumber = harian.filter((h) => h.tanggal < tanggal && kegiatan.some((k) => k.laporan_id === h.id && n(k.volume) > 0))
+    .sort((a, b) => b.tanggal.localeCompare(a.tanggal))[0]
+  return new Set(kegiatan.filter((k) => (k.laporan_id === laporanId || k.laporan_id === sumber?.id) && n(k.volume) > 0).map((k) => k.rab_item_id))
+}
+
+/** Bobot (% proyek) dari volume tertentu sebuah item. */
+export const bobotVolume = (r: { volume: number; bobot: number }, volume: number) => (r.volume > 0 ? (r.bobot * volume) / r.volume : 0)

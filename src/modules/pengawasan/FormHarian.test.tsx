@@ -1,11 +1,17 @@
 import type React from 'react'
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
 import { vi, type Mock } from 'vitest'
 import { FormHarian } from './FormHarian'
 import * as api from './api-pengawasan'
+import { tambahKeAntrean } from './antrean-foto'
+import { pakaiTanggal } from './api-galeri'
 
 vi.mock('./api-pengawasan', async (asli) => ({ ...(await asli<typeof api>()), simpanHarian: vi.fn(), hapusHarian: vi.fn() }))
+vi.mock('./antrean-foto', async (asli) => ({ ...(await asli<object>()), tambahKeAntrean: vi.fn(), daftarAntrean: vi.fn(async () => []) }))
+vi.mock('./kompres', () => ({ siapkanFoto: vi.fn(async (f: File) => ({ nama: f.name })) }))
+vi.mock('./api-galeri', () => ({ pakaiTanggal: vi.fn() }))
 vi.mock('./api-foto', () => ({
   useFoto: () => ({ data: [
     { id: 'f1', menu_id: null, tahap: 'progres', keterangan: 'Pasang bata', diambil_pada: '2026-08-05T02:00:00Z', path_thumb: 'p1/f1-t.webp' },
@@ -179,7 +185,7 @@ test('foto galeri pada tanggal laporan langsung tampil, foto tanggal lain tidak'
   tampil()
   expect(screen.getByRole('img', { name: /Pasang bata/ })).toBeInTheDocument()
   expect(screen.queryByRole('img', { name: /Kemarin/ })).toBeNull()
-  expect(screen.getByRole('link', { name: 'Tambah foto di galeri' })).toHaveAttribute('href', '/proyek/p1/galeri')
+  expect(screen.getByRole('link', { name: 'Atur di galeri' })).toHaveAttribute('href', '/proyek/p1/galeri')
 })
 
 test('form dikelompokkan seperti Rumpaka: kartu 1–5 dan tabel realisasi, masing-masing dengan keterangan kegunaan', () => {
@@ -199,4 +205,62 @@ test('hapus laporan yang sudah tersimpan setelah konfirmasi', async () => {
   await waitFor(() => expect(api.hapusHarian).toHaveBeenCalledWith('h1'))
   expect(onSelesai).toHaveBeenCalledWith('dihapus', '2026-08-05')
   konfirmasi.mockRestore()
+})
+
+const LALU = { ...KOSONG, harian: [H({ id: 'h0', tanggal: '2026-08-04' })], kegiatan: [{ laporan_id: 'h0', rab_item_id: 'i2', volume: '10' }] }
+
+test('item dari laporan terakhir ditaruh paling atas; bilah simpan menghitung item terisi dan bobot', async () => {
+  tampil({ data: LALU })
+  const isi = screen.getByRole('table', { name: 'Realisasi volume pekerjaan hari ini' }).textContent!
+  expect(isi.indexOf('Item terakhir dikerjakan')).toBeLessThan(isi.indexOf('Plester dinding'))
+  expect(isi.indexOf('Plester dinding')).toBeLessThan(isi.indexOf('Pasangan bata'))
+  await userEvent.type(screen.getByLabelText('Volume Pasangan bata'), '25')
+  // 25/100 × 40% hari ini, ditambah 10/50 × 60% kemarin
+  expect(screen.getByText(/item terisi/)).toHaveTextContent('1 item terisi · Hari ini 10% · Total 22%')
+})
+
+test('foto langsung dari formulir: tersimpan untuk tanggal laporan dan pekerjaan yang dipilih; dari galeri dipakai juga di tanggal ini', async () => {
+  render(<QueryClientProvider client={new QueryClient()}><FormHarian proyekId="p1" namaProyek="SDN 1" tanggal="2026-08-05" data={LALU} item={ITEM} menu={MENU} pengunggah="u1" onSelesai={vi.fn()} /></QueryClientProvider>)
+  await userEvent.selectOptions(screen.getByLabelText('Foto pekerjaan'), 'i2')
+  expect(screen.getByLabelText('Kamera')).toHaveAttribute('capture', 'environment')
+  await userEvent.upload(screen.getByLabelText('Unggah'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
+  await waitFor(() => expect(tambahKeAntrean).toHaveBeenCalledWith('p1', expect.anything(),
+    { menu_id: 'm1', rab_item_id: 'i2', tahap: 'progres', arah: null, keterangan: 'Plester dinding', tanggal_laporan: '2026-08-05' }, 'galeri', 'u1'))
+  await userEvent.click(await screen.findByRole('button', { name: 'Dari galeri' }))
+  const d = screen.getByRole('dialog')
+  await userEvent.click(within(d).getByRole('button', { name: /Kemarin, Harian 4 Agu/ }))
+  expect(within(d).getByRole('status')).toHaveTextContent('1 foto sudah dipakai di tempat lain dan tetap ada di sana')
+  await userEvent.click(within(d).getByRole('button', { name: 'Pakai 1 foto' }))
+  await waitFor(() => expect(pakaiTanggal).toHaveBeenCalledWith('p1', ['f2'], '2026-08-05'))
+})
+
+describe('HP', () => {
+  const asli = window.matchMedia
+  beforeEach(() => { window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia })
+  afterEach(() => { window.matchMedia = asli })
+
+  test('tab Progres dulu, item sebagai kartu: yang terakhir dikerjakan terbuka, lainnya dibuka dengan ditekan', async () => {
+    tampil({ data: LALU })
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Progres', 'Detail', 'Foto', 'Riwayat'])
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByLabelText('Volume Pasangan bata')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Isi sisa Plester dinding' }))
+    expect(screen.getByLabelText('Volume Plester dinding')).toHaveValue('40')
+    await userEvent.click(screen.getByRole('button', { name: /^Pasangan bata/ }))
+    await userEvent.type(screen.getByLabelText('Volume Pasangan bata'), '5')
+    await userEvent.click(screen.getByRole('tab', { name: 'Detail' }))
+    expect(screen.getByLabelText('Tukang')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Progres' }))
+    expect(screen.getByLabelText('Volume Plester dinding')).toHaveValue('40')
+  })
+
+  test('isian wajib di tab lain: simpan memindahkan ke tab itu', async () => {
+    tampil()
+    await userEvent.click(screen.getByRole('tab', { name: 'Detail' }))
+    await userEvent.selectOptions(screen.getByLabelText('Status hari kerja'), 'sebagian')
+    await userEvent.click(screen.getByRole('tab', { name: 'Progres' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+    expect(screen.getByText('Tulis alasan hambatan hari ini')).toBeInTheDocument()
+    expect(screen.getByLabelText('Alasan hambatan')).toBeInTheDocument()
+  })
 })

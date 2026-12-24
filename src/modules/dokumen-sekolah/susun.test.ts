@@ -37,7 +37,7 @@ test('laporan pendahuluan sekolah: bantuan per kategori, PKS, dana tahap I, pena
   expect(d.bantuan.total).toBe(205_000_000)
   expect(d.isian).toEqual([
     ['Tanggal Perjanjian Kerja Sama', '20 Juli 2026'], ['Nomor Perjanjian Kerja Sama', 'PKS-77/2026'],
-    ['Tanggal dana masuk ke rekening sekolah', '7 Agustus 2026'], ['Dana tahap I', 'Rp 210.000.000'], ['Lampiran', 'Dokumentasi 0% bangunan'],
+    ['Tanggal dana masuk ke rekening sekolah', '7 Agustus 2026'], ['Dana tahap I', 'Rp 210.000.000,00'], ['Lampiran', 'Dokumentasi 0% bangunan'],
   ])
   expect(d.ttd).toEqual([{ jabatan: 'Kepala Sekolah', nama: 'Nurjaman, S.Pd.SD' }, { jabatan: 'Ketua P2SP', nama: 'H. Dadang' }, { jabatan: 'Pengawas', nama: 'Budi' }])
 })
@@ -47,22 +47,28 @@ test('laporan kemajuan sekolah: pernyataan KS dengan hari/tanggal terbilang, SK,
   expect(d.nomor).toBe('421/015/SD')
   expect(d.pembuka).toBe('Pada hari ini Kamis tanggal Satu bulan Oktober tahun Dua Ribu Dua Puluh Enam, yang bertanda tangan di bawah ini:')
   expect(d.identitas).toEqual([['Nama', 'Nurjaman, S.Pd.SD'], ['Jabatan', 'Kepala Satuan Pendidikan SD Negeri 1 Kartini'], ['Alamat', 'Jl. Merdeka 1, Sukasenang, Kota Semarang, Jawa Tengah']])
-  expect(d.pernyataan[0]).toBe('Berdasarkan Surat Keputusan Nomor SK-01/2026 dan Perjanjian Kerja Sama Nomor PKS-77/2026 mendapatkan bantuan Program Revitalisasi Satuan Pendidikan berupa Bangun baru Toilet Baru (2 unit) dan Rehabilitasi Ruang Kelas 1 dengan nilai bantuan sebesar Rp 300.000.000 (Tiga Ratus Juta Rupiah).')
+  expect(d.pernyataan[0]).toBe('Berdasarkan Surat Keputusan Nomor SK-01/2026 dan Perjanjian Kerja Sama Nomor PKS-77/2026 mendapatkan bantuan Program Revitalisasi Satuan Pendidikan berupa Bangunan baru Toilet Baru (2 unit) dan Rehabilitasi Ruang Kelas 1 dengan nilai bantuan sebesar Rp 300.000.000,00 (Tiga Ratus Juta Rupiah).')
   expect(d.pernyataan[1]).toBe('Sampai dengan tanggal 1 Oktober 2026, kemajuan penyelesaian pekerjaan Program Revitalisasi Satuan Pendidikan sebesar 52,37%, dengan foto-foto kemajuan pekerjaan sebagaimana terlampir.')
   expect(d.tempatTanggal).toBe('Kota Semarang, 1 Oktober 2026')
 })
 
 test('BAST P2SP→KS dan KS→PPK: pihak dari data pejabat, dasar CCO terakhir, rincian nilai akhir & total', () => {
   const dasar = { proyek, pejabat, menu, nilaiAkhir: { perMenu: new Map([['m1', 5e6], ['m2', 119e6], ['m3', 80e6]]), pekerjaanBaru: 1_500_000, total: 205_500_000 },
-    progresMenu: new Map([['m1', 100], ['m2', 100], ['m3', 96.5]]), cco: { nomor: 'CCO-01', tanggal: '2026-09-20' }, dok: { nomor: 'BAST/01', tanggal: '2026-11-30' } }
+    progresMenu: new Map([['m1', 100], ['m2', 100], ['m3', 96.5]]), progres: 98.7, cco: { nomor: 'CCO-01', tanggal: '2026-09-20' }, dok: { nomor: 'BAST/01', tanggal: '2026-11-30' } }
   const a = susunBast({ ...dasar, pihak: 'p2sp' })
   expect(a.pihak1).toEqual({ nama: 'H. Dadang', nip: null, jabatan: 'Ketua Panitia Pembangunan Satuan Pendidikan (P2SP) SD Negeri 1 Kartini', alamat: 'Jl. Merdeka 1, Sukasenang, Kota Semarang, Jawa Tengah' })
   expect(a.pihak2.jabatan).toBe('Kepala SD Negeri 1 Kartini')
   expect(a.dasar).toContain('Berita Acara Perubahan Pekerjaan (CCO) Nomor CCO-01 tanggal 20 September 2026')
   expect(a.baris.map((b) => [b.uraian, b.nilai, b.progres])).toEqual([
-    ['Bangun baru · Toilet Baru (2 unit)', 80e6, 96.5], ['Rehabilitasi · Ruang Kelas 1 (1 ruang)', 119e6, 100], ['Persiapan · Persiapan (1 ls)', 5e6, 100],
+    ['Bangunan baru · Toilet Baru (2 unit)', 80e6, 96.5], ['Rehabilitasi · Ruang Kelas 1 (1 ruang)', 119e6, 100], ['Persiapan · Persiapan (1 ls)', 5e6, 100],
     ['Pekerjaan tambah (CCO)', 1_500_000, null],
   ])
+  expect(a.baris.map((b) => b.kondisi)).toEqual(['Belum selesai', 'Baik', 'Baik', 'Belum selesai'])
+  expect(a.dasar).toContain('dengan kemajuan fisik sebesar 98,7%, berdasarkan')
+  expect(a.dasar).not.toContain('baik dan lengkap')
+  const tuntas = susunBast({ ...dasar, pihak: 'p2sp', progres: 100, progresMenu: new Map([['m1', 100], ['m2', 100], ['m3', 100]]) })
+  expect(tuntas.dasar).toContain('dalam keadaan baik dan lengkap, berdasarkan')
+  expect(new Set(tuntas.baris.map((b) => b.kondisi))).toEqual(new Set(['Baik']))
   expect(a.total).toBe(205_500_000)
   expect(a.terbilang).toBe('Dua Ratus Lima Juta Lima Ratus Ribu Rupiah')
   const b = susunBast({ ...dasar, pihak: 'dinas', cco: null })

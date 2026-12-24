@@ -1,31 +1,40 @@
-/* Token warna & ukuran — disalin apa adanya dari RumpakaSupervisor src/styles/tailwind.css (baris 6–104). Satu-satunya tempat nilai warna boleh ditulis. */
+/* Token warna & ukuran — berasal dari RumpakaSupervisor, dibuat lebih tegas (sudut 4–6px, garis jelas, kepala tabel biru tua, tanpa bayangan kartu). Satu-satunya tempat nilai warna boleh ditulis.
+   Tema bawaan: Biru. Tema lain ditulis lengkap di blok [data-palet] di bawah; daftarnya di src/layout/tema.ts. */
 @layer base {
-  :root {
+  :root, [data-palet="biru"] {
     --bg-canvas: #F8FAFC;
-    --bg-surface: rgba(255, 255, 255, 0.92);
+    --bg-surface: #FFFFFF;
     --bg-surface-solid: #FFFFFF;
     --bg-hover: rgba(151, 202, 219, 0.16);
     --overlay: rgba(8, 18, 30, 0.55);
     --bg-table-head: rgba(219, 236, 246, 0.78);
     --bg-table-group: rgba(235, 244, 250, 0.90);
+    --kepala-tabel: #02457A;
+    --kepala-tabel-teks: #FFFFFF;
+    --kepala-tabel-garis: rgba(255, 255, 255, 0.28);
+    --baris-ruang: #C5E2EB;
+    --baris-judul: #E9F2F9;
     --bg-grid-line: rgba(15, 23, 42, 0.055);
     --bg-glow-top: rgba(220, 230, 248, 0.28);
     --bg-glow-mid: rgba(108, 143, 216, 0.24);
     --bg-glow-deep: rgba(30, 58, 138, 0.34);
     --bg-glow-orb: rgba(59, 130, 246, 0.26);
-    --border-subtle: rgba(2, 69, 122, 0.14);
+    --border-subtle: rgba(2, 69, 122, 0.24);
+    --border-control: rgba(2, 69, 122, 0.60);
     --text-primary: #0F2338;
     --text-secondary: #3B556E;
     --text-muted: #526B84;
     --accent-primary: #0178A5;
     --accent-strong: #02457A;
     --accent-soft: #97CADB;
+    --accent-soft-on: #02457A;
     --accent-on: #FFFFFF;
     --accent-line: #018ABE;
     --crit: #E25B45;
     --crit-bg: rgba(226, 91, 69, 0.11);
     --crit-border: rgba(226, 91, 69, 0.28);
     --jump: #FF8357;
+    --realisasi: #D9541E;
     --jump-bg: rgba(255, 131, 87, 0.11);
     --jump-border: rgba(255, 131, 87, 0.30);
     --mild: #FAC172;
@@ -39,14 +48,14 @@
     --surplus-border: rgba(163, 200, 101, 0.35);
     --success: #4D6B1E;
     --success-bg: rgba(163, 200, 101, 0.14);
-    --warning: #B45309;
+    --warning: #A84A06;
     --warning-bg: rgba(250, 193, 114, 0.15);
     --danger: #B83A26;
     --danger-bg: rgba(226, 91, 69, 0.11);
-    --radius-card: 16px;
-    --radius-control: 10px;
-    --radius-badge: 9999px;
-    --shadow-card: 0 8px 24px -6px rgba(15, 23, 42, 0.09), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
+    --radius-card: 6px;
+    --radius-control: 4px;
+    --radius-badge: 4px;
+    --shadow-card: none;
     --tour-scrim: rgba(8, 18, 30, 0.58);
     --space-1: 4px;
     --space-2: 8px;
@@ -55,32 +64,40 @@
     --space-6: 24px;
   }
 
-  [data-theme="dark"] {
+  [data-theme="dark"], [data-theme="dark"] [data-palet="biru"] {
     --bg-canvas: #08121E;
-    --bg-surface: rgba(14, 28, 46, 0.78);
+    --bg-surface: #0E1C2E;
     --bg-surface-solid: #0E1C2E;
     --bg-hover: rgba(151, 202, 219, 0.12);
     --overlay: rgba(0, 0, 0, 0.65);
     --bg-table-head: rgba(18, 40, 66, 0.88);
     --bg-table-group: rgba(14, 30, 50, 0.92);
+    --kepala-tabel: #14466F;
+    --kepala-tabel-teks: #F0F6FA;
+    --kepala-tabel-garis: rgba(240, 246, 250, 0.22);
+    --baris-ruang: #1C4257;
+    --baris-judul: #16293D;
     --bg-grid-line: rgba(148, 163, 184, 0.07);
     --bg-glow-top: rgba(30, 58, 138, 0.08);
     --bg-glow-mid: rgba(30, 58, 138, 0.22);
     --bg-glow-deep: rgba(59, 130, 246, 0.24);
     --bg-glow-orb: rgba(59, 130, 246, 0.20);
-    --border-subtle: rgba(151, 202, 219, 0.16);
+    --border-subtle: rgba(151, 202, 219, 0.28);
+    --border-control: rgba(151, 202, 219, 0.50);
     --text-primary: #F0F6FA;
     --text-secondary: #B4C8DC;
     --text-muted: #7F99B2;
     --accent-primary: #38BDF8;
     --accent-strong: #018ABE;
     --accent-soft: #97CADB;
+    --accent-soft-on: #08121E;
     --accent-on: #08121E;
     --accent-line: #97CADB;
     --crit: #E25B45;
     --crit-bg: rgba(226, 91, 69, 0.14);
     --crit-border: rgba(226, 91, 69, 0.32);
     --jump: #FF8357;
+    --realisasi: #FF8357;
     --jump-bg: rgba(255, 131, 87, 0.14);
     --jump-border: rgba(255, 131, 87, 0.32);
     --mild: #FAC172;
@@ -96,9 +113,9 @@
     --success-bg: rgba(163, 200, 101, 0.14);
     --warning: #FAC172;
     --warning-bg: rgba(250, 193, 114, 0.14);
-    --danger: #E25B45;
+    --danger: #EB6F5B;
     --danger-bg: rgba(226, 91, 69, 0.14);
-    --shadow-card: 0 10px 28px -6px rgba(0, 0, 0, 0.38);
+    --shadow-card: none;
     --tour-scrim: rgba(0, 0, 0, 0.66);
   }
 
@@ -111,8 +128,10 @@
     --dock-text-sub: #E2E8F0;
     --dock-muted: #94A3B8;
     --dock-hover: #1E293B;
-    --dock-active: #0284C7;
+    --dock-active: #0369A1;
     --dock-on: #FFFFFF;
+    /* Ruang yang dipakai dock di bawah layar: isi yang menempel di bawah berhenti di atasnya */
+    --ruang-dock: calc(72px + max(10px, env(safe-area-inset-bottom, 0px)));
     --dock-accent: #7DD3FC;
     --dock-fab-from: #018ABE;
     --dock-fab-to: #97CADB;
@@ -121,12 +140,261 @@
     --shadow-fab: 0 10px 15px -3px rgba(0, 0, 0, 0.30);
   }
 
+  /* Tema Everforest (medium): teks dan aksen terang digelapkan dari aslinya supaya terbaca */
+  [data-palet="everforest"] {
+    --bg-canvas: #EFEBD4;
+    --bg-surface: #FDF6E3;
+    --bg-surface-solid: #FDF6E3;
+    --bg-hover: rgba(141, 161, 1, 0.12);
+    --overlay: rgba(35, 42, 46, 0.55);
+    --bg-table-head: rgba(234, 237, 200, 0.85);
+    --bg-table-group: rgba(244, 240, 217, 0.90);
+    --kepala-tabel: #3C4841;
+    --kepala-tabel-teks: #FDF6E3;
+    --kepala-tabel-garis: rgba(253, 246, 227, 0.28);
+    --baris-ruang: #E1E4BD;
+    --baris-judul: #EAEDC8;
+    --bg-grid-line: rgba(60, 72, 65, 0.05);
+    --bg-glow-top: rgba(234, 237, 200, 0.28);
+    --bg-glow-mid: rgba(167, 192, 128, 0.22);
+    --bg-glow-deep: rgba(131, 192, 146, 0.30);
+    --bg-glow-orb: rgba(167, 192, 128, 0.26);
+    --border-subtle: rgba(60, 72, 65, 0.34);
+    --border-control: rgba(60, 72, 65, 0.64);
+    --text-primary: #2D353B;
+    --text-secondary: #475258;
+    --text-muted: #56635F;
+    --accent-primary: #5B6B00;
+    --accent-strong: #3C4841;
+    --accent-soft: #A7C080;
+    --accent-soft-on: #2D353B;
+    --accent-on: #FDF6E3;
+    --accent-line: #728300;
+    --crit: #F85552;
+    --crit-bg: rgba(248, 85, 82, 0.10);
+    --crit-border: rgba(248, 85, 82, 0.34);
+    --jump: #F57D26;
+    --realisasi: #CC5A0E;
+    --jump-bg: rgba(245, 125, 38, 0.10);
+    --jump-border: rgba(245, 125, 38, 0.34);
+    --mild: #DFA000;
+    --mild-bg: rgba(223, 160, 0, 0.12);
+    --mild-border: rgba(223, 160, 0, 0.42);
+    --safe: #35A77C;
+    --safe-bg: rgba(53, 167, 124, 0.11);
+    --safe-border: rgba(53, 167, 124, 0.36);
+    --surplus: #8DA101;
+    --surplus-bg: rgba(141, 161, 1, 0.12);
+    --surplus-border: rgba(141, 161, 1, 0.38);
+    --success: #1D6B4D;
+    --success-bg: rgba(141, 161, 1, 0.12);
+    --warning: #8A4B00;
+    --warning-bg: rgba(223, 160, 0, 0.13);
+    --danger: #B52B2A;
+    --danger-bg: rgba(248, 85, 82, 0.10);
+    --tour-scrim: rgba(35, 42, 46, 0.58);
+    --dock-bg: rgba(30, 35, 38, 0.97);
+    --dock-border: #414B50;
+    --dock-border-sub: #4F585E;
+    --dock-text: #D3C6AA;
+    --dock-text-sub: #E6E2CC;
+    --dock-muted: #9DA9A0;
+    --dock-hover: #374145;
+    --dock-active: #5B6B00;
+    --dock-on: #FDF6E3;
+    --dock-accent: #A7C080;
+    --dock-fab-from: #5B6B00;
+    --dock-fab-to: #728300;
+    --scrim: rgba(35, 42, 46, 0.40);
+  }
+  [data-theme="dark"][data-palet="everforest"], [data-theme="dark"] [data-palet="everforest"] {
+    --bg-canvas: #232A2E;
+    --bg-surface: #2D353B;
+    --bg-surface-solid: #2D353B;
+    --bg-hover: rgba(167, 192, 128, 0.12);
+    --overlay: rgba(0, 0, 0, 0.65);
+    --bg-table-head: rgba(66, 80, 71, 0.88);
+    --bg-table-group: rgba(52, 63, 68, 0.92);
+    --kepala-tabel: #56635F;
+    --kepala-tabel-teks: #FDF6E3;
+    --kepala-tabel-garis: rgba(253, 246, 227, 0.24);
+    --baris-ruang: #425047;
+    --baris-judul: #343F44;
+    --bg-grid-line: rgba(211, 198, 170, 0.045);
+    --bg-glow-top: rgba(66, 80, 71, 0.10);
+    --bg-glow-mid: rgba(66, 80, 71, 0.30);
+    --bg-glow-deep: rgba(131, 192, 146, 0.16);
+    --bg-glow-orb: rgba(167, 192, 128, 0.12);
+    --border-subtle: rgba(211, 198, 170, 0.28);
+    --border-control: rgba(211, 198, 170, 0.52);
+    --text-primary: #E6E2CC;
+    --text-secondary: #D3C6AA;
+    --text-muted: #A8B3AA;
+    --accent-primary: #A7C080;
+    --accent-strong: #93B259;
+    --accent-soft: #BFD49C;
+    --accent-soft-on: #232A2E;
+    --accent-on: #232A2E;
+    --accent-line: #A7C080;
+    --crit: #E67E80;
+    --crit-bg: rgba(230, 126, 128, 0.14);
+    --crit-border: rgba(230, 126, 128, 0.36);
+    --jump: #E69875;
+    --realisasi: #E69875;
+    --jump-bg: rgba(230, 152, 117, 0.14);
+    --jump-border: rgba(230, 152, 117, 0.36);
+    --mild: #DBBC7F;
+    --mild-bg: rgba(219, 188, 127, 0.14);
+    --mild-border: rgba(219, 188, 127, 0.36);
+    --safe: #83C092;
+    --safe-bg: rgba(131, 192, 146, 0.14);
+    --safe-border: rgba(131, 192, 146, 0.36);
+    --surplus: #A7C080;
+    --surplus-bg: rgba(167, 192, 128, 0.14);
+    --surplus-border: rgba(167, 192, 128, 0.36);
+    --success: #A7C080;
+    --success-bg: rgba(167, 192, 128, 0.14);
+    --warning: #DBBC7F;
+    --warning-bg: rgba(219, 188, 127, 0.14);
+    --danger: #F09A9B;
+    --danger-bg: rgba(230, 126, 128, 0.14);
+    --tour-scrim: rgba(0, 0, 0, 0.66);
+  }
+
+  /* Tema Matcha: hijau daun teh */
+  [data-palet="matcha"] {
+    --bg-canvas: #F6F8EF;
+    --bg-surface: #FFFFFF;
+    --bg-surface-solid: #FFFFFF;
+    --bg-hover: rgba(127, 160, 72, 0.16);
+    --overlay: rgba(18, 28, 12, 0.55);
+    --bg-table-head: rgba(221, 233, 196, 0.78);
+    --bg-table-group: rgba(238, 244, 224, 0.90);
+    --kepala-tabel: #2F4B22;
+    --kepala-tabel-teks: #FFFFFF;
+    --kepala-tabel-garis: rgba(255, 255, 255, 0.28);
+    --baris-ruang: #DAE8C0;
+    --baris-judul: #EBF3DB;
+    --bg-grid-line: rgba(47, 75, 34, 0.055);
+    --bg-glow-top: rgba(226, 236, 205, 0.28);
+    --bg-glow-mid: rgba(160, 190, 105, 0.24);
+    --bg-glow-deep: rgba(76, 115, 40, 0.30);
+    --bg-glow-orb: rgba(140, 178, 80, 0.26);
+    --border-subtle: rgba(47, 75, 34, 0.34);
+    --border-control: rgba(47, 75, 34, 0.62);
+    --text-primary: #1B2A14;
+    --text-secondary: #44563A;
+    --text-muted: #596A4E;
+    --accent-primary: #4C7328;
+    --accent-strong: #2F4B22;
+    --accent-soft: #B7D08A;
+    --accent-soft-on: #2F4B22;
+    --accent-on: #FFFFFF;
+    --accent-line: #5F8C2E;
+    --crit: #E25B45;
+    --crit-bg: rgba(226, 91, 69, 0.11);
+    --crit-border: rgba(226, 91, 69, 0.28);
+    --jump: #FF8357;
+    --realisasi: #D9541E;
+    --jump-bg: rgba(255, 131, 87, 0.11);
+    --jump-border: rgba(255, 131, 87, 0.30);
+    --mild: #FAC172;
+    --mild-bg: rgba(250, 193, 114, 0.14);
+    --mild-border: rgba(250, 193, 114, 0.35);
+    --safe: #88D9C9;
+    --safe-bg: rgba(136, 217, 201, 0.14);
+    --safe-border: rgba(136, 217, 201, 0.35);
+    --surplus: #A3C865;
+    --surplus-bg: rgba(163, 200, 101, 0.14);
+    --surplus-border: rgba(163, 200, 101, 0.35);
+    --success: #146C43;
+    --success-bg: rgba(163, 200, 101, 0.14);
+    --warning: #A84A06;
+    --warning-bg: rgba(250, 193, 114, 0.15);
+    --danger: #B83A26;
+    --danger-bg: rgba(226, 91, 69, 0.11);
+    --tour-scrim: rgba(18, 28, 12, 0.58);
+    --dock-bg: rgba(20, 30, 14, 0.96);
+    --dock-border: #2E4122;
+    --dock-border-sub: #465C37;
+    --dock-text: #D3DEC5;
+    --dock-text-sub: #E5ECDB;
+    --dock-muted: #A3B392;
+    --dock-hover: #2E4122;
+    --dock-active: #4C7328;
+    --dock-on: #FFFFFF;
+    --dock-accent: #C5DE97;
+    --dock-fab-from: #4C7328;
+    --dock-fab-to: #6E9A3B;
+    --scrim: rgba(18, 28, 12, 0.40);
+  }
+  [data-theme="dark"][data-palet="matcha"], [data-theme="dark"] [data-palet="matcha"] {
+    --bg-canvas: #0F160B;
+    --bg-surface: #182212;
+    --bg-surface-solid: #182212;
+    --bg-hover: rgba(183, 208, 138, 0.12);
+    --overlay: rgba(0, 0, 0, 0.65);
+    --bg-table-head: rgba(45, 68, 32, 0.88);
+    --bg-table-group: rgba(28, 42, 20, 0.92);
+    --kepala-tabel: #3C5E2A;
+    --kepala-tabel-teks: #F4F8EC;
+    --kepala-tabel-garis: rgba(244, 248, 236, 0.22);
+    --baris-ruang: #37502A;
+    --baris-judul: #212F18;
+    --bg-grid-line: rgba(183, 208, 138, 0.06);
+    --bg-glow-top: rgba(76, 115, 40, 0.08);
+    --bg-glow-mid: rgba(76, 115, 40, 0.20);
+    --bg-glow-deep: rgba(110, 150, 60, 0.22);
+    --bg-glow-orb: rgba(140, 178, 80, 0.18);
+    --border-subtle: rgba(183, 208, 138, 0.28);
+    --border-control: rgba(183, 208, 138, 0.50);
+    --text-primary: #F3F7EA;
+    --text-secondary: #C3D0B2;
+    --text-muted: #94A583;
+    --accent-primary: #A9CC6B;
+    --accent-strong: #7FA548;
+    --accent-soft: #C5DE97;
+    --accent-soft-on: #16200F;
+    --accent-on: #16200F;
+    --accent-line: #B7D08A;
+    --crit: #E25B45;
+    --crit-bg: rgba(226, 91, 69, 0.14);
+    --crit-border: rgba(226, 91, 69, 0.32);
+    --jump: #FF8357;
+    --realisasi: #FF8357;
+    --jump-bg: rgba(255, 131, 87, 0.14);
+    --jump-border: rgba(255, 131, 87, 0.32);
+    --mild: #FAC172;
+    --mild-bg: rgba(250, 193, 114, 0.14);
+    --mild-border: rgba(250, 193, 114, 0.32);
+    --safe: #88D9C9;
+    --safe-bg: rgba(136, 217, 201, 0.14);
+    --safe-border: rgba(136, 217, 201, 0.32);
+    --surplus: #A3C865;
+    --surplus-bg: rgba(163, 200, 101, 0.14);
+    --surplus-border: rgba(163, 200, 101, 0.32);
+    --success: #6FD3A0;
+    --success-bg: rgba(163, 200, 101, 0.14);
+    --warning: #FAC172;
+    --warning-bg: rgba(250, 193, 114, 0.14);
+    --danger: #EB6F5B;
+    --danger-bg: rgba(226, 91, 69, 0.14);
+    --tour-scrim: rgba(0, 0, 0, 0.66);
+  }
+
   /* Kertas cetak: selalu putih/hitam di Light maupun Dark */
   :root, [data-theme="dark"] {
     --paper: #FFFFFF;
     --ink: #000000;
     --ink-line: #000000;
     --paper-shade: #F1F5F9;
+    /* Formulir penilaian kerusakan (dokumen cetak): warna sel mengikuti Excel */
+    --kertas-isian: #FFF2CC;
+    --kertas-hitung: #D9D9D9;
+    --kertas-sorot: #FFFF00;
+    --kertas-berat: #FFAFAF;
+    --kertas-sedang: #FFE699;
+    --kertas-ringan: #C6E0B4;
     /* Jadwal pelaksanaan klasik (dokumen cetak) */
     --jadwal-batang: #CBD5E1;
     --kurva-rencana: #1D4ED8;
@@ -136,6 +404,7 @@
   body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     background-color: var(--bg-canvas);
+    accent-color: var(--accent-primary);
     color: var(--text-primary);
     line-height: 1.5;
   }

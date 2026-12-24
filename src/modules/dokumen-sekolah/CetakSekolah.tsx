@@ -1,18 +1,20 @@
 // Dokumen administrasi pihak sekolah, cetak A4 (PDF) + Excel: Kuitansi BOSP, Laporan Pendahuluan, Laporan Kemajuan, BAST.
 import { useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
-import { formatRupiah } from '../../lib/format'
-import { hitungRab } from '../ahsp-rab/ahsp-core'
-import { useRab, type DataRab } from '../ahsp-rab/api-rab'
-import { keBarisRab } from '../ahsp-rab/rab-data'
+import { GalatMuat } from '../../layout/GalatMuat'
+import { angkaRupiah } from '../../lib/format'
+import { useRab } from '../ahsp-rab/api-rab'
 import { useCco } from '../cco/api-cco'
 import { usePengawas } from '../dokumen/CetakLanjutan'
 import { HalamanA4 } from '../dokumen/HalamanA4'
 import { judulProgram, KopSurat } from '../dokumen/KopSekolah'
+import { JudulDok } from '../dokumen/TeksUbah'
 import { namaFileDokumen } from '../dokumen/nama-file'
 import { unduhBuffer } from '../ahsp-rab/excel-io'
 import { useKeuangan } from '../keuangan/api-keuangan'
-import { nomorBuku } from '../keuangan/kuitansi-core'
+import { nilaiKontrakAkhir, rincianTotal } from '../keuangan/anggaran-core'
+import { denganNomor } from '../keuangan/kuitansi-core'
+import { akhirBulan } from '../keuangan/tutup-core'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { usePengawasan } from '../pengawasan/api-pengawasan'
 import { hariIniIso, rekapPerMenu, ringkasProgres, volumeKontrak } from '../pengawasan/ringkas'
@@ -20,13 +22,11 @@ import { useProyek } from '../proyek/api'
 import { useDokumenSekolah, type JenisDokSekolah } from './api-dokumen-sekolah'
 import { bastKeExcel, kemajuanKeExcel, kuitansiKeExcel, pendahuluanKeExcel } from './excel-sekolah'
 import { muatGambarJpeg } from './gambar-excel'
-import { ccoTerakhir, danaMasukPertama, nilaiAkhirPerMenu } from './sekolah-core'
+import { ccoTerakhir, danaMasukPertama } from './sekolah-core'
 import { susunBast, susunKemajuan, susunKuitansi, susunPendahuluan, type DataKuitansi } from './susun'
 import type { Foto } from '../../lib/db-types'
 
-const rp = (n: number) => formatRupiah(n)
 const Memuat = () => <div className="card animate-pulse h-40" aria-label="Memuat" />
-const Galat = ({ teks }: { teks: string }) => <p className="list-row text-sm" role="alert">{teks}</p>
 const xlsx = (nama: string) => nama.replace(/\.pdf$/, '.xlsx')
 
 function TombolExcel({ buat, siap = true }: { buat: () => Promise<{ buf: ArrayBuffer; nama: string }>; siap?: boolean }) {
@@ -43,13 +43,6 @@ function TombolExcel({ buat, siap = true }: { buat: () => Promise<{ buf: ArrayBu
   )
 }
 
-/** Nilai RAB per menu (sebelum CCO). */
-function nilaiMenu(rab: DataRab) {
-  const baris = keBarisRab(rab.item, rab.komponen)
-  const jumlah = new Map(hitungRab(baris).baris.map((h) => [h.id, h.jumlah]))
-  return baris.map((b) => ({ id: b.id, menu_id: b.menu_id, jumlah: jumlah.get(b.id) ?? null }))
-}
-
 // ---------- Kuitansi BOSP ----------
 function LembarKuitansi({ k }: { k: DataKuitansi }) {
   return (
@@ -64,7 +57,7 @@ function LembarKuitansi({ k }: { k: DataKuitansi }) {
         <tr><td><em>Sudah Terima dari</em></td><td>:</td><td>{k.dari}</td></tr>
         <tr><td><em>Banyaknya Uang</em></td><td>:</td><td><div className="kuitansi-kotak"><strong><em>{k.terbilang}</em></strong></div></td></tr>
         <tr><td><em>Untuk Pembayaran</em></td><td>:</td><td>{k.untuk}</td></tr>
-        <tr><td><em>Terbilang Rp</em></td><td>:</td><td><div className="kuitansi-kotak kuitansi-angka"><strong><em>{k.nominal.toLocaleString('id-ID')}</em></strong></div></td></tr>
+        <tr><td><em>Terbilang Rp</em></td><td>:</td><td><div className="kuitansi-kotak kuitansi-angka"><strong><em>{angkaRupiah(k.nominal)}</em></strong></div></td></tr>
       </tbody></table>
       <div className="kuitansi-ttd">
         <div><p>&nbsp;</p><p><strong>Lunas Dibayar</strong></p><p>{k.dari}</p><div className="ttd-ruang" />
@@ -85,15 +78,36 @@ export function HalamanCetakKuitansi() {
   const p = useProyek(id)
   const k = useKeuangan(id!)
   if (p.isLoading || k.isLoading) return <Memuat />
-  if (!p.data || !k.data) return <Galat teks="Data tidak bisa dimuat." />
-  const t = k.data.transaksi.find((x) => x.id === trxId && x.jenis === 'keluar')
-  if (!t) return <Galat teks="Transaksi pengeluaran tidak ditemukan." />
-  const d = susunKuitansi({ proyek: p.data.proyek, pejabat: p.data.pejabat, nomorBuku: nomorBuku(t, k.data.transaksi), trx: t })
+  if (!p.data || !k.data) return <GalatMuat teks="Data tidak bisa dimuat." />
+  const t = denganNomor(k.data.transaksi).find((x) => x.id === trxId && x.jenis === 'keluar')
+  if (!t) return <GalatMuat teks="Transaksi pengeluaran tidak ditemukan." />
+  const d = susunKuitansi({ proyek: p.data.proyek, pejabat: p.data.pejabat, nomorBuku: t.nomor_bukti, trx: t })
   const nama = namaFileDokumen('Kuitansi', p.data.proyek.nama_sekolah, d.nomorBuku)
   return (
-    <HalamanA4 namaFile={nama}>
+    <HalamanA4 polos namaFile={nama}>
       <TombolExcel buat={async () => ({ buf: await kuitansiKeExcel([d]), nama: xlsx(nama) })} />
       <LembarKuitansi k={d} />
+    </HalamanA4>
+  )
+}
+
+/** Semua kuitansi satu bulan dalam sekali cetak, satu kuitansi per halaman. */
+export function HalamanCetakSemuaKuitansi() {
+  const { id, bulan } = useParams()
+  const p = useProyek(id)
+  const k = useKeuangan(id!)
+  if (p.isLoading || k.isLoading) return <Memuat />
+  if (!p.data || !k.data) return <GalatMuat teks="Data tidak bisa dimuat." />
+  const { proyek, pejabat } = p.data
+  const daftar = denganNomor(k.data.transaksi).filter((t) => t.jenis === 'keluar' && t.tanggal >= `${bulan}-01` && t.tanggal <= akhirBulan(bulan!))
+    .sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.nomor_bukti.localeCompare(b.nomor_bukti, 'id', { numeric: true }))
+    .map((t) => ({ id: t.id, d: susunKuitansi({ proyek, pejabat, nomorBuku: t.nomor_bukti, trx: t }) }))
+  const nama = namaFileDokumen('Semua Kuitansi', proyek.nama_sekolah, bulan)
+  return (
+    <HalamanA4 polos namaFile={nama}>
+      <TombolExcel siap={daftar.length > 0} buat={async () => ({ buf: await kuitansiKeExcel(daftar.map((x) => x.d)), nama: xlsx(nama) })} />
+      {daftar.length === 0 && <p>Tidak ada pengeluaran di bulan ini.</p>}
+      {daftar.map((x, i) => <div key={x.id} style={i ? { breakBefore: 'page' } : undefined}><LembarKuitansi k={x.d} /></div>)}
     </HalamanA4>
   )
 }
@@ -118,7 +132,7 @@ type DataSekolah = NonNullable<ReturnType<typeof useDataSekolah>['d']>
 function Bingkai({ children }: { children: (d: DataSekolah) => ReactNode }) {
   const { memuat, d } = useDataSekolah()
   if (memuat) return <Memuat />
-  if (!d) return <Galat teks="Data tidak bisa dimuat." />
+  if (!d) return <GalatMuat teks="Data tidak bisa dimuat." />
   return <>{children(d)}</>
 }
 
@@ -135,8 +149,8 @@ export function HalamanCetakPendahuluanSekolah() {
 
 function Pendahuluan({ d }: { d: DataSekolah }) {
   const menu = [...d.rab.menu].sort((a, b) => a.urutan - b.urutan)
-  const nilai = nilaiAkhirPerMenu(nilaiMenu(d.rab), [], []).perMenu
-  const isi = susunPendahuluan({ proyek: d.proyek, pejabat: d.pejabat, menu, nilai, danaMasuk: danaMasukPertama(d.k.transaksi), pengawas: d.pengawas })
+  const kontrak = nilaiKontrakAkhir(d.rab, { cco: [], item: [] })
+  const isi = susunPendahuluan({ proyek: d.proyek, pejabat: d.pejabat, menu, nilai: kontrak.perMenu, rincian: rincianTotal(kontrak), total: kontrak.total, danaMasuk: danaMasukPertama(d.k.transaksi), pengawas: d.pengawas })
   const foto = menu.flatMap((m) => fotoMenu(d.foto, m.id, 'nol').slice(0, 6).map((f) => ({ menu: m.nama, f })))
   const url = useUrlTanda(foto.map((x) => x.f.path_thumb).filter(Boolean))
   const nama = namaFileDokumen('Laporan Pendahuluan Sekolah', d.proyek.nama_sekolah)
@@ -148,17 +162,18 @@ function Pendahuluan({ d }: { d: DataSekolah }) {
         return { buf: await pendahuluanKeExcel(isi, d.proyek, foto.map((x, i) => ({ menu: x.menu, arah: x.f.arah, gambar: g[i] }))), nama: xlsx(nama) }
       }} siap={foto.length === 0 || !!url.data} />
       {judulProgram(d.proyek).map((j) => <p key={j} className="dok-judul" style={{ margin: 0 }}>{j}</p>)}
-      <p className="dok-judul">LAPORAN PENDAHULUAN (0%)</p>
+      <JudulDok teks="LAPORAN PENDAHULUAN (0%)" />
       <table className="dok-identitas"><tbody>{isi.identitas.map(([l, v]) => <tr key={l}><td>{l}</td><td>:</td><td>{v}</td></tr>)}</tbody></table>
       <p className="dok-subjudul">1. Bantuan yang diterima sekolah adalah</p>
       <table className="dok-tabel">
-        <thead><tr><th>No</th><th>Bantuan yang Diterima</th><th>Jumlah</th><th>Satuan</th><th>Nilai Rupiah</th><th>Keterangan</th></tr></thead>
+        <thead><tr><th>No</th><th>Bantuan yang Diterima</th><th>Jumlah</th><th>Satuan</th><th>Nilai (Rp)</th><th>Keterangan</th></tr></thead>
         <tbody>
           {isi.bantuan.kelompok.map((k) => [
             <tr key={k.kategori}><td /><td colSpan={5}><strong>{k.label}</strong></td></tr>,
-            ...k.baris.map((b, i) => <tr key={b.id}><td className="dok-tengah">{i + 1}</td><td>{b.nama}</td><td className="dok-tengah">{b.jumlah}</td><td className="dok-tengah">{b.satuan}</td><td className="num">{rp(b.nilai)}</td><td /></tr>),
+            ...k.baris.map((b, i) => <tr key={b.id}><td className="dok-tengah">{i + 1}</td><td>{b.nama}</td><td className="dok-tengah">{b.jumlah}</td><td className="dok-tengah">{b.satuan}</td><td className="num">{angkaRupiah(b.nilai)}</td><td /></tr>),
           ])}
-          <tr className="dok-total"><td colSpan={4}>Jumlah</td><td className="num">{rp(isi.bantuan.total)}</td><td /></tr>
+          {isi.bantuan.rincian.map((x) => <tr key={x.label}><td colSpan={4}>{x.label}</td><td className="num">{angkaRupiah(x.nilai)}</td><td /></tr>)}
+          <tr className="dok-total"><td colSpan={4}>{isi.bantuan.rincian.length ? 'Nilai bantuan' : 'Jumlah'}</td><td className="num">{angkaRupiah(isi.bantuan.total)}</td><td /></tr>
         </tbody>
       </table>
       <table className="dok-identitas" style={{ marginTop: '3mm' }}><tbody>
@@ -169,7 +184,7 @@ function Pendahuluan({ d }: { d: DataSekolah }) {
         <tbody>{isi.ttd.map((t) => <tr key={t.jabatan} style={{ height: '16mm' }}><td>{t.nama || '……………………'}</td><td>{t.jabatan}</td><td /></tr>)}</tbody>
       </table>
       <div className="dok-halaman-baru" />
-      <p className="dok-judul">DOKUMENTASI LAPORAN PENDAHULUAN</p>
+      <JudulDok kunci="judul-foto" teks="DOKUMENTASI LAPORAN PENDAHULUAN" />
       <p className="dok-tengah">{d.proyek.nama_sekolah}</p>
       {foto.length === 0 ? <p>Belum ada foto bertanda 0% per ruang di galeri proyek.</p> : (
         <table className="dok-tabel">
@@ -213,7 +228,7 @@ function Kemajuan({ d }: { d: DataSekolah }) {
         return { buf: await kemajuanKeExcel(isi, d.proyek, g), nama: xlsx(nama) }
       }} siap={pasangan.length === 0 || !!url.data} />
       <KopSurat proyek={d.proyek} />
-      <p className="dok-judul" style={{ marginBottom: 0 }}>LAPORAN KEMAJUAN PENYELESAIAN PEKERJAAN</p>
+      <JudulDok teks="LAPORAN KEMAJUAN PENYELESAIAN PEKERJAAN" style={{ marginBottom: 0 }} />
       <p className="dok-tengah">NOMOR {isi.nomor}</p>
       <p>{isi.pembuka}</p>
       <table className="dok-identitas"><tbody>{isi.identitas.map(([l, v]) => <tr key={l}><td>{l}</td><td>:</td><td>{v}</td></tr>)}</tbody></table>
@@ -225,7 +240,7 @@ function Kemajuan({ d }: { d: DataSekolah }) {
         <p className="ttd-nama">{isi.kepala.nama || '(..............................)'}</p><p>NIP. {isi.kepala.nip || '……………………'}</p>
       </div>
       <div className="dok-halaman-baru" />
-      <p className="dok-judul">FOTO-FOTO KEMAJUAN PEKERJAAN</p>
+      <JudulDok kunci="judul-foto" teks="FOTO-FOTO KEMAJUAN PEKERJAAN" />
       {pasangan.length === 0 ? <p>Belum ada foto bertanda 0% dan 50% per ruang di galeri.</p> : (
         <table className="dok-tabel">
           <thead><tr><th>Ruang</th><th>Foto kondisi 0%</th><th>Foto progres ≥50%</th></tr></thead>
@@ -243,7 +258,7 @@ function Kemajuan({ d }: { d: DataSekolah }) {
 // ---------- BAST hasil pekerjaan ----------
 export function HalamanCetakBast() {
   const { pihak } = useParams()
-  if (pihak !== 'p2sp' && pihak !== 'dinas') return <Galat teks="Jenis BAST tidak dikenal." />
+  if (pihak !== 'p2sp' && pihak !== 'dinas') return <GalatMuat teks="Jenis BAST tidak dikenal." />
   return <Bingkai>{(d) => <Bast d={d} pihak={pihak} />}</Bingkai>
 }
 
@@ -254,14 +269,15 @@ function Bast({ d, pihak }: { d: DataSekolah; pihak: 'p2sp' | 'dinas' }) {
   const ring = ringkasProgres(d.rab, d.pg, d.proyek, tanggal, volumeKontrak(ccoSampai(d, tanggal), d.cco.item))
   const progresMenu = new Map(rekapPerMenu(menu, ring.item, ring.item).map((x) => [x.menu.id, x.progresIni]))
   const cco = ccoTerakhir(ccoSampai(d, tanggal))
+  const kontrak = nilaiKontrakAkhir(d.rab, { cco: ccoSampai(d, tanggal), item: d.cco.item })
   const isi = susunBast({ proyek: d.proyek, pejabat: d.pejabat, menu, pihak, dok, progresMenu,
-    nilaiAkhir: nilaiAkhirPerMenu(nilaiMenu(d.rab), ccoSampai(d, tanggal), d.cco.item), cco: cco ? { nomor: cco.nomor, tanggal: cco.tanggal } : null })
+    progres: ring.progresFisik, nilaiAkhir: kontrak, rincian: rincianTotal(kontrak), cco: cco ? { nomor: cco.nomor, tanggal: cco.tanggal } : null })
   const nama = namaFileDokumen(pihak === 'p2sp' ? 'BAST P2SP ke Kepala Sekolah' : 'BAST Sekolah ke PPK', d.proyek.nama_sekolah, dok?.tanggal ?? undefined)
   return (
     <HalamanA4 namaFile={nama}>
       <TombolExcel buat={async () => ({ buf: await bastKeExcel(isi), nama: xlsx(nama) })} />
       <KopSurat proyek={d.proyek} />
-      <p className="dok-judul" style={{ marginBottom: 0 }}>{isi.judul}</p>
+      <JudulDok teks={isi.judul} style={{ marginBottom: 0 }} />
       <p className="dok-tengah">Nomor: {isi.nomor}</p>
       {ring.progresFisik < 100 && <p className="dok-draf">BELUM 100%</p>}
       <p>{isi.pembuka}</p>
@@ -281,8 +297,9 @@ function Bast({ d, pihak }: { d: DataSekolah; pihak: 'p2sp' | 'dinas' }) {
         <thead><tr><th>No</th><th>Uraian pekerjaan</th><th>Progres fisik</th><th>Nilai akhir (Rp)</th><th>Kondisi</th></tr></thead>
         <tbody>
           {isi.baris.map((b, i) => <tr key={b.uraian}><td className="dok-tengah">{i + 1}</td><td>{b.uraian}</td>
-            <td className="num">{b.progres == null ? '' : `${b.progres.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`}</td><td className="num">{rp(b.nilai)}</td><td className="dok-tengah">Baik</td></tr>)}
-          <tr className="dok-total"><td colSpan={3}>Jumlah</td><td className="num">{rp(isi.total)}</td><td /></tr>
+            <td className="num">{b.progres == null ? '' : `${b.progres.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`}</td><td className="num">{angkaRupiah(b.nilai)}</td><td className="dok-tengah">{b.kondisi}</td></tr>)}
+          {isi.rincian.map((x) => <tr key={x.label}><td colSpan={3}>{x.label}</td><td className="num">{angkaRupiah(x.nilai)}</td><td /></tr>)}
+          <tr className="dok-total"><td colSpan={3}>{isi.rincian.length ? 'Nilai akhir' : 'Jumlah'}</td><td className="num">{angkaRupiah(isi.total)}</td><td /></tr>
         </tbody>
       </table>
       <p className="dok-terbilang">Terbilang: <em>{isi.terbilang}</em></p>

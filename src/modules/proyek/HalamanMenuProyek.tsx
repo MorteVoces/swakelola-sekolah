@@ -10,11 +10,13 @@ import { useRingkasanProyek } from '../dashboard/RingkasanProyek'
 import { LABEL_CUACA, usePengawasan } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
 import { GrafikBatang } from '../../lib/GrafikBatang'
+import { tahapRab } from '../ahsp-rab/status-rab-core'
 import { DashboardAdmin } from '../dashboard/DashboardAdmin'
 import { useIntip } from '../../layout/intip'
 import { formatPersen } from '../pengawasan/ringkas'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
+import { KendaliProyek } from '../kendali/KendaliProyek'
 import { useProyek } from './api'
 
 const Kerangka = () => <div className="animate-pulse h-8 rounded-lg" style={{ background: 'var(--bg-hover)' }} aria-label="Memuat ringkasan" />
@@ -45,7 +47,7 @@ function Riwayat({ proyekId, boleh }: { proyekId: string; boleh: boolean }) {
       <div className="flex flex-wrap items-start gap-2">
         <div className="mr-auto">
           <h2 className="font-semibold">Riwayat laporan harian</h2>
-          <Ket>Lima laporan terakhir; buka Harian di dock untuk semua laporan</Ket>
+          <Ket>Lima laporan terakhir; buka Harian di menu bawah untuk semua laporan</Ket>
         </div>
         {boleh && <Link to={`/proyek/${proyekId}/harian?isi=hari-ini`} className="btn btn-primary">Laporan baru</Link>}
       </div>
@@ -55,7 +57,7 @@ function Riwayat({ proyekId, boleh }: { proyekId: string; boleh: boolean }) {
             <thead><tr><th>Tanggal</th><th>Tenaga</th><th>Cuaca pagi</th><th>Catatan</th></tr></thead>
             <tbody>{urut.map((h) => (
               <tr key={h.id}>
-                <td><Link to={`/proyek/${proyekId}/harian`} className="font-medium">{formatTanggal(h.tanggal)}</Link></td>
+                <td><Link to={`/proyek/${proyekId}/harian?tanggal=${h.tanggal}`} className="font-medium">{formatTanggal(h.tanggal)}</Link></td>
                 <td className="num">{tenaga(h.id)} orang</td>
                 <td>{h.cuaca_pagi ? LABEL_CUACA[h.cuaca_pagi] : '-'}</td>
                 <td style={{ overflowWrap: 'anywhere' }}>{h.catatan || '-'}</td>
@@ -74,6 +76,7 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
   const jabatan = useJabatan(proyek.id)
   const pg = usePengawasan(proyek.id)
   const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'isi_harian') || !!pengguna?.team_leader
+  const bolehCekRab = !!pengguna?.team_leader || jabatan.includes('pengawas')
   const r = q.data?.ring
   const harian = pg.data?.harian ?? []
   const terakhir = harian.map((h) => h.tanggal).sort().pop()
@@ -88,8 +91,18 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
             {proyek.nama_sekolah} · NPSN {proyek.npsn} · {proyek.jenjang}{proyek.kabupaten ? ` · ${proyek.kabupaten}` : ''}
           </p>
         </div>
-        <Link to={`/proyek/${proyek.id}/info`} className="btn btn-ghost">Kop &amp; info proyek</Link>
+        <Link to={`/proyek/${proyek.id}/info`} className="btn btn-ghost">Data sekolah</Link>
       </div>
+
+      {tahapRab(proyek) === 'dicek' && !pengguna?.team_leader && (
+        <div className="list-row flex flex-wrap items-center gap-2" role="status">
+          <span className="badge warn">Menunggu dicek</span>
+          <p className="text-sm mr-auto">{bolehCekRab ? 'Perencana sudah menyerahkan RAB. Cek lalu kunci, atau kembalikan dengan catatan.' : 'RAB sudah diserahkan dan menunggu dicek.'}</p>
+          <Link to={`/proyek/${proyek.id}/rab`} className="btn btn-sm">{bolehCekRab ? 'Cek RAB' : 'Buka RAB'}</Link>
+        </div>
+      )}
+
+      {pengguna?.team_leader && <KendaliProyek proyek={proyek} />}
 
       <div className="grid gap-3 sm:gap-4 grid-cols-2 xl:grid-cols-4">
         <KartuAngka judul="Progres rencana" Ikon={CalendarClock}>
@@ -109,8 +122,9 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
         </KartuAngka>
         <KartuAngka judul="Deviasi progres" Ikon={Activity}>
           {!r ? <Kerangka /> : <>
+            {r.mingguSekarang === 0 ? <><Besar>–</Besar><span className="badge">{proyek.tanggal_mulai ? 'Belum mulai' : 'Tanggal mulai belum diisi'}</span></> : <>
             <Besar warna={telat ? 'var(--danger)' : 'var(--success)'}>{tanda(r.deviasi)}</Besar>
-            <span className={`badge ${r.deviasi < -5 ? 'bad' : telat ? 'warn' : 'ok'}`}>{telat ? 'Terlambat dari jadwal' : 'Sesuai / lebih cepat dari jadwal'}</span>
+            <span className={`badge ${r.deviasi < -5 ? 'bad' : telat ? 'warn' : 'ok'}`}>{telat ? 'Terlambat dari jadwal' : 'Sesuai / lebih cepat dari jadwal'}</span></>}
           </>}
         </KartuAngka>
         <KartuAngka judul="Log pengawasan" Ikon={Users}>
@@ -160,9 +174,9 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
 
       {(q.data?.perMenu?.length ?? 0) > 1 && (
         <div className="card space-y-2">
-          <h2 className="font-semibold text-lg">Progres per menu</h2>
-          <GrafikBatang judul="Progres per menu" maks={100} kategori={q.data!.perMenu.map((m) => m.nama)} format={formatPersen}
-            seri={[{ nama: 'Realisasi', nilai: q.data!.perMenu.map((m) => m.progres), warna: 'utama' }]} />
+          <h2 className="font-semibold text-lg">Progres per bangunan</h2>
+          <GrafikBatang judul="Progres per bangunan" maks={100} kategori={q.data!.perMenu.map((m) => m.nama)} format={formatPersen}
+            seri={[{ nama: 'Realisasi', nilai: q.data!.perMenu.map((m) => m.progres), warna: 'banding' }]} />
         </div>
       )}
 

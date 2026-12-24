@@ -1,12 +1,16 @@
 // Baca/tulis file .xlsx (ExcelJS). Logika format ada di excel-core.ts.
 import type ExcelJS from 'exceljs'
-import { KOLOM_TEMPLATE } from './excel-core'
+import type { JenisSumberDaya } from '../../lib/db-types'
+import { satuanTampil } from '../../lib/format'
+import { kepalaCocok, NAMA_LEMBAR, type JenisTemplate } from './excel-core'
 import type { DataRab } from './api-rab'
 import { hitungRab } from './ahsp-core'
 import { keTeksDb } from './desimal'
 import { keBarisRab } from './rab-data'
-import { susunBerjenjang } from './rab-tabel-core'
-import { isiTemplateRab } from './template-rab'
+import { LABEL_KATEGORI, susunBerjenjang } from './rab-tabel-core'
+import { FORMAT_RP, isiTemplate, siapkanLembarImpor, type AcuanTemplate } from './template-impor'
+import { LABEL_JENIS_SD } from './material-core'
+import { hitungTkdn, type NilaiTkdn } from './tkdn-core'
 import { analisaTerpakai, HURUF_JENIS, LABEL_JENIS_ANALISA } from './analisa-core'
 import { jumlahMinggu, kurvaRencana } from '../pengawasan/progres-core'
 import { porsiMingguan, type JadwalBentuk } from '../pengawasan/jadwal-core'
@@ -18,7 +22,8 @@ function nilaiSel(v: ExcelJS.CellValue): unknown {
   if (v === null || v === undefined) return null
   if (typeof v === 'object') {
     if (v instanceof Date) return v.toISOString().slice(0, 10)
-    if ('result' in v) return (v as ExcelJS.CellFormulaValue).result ?? null
+    if ('formula' in v || 'sharedFormula' in v) { const h = (v as ExcelJS.CellFormulaValue).result; return h === undefined ? null : nilaiSel(h as ExcelJS.CellValue) }
+    if ('error' in v) return (v as ExcelJS.CellErrorValue).error
     if ('richText' in v) return (v as ExcelJS.CellRichTextValue).richText.map((t) => t.text).join('')
     if ('text' in v) return (v as ExcelJS.CellHyperlinkValue).text
   }
@@ -42,34 +47,36 @@ export async function bacaSheetPintar(file: File | Blob, cocok: (rows: unknown[]
 }
 
 /** Semua sheet (nilai; rumus hanya untuk sheet rekap) — untuk impor workbook RAB tim. */
-export async function bacaWorkbook(file: File | Blob): Promise<{ nama: string; rows: unknown[][]; rumus?: (string | null)[][] }[]> {
+export async function bacaWorkbook(file: File | Blob): Promise<{ nama: string; rows: unknown[][]; rumus?: (string | null)[][]; tersembunyi?: boolean }[]> {
   const Excel = await muatExcel()
   const wb = new Excel.Workbook()
   await wb.xlsx.load(await file.arrayBuffer())
   return wb.worksheets.map((ws) => {
     const rows = barisSheet(ws)
-    if (!/rekap|recap/i.test(ws.name)) return { nama: ws.name, rows }
+    const tersembunyi = ws.state !== undefined && ws.state !== 'visible'
+    if (!/rekap|recap/i.test(ws.name)) return { nama: ws.name, rows, tersembunyi }
     const rumus: (string | null)[][] = []
     ws.eachRow((row, no) => {
       rumus[no - 1] = (row.values as ExcelJS.CellValue[]).slice(1).map((v) => (v && typeof v === 'object' && 'formula' in v ? `=${(v as ExcelJS.CellFormulaValue).formula}` : null))
     })
-    return { nama: ws.name, rows, rumus: Array.from(rumus, (r) => r ?? []) }
+    return { nama: ws.name, rows, tersembunyi, rumus: Array.from(rumus, (r) => r ?? []) }
   })
 }
 
-/** Baris sheet sebagai array nilai (baris 1 = judul). */
-export async function bacaSheet(file: File | Blob, namaSheet: string): Promise<unknown[][]> {
+/**
+ * Isian template `jenis` sebagai array nilai (baris 1 = judul). Lembar dicari menurut nama (juga nama lama), lalu
+ * menurut judul kolomnya, jadi file tetap terbaca walau lembarnya diganti nama atau lembar lain ditambah/dihapus.
+ */
+export async function bacaSheet(file: File | Blob, jenis: JenisTemplate): Promise<unknown[][]> {
   const Excel = await muatExcel()
   const wb = new Excel.Workbook()
   await wb.xlsx.load(await file.arrayBuffer())
-  const ws = wb.worksheets.find((w) => w.name.trim().toLowerCase() === namaSheet.toLowerCase()) ?? (wb.worksheets.length === 1 ? wb.worksheets[0] : undefined)
-  if (!ws) throw new Error(`Sheet ${namaSheet} tidak ditemukan`)
-  const rows: unknown[][] = []
-  ws.eachRow({ includeEmpty: true }, (row, no) => {
-    const vals = (row.values as ExcelJS.CellValue[]).slice(1).map(nilaiSel)
-    rows[no - 1] = vals
-  })
-  return Array.from(rows, (r) => r ?? [])
+  const nama = [NAMA_LEMBAR[jenis], jenis].map((n) => n.toLowerCase())
+  const lembar = wb.worksheets.map((w) => ({ nama: w.name.trim().toLowerCase(), rows: barisSheet(w) }))
+  const pilih = lembar.find((l) => nama.includes(l.nama) && kepalaCocok(l.rows, jenis)) ?? lembar.find((l) => kepalaCocok(l.rows, jenis))
+    ?? lembar.find((l) => nama.includes(l.nama)) ?? (lembar.length === 1 ? lembar[0] : undefined)
+  if (!pilih) throw new Error(`Lembar ${NAMA_LEMBAR[jenis]} tidak ditemukan. Pastikan file ini dari tombol "Unduh template" di halaman ini.`)
+  return pilih.rows
 }
 
 export function unduhBuffer(buf: ArrayBuffer, namaFile: string): void {
@@ -81,48 +88,39 @@ export function unduhBuffer(buf: ArrayBuffer, namaFile: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-const CONTOH: Record<keyof typeof KOLOM_TEMPLATE, unknown[]> = {
-  SUMBER_DAYA: ['M.01', 'Semen Portland', 'bahan', 'kg', 1300],
-  AHSP: ['A.4.4.1', 'Pasangan dinding bata merah 1:4', 'm2', 'M.01', 11.5],
-  RAB: [],
-}
-
-export async function templateXlsx(jenis: keyof typeof KOLOM_TEMPLATE): Promise<ArrayBuffer> {
+export async function templateXlsx(jenis: JenisTemplate, acuan?: AcuanTemplate): Promise<ArrayBuffer> {
   const Excel = await muatExcel()
   const wb = new Excel.Workbook()
-  if (jenis === 'RAB') {
-    isiTemplateRab(wb)
-    return (await wb.xlsx.writeBuffer()) as ArrayBuffer
-  }
-  const ws = wb.addWorksheet(jenis)
-  ws.addRow([...KOLOM_TEMPLATE[jenis]])
-  ws.addRow(CONTOH[jenis])
-  ws.getRow(1).font = { bold: true }
-  ws.columns.forEach((c) => (c.width = 20))
+  isiTemplate(wb, jenis, acuan)
   return (await wb.xlsx.writeBuffer()) as ArrayBuffer
 }
 
-export async function unduhTemplate(jenis: keyof typeof KOLOM_TEMPLATE): Promise<void> {
-  unduhBuffer(await templateXlsx(jenis), `Template ${jenis.replace('_', ' ')}.xlsx`)
+const NAMA_BERKAS: Record<JenisTemplate, string> = { SUMBER_DAYA: 'Harga Dasar', AHSP: 'Analisa', RAB: 'RAB' }
+export async function unduhTemplate(jenis: JenisTemplate, acuan?: AcuanTemplate): Promise<void> {
+  unduhBuffer(await templateXlsx(jenis, acuan), `Template ${NAMA_BERKAS[jenis]}.xlsx`)
 }
 
-const LABEL_KAT: Record<string, string> = { persiapan: 'Persiapan', bangun_baru: 'Bangun baru', rehabilitasi: 'Rehabilitasi', perabot: 'Perabot' }
-const JENIS_TEMPLATE: Record<string, string> = { bahan: 'Bahan', upah: 'Upah', alat: 'Alat' }
-
 export interface EksporRabTambahan {
-  /** ahsp_id → kode AHSP (judul analisa & Database AHSP) */
+  /** ahsp_id → kode AHSP (judul & Daftar Analisa) */
   kodeAhsp?: Map<string, string>
   jadwal?: ({ rab_item_id: string } & JadwalBentuk)[]
   tanggalMulai?: string | null
   durasiHari?: number | null
 }
 
+/** Rata kolom lembar ekspor: semua tengah kecuali kolom kiri (uraian) dan kanan (jumlah/harga dasar). */
+function rataKolom(w: ExcelJS.Worksheet, dari: number, kiri: number[], kanan: number[]) {
+  for (let n = dari; n <= w.rowCount; n++) w.getRow(n).eachCell({ includeEmpty: true }, (c, k) => {
+    c.alignment = { ...c.alignment, vertical: 'middle', horizontal: kiri.includes(k) ? 'left' : kanan.includes(k) ? 'right' : 'center', wrapText: kiri.includes(k) }
+  })
+}
+
 const huruf = (i: number) => String.fromCharCode(65 + (i % 26))
 const des = (d: bigint) => Number(d) / 1e6
 
 /**
- * Ekspor RAB lengkap untuk perencana: Rekap, RAB berjenjang (harga satuan AHSP tertaut ke lembar Analisa),
- * Analisa (yang terpakai saja), Kurva S rencana, HSPK & Database AHSP (format template impor pustaka).
+ * Ekspor RAB lengkap untuk perencana: Rekap, RAB berjenjang (harga satuan tertaut ke lembar Analisa),
+ * Analisa (yang terpakai saja), Kurva S rencana, Harga Dasar & Daftar Analisa (format template impor pustaka).
  * Jumlah = ROUND(Volume×Harga,0), subtotal & total memakai SUM; nilai hasil ikut ditulis. A4 landscape.
  */
 export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Promise<ArrayBuffer> {
@@ -133,14 +131,17 @@ export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Pr
   const barisPer = new Map(baris.map((b) => [b.id, b]))
   const hierarki = susunBerjenjang(data.menu, data.item)
   const analisa = analisaTerpakai(data.item, data.komponen)
+  // TKDN hanya ikut bila dinyalakan di proyek; persennya dari lembar Analisa, jumlahnya rumus.
+  const tkdn = data.pengaturan?.tkdn_aktif ? hitungTkdn(baris, hasil) : null
+  const KEPALA_TKDN = tkdn ? ['TKDN (%)', 'Jumlah TKDN (Rp)'] : []
   const wb = new Excel.Workbook()
   const halaman = { paperSize: 9, orientation: 'landscape' as const, fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
   const wsRekap = wb.addWorksheet('Rekap', { pageSetup: { ...halaman, orientation: 'portrait' } })
   const ws = wb.addWorksheet('RAB', { pageSetup: halaman })
   const wsAn = wb.addWorksheet('Analisa', { pageSetup: { ...halaman, orientation: 'portrait' } })
   const wsKs = wb.addWorksheet('Kurva S', { pageSetup: halaman })
-  const wsHs = wb.addWorksheet('HSPK')
-  const wsDb = wb.addWorksheet('Database AHSP')
+  const wsHs = wb.addWorksheet(NAMA_LEMBAR.SUMBER_DAYA, { views: [{ state: 'frozen', ySplit: 1 }], pageSetup: halaman })
+  const wsDb = wb.addWorksheet(NAMA_LEMBAR.AHSP, { views: [{ state: 'frozen', ySplit: 1 }], pageSetup: halaman })
   const judul = (w: ExcelJS.Worksheet, t: string) => {
     w.addRow([t]).font = { bold: true, size: 13 }
     w.addRow([data.proyek.nama_sekolah])
@@ -149,22 +150,26 @@ export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Pr
   }
 
   // ---------- Analisa (diisi dulu supaya RAB bisa menaut ke sel harga satuannya) ----------
-  wsAn.columns = [{ width: 5 }, { width: 40 }, { width: 14 }, { width: 8 }, { width: 11 }, { width: 15 }, { width: 16 }]
+  wsAn.columns = [{ width: 5 }, { width: 40 }, { width: 14 }, { width: 8 }, { width: 11 }, { width: 15 }, { width: 16 }, ...(tkdn ? [{ width: 11 }, { width: 16 }] : [])]
   judul(wsAn, 'ANALISA HARGA SATUAN PEKERJAAN')
-  const selHarga = new Map<string, { alamat: string; nilai: number }>()
+  const selHarga = new Map<string, { alamat: string; nilai: number; tkdn: string }>()
   for (const a of analisa) {
     const kode = x.kodeAhsp?.get(a.ahsp_id)
-    wsAn.addRow(['', `${kode ? `[${kode}] - ` : ''}${a.uraian} (${a.satuan})`]).font = { bold: true }
-    wsAn.addRow(['No', 'Uraian', 'Kode', 'Sat', 'Koefisien', 'Harga Satuan', 'Jumlah']).font = { bold: true }
+    wsAn.addRow(['', `${kode ? `[${kode}] - ` : ''}${a.uraian} (${satuanTampil(a.satuan)})`]).font = { bold: true }
+    wsAn.addRow(['No', 'Uraian', 'Kode', 'Satuan', 'Koefisien', 'Harga Dasar (Rp)', 'Jumlah Harga (Rp)', ...KEPALA_TKDN]).font = { bold: true }
     let awal = 0
     for (const k of a.kelompok) {
       wsAn.addRow([HURUF_JENIS[k.jenis], LABEL_JENIS_ANALISA[k.jenis]]).font = { italic: true, bold: true }
       const mulai = wsAn.rowCount + 1
       k.baris.forEach((b, i) => {
-        const r = wsAn.addRow([i + 1, b.nama, b.kode, b.satuan, des(b.koefisien), b.harga === null ? null : Number(b.harga), null])
+        const r = wsAn.addRow([i + 1, b.nama, b.kode, satuanTampil(b.satuan), des(b.koefisien), b.harga === null ? null : Number(b.harga), null])
         if (!awal) awal = r.number
-        r.getCell(5).numFmt = '0.0000'
+        r.getCell(5).numFmt = '0.000###'
         r.getCell(7).value = b.jumlah === null ? null : { formula: `ROUND(E${r.number}*F${r.number},0)`, result: Number(b.jumlah) }
+        if (tkdn && b.tkdn !== null) {
+          r.getCell(8).value = des(b.tkdn)
+          if (b.jumlah !== null) r.getCell(9).value = { formula: `E${r.number}*F${r.number}*H${r.number}/100`, result: (des(b.koefisien) * Number(b.harga) * des(b.tkdn)) / 100 }
+        }
       })
       const sub = wsAn.addRow(['', `Jumlah ${LABEL_JENIS_ANALISA[k.jenis].toLowerCase()}`, null, null, null, null, { formula: `SUM(G${mulai}:G${wsAn.rowCount})`, result: Number(k.subtotal) }])
       sub.font = { bold: true }
@@ -175,25 +180,33 @@ export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Pr
     const rD = wsAn.addRow(['D', 'Jumlah harga tenaga, material dan peralatan (A + B + C)', null, null, null, null,
       !lengkap ? 'Harga belum ada' : awal ? { formula: `SUMPRODUCT(E${awal}:E${akhir},F${awal}:F${akhir})`, result: Number(a.jumlahD) } : Number(a.jumlahD)])
     rD.font = { bold: true }
-    const rE = wsAn.addRow(['E', `Overhead + profit (${String(a.overhead).replace('.', ',')}%)`, null, null, a.overhead / 100, null,
+    const rE = wsAn.addRow(['E', `Overhead dan keuntungan (${String(a.overhead).replace('.', ',')}%)`, null, null, a.overhead / 100, null,
       !lengkap ? null : { formula: `G${rD.number}*E${wsAn.rowCount + 1}`, result: Number(a.nilaiE) }])
-    rE.getCell(5).numFmt = '0%'
+    rE.getCell(5).numFmt = '0.##%'
     const hs = wsAn.addRow(['F', 'Harga satuan pekerjaan (D + E)', null, null, null, null,
       !lengkap ? 'Harga belum ada' : { formula: `ROUND(G${rD.number}+G${rE.number},0)`, result: Number(a.hargaSatuan) }])
     hs.font = { bold: true }
-    if (a.hargaSatuan !== null) for (const id of a.itemIds) selHarga.set(id, { alamat: `Analisa!G${hs.number}`, nilai: Number(a.hargaSatuan) })
+    if (tkdn && a.tkdn.persen !== null && awal) hs.getCell(8).value = { formula: `SUM(I${awal}:I${akhir})/G${rD.number}*100`, result: des(a.tkdn.persen) }
+    if (a.hargaSatuan !== null) for (const id of a.itemIds) selHarga.set(id, { alamat: `Analisa!G${hs.number}`, nilai: Number(a.hargaSatuan), tkdn: `Analisa!H${hs.number}` })
     wsAn.addRow([])
   }
-  wsAn.getColumn(6).numFmt = '#,##0'
-  wsAn.getColumn(7).numFmt = '#,##0'
+  wsAn.getColumn(6).numFmt = FORMAT_RP
+  wsAn.getColumn(7).numFmt = FORMAT_RP
+  if (tkdn) { wsAn.getColumn(8).numFmt = '0.00'; wsAn.getColumn(9).numFmt = FORMAT_RP }
 
   // ---------- RAB berjenjang ----------
-  ws.columns = [{ width: 6 }, { width: 50 }, { width: 12 }, { width: 10 }, { width: 18 }, { width: 20 }]
+  ws.columns = [{ width: 6 }, { width: 50 }, { width: 12 }, { width: 10 }, { width: 18 }, { width: 20 }, ...(tkdn ? [{ width: 12 }, { width: 20 }] : [])]
   judul(ws, 'RENCANA ANGGARAN BIAYA')
-  ws.addRow(['No', 'Uraian', 'Volume', 'Satuan', 'Harga Satuan', 'Jumlah']).font = { bold: true }
+  /** Subtotal TKDN: jumlah kolom H, persennya terhadap jumlah harga di baris yang sama. */
+  const totalTkdn = (r: ExcelJS.Row, rumus: string, t: NilaiTkdn | undefined, harga: string, [kP, kN]: [string, string]) => {
+    if (!tkdn || !t || t.nilai === null || t.persen === null) return
+    r.getCell(kN).value = { formula: rumus, result: Number(t.nilai) }
+    r.getCell(kP).value = { formula: `${kN}${r.number}/${harga}${r.number}*100`, result: des(t.persen) }
+  }
+  ws.addRow(['No', 'Uraian Pekerjaan', 'Satuan', 'Volume', 'Harga Satuan (Rp)', 'Jumlah Harga (Rp)', ...KEPALA_TKDN]).font = { bold: true }
   const subtotalSel: { menuId: string; sel: string }[] = []
   hierarki.forEach((h, mi) => {
-    ws.addRow([huruf(mi), `${LABEL_KAT[h.menu.kategori]} · ${h.menu.nama} (${h.menu.jumlah} ${h.menu.satuan})`]).font = { bold: true }
+    ws.addRow([huruf(mi), `${LABEL_KATEGORI[h.menu.kategori]} · ${h.menu.nama} (${h.menu.jumlah} ${h.menu.satuan})`]).font = { bold: true }
     const awal = ws.rowCount + 1
     for (const g of h.grup) {
       for (const k of g.kepala) {
@@ -206,11 +219,16 @@ export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Pr
         const hh = hasilPer.get(it.id)!
         const vol = Number(keTeksDb(b.volume))
         const tautan = selHarga.get(it.id)
-        const r = ws.addRow([n + 1, b.uraian, vol, b.satuan, null, null])
-        r.getCell(3).numFmt = Number.isInteger(vol) ? '#,##0' : '#,##0.####'
+        const r = ws.addRow([n + 1, b.uraian, satuanTampil(b.satuan), vol, null, null])
+        r.getCell(4).numFmt = '#,##0.00####'
         r.getCell(5).value = hh.hargaSatuan === null ? 'Harga belum ada'
           : tautan && it.harga_manual === null ? { formula: tautan.alamat, result: tautan.nilai } : Number(hh.hargaSatuan)
-        r.getCell(6).value = hh.hargaSatuan === null ? null : { formula: `ROUND(C${r.number}*E${r.number},0)`, result: Number(hh.jumlah ?? 0n) }
+        r.getCell(6).value = hh.hargaSatuan === null ? null : { formula: `ROUND(D${r.number}*E${r.number},0)`, result: Number(hh.jumlah ?? 0n) }
+        const t = tkdn?.item.get(it.id)
+        if (t && t.persen !== null && t.nilai !== null) {
+          r.getCell(7).value = tautan && it.harga_manual === null ? { formula: tautan.tkdn, result: des(t.persen) } : des(t.persen)
+          r.getCell(8).value = { formula: `ROUND(F${r.number}*G${r.number}/100,0)`, result: Number(t.nilai) }
+        }
       })
     }
     const akhir = ws.rowCount
@@ -218,29 +236,36 @@ export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Pr
     sub.getCell(6).value = akhir >= awal
       ? { formula: `SUM(F${awal}:F${akhir})`, result: Number(hasil.perMenu[h.menu.id] ?? 0n) }
       : { formula: '0', result: 0 }
+    totalTkdn(sub, `SUM(H${awal}:H${akhir})`, tkdn?.perMenu.get(h.menu.id), 'F', ['G', 'H'])
     sub.font = { bold: true }
     subtotalSel.push({ menuId: h.menu.id, sel: `F${sub.number}` })
   })
   const tot = ws.addRow(['', 'TOTAL', null, null, null, null])
   tot.getCell(6).value = { formula: subtotalSel.length ? `SUM(${subtotalSel.map((s) => s.sel).join(',')})` : '0', result: Number(hasil.total) }
+  totalTkdn(tot, `SUM(${subtotalSel.map((s) => s.sel.replace('F', 'H')).join(',')})`, tkdn?.total, 'F', ['G', 'H'])
   tot.font = { bold: true }
   if (!hasil.lengkap) ws.addRow(['', 'Catatan: sebagian harga dasar belum ada, total belum lengkap.']).font = { italic: true }
-  ws.getColumn(5).numFmt = '#,##0'
-  ws.getColumn(6).numFmt = '#,##0'
+  ws.getColumn(5).numFmt = FORMAT_RP
+  ws.getColumn(6).numFmt = FORMAT_RP
+  if (tkdn) { ws.getColumn(7).numFmt = '0.00'; ws.getColumn(8).numFmt = FORMAT_RP }
 
   // ---------- Rekap ----------
-  wsRekap.columns = [{ width: 6 }, { width: 55 }, { width: 20 }]
+  wsRekap.columns = [{ width: 6 }, { width: 55 }, { width: 20 }, ...(tkdn ? [{ width: 12 }, { width: 20 }] : [])]
   judul(wsRekap, 'REKAPITULASI RENCANA ANGGARAN BIAYA')
-  wsRekap.addRow(['No', 'Uraian Pekerjaan', 'Jumlah']).font = { bold: true }
+  wsRekap.addRow(['No', 'Uraian Pekerjaan', 'Jumlah Harga (Rp)', ...KEPALA_TKDN]).font = { bold: true }
   const awalRekap = wsRekap.rowCount + 1
   hierarki.forEach((h, mi) => {
     const sel = subtotalSel.find((s) => s.menuId === h.menu.id)!.sel
-    wsRekap.addRow([huruf(mi), `${LABEL_KAT[h.menu.kategori]} · ${h.menu.nama} (${h.menu.jumlah} ${h.menu.satuan})`,
+    const r = wsRekap.addRow([huruf(mi), `${LABEL_KATEGORI[h.menu.kategori]} · ${h.menu.nama} (${h.menu.jumlah} ${h.menu.satuan})`,
       { formula: `RAB!${sel}`, result: Number(hasil.perMenu[h.menu.id] ?? 0n) }])
+    totalTkdn(r, `RAB!${sel.replace('F', 'H')}`, tkdn?.perMenu.get(h.menu.id), 'C', ['D', 'E'])
   })
   const totRekap = wsRekap.addRow(['', 'TOTAL', { formula: hierarki.length ? `SUM(C${awalRekap}:C${wsRekap.rowCount})` : '0', result: Number(hasil.total) }])
+  totalTkdn(totRekap, `SUM(E${awalRekap}:E${totRekap.number - 1})`, tkdn?.total, 'C', ['D', 'E'])
   totRekap.font = { bold: true }
-  wsRekap.getColumn(3).numFmt = '#,##0'
+  if (tkdn) { wsRekap.getColumn(4).numFmt = '0.00'; wsRekap.getColumn(5).numFmt = FORMAT_RP }
+  if (tkdn?.total.kurang.length) wsRekap.addRow(['', 'Catatan: sebagian TKDN belum diisi, nilainya belum lengkap.']).font = { italic: true }
+  wsRekap.getColumn(3).numFmt = FORMAT_RP
 
   // ---------- Kurva S rencana ----------
   const jadwal = x.jadwal ?? []
@@ -248,8 +273,8 @@ export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Pr
   wsKs.addRow(['KURVA S RENCANA']).font = { bold: true, size: 13 }
   wsKs.addRow([data.proyek.nama_sekolah + (x.tanggalMulai ? ` · mulai ${x.tanggalMulai}` : '')])
   wsKs.addRow([])
-  if (!jadwal.length) wsKs.addRow(['', 'Isi jadwal pekerjaan (menu Kurva S & jadwal) supaya kurva S rencana terbentuk.']).font = { italic: true }
-  const kepalaKs = wsKs.addRow(['No', 'Uraian', 'Jumlah', 'Bobot (%)', ...Array.from({ length: nMinggu }, (_, i) => `M${i + 1}`)])
+  if (!jadwal.length) wsKs.addRow(['', 'Isi jadwal pekerjaan (halaman Kurva S) supaya kurva S rencana terbentuk.']).font = { italic: true }
+  const kepalaKs = wsKs.addRow(['No', 'Uraian Pekerjaan', 'Jumlah Harga (Rp)', 'Bobot (%)', ...Array.from({ length: nMinggu }, (_, i) => `M${i + 1}`)])
   kepalaKs.font = { bold: true }
   wsKs.columns = [{ width: 5 }, { width: 44 }, { width: 15 }, { width: 10 }, ...Array.from({ length: nMinggu }, () => ({ width: 7 }))]
   const awalKs = wsKs.rowCount + 1
@@ -262,7 +287,7 @@ export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Pr
     const porsi = j ? porsiMingguan(j) : new Map<number, number>()
     const r = wsKs.addRow([++no, it.uraian, Number(hh.jumlah ?? 0n), Math.round(bobot * 10000) / 10000,
       ...Array.from({ length: nMinggu }, (_, m) => (porsi.has(m + 1) ? Math.round(bobot * porsi.get(m + 1)! * 10000) / 10000 : null))])
-    r.getCell(3).numFmt = '#,##0'
+    r.getCell(3).numFmt = FORMAT_RP
   }
   const akhirKs = wsKs.rowCount
   const kolom = (i: number) => { let s = ''; let n = i; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26) } return s }
@@ -276,18 +301,20 @@ export async function tulisRabXlsx(data: DataRab, x: EksporRabTambahan = {}): Pr
   }
   for (const r of [mingguan, kumulatif]) { r.font = { bold: true }; for (let m = 0; m < nMinggu; m++) r.getCell(5 + m).numFmt = '0.00' }
 
-  // ---------- HSPK & Database AHSP (format template impor pustaka) ----------
-  wsHs.columns = [{ width: 14 }, { width: 40 }, { width: 10 }, { width: 10 }, { width: 16 }]
-  wsHs.addRow([...KOLOM_TEMPLATE.SUMBER_DAYA]).font = { bold: true }
-  const sd = new Map<string, { nama: string; jenis: string; satuan: string; harga: number | null }>()
-  for (const k of data.komponen) if (!sd.has(k.kode)) sd.set(k.kode, { nama: k.nama, jenis: k.jenis, satuan: k.satuan, harga: k.harga === null ? null : Number(k.harga) })
-  for (const [kode, v] of [...sd].sort((a, b) => a[0].localeCompare(b[0]))) wsHs.addRow([kode, v.nama, JENIS_TEMPLATE[v.jenis] ?? v.jenis, v.satuan, v.harga])
-  wsHs.getColumn(5).numFmt = '#,##0'
-  wsDb.columns = [{ width: 16 }, { width: 44 }, { width: 8 }, { width: 16 }, { width: 11 }]
-  wsDb.addRow([...KOLOM_TEMPLATE.AHSP]).font = { bold: true }
+  // ---------- Harga Dasar & Daftar Analisa (format template impor pustaka) ----------
+  siapkanLembarImpor(wsHs, 'SUMBER_DAYA')
+  const sd = new Map<string, { nama: string; jenis: JenisSumberDaya; satuan: string; harga: number | null; tkdn: number | null }>()
+  for (const k of data.komponen) if (!sd.has(k.kode)) sd.set(k.kode, { nama: k.nama, jenis: k.jenis, satuan: k.satuan, harga: k.harga === null ? null : Number(k.harga), tkdn: tkdn && k.tkdn_persen != null ? Number(k.tkdn_persen) : null })
+  for (const [kode, v] of [...sd].sort((a, b) => a[0].localeCompare(b[0]))) wsHs.addRow([kode, v.nama, LABEL_JENIS_SD[v.jenis], null, v.satuan, v.harga, v.tkdn])
+  siapkanLembarImpor(wsDb, 'AHSP')
   for (const a of analisa) {
     const kode = x.kodeAhsp?.get(a.ahsp_id) ?? a.ahsp_id.slice(0, 8)
-    for (const k of a.kelompok) for (const b of k.baris) wsDb.addRow([kode, a.uraian, a.satuan, b.kode, des(b.koefisien)])
+    for (const k of a.kelompok) for (const b of k.baris) wsDb.addRow([kode, a.uraian, a.satuan, b.kode, des(b.koefisien), a.overhead])
   }
+  const awalTabel = data.proyek.status_rab === 'draf' ? 5 : 4
+  rataKolom(wsRekap, awalTabel, [2], [3, 5])
+  rataKolom(ws, awalTabel, [2], [6, 8])
+  rataKolom(wsAn, awalTabel, [2], [6, 7, 9])
+  rataKolom(wsKs, 4, [2], [3])
   return (await wb.xlsx.writeBuffer()) as ArrayBuffer
 }

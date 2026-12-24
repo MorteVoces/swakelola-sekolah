@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ambilSemua } from '../../lib/ambil-semua'
 import { supabase } from '../../lib/supabase'
 import type { Ahsp, AhspKomponen, HargaDasar, Pustaka, SumberDaya } from '../../lib/db-types'
-import { keTeksDb } from './desimal'
+import { desDb, keTeksDb } from './desimal'
 import type { AhspImpor, SumberDayaImpor } from './excel-core'
 
 const cek = <T>(r: { data: T | null; error: { message: string } | null }): T => {
@@ -54,6 +54,48 @@ export const simpanAhspCustom = (a: { kode: string; uraian: string; satuan: stri
 
 export async function imporSumberDaya(data: SumberDayaImpor[], daerah: string, tahun: number, pustakaId: string) {
   cek(await supabase.rpc('impor_sumber_daya', { p: data.map((d) => ({ ...d, harga: Number(d.harga) })), p_daerah: daerah, p_tahun: tahun, p_pustaka: pustakaId }))
+}
+
+/** Ubah nama, satuan, kategori, atau TKDN satu sumber daya (kode dan jenis tetap). */
+export async function ubahSumberDaya(id: string, u: Partial<Pick<SumberDaya, 'nama' | 'satuan' | 'kategori' | 'tkdn_persen'>>) {
+  if (!cek<unknown[]>(await supabase.from('sumber_daya').update(u).eq('id', id).select('id')).length) {
+    throw new Error('Tidak tersimpan: material sudah dihapus atau Anda tidak berhak mengubahnya')
+  }
+}
+
+/** Hapus sumber daya; database menolak bila masih dipakai analisa. */
+export async function hapusSumberDaya(id: string) {
+  const r = await supabase.from('sumber_daya').delete().eq('id', id).select('id')
+  if (r.error?.code === '23503') throw new Error('Tidak bisa dihapus: masih dipakai di analisa')
+  if (!cek<unknown[]>(r).length) throw new Error('Tidak terhapus: material sudah tidak ada atau Anda tidak berhak menghapusnya')
+}
+
+/**
+ * Gabungkan `asal` ke `tujuan`: analisa yang memakai asal beralih ke tujuan (koefisien dijumlah bila keduanya dipakai),
+ * harga daerah/tahun yang belum ada di tujuan disalin, lalu asal dihapus. Aman diulang bila terputus di tengah,
+ * karena asal baru dihapus setelah semua analisa beralih.
+ */
+export async function gabungSumberDaya(asal: string, tujuan: string) {
+  const harga = cek<HargaDasar[]>(await supabase.from('harga_dasar').select('*').in('sumber_daya_id', [asal, tujuan]))
+  const ada = new Set(harga.filter((h) => h.sumber_daya_id === tujuan).map((h) => `${h.daerah}|${h.tahun}`))
+  const salin = harga.filter((h) => h.sumber_daya_id === asal && !ada.has(`${h.daerah}|${h.tahun}`))
+  if (salin.length) cek(await supabase.from('harga_dasar').insert(salin.map((h) => ({ sumber_daya_id: tujuan, daerah: h.daerah, tahun: h.tahun, harga: h.harga }))))
+  const perPustaka = new Map<string, AhspLengkap[]>()
+  for (const a of await daftarAhsp()) if (a.komponen.some((k) => k.sumber_daya_id === asal)) perPustaka.set(a.pustaka_id, [...(perPustaka.get(a.pustaka_id) ?? []), a])
+  for (const [pustakaId, daftar] of perPustaka) {
+    cek(await supabase.rpc('impor_ahsp', { p_pustaka: pustakaId, p: daftar.map((a) => ({ kode: a.kode, uraian: a.uraian, satuan: a.satuan, komponen: gantiKomponen(a.komponen, asal, tujuan) })) }))
+  }
+  await hapusSumberDaya(asal)
+}
+
+/** Komponen analisa setelah `asal` diganti `tujuan`; koefisien keduanya dijumlah. */
+export function gantiKomponen(komponen: Pick<AhspKomponen, 'sumber_daya_id' | 'koefisien'>[], asal: string, tujuan: string): { sumber_daya_id: string; koefisien: string }[] {
+  const hasil = new Map<string, bigint>()
+  for (const k of komponen) {
+    const id = k.sumber_daya_id === asal ? tujuan : k.sumber_daya_id
+    hasil.set(id, (hasil.get(id) ?? 0n) + (desDb(k.koefisien) ?? 0n))
+  }
+  return [...hasil].map(([sumber_daya_id, koef]) => ({ sumber_daya_id, koefisien: keTeksDb(koef) }))
 }
 
 export async function imporAhsp(data: AhspImpor[], pustakaId: string) {

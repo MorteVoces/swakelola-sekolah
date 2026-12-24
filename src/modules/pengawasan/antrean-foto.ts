@@ -9,6 +9,8 @@ export interface TagFoto {
   tahap: TahapFoto
   arah: number | null
   keterangan: string
+  /** Laporan harian yang memakai foto, bila bukan tanggal diambil. */
+  tanggal_laporan?: string | null
 }
 
 export interface ItemAntrean {
@@ -35,7 +37,7 @@ export interface BerkasAntrean {
   thumb: Blob
 }
 
-export type BarisFoto = Omit<Foto, 'dibuat_oleh' | 'dibuat_pada'>
+export type BarisFoto = Omit<Foto, 'dibuat_oleh' | 'dibuat_pada' | 'pakai'>
 
 export interface PengirimApi {
   unggahBerkas(path: string, blob: Blob): Promise<void>

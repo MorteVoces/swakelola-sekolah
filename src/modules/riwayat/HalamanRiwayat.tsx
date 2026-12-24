@@ -1,12 +1,12 @@
 // Riwayat perubahan proyek: siapa mengubah apa dan kapan, dengan Urungkan untuk perubahan yang bisa dibalik.
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { useToast } from '../../layout/Toast'
 import { formatTanggal } from '../../lib/format'
 import { useRab } from '../ahsp-rab/api-rab'
 import { tanggalLokal } from '../pengawasan/FotoTanggal'
-import { useProyek } from '../proyek/api'
 import { LABEL_JABATAN } from '../tim/akses-core'
 import { useAnggotaKantor } from '../tim/api'
 import { urungkanRiwayat, useRiwayat } from './api-riwayat'
@@ -23,7 +23,6 @@ export function HalamanRiwayat() {
   const [modul, setModul] = useState('semua')
   const [galat, setGalat] = useState<string | null>(null)
   const [proses, setProses] = useState<number | null>(null)
-  const nama = useProyek(proyekId).data?.proyek.nama_sekolah ?? ''
   const rab = useRab(proyekId).data
   const anggota = useAnggotaKantor().data ?? []
   const q = useRiwayat(proyekId, modul)
@@ -56,7 +55,7 @@ export function HalamanRiwayat() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-end gap-2">
         <div className="mr-auto">
-          <h1 className="text-lg font-semibold">Riwayat perubahan · {nama}</h1>
+          <h1 className="text-lg font-semibold">Riwayat perubahan</h1>
           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Semua isian yang ditambah, diubah, atau dihapus di proyek ini. Urungkan mengembalikan nilai lama selama datanya belum diubah lagi.</p>
         </div>
         <div><label className="label" htmlFor="rw-modul">Modul</label>
@@ -64,11 +63,10 @@ export function HalamanRiwayat() {
             <option value="semua">Semua modul</option>
             {MODUL_RIWAYAT.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
           </select></div>
-        <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
       {galat && <p className="field-error" role="alert">{galat}</p>}
       {q.isLoading ? <div className="card h-40 animate-pulse" aria-label="Memuat riwayat" />
-        : q.isError ? <p className="field-error" role="alert">Riwayat tidak bisa dimuat.</p>
+        : q.isError ? <GalatMuat teks="Riwayat tidak bisa dimuat." />
         : semua.length === 0 ? <p className="card text-sm">Belum ada perubahan tercatat{modul === 'semua' ? '' : ' di modul ini'}.</p>
         : (
           <ul className="space-y-4" aria-label="Riwayat perubahan">

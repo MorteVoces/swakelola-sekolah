@@ -22,6 +22,7 @@ beforeEach(async () => {
   await db.admin(`insert into penugasan (proyek_id, pengguna_id, jabatan) values ($1, $2, 'perencana'), ($1, $3, 'pengawas'), ($4, $5, 'pengawas')`, [p, perencana, pengawas, p2, luar])
   item = await buatItem(p)
   itemLain = await buatItem(p2)
+  await db.admin(`update proyek set status_rab = 'disahkan'`)
 }, 30_000)
 
 const harian = (o: Record<string, unknown> = {}) => JSON.stringify({

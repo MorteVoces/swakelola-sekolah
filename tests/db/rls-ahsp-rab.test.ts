@@ -138,8 +138,9 @@ describe('pustaka AHSP & RAB', () => {
     ).rejects.toThrow(/row-level security/)
   })
 
-  test('hanya Team Leader yang bisa buka_kembali_rab', async () => {
+  test('setelah lapangan mulai hanya Team Leader yang bisa buka_kembali_rab', async () => {
     await db.sebagai(haidar, 'select sahkan_rab($1)', [p1])
+    await db.admin(`insert into laporan_harian (proyek_id, tanggal) values ($1, '2026-08-03')`, [p1])
     await expect(db.sebagai(haidar, 'select buka_kembali_rab($1)', [p1])).rejects.toThrow()
     await db.sebagai(tlA, 'select buka_kembali_rab($1)', [p1])
     const [{ status_rab }] = await db.admin('select status_rab from proyek where id = $1', [p1])

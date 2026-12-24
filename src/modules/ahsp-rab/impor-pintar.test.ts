@@ -1,4 +1,4 @@
-import { parseRabPintar, ringkasImporPintar } from './impor-pintar'
+import { bangunanDariSheet, judulRomawi, kategoriLama, parseRabPintar } from './impor-pintar'
 
 const AHSP = [{ kode: 'A.4.4.1.10', uraian: 'Pemasangan 1 m2 dinding bata merah', satuan: 'm2' }]
 
@@ -27,7 +27,7 @@ test('impor pintar: kepala tabel dikenali, judul → menu, romawi → kelompok, 
   const { data, galat, ringkas } = parseRabPintar(FILE, AHSP)
   expect(galat).toEqual([])
   expect(data.menu).toEqual([
-    { kategori: 'persiapan', nama: 'Pekerjaan Persiapan', jumlah: 1, satuan: 'Ls' },
+    { kategori: 'management', nama: 'Pekerjaan Persiapan', jumlah: 1, satuan: 'Ls' },
     { kategori: 'rehabilitasi', nama: 'Rehabilitasi Ruang Kelas', jumlah: 2, satuan: 'Ruang' },
   ])
   expect(data.item.map((i) => [i.menuIndex, i.kelompok, i.uraian, i.kode_ahsp, String(i.volume), i.harga_manual])).toEqual([
@@ -40,10 +40,11 @@ test('impor pintar: kepala tabel dikenali, judul → menu, romawi → kelompok, 
   expect(ringkas).toEqual({ menu: 2, item: 5, ahsp: 2, lumpsum: 3 })
 })
 
-test('tanpa kepala tabel yang dikenali → galat jelas; baris tanpa harga & tanpa AHSP dilaporkan', () => {
+test('tanpa kepala tabel yang dikenali → galat jelas; baris tanpa harga & tanpa analisa tetap masuk untuk dipilih nanti', () => {
   expect(parseRabPintar([['a', 'b'], [1, 2]], AHSP).galat[0].pesan).toMatch(/kolom Uraian dan Volume/)
   const r = parseRabPintar([['No', 'Uraian', 'Vol', 'Sat', 'Harga Satuan'], [1, 'Pekerjaan aneh', 3, 'm2', null]], AHSP)
-  expect(r.galat).toEqual([{ baris: 2, pesan: 'Pekerjaan aneh: tidak cocok AHSP dan tidak ada harga satuan' }])
+  expect(r.galat).toEqual([])
+  expect(r.data.item[0]).toMatchObject({ uraian: 'Pekerjaan aneh', kode_ahsp: null, harga_manual: 0n })
 })
 
 test('judul C (huruf ketiga) tidak dikira romawi 100; penanda di depan uraian juga dikenali', () => {
@@ -82,8 +83,41 @@ test('review: kategori menu — "Rehabilitasi bangunan" tetap rehabilitasi; pemb
   expect(parseRabPintar(rows, AHSP).data.menu.map((m) => m.kategori)).toEqual(['rehabilitasi', 'bangun_baru', 'bangun_baru', 'rehabilitasi'])
 })
 
-test('review: ringkasan impor menyebut kategori tiap menu supaya salah tebak terlihat sebelum disimpan', () => {
-  const { data } = parseRabPintar(FILE, AHSP)
-  expect(ringkasImporPintar(data, { persiapan: 'Persiapan', bangun_baru: 'Bangun baru', rehabilitasi: 'Rehabilitasi', perabot: 'Perabot' }))
-    .toBe('2 menu (Persiapan: Pekerjaan Persiapan; Rehabilitasi: Rehabilitasi Ruang Kelas), 5 baris (2 cocok AHSP, 3 lumpsum)')
+test('nama sheet jadi nama, jumlah, dan kategori bangunan', () => {
+  const b = (s: string, j = '') => { const r = bangunanDariSheet(s, j); return [r.kategori, r.nama, r.jumlah, r.satuan] }
+  expect(b('RAB 3 R.Kelas', 'PEMBANGUNAN RUANG KELAS')).toEqual(['bangun_baru', 'Ruang Kelas', 3, 'Ruang'])
+  expect(b('RAB Perpus')).toEqual(['rehabilitasi', 'Perpus', 1, 'Ruang'])
+  expect(b('Biaya Managemen', 'Pembangunan')).toEqual(['management', 'Biaya Managemen', 1, 'Ls'])
+  expect(b('Sanitasi')[0]).toBe('sanitasi')
+  expect(b('Mebeler Kelas')[0]).toBe('perabot')
+})
+
+test('satu sheet satu bangunan: romawi jadi judul, huruf jadi sub judul yang mulai lagi dari A di tiap judul', () => {
+  const rows: unknown[][] = [
+    ['No', 'Uraian', 'Volume', 'Sat', 'Harga Satuan'],
+    ['I', 'PEKERJAAN BETON'], ['A', 'Pondasi'], [1, 'Galian', 1, 'm3', 1000], ['B', 'Sloof'], [1, 'Beton', 2, 'm3', 2000],
+    ['II', 'PEKERJAAN ATAP'], ['A', 'Rangka'], [1, 'Baja ringan', 3, 'm2', 3000],
+  ]
+  expect(judulRomawi(rows)).toBe(true)
+  expect(judulRomawi(FILE)).toBe(false)
+  const { data, galat } = parseRabPintar(rows, AHSP, bangunanDariSheet('RAB Perpus', ''))
+  expect(galat).toEqual([])
+  expect(data.menu).toHaveLength(1)
+  expect(data.item.map((i) => i.kelompok)).toEqual(['PEKERJAAN BETON › Pondasi', 'PEKERJAAN BETON › Sloof', 'PEKERJAAN ATAP › Rangka'])
+})
+
+test('huruf kecil di bawah judul romawi = sub judul, bukan bangunan baru (bentuk ekspor aplikasi)', () => {
+  const { data, galat } = parseRabPintar([
+    ['No', 'Uraian', 'Volume', 'Sat', 'Harga Satuan'],
+    ['A', 'RUANG KELAS'], ['I', 'Pekerjaan beton'], ['a', 'Pondasi'], [1, 'Galian', 1, 'm3', 1000], ['b', 'Sloof'], [1, 'Beton', 2, 'm3', 2000],
+    ['B', 'TOILET'], ['I', 'Pekerjaan sanitasi'], [1, 'Kloset', 2, 'bh', 1500000],
+  ], AHSP)
+  expect(galat).toEqual([])
+  expect(data.menu).toHaveLength(2)
+  expect(data.item.map((i) => i.kelompok)).toEqual(['Pekerjaan beton › Pondasi', 'Pekerjaan beton › Sloof', 'Pekerjaan sanitasi'])
+})
+
+test('database lama: Management dan Sanitasi dimasukkan ke kategori yang sudah dikenal', () => {
+  const m = (kategori: 'management' | 'sanitasi' | 'perabot') => ({ kategori, nama: 'X', jumlah: 1, satuan: 'Ls' })
+  expect(kategoriLama({ menu: [m('management'), m('sanitasi'), m('perabot')] }).menu.map((x) => x.kategori)).toEqual(['persiapan', 'bangun_baru', 'perabot'])
 })

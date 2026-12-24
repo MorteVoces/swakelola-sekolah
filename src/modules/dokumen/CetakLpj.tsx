@@ -1,14 +1,18 @@
 // LPJ keuangan final: ringkasan pertanggungjawaban dana bantuan + lampiran BKU per bulan.
 // Semua angka dihitung dari transaksi tercatat (buku resmi), bukan dari RAB.
 import { useParams } from 'react-router-dom'
-import { formatRupiah, formatTanggal } from '../../lib/format'
+import { GalatMuat } from '../../layout/GalatMuat'
+import { angkaRupiah, formatRupiah, formatTanggal } from '../../lib/format'
 import { terbilang } from '../../lib/terbilang'
-import { kebutuhanSumberDaya } from '../ahsp-rab/ahsp-core'
 import { useRab } from '../ahsp-rab/api-rab'
-import { kelompokKebutuhan } from '../ahsp-rab/HalamanKebutuhan'
-import { keBarisRab } from '../ahsp-rab/rab-data'
+import { useCco } from '../cco/api-cco'
+import { anggaranPerKomponen } from '../keuangan/anggaran-core'
+import { kaitanTransaksi, sebutBukti } from '../keuangan/bukti-core'
+import { denganNomor } from '../keuangan/kuitansi-core'
+import { akhirBulan } from '../keuangan/tutup-core'
+import { hariIniIso } from '../pengawasan/ringkas'
 import { useKeuangan } from '../keuangan/api-keuangan'
-import { bukuKas, jenisBukti, LABEL_KATEGORI_TRX, rekapLpj } from '../keuangan/keuangan-core'
+import { bukuKas, rekapLpj } from '../keuangan/keuangan-core'
 import { usePbj } from '../pbj/api-pbj'
 import { langkahPbj } from '../pbj/pbj-core'
 import { useProyek } from '../proyek/api'
@@ -16,13 +20,12 @@ import { tanggalSelesai } from '../proyek/proyek-core'
 import { BlokTandaTangan } from './BlokTandaTangan'
 import { HalamanA4 } from './HalamanA4'
 import { KopSekolah } from './KopSekolah'
+import { JudulDok } from './TeksUbah'
 import { namaFileDokumen } from './nama-file'
 
 const rp = (n: number) => formatRupiah(n)
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const namaBulan = (b: string) => { const [y, m] = b.split('-').map(Number); return `${BULAN[m - 1]} ${y}` }
-const akhirBulan = (b: string) => { const [y, m] = b.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10) }
-const BUKTI = { nota: 'Nota', kwitansi: 'Kwitansi', spk: 'SPK' }
 const TTD = [
   { judul: 'Bendahara', peran: 'bendahara' as const },
   { judul: 'Ketua P2SP', peran: 'ketua_p2sp' as const },
@@ -35,23 +38,29 @@ export function HalamanCetakLpj() {
   const qK = useKeuangan(id!)
   const qR = useRab(id!)
   const qB = usePbj(id!)
+  const qC = useCco(id!)
   if (qP.isLoading || qK.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
-  if (!qP.data || !qK.data) return <p className="list-row text-sm" role="alert">Data tidak bisa dimuat.</p>
+  if (!qP.data || !qK.data) return <GalatMuat teks="Data tidak bisa dimuat." />
   const { proyek, pejabat } = qP.data
-  const k = qK.data
+  const k = { ...qK.data, transaksi: denganNomor(qK.data.transaksi) }
   const tglTrx = k.transaksi.map((t) => t.tanggal).concat(k.pajak.flatMap((p) => (p.disetor_pada ? [p.disetor_pada] : []))).sort()
   const selesai = proyek.tanggal_mulai && proyek.durasi_hari ? tanggalSelesai(proyek.tanggal_mulai, proyek.durasi_hari) : null
-  const sampai = [selesai, tglTrx[tglTrx.length - 1]].filter((x): x is string => !!x).sort().pop() ?? new Date().toISOString().slice(0, 10)
+  const hariIni = hariIniIso()
+  // Posisi laporan: hari ini selama pekerjaan berjalan, lalu berhenti di tanggal selesai; tidak pernah tanggal yang belum terjadi
+  const sampai = [selesai && selesai < hariIni ? selesai : hariIni, tglTrx[tglTrx.length - 1] ?? ''].sort().pop()!
   const r = rekapLpj(k.transaksi, k.pajak, sampai)
-  const anggaran = qR.data ? new Map(kelompokKebutuhan(kebutuhanSumberDaya(keBarisRab(qR.data.item, qR.data.komponen))).map((g) => [g.jenis, Number(g.subtotal)])) : null
+  if (qR.isLoading || qC.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
+  if (!qR.data || !qC.data) return <GalatMuat teks="RAB tidak bisa dimuat." />
+  const komponen = anggaranPerKomponen(qR.data, qC.data, k.transaksi)
+  const kaitan = kaitanTransaksi(k)
   const pbjPerTrx = new Map((qB.data ?? []).filter((p) => p.transaksi_id).map((p) => [p.transaksi_id!, p]))
   const keluar = k.transaksi.filter((t) => t.jenis === 'keluar').sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.id.localeCompare(b.id))
-  const totalAnggaran = anggaran ? [...anggaran.values()].reduce((a, b) => a + b, 0) : 0
+  const totalAnggaran = komponen.reduce((a, b) => a + b.anggaran, 0)
 
   return (
     <HalamanA4 namaFile={namaFileDokumen('LPJ Keuangan', proyek.nama_sekolah)}>
       <KopSekolah proyek={proyek} />
-      <p className="dok-judul">LAPORAN PERTANGGUNGJAWABAN PENGGUNAAN DANA<br />PROGRAM REVITALISASI SATUAN PENDIDIKAN TAHUN {proyek.tahun_anggaran}</p>
+      <JudulDok teks={`LAPORAN PERTANGGUNGJAWABAN PENGGUNAAN DANA\nPROGRAM REVITALISASI SATUAN PENDIDIKAN TAHUN ${proyek.tahun_anggaran}`} />
       <table className="dok-identitas"><tbody>
         <tr><td>Nomor SK / PKS</td><td>:</td><td>{proyek.nomor_sk ?? '—'} / {proyek.nomor_pks ?? '—'}</td></tr>
         <tr><td>Nilai bantuan</td><td>:</td><td>{rp(proyek.nilai_bantuan)}</td></tr>
@@ -64,22 +73,22 @@ export function HalamanCetakLpj() {
         <thead><tr><th>No</th><th>Tanggal</th><th>Uraian</th><th>Jumlah (Rp)</th></tr></thead>
         <tbody>
           {k.transaksi.filter((t) => t.jenis === 'masuk').sort((a, b) => a.tanggal.localeCompare(b.tanggal)).map((t, n) => (
-            <tr key={t.id}><td className="dok-tengah">{n + 1}</td><td className="dok-tengah">{formatTanggal(t.tanggal)}</td><td>{t.uraian}</td><td className="num">{rp(t.nominal)}</td></tr>
+            <tr key={t.id}><td className="dok-tengah">{n + 1}</td><td className="dok-tengah">{formatTanggal(t.tanggal)}</td><td>{t.uraian}</td><td className="num">{angkaRupiah(t.nominal)}</td></tr>
           ))}
-          <tr className="dok-total"><td colSpan={3}>Jumlah penerimaan</td><td className="num">{rp(r.masuk)}</td></tr>
+          <tr className="dok-total"><td colSpan={3}>Jumlah penerimaan</td><td className="num">{angkaRupiah(r.masuk)}</td></tr>
         </tbody>
       </table>
 
       <p className="dok-subjudul">2. Penggunaan dana per komponen</p>
       <table className="dok-tabel">
-        <thead><tr><th>No</th><th>Komponen</th>{anggaran && <th>Anggaran RAB (Rp)</th>}<th>Realisasi (Rp)</th><th>% dari penerimaan</th></tr></thead>
+        <thead><tr><th>No</th><th>Komponen</th><th>Anggaran RAB (Rp)</th><th>Realisasi (Rp)</th><th>% dari penerimaan</th></tr></thead>
         <tbody>
-          {r.perKategori.map((x, n) => (
-            <tr key={x.kategori}><td className="dok-tengah">{n + 1}</td><td>{LABEL_KATEGORI_TRX[x.kategori]}</td>
-              {anggaran && <td className="num">{x.kategori === 'bahan' || x.kategori === 'upah' || x.kategori === 'alat' ? rp(anggaran.get(x.kategori) ?? 0) : '—'}</td>}
-              <td className="num">{rp(x.nominal)}</td><td className="num">{r.masuk ? `${Math.round((x.nominal / r.masuk) * 1000) / 10}%` : '—'}</td></tr>
+          {komponen.map((x, n) => (
+            <tr key={x.kunci}><td className="dok-tengah">{n + 1}</td><td>{x.label}</td>
+              <td className="num">{angkaRupiah(x.anggaran)}</td>
+              <td className="num">{angkaRupiah(x.realisasi)}</td><td className="num">{r.masuk ? `${(Math.round((x.realisasi / r.masuk) * 1000) / 10).toLocaleString('id-ID')}%` : '—'}</td></tr>
           ))}
-          <tr className="dok-total"><td colSpan={2}>Jumlah pengeluaran</td>{anggaran && <td className="num">{rp(totalAnggaran)}</td>}<td className="num">{rp(r.keluar)}</td><td className="num">{r.masuk ? `${Math.round((r.keluar / r.masuk) * 1000) / 10}%` : '—'}</td></tr>
+          <tr className="dok-total"><td colSpan={2}>Jumlah pengeluaran</td><td className="num">{angkaRupiah(totalAnggaran)}</td><td className="num">{angkaRupiah(r.keluar)}</td><td className="num">{r.masuk ? `${(Math.round((r.keluar / r.masuk) * 1000) / 10).toLocaleString('id-ID')}%` : '—'}</td></tr>
         </tbody>
       </table>
 
@@ -98,23 +107,23 @@ export function HalamanCetakLpj() {
       <p className="dok-subjudul">4. Rekapitulasi per bulan</p>
       <table className="dok-tabel">
         <thead><tr><th>Bulan</th><th>Penerimaan (Rp)</th><th>Pengeluaran (Rp)</th><th>Saldo akhir (Rp)</th></tr></thead>
-        <tbody>{r.perBulan.map((b) => <tr key={b.bulan}><td>{namaBulan(b.bulan)}</td><td className="num">{rp(b.masuk)}</td><td className="num">{rp(b.keluar)}</td><td className="num">{rp(b.saldo)}</td></tr>)}</tbody>
+        <tbody>{r.perBulan.map((b) => <tr key={b.bulan}><td>{namaBulan(b.bulan)}</td><td className="num">{angkaRupiah(b.masuk)}</td><td className="num">{angkaRupiah(b.keluar)}</td><td className="num">{angkaRupiah(b.saldo)}</td></tr>)}</tbody>
       </table>
       <p className="text-xs">Penerimaan dan pengeluaran per bulan termasuk pajak yang dipungut dan disetor; pindah buku antara bank dan kas tunai tidak dihitung.</p>
 
       <p className="dok-subjudul">5. Daftar bukti pengeluaran</p>
       <table className="dok-tabel">
-        <thead><tr><th>No</th><th>Tanggal</th><th>No. bukti</th><th>Uraian</th><th>Jenis bukti</th><th>PBJ</th><th>Jumlah (Rp)</th></tr></thead>
+        <thead><tr><th>No</th><th>Tanggal</th><th>No. bukti</th><th>Uraian</th><th>Bukti</th><th>PBJ</th><th>Jumlah (Rp)</th></tr></thead>
         <tbody>
           {keluar.map((t, n) => {
             const pbj = pbjPerTrx.get(t.id)
             const l = pbj ? langkahPbj(pbj).filter((x) => x.selesai).length : 0
             return (
               <tr key={t.id}><td className="dok-tengah">{n + 1}</td><td className="dok-tengah">{formatTanggal(t.tanggal)}</td><td>{t.nomor_bukti}</td><td>{t.uraian}</td>
-                <td className="dok-tengah">{BUKTI[jenisBukti(t.nominal)]}</td><td className="dok-tengah">{pbj ? `${l}/7` : '—'}</td><td className="num">{rp(t.nominal)}</td></tr>
+                <td>{sebutBukti(t, kaitan)}</td><td className="dok-tengah">{pbj ? `${l}/7` : '—'}</td><td className="num">{angkaRupiah(t.nominal)}</td></tr>
             )
           })}
-          <tr className="dok-total"><td colSpan={6}>Jumlah</td><td className="num">{rp(r.keluar)}</td></tr>
+          <tr className="dok-total"><td colSpan={6}>Jumlah</td><td className="num">{angkaRupiah(r.keluar)}</td></tr>
         </tbody>
       </table>
 
@@ -126,16 +135,16 @@ export function HalamanCetakLpj() {
         const buku = bukuKas(k.transaksi, 'semua', `${b.bulan}-01`, akhir, k.pajak)
         return (
           <div key={b.bulan} className="dok-halaman-baru">
-            <p className="dok-judul">LAMPIRAN · BUKU KAS UMUM<br />BULAN {namaBulan(b.bulan).toUpperCase()}</p>
+            <JudulDok kunci={`judul-bku-${b.bulan}`} teks={`LAMPIRAN · BUKU KAS UMUM\nBULAN ${namaBulan(b.bulan).toUpperCase()}`} />
             <table className="dok-tabel">
               <thead><tr><th>Tanggal</th><th>No. bukti</th><th>Uraian</th><th>Debet (Rp)</th><th>Kredit (Rp)</th><th>Saldo (Rp)</th></tr></thead>
               <tbody>
-                <tr><td /><td /><td>Saldo awal</td><td /><td /><td className="num">{rp(buku.saldoAwal)}</td></tr>
+                <tr><td /><td /><td>Saldo awal</td><td /><td /><td className="num">{angkaRupiah(buku.saldoAwal)}</td></tr>
                 {buku.baris.map((x) => (
                   <tr key={x.id}><td className="dok-tengah">{formatTanggal(x.tanggal)}</td><td>{x.nomor_bukti}</td><td>{x.uraian}</td>
-                    <td className="num">{x.debet ? rp(x.debet) : ''}</td><td className="num">{x.kredit ? rp(x.kredit) : ''}</td><td className="num">{rp(x.saldo)}</td></tr>
+                    <td className="num">{x.debet ? angkaRupiah(x.debet) : ''}</td><td className="num">{x.kredit ? angkaRupiah(x.kredit) : ''}</td><td className="num">{angkaRupiah(x.saldo)}</td></tr>
                 ))}
-                <tr className="dok-total"><td colSpan={3}>Jumlah</td><td className="num">{rp(buku.totalDebet)}</td><td className="num">{rp(buku.totalKredit)}</td><td className="num">{rp(buku.saldoAkhir)}</td></tr>
+                <tr className="dok-total"><td colSpan={3}>Jumlah</td><td className="num">{angkaRupiah(buku.totalDebet)}</td><td className="num">{angkaRupiah(buku.totalKredit)}</td><td className="num">{angkaRupiah(buku.saldoAkhir)}</td></tr>
               </tbody>
             </table>
           </div>

@@ -58,6 +58,8 @@ export interface JadwalRevisi {
   dibuat_pada: string
   diputus_oleh: string | null
   diputus_pada: string | null
+  /** Alasan Team Leader menolak. */
+  catatan?: string
 }
 export interface Mc0 { proyek_id: string; tanggal: string; nomor: string; notulen: string }
 export interface Mc0Item { proyek_id: string; rab_item_id: string; volume: number | string; keterangan: string }

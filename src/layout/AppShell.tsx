@@ -3,30 +3,20 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ArrowLeft, Menu } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useSesi } from '../auth/useSesi'
 import { Breadcrumb } from './Breadcrumb'
 import { Dock } from './Dock'
-import { proyekDariPath } from './nav-core'
+import { useDaftarProyek } from '../modules/proyek/api'
+import { judulTab, proyekDariPath } from './nav-core'
 import { PemilihProyek, Sidebar } from './Sidebar'
+import { useLayarHp } from './useLayarHp'
 
 const KUNCI_SIDEBAR = 'rs-sidebar-kecil'
-const KUERI_HP = '(max-width: 767px)'
-
-/** Layar HP (laci sidebar) atau laptop (sidebar tetap). */
-function useLayarHp(): boolean {
-  const [hp, setHp] = useState(() => window.matchMedia?.(KUERI_HP).matches ?? false)
-  useEffect(() => {
-    const ubah = () => setHp(window.matchMedia?.(KUERI_HP).matches ?? false)
-    const m = window.matchMedia?.(KUERI_HP)
-    m?.addEventListener?.('change', ubah)
-    window.addEventListener('resize', ubah) // cadangan: sebagian peramban tidak mengirim 'change'
-    return () => { m?.removeEventListener?.('change', ubah); window.removeEventListener('resize', ubah) }
-  }, [])
-  return hp
-}
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const proyekId = proyekDariPath(pathname)
+  const tl = !!useSesi().pengguna?.team_leader
   const hp = useLayarHp()
   const [laci, setLaci] = useState(false)
   const [kecil, setKecil] = useState(() => localStorage.getItem(KUNCI_SIDEBAR) === '1')
@@ -42,10 +32,22 @@ export function AppShell({ children }: { children: ReactNode }) {
     document.addEventListener('keydown', esc)
     return () => document.removeEventListener('keydown', esc)
   }, [laciTerbuka])
+  const utama = useRef<HTMLElement>(null)
+  const proyek = useDaftarProyek().data?.find((p) => p.id === proyekId)
+  const namaProyek = proyek?.nama_sekolah
+  useEffect(() => { document.title = judulTab(pathname + search, namaProyek) }, [pathname, search, namaProyek])
+  // Pindah halaman: fokus ikut ke isi halaman baru, kecuali halaman itu sudah memfokuskan isiannya sendiri
+  const pathLama = useRef(pathname)
+  useEffect(() => {
+    if (pathLama.current === pathname) return
+    pathLama.current = pathname
+    if (!utama.current?.contains(document.activeElement)) utama.current?.focus({ preventScroll: true })
+  }, [pathname])
   const ubahKecil = (k: boolean) => { setKecil(k); localStorage.setItem(KUNCI_SIDEBAR, k ? '1' : '0') }
 
   return (
     <div className="min-h-screen">
+      <button type="button" className="btn lewati no-print" onClick={() => utama.current?.focus()}>Lewati ke isi halaman</button>
       <header className="app-topbar no-print" inert={laciTerbuka}>
         <button ref={tombolMenu} type="button" className="btn btn-icon shrink-0" style={{ width: 40, height: 40 }} aria-label="Buka menu navigasi" aria-expanded={laciTerbuka} onClick={() => setLaci(true)}>
           <Menu size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -60,7 +62,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       {laci && <div className="sidebar-backdrop no-print md:hidden" onClick={() => setLaci(false)} aria-hidden="true" />}
       <Sidebar ref={refLaci} terbuka={laci} kecil={kecil} tersembunyi={hp && !laci} onTutup={() => setLaci(false)} onKecil={ubahKecil} />
       <div className={`app-main-wrap${kecil ? ' sidebar-kecil' : ''}`} inert={laciTerbuka}>
-        <main className={`app-main${proyekId ? ' ada-dock' : ''}`}>{proyekId && <Breadcrumb />}{children}</main>
+        <main ref={utama} tabIndex={-1} className={`app-main${proyekId ? ' ada-dock' : ''}`}>{proyekId && <Breadcrumb />}
+          {proyek?.diarsipkan_pada && (
+            <div className="pita-status is-perhatian no-print mb-3" role="status">
+              <p className="grow min-w-0 text-sm"><strong>Proyek ini diarsipkan dan hanya bisa dibaca.</strong> {tl ? 'Kembalikan dulu kalau isinya perlu diubah.' : 'Minta Team Leader mengembalikannya kalau isinya perlu diubah.'}</p>
+              {tl && <Link to={`/proyek/${proyekId}/info`} className="btn btn-sm">Buka data sekolah</Link>}
+            </div>
+          )}
+          {children}</main>
         {proyekId && !laci && <div className={kecil ? 'sidebar-kecil' : undefined}><Dock proyekId={proyekId} /></div>}
       </div>
     </div>

@@ -1,6 +1,6 @@
 // Mesin hitung AHSP & RAB — murni (tanpa React/Supabase), aritmetika desimal tepat. Spec §5 modul ahsp-rab.
 import type { JenisSumberDaya } from '../../lib/db-types'
-import { dariRupiah, jumlah, kali, keRupiah, parseDes, persen, type Des } from './desimal'
+import { dariRupiah, desDb, jumlah, kali, keRupiah, persen, type Des } from './desimal'
 
 export interface Komponen {
   sumber_daya_id: string
@@ -10,6 +10,8 @@ export interface Komponen {
   satuan: string
   koefisien: Des
   harga: bigint | null
+  /** TKDN (%); kosong = belum diisi. Tidak memengaruhi harga. */
+  tkdn?: Des | null
 }
 
 /**
@@ -20,7 +22,7 @@ export function rincianAhsp(k: Komponen[], overheadPersen = 0): { d: bigint | nu
   const kurang = k.filter((x) => x.harga === null).map((x) => x.kode)
   if (kurang.length) return { d: null, e: null, f: null, kurang }
   const d = jumlah(k.map((x) => kali(x.koefisien, dariRupiah(x.harga!))))
-  const op = (parseDes(overheadPersen) ?? 0n) / 100n
+  const op = (desDb(overheadPersen) ?? 0n) / 100n
   const e = kali(d, op)
   return { d: keRupiah(d), e: keRupiah(e), f: keRupiah(d + e), kurang: [] }
 }
@@ -41,6 +43,8 @@ export interface BarisRab {
   komponen: Komponen[]
   /** Overhead + profit (%) analisa baris ini; kosong = 0. */
   overhead?: number
+  /** TKDN (%) yang diketik untuk item berharga langsung. */
+  tkdn?: Des | null
 }
 
 export interface HasilBaris {
@@ -65,7 +69,7 @@ export function hitungRab(baris: BarisRab[]): HasilRab {
       b.harga_manual !== null
         ? { harga: b.harga_manual, kurang: [] }
         : b.komponen.length === 0
-          ? { harga: null, kurang: ['(AHSP tanpa komponen)'] }
+          ? { harga: null, kurang: ['(analisa tanpa komponen)'] }
           : hargaSatuanAhsp(b.komponen, b.overhead ?? 0)
     return {
       id: b.id,
@@ -84,6 +88,13 @@ export function hitungRab(baris: BarisRab[]): HasilRab {
   const bobot: Record<string, Des> = {}
   for (const h of hasil) bobot[h.id] = persen(dariRupiah(h.jumlah ?? 0n), dariRupiah(total))
   return { baris: hasil, perMenu, total, lengkap: hasil.every((h) => h.jumlah !== null), bobot }
+}
+
+/** Biaya langsung per satuan pekerjaan menurut jenis sumber daya (perbandingan saja, tidak dibulatkan). */
+export function biayaPerJenis(b: Pick<BarisRab, 'komponen'>): Record<JenisSumberDaya, number> {
+  const per: Record<JenisSumberDaya, number> = { bahan: 0, upah: 0, alat: 0 }
+  for (const k of b.komponen) if (k.harga !== null) per[k.jenis] += Number(kali(k.koefisien, dariRupiah(k.harga)))
+  return per
 }
 
 export interface Kebutuhan {

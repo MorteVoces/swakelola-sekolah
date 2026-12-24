@@ -1,6 +1,7 @@
 import type React from 'react'
 import { render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { vi } from 'vitest'
 import {
   HalamanCetakBulanan, HalamanCetakHarian, HalamanCetakKurvaS, HalamanCetakMc0, HalamanCetakMingguan, HalamanCetakMingguanFasilitator, HalamanCetakPendahuluan,
@@ -46,6 +47,7 @@ vi.mock('../tim/api', () => ({
   useAnggotaKantor: () => ({ data: [{ id: 'u2', nama: 'Budi Pengawas' }] }),
 }))
 
+const AlamatKini = () => <span data-testid="alamat">{useLocation().pathname}</span>
 const tampil = (path: string, pola: string, el: React.ReactElement) => render(
   <MemoryRouter initialEntries={[path]}><Routes><Route path={pola} element={el} /></Routes></MemoryRouter>,
 )
@@ -111,7 +113,7 @@ test('laporan pendahuluan melampirkan maksimal 6 foto 0% per ruang, urut arah, t
 test('mingguan format P2SP: baris per menu dengan biaya, bobot, progres volume & bobot tercapai; TTD kepala sekolah, pengawas, pelaksana', () => {
   tampil('/proyek/p1/cetak/mingguan/1', '/proyek/:id/cetak/mingguan/:minggu', <HalamanCetakMingguan />)
   const baris = screen.getByRole('row', { name: /Rehabilitasi · Ruang Kelas 1/ })
-  expect(baris).toHaveTextContent('Rp 15.000.000')
+  expect(baris).toHaveTextContent('15.000.000,00')
   expect(baris).toHaveTextContent('100%')
   expect(baris).toHaveTextContent('25%')
   expect(screen.getByRole('row', { name: /TOTAL BIAYA/ })).toHaveTextContent('25%')
@@ -124,7 +126,7 @@ test('mingguan versi fasilitator: bobot dan progres per menu, foto per menu, lal
   expect(screen.getByText(/LAPORAN MINGGUAN FASILITATOR/)).toBeInTheDocument()
   expect(screen.getAllByText('1 (Satu)', { selector: 'td' }).length).toBeGreaterThan(0)
   expect(screen.getByRole('row', { name: /^1 Ruang Kelas 1/ })).toHaveTextContent('25%')
-  expect(screen.getByRole('img', { name: 'Menu 1 · Ruang Kelas 1' })).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: 'Ruang 1 · Ruang Kelas 1' })).toBeInTheDocument()
   expect(screen.getByText(/LAPORAN HARIAN/)).toBeInTheDocument()
   expect(screen.getByText('Rabu')).toBeInTheDocument()
   expect(screen.getByText('Pasangan bata: 25 m2')).toBeInTheDocument()
@@ -137,7 +139,17 @@ test('kurva S templat klasik: jadwal pelaksanaan dengan bobot per minggu, kelomp
   expect(within(t).getByText(/Pekerjaan dinding/)).toBeInTheDocument()
   const kum = within(t).getAllByRole('row').find((r) => r.textContent?.startsWith('Rencana kumulatif'))!
   expect(kum).toHaveTextContent('100')
-  expect(screen.getByRole('link', { name: 'Templat standar' })).toBeInTheDocument()
+})
+
+test('ganti templat kurva S tetap di halaman yang sama', async () => {
+  // Seperti di halaman Cetak: lembar dirender di dalam halaman lain
+  render(<MemoryRouter initialEntries={['/proyek/p1/laporan']}><AlamatKini /><Routes location="/proyek/p1/cetak/kurva-s"><Route path="/proyek/:id/cetak/kurva-s" element={<HalamanCetakKurvaS />} /></Routes></MemoryRouter>)
+  expect(screen.getByText('KURVA S RENCANA DAN REALISASI')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Templat klasik' }))
+  expect(screen.getByText('JADWAL PELAKSANAAN PEKERJAAN (KURVA S)')).toBeInTheDocument()
+  expect(screen.getByTestId('alamat')).toHaveTextContent('/proyek/p1/laporan')
+  await userEvent.click(screen.getByRole('button', { name: 'Templat standar' }))
+  expect(screen.getByText('KURVA S RENCANA DAN REALISASI')).toBeInTheDocument()
 })
 
 test('laporan pendahuluan memuat foto eksterior bangunan: tampak depan, belakang, kanan, kiri', () => {
@@ -157,4 +169,16 @@ test('laporan pendahuluan: sekolah dengan beberapa bangunan dicetak per bangunan
     expect(within(sek).getByRole('img', { name: 'Gedung A · Tampak depan' })).toBeInTheDocument()
     expect(within(sek).getByRole('img', { name: 'Gedung B · Tampak kiri' })).toBeInTheDocument()
   } finally { eks.data = [{ bangunan: 'Bangunan 1', sisi: 'depan', foto_id: 'f1' }] }
+})
+
+test('mingguan fasilitator bisa dipecah: ringkasan saja, atau satu laporan harian saja', () => {
+  const pola = '/proyek/:id/cetak/mingguan/:minggu/fasilitator'
+  const { unmount } = tampil('/proyek/p1/cetak/mingguan/1/fasilitator?bagian=ringkasan', pola, <HalamanCetakMingguanFasilitator />)
+  expect(screen.getByText(/LAPORAN MINGGUAN FASILITATOR/)).toBeInTheDocument()
+  expect(screen.queryByText(/LAPORAN HARIAN/)).toBeNull()
+  unmount()
+  tampil('/proyek/p1/cetak/mingguan/1/fasilitator?harian=2026-08-05', pola, <HalamanCetakMingguanFasilitator />)
+  expect(screen.queryByText(/LAPORAN MINGGUAN FASILITATOR/)).toBeNull()
+  expect(screen.getByText(/LAPORAN HARIAN/)).toBeInTheDocument()
+  expect(screen.getByText('Pasangan bata: 25 m2')).toBeInTheDocument()
 })

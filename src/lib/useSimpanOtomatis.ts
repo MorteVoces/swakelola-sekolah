@@ -102,7 +102,7 @@ export function useSimpanOtomatis<T>({ nilai, valid, simpan, pulihkan, label, je
     }
   }, [])
 
-  usePenjagaKeluar(status !== 'tersimpan')
+  usePenjagaKeluar(status !== 'tersimpan', { pindah: false })
 
   /** Kirim sekarang tanpa menunggu jeda; true bila isian terakhir tersimpan. */
   const simpanSekarang = useCallback((): Promise<boolean> => {

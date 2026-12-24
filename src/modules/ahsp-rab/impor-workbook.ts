@@ -12,6 +12,7 @@ export interface SheetMentah {
   rows: unknown[][]
   /** Teks rumus per sel (hanya dibaca untuk sheet rekap), untuk tahu sheet RAB mana yang dirujuk. */
   rumus?: (string | null)[][]
+  tersembunyi?: boolean
 }
 
 export interface SheetRab {
@@ -23,6 +24,7 @@ export interface SheetRab {
   total: bigint
   /** Dirujuk sheet rekap (dicentang otomatis) */
   dirujukRekap: boolean
+  tersembunyi?: boolean
 }
 
 export interface HasilWorkbook {
@@ -50,14 +52,22 @@ const ROMAWI = /^[IVXLC]+\.?$/
 
 function cariSheet(sheets: SheetMentah[], re: RegExp) { return sheets.find((s) => re.test(s.nama.trim())) }
 
+/** TKDN ditulis sebagai pecahan (0,8) atau persen (80). */
+function persenTkdn(v: unknown): string | undefined {
+  const t = angka(v)
+  if (t === null) return undefined
+  const p = Math.round((t <= 1 ? t * 100 : t) * 100) / 100
+  return p >= 0 && p <= 100 ? String(p) : undefined
+}
+
 // ---------- Bahan ----------
-interface Sd { nama: string; jenis: JenisSumberDaya; satuan: string; harga: number | null; kategori?: string; kode?: string }
+interface Sd { nama: string; jenis: JenisSumberDaya; satuan: string; harga: number | null; kategori?: string; kode?: string; tkdn?: string }
 
 function bacaBahan(rows: unknown[][]): Sd[] {
   const hasil: Sd[] = []
   let jenis: JenisSumberDaya | null = null
   let kategori: string | undefined
-  let kol = { nama: 1, spek: -1, satuan: -1, harga: 4 }
+  let kol = { nama: 1, spek: -1, satuan: -1, harga: 4, tkdn: -1 }
   for (const r of rows) {
     const awal = teks(r[0]).toUpperCase()
     if (/STANDAR HARGA (SATUAN )?UPAH|HARGA UPAH/.test(awal) && !r.slice(1).some((x) => teks(x))) { jenis = 'upah'; kategori = undefined; continue }
@@ -67,7 +77,7 @@ function bacaBahan(rows: unknown[][]): Sd[] {
     if (awal === 'NO' || awal === 'NO.') {
       const kepala = r.map((x) => teks(x).toUpperCase())
       const i = (re: RegExp) => kepala.findIndex((x) => re.test(x))
-      kol = { nama: Math.max(1, i(/URAIAN|NAMA|BAHAN|KEAHLIAN/)), spek: i(/SPESIFIKASI/), satuan: i(/^SATUAN/), harga: i(/HARGA/) }
+      kol = { nama: Math.max(1, i(/URAIAN|NAMA|BAHAN|KEAHLIAN/)), spek: i(/SPESIFIKASI/), satuan: i(/^SATUAN/), harga: i(/HARGA/), tkdn: i(/^TKDN/) }
       continue
     }
     const nama = teks(r[kol.nama])
@@ -79,17 +89,19 @@ function bacaBahan(rows: unknown[][]): Sd[] {
       continue
     }
     const spek = kol.spek >= 0 ? teks(r[kol.spek]) : ''
+    const tkdn = kol.tkdn >= 0 ? persenTkdn(r[kol.tkdn]) : undefined
     hasil.push({
       nama: spek && !nama.toLowerCase().includes(spek.toLowerCase()) ? `${nama} ${spek}` : nama,
       jenis, satuan: kol.satuan >= 0 ? teks(r[kol.satuan]) : jenis === 'upah' ? 'OH' : '', harga,
       ...(jenis === 'bahan' && kategori ? { kategori } : {}),
+      ...(tkdn ? { tkdn } : {}),
     })
   }
   return hasil
 }
 
 // ---------- Analisa Harga ----------
-interface KomponenMentah { nama: string; kode: string; satuan: string; koef: number; harga: number; jenis: JenisSumberDaya }
+interface KomponenMentah { nama: string; kode: string; satuan: string; koef: number; harga: number; jenis: JenisSumberDaya; tkdn?: string }
 interface AnalisaMentah { kode: string; uraian: string; satuan: string; op: number; komponen: KomponenMentah[]; g: number | null }
 
 const nilaiLabel = (r: unknown[]) => {
@@ -101,7 +113,7 @@ function bacaAnalisa(rows: unknown[][]): AnalisaMentah[] {
   const hasil: AnalisaMentah[] = []
   let a: AnalisaMentah | null = null
   let jenis: JenisSumberDaya | null = null
-  let kol = { uraian: 2, kode: 9, satuan: 10, koef: 11, harga: 12, jumlah: 13 }
+  let kol = { uraian: 2, kode: 9, satuan: 10, koef: 11, harga: 12, jumlah: 13, tkdn: -1 }
   const selesai = () => { if (a) hasil.push(a); a = null; jenis = null }
   for (const r of rows) {
     const label = teks(r[1]).toLowerCase()
@@ -112,7 +124,7 @@ function bacaAnalisa(rows: unknown[][]): AnalisaMentah[] {
     if (label === 'no') {
       const kepala = r.map((x) => teks(x).toUpperCase())
       const i = (re: RegExp, cadang: number) => { const j = kepala.findIndex((x) => re.test(x)); return j >= 0 ? j : cadang }
-      kol = { uraian: i(/^URAIAN/, 2), kode: i(/^KODE/, 9), satuan: i(/^SATUAN/, 10), koef: i(/KOEF/, 11), harga: i(/HARGA SATUAN/, 12), jumlah: i(/JUMLAH/, 13) }
+      kol = { uraian: i(/^URAIAN/, 2), kode: i(/^KODE/, 9), satuan: i(/^SATUAN/, 10), koef: i(/KOEF/, 11), harga: i(/HARGA SATUAN/, 12), jumlah: i(/JUMLAH/, 13), tkdn: i(/^NILAI TKDN/, -1) }
       continue
     }
     const huruf = teks(r[1]).toUpperCase()
@@ -130,7 +142,7 @@ function bacaAnalisa(rows: unknown[][]): AnalisaMentah[] {
     const nama = teks(r[kol.uraian])
     const koef = angka(r[kol.koef])
     if (!nama || koef === null) continue
-    a.komponen.push({ nama, kode: teks(r[kol.kode]), satuan: teks(r[kol.satuan]), koef, harga: angka(r[kol.harga]) ?? 0, jenis })
+    a.komponen.push({ nama, kode: teks(r[kol.kode]), satuan: teks(r[kol.satuan]), koef, harga: angka(r[kol.harga]) ?? 0, jenis, ...(kol.tkdn >= 0 ? { tkdn: persenTkdn(r[kol.tkdn]) } : {}) })
   }
   selesai()
   return hasil.filter((x) => x.kode)
@@ -155,12 +167,12 @@ const JUDUL = /REHAB|PEMBANGUNAN|RUANG|MEBEL|MEUBEL|TOILET|SANITASI|PENATAAN|PAG
 
 function menuDariJudul(judul: string): SheetRab['menu'] {
   const t = teks(judul).toUpperCase()
-  const kategori: KategoriMenu = /REHAB/.test(t) ? 'rehabilitasi' : /MEBEL|MEUBEL|PERABOT/.test(t) ? 'perabot' : 'bangun_baru'
+  const kategori: KategoriMenu = /REHAB/.test(t) ? 'rehabilitasi' : /MEBEL|MEUBEL|PERABOT/.test(t) ? 'perabot' : /MANA(GE|JE)MEN/.test(t) ? 'management' : /SANITASI/.test(t) ? 'sanitasi' : 'bangun_baru'
   const m = /(\d+)\s*RUANG\s*$/.exec(t)
   const inti = t.replace(/^(REHABILITASI|REHABILITAS|REHAB|PEMBANGUNAN)\s+/, '').replace(/\s*\d+\s*RUANG\s*$/, '').trim()
   return {
     kategori, nama: judulKata(inti || t), jumlah: m ? Number(m[1]) : 1,
-    satuan: m || (/RUANG/.test(t) && kategori !== 'perabot') ? 'Ruang' : kategori === 'perabot' ? 'Paket' : 'Unit',
+    satuan: m || (/RUANG/.test(t) && kategori !== 'perabot') ? 'Ruang' : kategori === 'perabot' ? 'Paket' : kategori === 'management' || kategori === 'sanitasi' ? 'Ls' : 'Unit',
   }
 }
 
@@ -196,7 +208,7 @@ function bacaRab(s: SheetMentah) {
     const harga = k.harga >= 0 ? angka(r[k.harga]) ?? 0 : 0
     // Jumlah di Excel 0 padahal volume × harga > 0: baris sengaja dinolkan perencana
     const dinolkan = angka(r[k.jumlah]) === 0 && volume * harga > 0
-    item.push({ kelompok, kode: teks(r[k.kode]), uraian: sub ? `${sub} – ${uraian}` : uraian, satuan: k.satuan >= 0 ? teks(r[k.satuan]) : '',
+    item.push({ kelompok: sub ? (kelompok ? `${kelompok} › ${sub}` : sub) : kelompok, kode: teks(r[k.kode]), uraian, satuan: k.satuan >= 0 ? teks(r[k.satuan]) : '',
       volume: dinolkan ? 0 : volume, harga, dinolkan })
   }
   if (!item.some((x) => x.harga > 0)) return null
@@ -204,6 +216,24 @@ function bacaRab(s: SheetMentah) {
 }
 
 // ---------- Gabung ----------
+/** Huruf kecil dengan tanda baca utuh: 'pipa 1"' bukan awalan dari 'pipa 1/2"'. */
+const rapi = (s: string) => teks(s).toLowerCase()
+
+/**
+ * Komponen yang namanya kosong ("-") memakai nama analisa dari kodenya. Komponen persen (aksesoris 10%, peralatan 5%)
+ * harganya ikut analisanya, jadi bila harganya berbeda-beda namanya ditambah uraian analisa supaya tidak dianggap satu bahan.
+ */
+function bedakanNama(analisa: AnalisaMentah[]) {
+  const uraian = new Map(analisa.map((a) => [a.kode, teks(a.uraian)]))
+  const pakai = analisa.flatMap((a) => a.komponen.filter((c) => c.koef !== 0).map((c) => ({ a, c })))
+  for (const { c } of pakai) if (!norm(c.nama)) c.nama = uraian.get(c.kode) || c.kode || 'Tanpa nama'
+  const ikutAnalisa = (c: KomponenMentah) => c.satuan === '%' || (!c.satuan && /as+es+or/i.test(c.nama))
+  const dasar = (c: KomponenMentah) => norm(c.nama.replace(/\d+\s*%/g, ''))
+  const harga = new Map<string, Set<number>>()
+  for (const { c } of pakai) if (ikutAnalisa(c)) harga.set(dasar(c), (harga.get(dasar(c)) ?? new Set()).add(Math.round(c.harga)))
+  for (const { a, c } of pakai) if (ikutAnalisa(c) && harga.get(dasar(c))!.size > 1) c.nama = `${c.nama} - ${teks(a.uraian)}`
+}
+
 export function bacaWorkbookTim(sheets: SheetMentah[]): HasilWorkbook | null {
   const sBahan = cariSheet(sheets, /^bahan$/i)
   const sAnalisa = cariSheet(sheets, /^analisa/i)
@@ -211,13 +241,14 @@ export function bacaWorkbookTim(sheets: SheetMentah[]): HasilWorkbook | null {
   const peringatan: string[] = []
   const daftar = bacaBahan(sBahan.rows)
   const analisa = bacaAnalisa(sAnalisa.rows)
+  bedakanNama(analisa)
 
   // Satu sumber daya per nama (per jenis); nama tanpa spesifikasi juga dicocokkan.
   const perNama = new Map<string, Sd>()
   const kunci = (jenis: JenisSumberDaya, nama: string) => `${jenis}|${norm(nama)}`
   for (const s of daftar) if (!perNama.has(kunci(s.jenis, s.nama))) perNama.set(kunci(s.jenis, s.nama), s)
   const cari = (c: KomponenMentah) => perNama.get(kunci(c.jenis, c.nama))
-    ?? daftar.find((s) => s.jenis === c.jenis && norm(s.nama).startsWith(`${norm(c.nama)} `))
+    ?? daftar.find((s) => s.jenis === c.jenis && rapi(s.nama).startsWith(`${rapi(c.nama)} `))
   const kodePakai = new Set<string>()
   // Harga per sumber daya: harga yang paling sering dipakai analisa (yang membentuk harga satuan RAB);
   // seri = harga sheet Bahan. Analisa yang memakai harga lain ditandai lewat pengecekan harga satuan per item.
@@ -228,6 +259,8 @@ export function bacaWorkbookTim(sheets: SheetMentah[]): HasilWorkbook | null {
     if (!s) { s = { nama: c.nama, jenis: c.jenis, satuan: c.satuan || (c.jenis === 'upah' ? 'OH' : 'unit'), harga: null }; daftar.push(s); perNama.set(kunci(c.jenis, c.nama), s) }
     if (!s.kode && c.kode && !kodePakai.has(c.kode)) { s.kode = c.kode; kodePakai.add(c.kode) }
     if (!s.satuan && c.satuan) s.satuan = c.satuan
+    // Upah dan alat tidak punya kolom TKDN di sheet Bahan; nol di analisa berarti belum ditemukan, jadi tidak dipakai.
+    if (s.tkdn === undefined && Number(c.tkdn) > 0) s.tkdn = c.tkdn
     const hitung = hargaAnalisa.get(s) ?? new Map<number, number>()
     hitung.set(c.harga, (hitung.get(c.harga) ?? 0) + 1)
     hargaAnalisa.set(s, hitung)
@@ -273,8 +306,11 @@ export function bacaWorkbookTim(sheets: SheetMentah[]): HasilWorkbook | null {
 
   // Sheet rekap: sheet RAB yang dirujuk rumusnya
   const dirujuk = new Set<string>()
-  const rekapUtama = sheets.filter((s) => /^\s*re(k|c)ap\s*$/i.test(s.nama))
-  for (const s of rekapUtama.length ? rekapUtama : sheets.filter((x) => /rekap|recap/i.test(x.nama))) for (const r of s.rumus ?? []) for (const f of r) {
+  // Rekap yang terlihat didahulukan: rekap tersembunyi biasanya sisa proyek sebelumnya
+  const rekap = sheets.filter((s) => /rekap|recap/i.test(s.nama))
+  const utama = (xs: SheetMentah[]) => { const u = xs.filter((s) => /^\s*re(k|c)ap\s*$/i.test(s.nama)); return u.length ? u : xs }
+  const terlihat = rekap.filter((s) => !s.tersembunyi)
+  for (const s of utama(terlihat.length ? terlihat : rekap)) for (const r of s.rumus ?? []) for (const f of r) {
     for (const m of (f ?? '').matchAll(/'([^']+)'!|([A-Za-z_][\w.]*)!/g)) dirujuk.add((m[1] ?? m[2]).trim().toLowerCase())
   }
 
@@ -291,7 +327,7 @@ export function bacaWorkbookTim(sheets: SheetMentah[]): HasilWorkbook | null {
       // Analisa dipakai bila harga satuannya sama (±1 rupiah) dengan harga di RAB, supaya total impor = total Excel;
       // satuan boleh beda tulisan (Buah/Titik). Selain itu harga RAB dipakai langsung dan diberi catatan.
       const cocok = !!ref && ref.f !== null && Math.abs(Number(ref.f) - x.harga) <= 1
-      if (ref && !cocok) {
+      if (ref && !cocok && !s.tersembunyi) {
         peringatan.push(`${s.nama}: ${x.uraian} (${x.kode}) harga di RAB (${rupiah(x.harga)}/${x.satuan}) beda dengan analisa (${ref.f === null ? 'belum lengkap' : rupiah(Number(ref.f))}/${ref.satuan}); dipakai harga RAB.`)
       }
       if (x.dinolkan) peringatan.push(`${s.nama}: ${x.uraian} jumlahnya 0 di Excel; diimpor dengan volume 0.`)
@@ -301,15 +337,16 @@ export function bacaWorkbookTim(sheets: SheetMentah[]): HasilWorkbook | null {
     if (r.total && Math.abs(totalImpor - r.total) > 1000) {
       peringatan.push(`${s.nama}: total hasil impor ${rupiah(totalImpor)} beda dengan JUMLAH TOTAL di Excel ${rupiah(r.total)}; periksa sheet aslinya.`)
     }
-    sheetRab.push({ sheet: s.nama, judul: r.judul, menu: menuDariJudul(r.judul), item, total: BigInt(Math.round(r.total)), dirujukRekap: dirujuk.has(s.nama.trim().toLowerCase()) })
+    sheetRab.push({ sheet: s.nama, judul: r.judul, menu: menuDariJudul(r.judul), item, total: BigInt(Math.round(r.total)), dirujukRekap: dirujuk.has(s.nama.trim().toLowerCase()), ...(s.tersembunyi ? { tersembunyi: true } : {}) })
   }
   if (!sheetRab.some((x) => x.dirujukRekap)) for (const x of sheetRab) x.dirujukRekap = true
 
   const sumberDaya: SumberDayaImpor[] = daftar.map((s) => ({
     kode: s.kode!, nama: s.nama, jenis: s.jenis, satuan: s.satuan || 'unit', harga: BigInt(Math.max(0, Math.round(s.harga ?? 0))),
     ...(s.kategori ? { kategori: s.kategori } : {}),
+    ...(s.tkdn ? { tkdn_persen: s.tkdn } : {}),
   }))
-  return { sumberDaya, ahsp, sheetRab, peringatan, info }
+  return { sumberDaya, ahsp, sheetRab, peringatan: [...new Set(peringatan)], info }
 }
 
 /** Data impor RAB dari sheet terpilih (urutan sesuai workbook). */

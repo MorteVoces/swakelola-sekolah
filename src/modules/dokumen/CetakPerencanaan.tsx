@@ -1,35 +1,30 @@
 // Dokumen perencanaan dari RAB: BOQ (daftar kuantitas tanpa harga), RPD (rencana penggunaan dana; penarikan dana per minggu), RKS.
-import { useContext, useEffect, useState, type ReactNode } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { GalatMuat } from '../../layout/GalatMuat'
+import { useContext, type ReactNode } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
-import { formatRupiah, formatTanggal } from '../../lib/format'
+import { angkaRupiah, formatRupiah, satuanTampil, formatTanggal } from '../../lib/format'
 import { terbilang } from '../../lib/terbilang'
 import { useRab, type DataRab } from '../ahsp-rab/api-rab'
 import { formatDes } from '../ahsp-rab/desimal'
-import { LABEL_KATEGORI } from '../ahsp-rab/HalamanRab'
-import { keBarisRab, nilaiPerMenu } from '../ahsp-rab/rab-data'
+import { LABEL_KATEGORI } from '../ahsp-rab/rab-tabel-core'
+import { itemManagement, keBarisRab, nilaiPerMenu } from '../ahsp-rab/rab-data'
+import type { NilaiTkdn } from '../ahsp-rab/tkdn-core'
 import { usePengawasan } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
 import { ringkasProgres } from '../pengawasan/ringkas'
-import { masaPelaksanaan, rencanaDana, RPD_BAWAAN, susunRpd, susunRks, type PengaturanRpd, type RpdMenu } from '../perencanaan/perencanaan-core'
-import { simpanRpd, useRpd } from '../perencanaan/api-rpd'
-import { useSesi } from '../../auth/useSesi'
-import { bacaAngka } from '../../lib/angka-ketik'
-import { bisa } from '../tim/akses-core'
-import { useJabatan } from '../tim/useJabatan'
+import { masaPelaksanaan, rencanaDana, susunRpd, susunRks } from '../perencanaan/perencanaan-core'
+import { useRpd } from '../perencanaan/api-rpd'
+import { persenTkdn, tkdnRpd } from '../perencanaan/rpd-tkdn'
 import { useKerusakan } from '../perencanaan/api-kerusakan'
 import { adaTahap2, KELAS_RUSAK, klasifikasiKerusakan, rusakKomponen, sistemKomponen, tingkatKerusakan, type KomponenRusak } from '../perencanaan/kerusakan-core'
-import { keKolomBlok, usePenandaTangan, useTtdDokumen, type KolomTtd } from './api-ttd'
-import { PanelTtd } from './PanelTtd'
-import { useSimpanOtomatis } from '../../lib/useSimpanOtomatis'
-import { StatusSimpanOtomatis } from '../../layout/StatusSimpan'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { useAnggotaKantor, usePenugasan } from '../tim/api'
 import { useProyek } from '../proyek/api'
 import { BlokTandaTangan } from './BlokTandaTangan'
 import { HalamanA4, KonteksBundel } from './HalamanA4'
 import { KopSekolah } from './KopSekolah'
+import { JudulDok } from './TeksUbah'
 import { namaFileDokumen } from './nama-file'
 
 const TTD = [{ judul: 'Ketua P2SP', peran: 'ketua_p2sp' as const }, { judul: 'Kepala Sekolah', peran: 'kepala_sekolah' as const }]
@@ -43,7 +38,7 @@ function Bingkai({ jenis, perluJadwal, orientasi, children }: { jenis: string; p
   const qR = useRab(id)
   const qG = usePengawasan(id!)
   if (qP.isLoading || qR.isLoading || (perluJadwal && qG.isLoading)) return <div className="card animate-pulse h-40" aria-label="Memuat" />
-  if (!qP.data || !qR.data) return <p className="list-row text-sm" role="alert">Data tidak bisa dimuat.</p>
+  if (!qP.data || !qR.data) return <GalatMuat teks="Data tidak bisa dimuat." />
   const d = { proyek: qP.data.proyek, pejabat: qP.data.pejabat, rab: qR.data }
   return <HalamanA4 namaFile={namaFileDokumen(jenis, d.proyek.nama_sekolah)} orientasi={orientasi}>{children(d, { pg: qG.data })}</HalamanA4>
 }
@@ -52,7 +47,7 @@ function Judul({ d, judul }: { d: D; judul: string }) {
   return (
     <>
       <KopSekolah proyek={d.proyek} />
-      <p className="dok-judul">{judul}</p>
+      <JudulDok teks={judul} />
       {d.proyek.status_rab === 'draf' && <p className="dok-draf">DRAF</p>}
     </>
   )
@@ -73,7 +68,7 @@ export function HalamanCetakBoq() {
                   <tr key={m.id} className="dok-grup"><td colSpan={5}>{LABEL_KATEGORI[m.kategori]} · {m.nama} ({m.jumlah} {m.satuan})</td></tr>,
                   ...baris.filter((b) => b.menu_id === m.id).map((b, n) => (
                     <tr key={b.id}><td className="dok-tengah">{n + 1}</td><td>{b.uraian}</td>
-                      <td className="num">{formatDes(b.volume)}</td><td className="dok-tengah">{b.satuan}</td><td /></tr>
+                      <td className="num">{formatDes(b.volume)}</td><td className="dok-tengah">{satuanTampil(b.satuan)}</td><td /></tr>
                   )),
                 ])}
               </tbody>
@@ -86,122 +81,37 @@ export function HalamanCetakBoq() {
   )
 }
 
-const PROGRAM: Record<string, string> = { SD: 'SEKOLAH DASAR', SLB: 'SEKOLAH LUAR BIASA', 'TK-PAUD': 'PENDIDIKAN ANAK USIA DINI' }
+const PROGRAM: Record<string, string> = { SD: 'SEKOLAH DASAR', SLB: 'SEKOLAH LUAR BIASA', 'TK-PAUD': 'PENDIDIKAN ANAK USIA DINI', SMP: 'SEKOLAH MENENGAH PERTAMA', SMA: 'SEKOLAH MENENGAH ATAS' }
 const des2 = (n: number | null) => (n == null ? '' : n.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
-/** Angka isian RPD; kosong/tak terbaca = 0 untuk pratinjau (penyimpanan ditolak lebih dulu bila salah). */
-const angka = (s: string) => bacaAngka(s).nilai ?? 0
-const salahPersen = (s: string) => { const r = bacaAngka(s); return r.salah || r.nilai === null || r.nilai < 0 || r.nilai > 100 }
-
-/** Isian perencana untuk RPD: persen biaya administrasi dan per menu volume/satuan tampilan + mebelair. Pratinjau langsung di bawahnya. */
-const PERSEN: [keyof PengaturanRpd, string][] = [['persen_perencanaan', 'Biaya perencanaan (%)'], ['persen_pengawasan', 'Biaya pengawasan (%)'], ['persen_pengelolaan', 'Biaya pengelolaan (%)']]
-
-function PanelRpd({ proyekId, menu, atur, setAtur, isi, setIsi }: {
-  proyekId: string; menu: D['rab']['menu']
-  atur: Record<keyof PengaturanRpd, string>; setAtur: (a: Record<keyof PengaturanRpd, string>) => void
-  isi: Record<string, { volume: string; satuan: string; mebelair: string }>; setIsi: (x: Record<string, { volume: string; satuan: string; mebelair: string }>) => void
-}) {
-  const qc = useQueryClient()
-  const [pesan, setPesan] = useState<{ ok: boolean; teks: string } | null>(null)
-  const ubahMenu = (id: string, k: 'volume' | 'satuan' | 'mebelair', v: string) => setIsi({ ...isi, [id]: { ...isi[id], [k]: v } })
-  const cekGalat = (a: typeof atur, x: typeof isi) => {
-    const salah = PERSEN.find(([k]) => salahPersen(a[k]))
-    if (salah) return `${salah[1]} belum benar (isi 0–100).`
-    const salahMenu = menu.find((m) => bacaAngka(x[m.id]?.volume ?? '').salah)
-    return salahMenu ? `Volume ${salahMenu.nama} belum benar.` : null
-  }
-  // Simpan otomatis bila isian sah; tombol tetap ada untuk menyimpan seketika & menampilkan galat.
-  const otomatis = useSimpanOtomatis({
-    nilai: { atur, isi },
-    valid: cekGalat(atur, isi) === null,
-    label: 'Pengaturan RPD',
-    pulihkan: (v) => { setAtur(v.atur); setIsi(v.isi) },
-    simpan: async ({ atur: a, isi: x }) => {
-      await simpanRpd(proyekId, {
-        pengaturan: { persen_perencanaan: angka(a.persen_perencanaan), persen_pengawasan: angka(a.persen_pengawasan), persen_pengelolaan: angka(a.persen_pengelolaan) },
-        menu: menu.map((m) => ({ menu_id: m.id, volume: x[m.id]?.volume ? angka(x[m.id].volume) || null : null, satuan: x[m.id]?.satuan || null, mebelair: angka(x[m.id]?.mebelair ?? '0') })),
-      })
-      await qc.invalidateQueries({ queryKey: ['rpd', proyekId] })
-    },
-  })
-  const proses = otomatis.status === 'menyimpan'
-  async function simpan() {
-    const g = cekGalat(atur, isi)
-    setPesan(g ? { ok: false, teks: g } : null)
-    if (!g) await otomatis.simpanSekarang()
-  }
-  return (
-    <div className="no-print card space-y-3 mb-4">
-      <p className="text-sm font-semibold">Isian RPD</p>
-      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Biaya fisik diambil otomatis dari total RAB (tanpa PPN). Isi persen biaya administrasi dan mebelair per menu; pratinjau di bawah ikut berubah.</p>
-      <div className="grid sm:grid-cols-3 gap-3">
-        {PERSEN.map(([k, l]) => (
-          <div key={k}><label className="label" htmlFor={`rpd-${k}`}>{l}</label>
-            <input id={`rpd-${k}`} className="input num" inputMode="decimal" value={atur[k]} onChange={(e) => setAtur({ ...atur, [k]: e.target.value })}
-              aria-invalid={salahPersen(atur[k]) || undefined} aria-describedby={salahPersen(atur[k]) ? `rpd-${k}-g` : undefined} />
-            {salahPersen(atur[k]) && <p id={`rpd-${k}-g`} className="field-error">Isi angka 0–100</p>}</div>
-        ))}
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr><th className="text-left">Menu</th><th>Volume</th><th>Satuan</th><th>Mebelair (Rp)</th></tr></thead>
-          <tbody>
-            {menu.map((m) => (
-              <tr key={m.id}>
-                <td>{m.nama}</td>
-                <td><input aria-label={`Volume ${m.nama}`} className="input num" inputMode="decimal" placeholder={String(m.jumlah)} value={isi[m.id]?.volume ?? ''} onChange={(e) => ubahMenu(m.id, 'volume', e.target.value)} /></td>
-                <td><input aria-label={`Satuan ${m.nama}`} className="input" placeholder={m.satuan} value={isi[m.id]?.satuan ?? ''} onChange={(e) => ubahMenu(m.id, 'satuan', e.target.value)} /></td>
-                <td><input aria-label={`Mebelair ${m.nama}`} className="input num" inputMode="numeric" value={isi[m.id]?.mebelair ?? ''} onChange={(e) => ubahMenu(m.id, 'mebelair', e.target.value.replace(/\D/g, ''))} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex items-center gap-3">
-        <button type="button" className="btn btn-sm" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan pengaturan RPD'}</button>
-        {pesan ? <p className="field-error" role="alert">{pesan.teks}</p> : <StatusSimpanOtomatis status={otomatis.status} pesan={otomatis.pesan} />}
-      </div>
-    </div>
-  )
-}
-
 /** Rencana Penggunaan Dana format klien (A fisik, B administrasi, C mebelair). */
 export function HalamanCetakRpd() {
   const { id } = useParams()
   const q = useRpd(id!)
-  const { pengguna } = useSesi()
-  const jabatan = useJabatan(id!)
-  const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'kelola_rab') || !!pengguna?.team_leader
-  const [atur, setAtur] = useState<Record<keyof PengaturanRpd, string> | null>(null)
-  const [isi, setIsi] = useState<Record<string, { volume: string; satuan: string; mebelair: string }>>({})
   const bundel = useContext(KonteksBundel)
-  useEffect(() => {
-    if (atur || (!q.data && !q.isError)) return
-    const a = q.data?.pengaturan ?? RPD_BAWAAN
-    setAtur({ persen_perencanaan: String(a.persen_perencanaan), persen_pengawasan: String(a.persen_pengawasan), persen_pengelolaan: String(a.persen_pengelolaan) })
-    setIsi(Object.fromEntries((q.data?.menu ?? []).map((r) => [r.menu_id, { volume: r.volume == null ? '' : String(r.volume), satuan: r.satuan ?? '', mebelair: r.mebelair ? String(r.mebelair) : '' }])))
-  }, [q.data, q.isError, atur])
   return (
     <Bingkai jenis="RPD">
       {(d) => {
-        if (q.isLoading || !atur) return <div className="card animate-pulse h-40" aria-label="Memuat" />
-        const pengaturan: PengaturanRpd = { persen_perencanaan: angka(atur.persen_perencanaan), persen_pengawasan: angka(atur.persen_pengawasan), persen_pengelolaan: angka(atur.persen_pengelolaan) }
-        const rpdMenu: RpdMenu[] = Object.entries(isi).map(([menu_id, x]) => ({ menu_id, volume: x.volume ? angka(x.volume) || null : null, satuan: x.satuan || null, mebelair: angka(x.mebelair || '0') }))
-        const r = susunRpd({ menu: d.rab.menu, nilai: nilaiPerMenu(d.rab.item, d.rab.komponen), pengaturan, rpdMenu })
+        if (q.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
+        const { menu, item, komponen } = d.rab
+        const r = susunRpd({ menu, nilai: nilaiPerMenu(item, komponen), pengaturan: q.data?.pengaturan ?? null, rpdMenu: q.data?.menu ?? [], itemManagement: itemManagement(menu, item, komponen) })
+        const tkdn = d.rab.pengaturan?.tkdn_aktif ? tkdnRpd(r, item, komponen) : null
+        const nKolom = tkdn ? 7 : 5
         const pr = d.proyek
-        const bagian = (judul: string, baris: typeof r.a, sub: string, nilai: number) => [
-          <tr key={judul} className="dok-grup"><td colSpan={6}>{judul}</td></tr>,
+        const selTkdn = (t: NilaiTkdn | undefined) => tkdn && <><td className="dok-tengah">{persenTkdn(t)}</td><td className="num">{t?.nilai == null ? '' : angkaRupiah(t.nilai)}</td></>
+        const bagian = (judul: string, baris: typeof r.a, sub: string, nilai: number, t: NilaiTkdn | undefined) => [
+          <tr key={judul} className="dok-grup"><td colSpan={nKolom + 1}>{judul}</td></tr>,
           ...baris.map((b) => (
-            <tr key={judul + b.no}><td className="dok-tengah">{b.no}</td><td>{b.uraian}</td><td className="num">{b.volume == null ? '' : des2(b.volume)}</td>
-              <td className="dok-tengah">{b.satuan}</td><td className="num">{b.hargaSatuan == null ? '' : `Rp ${des2(b.hargaSatuan)}`}</td><td className="num">{formatRupiah(b.jumlah)}</td></tr>
+            <tr key={judul + b.no}><td className="dok-tengah">{b.no}</td><td>{b.uraian}</td><td className="dok-tengah">{b.volume == null ? '' : des2(b.volume)}</td>
+              <td className="dok-tengah">{satuanTampil(b.satuan)}</td><td className="dok-tengah">{b.hargaSatuan == null ? '' : des2(b.hargaSatuan)}</td><td className="num">{angkaRupiah(b.jumlah)}</td>{selTkdn(tkdn?.baris.get(b))}</tr>
           )),
-          <tr key={sub} className="dok-total"><td colSpan={5} style={{ textAlign: 'right' }}>{sub}</td><td className="num">{formatRupiah(nilai)}</td></tr>,
+          <tr key={sub} className="dok-total"><td colSpan={5} style={{ textAlign: 'right' }}>{sub}</td><td className="num">{angkaRupiah(nilai)}</td>{selTkdn(t)}</tr>,
         ]
         return (
           <div>
             {q.isError && <p className="no-print field-error" role="alert">Isian RPD tersimpan tidak bisa dimuat; pratinjau memakai persen bawaan.</p>}
-            {boleh && !bundel && <PanelRpd proyekId={id!} menu={[...d.rab.menu].sort((a, b) => a.urutan - b.urutan)} atur={atur} setAtur={setAtur} isi={isi} setIsi={setIsi} />}
-            <p className="dok-judul">RENCANA PENGGUNAAN DANA</p>
-            <p className="dok-judul" style={{ marginTop: 0 }}>PROGRAM REVITALISASI {PROGRAM[pr.jenjang] ?? 'SATUAN PENDIDIKAN'}</p>
+            {!bundel && <p className="no-print mb-4"><Link className="btn btn-sm" to={`/proyek/${id}/rab?tab=rpd`}>Buka tab RPD di RAB</Link></p>}
+            <JudulDok teks="RENCANA PENGGUNAAN DANA" />
+            <JudulDok kunci="judul-program" teks={`PROGRAM REVITALISASI ${PROGRAM[pr.jenjang] ?? 'SATUAN PENDIDIKAN'}`} style={{ marginTop: 0 }} />
             {pr.status_rab === 'draf' && <p className="dok-draf">DRAF</p>}
             <table className="dok-identitas"><tbody>
               <tr><td>NAMA SATUAN PENDIDIKAN</td><td>:</td><td>{pr.nama_sekolah}</td></tr>
@@ -209,14 +119,14 @@ export function HalamanCetakRpd() {
               <tr><td>MASA PELAKSANAAN</td><td>:</td><td>{masaPelaksanaan(pr.durasi_hari)}</td></tr>
             </tbody></table>
             <table className="dok-tabel">
-              <thead><tr><th>NO.</th><th>URAIAN PEKERJAAN</th><th>VOLUME</th><th>SATUAN</th><th>HARGA SATUAN</th><th>JUMLAH HARGA</th></tr></thead>
+              <thead><tr><th>NO.</th><th>URAIAN PEKERJAAN</th><th>VOLUME</th><th>SATUAN</th><th>HARGA SATUAN (Rp)</th><th>JUMLAH HARGA (Rp)</th>{tkdn && <><th>TKDN (%)</th><th>JUMLAH TKDN (Rp)</th></>}</tr></thead>
               <tbody>
-                <tr><td /><td><strong>REKAPITULASI TOTAL:</strong></td><td /><td /><td /><td /></tr>
-                {bagian('A. BIAYA PEMBANGUNAN FISIK', r.a, 'SUB TOTAL A', r.subA)}
-                {bagian('B. BIAYA ADMINISTRASI', r.b, 'SUB TOTAL B', r.subB)}
-                {bagian('C. BIAYA MEBELAIR', r.c, 'SUB TOTAL C', r.subC)}
-                <tr className="dok-total"><td colSpan={5} style={{ textAlign: 'right' }}>TOTAL KESELURUHAN</td><td className="num">{formatRupiah(r.total)}</td></tr>
-                <tr className="dok-total"><td colSpan={5} style={{ textAlign: 'right' }}>TOTAL KESELURUHAN DIBULATKAN</td><td className="num">{formatRupiah(r.dibulatkan)}</td></tr>
+                <tr><td /><td><strong>REKAPITULASI TOTAL:</strong></td><td /><td /><td /><td />{tkdn && <><td /><td /></>}</tr>
+                {bagian('A. BIAYA PEMBANGUNAN FISIK', r.a, 'SUB TOTAL A', r.subA, tkdn?.subA)}
+                {bagian('B. BIAYA ADMINISTRASI', r.b, 'SUB TOTAL B', r.subB, tkdn?.subB)}
+                {bagian('C. BIAYA MEBELAIR', r.c, 'SUB TOTAL C', r.subC, tkdn?.subC)}
+                <tr className="dok-total"><td colSpan={5} style={{ textAlign: 'right' }}>TOTAL KESELURUHAN</td><td className="num">{angkaRupiah(r.total)}</td>{selTkdn(tkdn?.total)}</tr>
+                <tr className="dok-total"><td colSpan={5} style={{ textAlign: 'right' }}>TOTAL KESELURUHAN DIBULATKAN</td><td className="num">{angkaRupiah(r.dibulatkan)}</td>{tkdn && <><td /><td /></>}</tr>
               </tbody>
             </table>
             <p><em>Terbilang: {terbilang(r.dibulatkan)}</em></p>
@@ -232,7 +142,7 @@ export function HalamanCetakRpdMingguan() {
   return (
     <Bingkai jenis="Rencana Penarikan Dana" perluJadwal>
       {(d, { pg }) => {
-        if (!pg || !pg.jadwal.length) return <p>Isi jadwal pekerjaan per item dulu (menu Kurva S &amp; jadwal) untuk menyusun rencana penarikan dana.</p>
+        if (!pg || !pg.jadwal.length) return <p>Isi jadwal pekerjaan per item dulu (halaman Kurva S) untuk menyusun rencana penarikan dana.</p>
         const ring = ringkasProgres(d.rab, { harian: [], kegiatan: [], jadwal: pg.jadwal }, d.proyek, '1900-01-01')
         const total = Number(ring.total)
         const baris = rencanaDana(ring.rencana, total, d.proyek.tanggal_mulai)
@@ -247,16 +157,16 @@ export function HalamanCetakRpdMingguan() {
               <tbody>
                 {baris.map((b) => (
                   <tr key={b.minggu}><td className="dok-tengah">{b.minggu}</td><td className="dok-tengah">{b.mulai ? `${formatTanggal(b.mulai)} – ${formatTanggal(b.selesai)}` : '—'}</td>
-                    <td className="num">{b.bobot.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%</td><td className="num">{formatRupiah(b.nilai)}</td>
-                    <td className="num">{formatRupiah(b.kumulatif)}</td><td className="num">{b.kumulatifPersen.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%</td></tr>
+                    <td className="num">{b.bobot.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%</td><td className="num">{angkaRupiah(b.nilai)}</td>
+                    <td className="num">{angkaRupiah(b.kumulatif)}</td><td className="num">{b.kumulatifPersen.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%</td></tr>
                 ))}
-                <tr className="dok-total"><td colSpan={3}>Jumlah</td><td className="num">{formatRupiah(total)}</td><td colSpan={2} /></tr>
+                <tr className="dok-total"><td colSpan={3}>Jumlah</td><td className="num">{angkaRupiah(total)}</td><td colSpan={2} /></tr>
               </tbody>
             </table>
             <p className="dok-subjudul">Rekap per bulan</p>
             <table className="dok-tabel">
               <thead><tr><th>Bulan</th><th>Rencana dana (Rp)</th></tr></thead>
-              <tbody>{[...perBulan].map(([b, n]) => { const [y, m] = b.split('-').map(Number); return <tr key={b}><td>{BULAN[m - 1]} {y}</td><td className="num">{formatRupiah(n)}</td></tr> })}</tbody>
+              <tbody>{[...perBulan].map(([b, n]) => { const [y, m] = b.split('-').map(Number); return <tr key={b}><td>{BULAN[m - 1]} {y}</td><td className="num">{angkaRupiah(n)}</td></tr> })}</tbody>
             </table>
             <KurvaS rencana={ring.rencana} realisasi={[]} mingguSekarang={0} cetak />
             <div className="dok-penutup"><BlokTandaTangan kolom={TTD} pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} /></div>
@@ -320,26 +230,12 @@ function kelompokSistem(k: KomponenRusak[]) {
 }
 const p2 = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 2 })
 
-/** Susunan tanda tangan bawaan formulir kerusakan: petugas survei, kepala sekolah, dinas. */
-export const TTD_KERUSAKAN_BAWAAN = (kabupaten?: string | null): KolomTtd[] => [
-  { judul: 'Petugas Survei', sumber: 'perencana' },
-  { pengantar: 'Mengetahui,', judul: 'Kepala Sekolah', sumber: 'peran', peran: 'kepala_sekolah' },
-  { pengantar: 'Mengetahui,', judul: `Kepala Dinas Pendidikan ${kabupaten || 'Kabupaten/Kota'}`, sumber: 'tulis' },
-]
-
-/** Formulir Penilaian Kerusakan Bangunan (format PUPR): tahap 1 visual, tahap 2 volume per tingkat kerusakan. */
-export function HalamanCetakKerusakan() {
+/** Formulir kerusakan format lama (11 komponen, satu per bangunan). Formulir baru ada di CetakKerusakan.tsx. */
+export function HalamanCetakKerusakanLama() {
   const { id } = useParams()
   const qK = useKerusakan(id!)
   const qT = usePenugasan(id!)
   const qA = useAnggotaKantor()
-  const qD = usePenandaTangan()
-  const qS = useTtdDokumen(id!, 'kerusakan')
-  const { pengguna } = useSesi()
-  const jabatan = useJabatan(id!)
-  const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'kelola_rab') || !!pengguna?.team_leader
-  const bundel = useContext(KonteksBundel)
-  const [ubahan, setUbahan] = useState<KolomTtd[] | null>(null)
   return (
     <Bingkai jenis="Penilaian Kerusakan" orientasi="landscape">
       {(d) => {
@@ -349,13 +245,9 @@ export function HalamanCetakKerusakan() {
         })
         const idPerencana = (qT.data ?? []).find((x) => x.jabatan === 'perencana')?.pengguna_id
         const perencana = (qA.data ?? []).find((x) => x.id === idPerencana)?.nama
-        const kolomTtd = ubahan ?? qS.data ?? TTD_KERUSAKAN_BAWAAN(d.proyek.kabupaten)
         if (!ada.length) return <p>Belum ada analisis kerusakan yang diisi.</p>
         return (
           <div>
-            {boleh && !bundel && !qS.isLoading && (
-              <PanelTtd proyekId={d.proyek.id} dokumen="kerusakan" kolom={kolomTtd} setKolom={setUbahan} daftar={qD.data ?? []} />
-            )}
             <Judul d={d} judul="REKAPITULASI PENILAIAN KERUSAKAN BANGUNAN" />
             <table className="dok-tabel">
               <thead><tr><th>No</th><th>Ruang</th><th>Tanggal survei</th><th>Tingkat kerusakan</th><th>Klasifikasi</th></tr></thead>
@@ -369,7 +261,7 @@ export function HalamanCetakKerusakan() {
               const grup = kelompokSistem(k.komponen)
               return (
                 <div key={m.id} className="dok-halaman-baru">
-                  <p className="dok-judul" style={{ textAlign: 'left' }}>FORMULIR PENILAIAN KERUSAKAN BANGUNAN</p>
+                  <JudulDok kunci="judul-formulir" teks="FORMULIR PENILAIAN KERUSAKAN BANGUNAN" style={{ textAlign: 'left' }} />
                   <table className="dok-identitas" aria-label={`Identitas bangunan ${m.nama}`}>
                     <tbody>
                       {([['Nama sekolah', pr.nama_sekolah], ['NPSN', pr.npsn], ['Nama bangunan', `${LABEL_KATEGORI[m.kategori]} · ${m.nama}`], ['NUP (no. urut perolehan)', idn.nup || '-'],
@@ -413,7 +305,11 @@ export function HalamanCetakKerusakan() {
               )
             })}
             <div className="dok-penutup"><BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined}
-              kolom={keKolomBlok(kolomTtd, qD.data ?? [], perencana)} /></div>
+              kolom={[
+                { judul: 'Petugas Survei', nama: perencana },
+                { pengantar: 'Mengetahui,', judul: 'Kepala Sekolah', peran: 'kepala_sekolah' },
+                { pengantar: 'Mengetahui,', judul: `Kepala Dinas Pendidikan ${d.proyek.kabupaten || 'Kabupaten/Kota'}` },
+              ]} /></div>
           </div>
         )
       }}

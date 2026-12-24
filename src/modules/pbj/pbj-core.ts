@@ -116,3 +116,11 @@ export function validasiPbj(p: Pbj): string[] {
   }
   return [...new Set(g)]
 }
+
+/** Barang paket yang layak masuk Logistik: lolos pemeriksaan dan belum pernah dicatat dari paket ini (dicocokkan nama + satuan). */
+export function barangUntukLogistik(p: Pbj, mutasi: { pbj_id?: string | null; nama: string; satuan: string }[]) {
+  const kunci = (x: { nama: string; satuan: string }) => `${x.nama.trim().toLowerCase()}|${x.satuan.trim().toLowerCase()}`
+  const ada = new Set(mutasi.filter((m) => m.pbj_id === p.id).map(kunci))
+  const layak = p.item.filter((i) => i.nama.trim() && i.satuan.trim() && i.jumlah > 0 && i.sesuai !== false && i.kondisi_baik !== false)
+  return { sudah: layak.filter((i) => ada.has(kunci(i))).length, belum: layak.filter((i) => !ada.has(kunci(i))) }
+}

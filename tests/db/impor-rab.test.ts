@@ -33,9 +33,10 @@ test('impor_rab menyimpan menu dan item berurutan, kode AHSP dipetakan', async (
   ])
 })
 
-test('impor_rab ditolak bila RAB tidak kosong', async () => {
+test('impor_rab kedua kalinya menambah ruang di bawah yang sudah ada', async () => {
   await db.sebagai(perencana, 'select impor_rab($1, $2)', [p, JSON.stringify(DATA)])
-  await expect(db.sebagai(perencana, 'select impor_rab($1, $2)', [p, JSON.stringify(DATA)])).rejects.toThrow(/Kosongkan RAB dulu/)
+  await db.sebagai(perencana, 'select impor_rab($1, $2)', [p, JSON.stringify(DATA)])
+  expect(await db.admin('select urutan from rab_menu order by urutan')).toEqual([1, 2, 3, 4].map((urutan) => ({ urutan })))
 })
 
 test('impor_rab dengan kode AHSP tak dikenal tidak menyimpan apa pun', async () => {

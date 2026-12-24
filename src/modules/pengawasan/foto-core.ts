@@ -171,7 +171,7 @@ const TERJEMAHAN: [RegExp, string][] = [
   [/row-level security|permission denied|not authorized|unauthorized|403/i, 'Anda tidak berhak menyimpan foto di proyek ini'],
   [/failed to fetch|load failed|network|fetch failed|timed? ?out/i, 'Tidak ada sinyal internet'],
   [/payload too large|entity too large|exceeded the maximum allowed size|413/i, 'Foto terlalu besar'],
-  [/foreign key/i, 'Data terkait (menu atau proyek) sudah dihapus'],
+  [/foreign key/i, 'Data terkait (ruang atau proyek) sudah dihapus'],
   [/jwt expired|invalid jwt|session/i, 'Sesi masuk habis; silakan masuk lagi'],
   [/check constraint/i, 'Data foto tidak sah'],
   [/quota|insufficient storage|storage limit/i, 'Penyimpanan server penuh; hubungi Team Leader'],

@@ -47,7 +47,7 @@ const posisi = (k: string) => { const i = URUT_KERJA.indexOf(k); return i < 0 ||
 const rentang = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i)
 
 /**
- * Usulan jadwal dari RAB: persiapan minggu 1, perabot dua minggu terakhir, sisanya berurutan sesuai urutan kerja
+ * Usulan jadwal dari RAB: persiapan minggu 1, mebeler dua minggu terakhir, Management sepanjang pekerjaan, sisanya berurutan sesuai urutan kerja
  * dengan lama sebanding bobotnya di minggu 2..akhir.
  */
 export function usulanJadwal(
@@ -56,12 +56,13 @@ export function usulanJadwal(
 ): JadwalBaru[] {
   const n = Math.max(1, Math.floor(nMinggu))
   if (n < 3) return item.map((i) => ({ rab_item_id: i.id, minggu: rentang(1, n), porsi: null }))
-  const persiapan = (i: (typeof item)[number]) => i.kelompok === 'Pekerjaan persiapan'
+  const persiapan = (i: (typeof item)[number]) => i.kategori !== 'management' && i.kelompok === 'Pekerjaan persiapan'
   const perabot = (i: (typeof item)[number]) => !persiapan(i) && i.kategori === 'perabot'
+  const management = (i: (typeof item)[number]) => i.kategori === 'management'
   const adaPerabot = item.some(perabot)
   const akhir = Math.max(2, n - (adaPerabot ? 2 : 0))
   const lebar = akhir - 1
-  const sisa = item.filter((i) => !persiapan(i) && !perabot(i))
+  const sisa = item.filter((i) => !persiapan(i) && !perabot(i) && !management(i))
     .sort((a, b) => posisi(a.kelompok) - posisi(b.kelompok) || a.menuUrutan - b.menuUrutan || a.urutan - b.urutan)
   const berat = (i: (typeof item)[number]) => (sisa.some((x) => x.bobot > 0) ? Math.max(0, i.bobot) : 1)
   const T = sisa.reduce((s, i) => s + berat(i), 0)
@@ -76,7 +77,7 @@ export function usulanJadwal(
     kb = ka
   }
   return item.map((i) => hasil.get(i.id)
-    ?? { rab_item_id: i.id, minggu: persiapan(i) ? [1] : rentang(n - 1, n), porsi: null })
+    ?? { rab_item_id: i.id, minggu: management(i) ? rentang(1, n) : persiapan(i) ? [1] : rentang(n - 1, n), porsi: null })
 }
 
 export type Pola = 'rata' | 'naik' | 'turun'

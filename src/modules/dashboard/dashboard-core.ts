@@ -12,7 +12,7 @@ export function statusDokumen(o: {
   ccoUsulan: number
 }): { daftar: CekDokumen[]; persen: number } {
   const daftar: CekDokumen[] = [
-    { kunci: 'rab', label: 'RAB dicek pengawas', selesai: o.statusRab === 'disahkan' },
+    { kunci: 'rab', label: 'RAB terkunci', selesai: o.statusRab === 'disahkan' },
     { kunci: 'jadwal', label: 'Jadwal & kurva S', selesai: o.adaJadwal },
     { kunci: 'mc0', label: 'BA MC 0%', selesai: o.adaMc0 },
     { kunci: 'foto0', label: 'Foto 0%', selesai: o.fotoTahap.includes('nol') },
@@ -25,10 +25,12 @@ export function statusDokumen(o: {
   return { daftar, persen: Math.round((daftar.filter((d) => d.selesai).length / daftar.length) * 100) }
 }
 
-export function arusKas(trx: { jenis: 'masuk' | 'keluar' | 'pindah'; nominal: number }[]) {
+/** Dana masuk, keluar, dan saldo. Saldo = saldo Buku Kas Umum: pajak yang dipungut masih di kas sampai disetor. */
+export function arusKas(trx: { jenis: 'masuk' | 'keluar' | 'pindah'; nominal: number }[], pajak: { nominal: number; disetor_pada: string | null }[] = []) {
   const masuk = trx.filter((t) => t.jenis === 'masuk').reduce((s, t) => s + t.nominal, 0)
   const keluar = trx.filter((t) => t.jenis === 'keluar').reduce((s, t) => s + t.nominal, 0)
-  return { masuk, keluar, saldo: masuk - keluar }
+  const titipanPajak = pajak.filter((p) => !p.disetor_pada).reduce((s, p) => s + p.nominal, 0)
+  return { masuk, keluar, titipanPajak, saldo: masuk - keluar + titipanPajak }
 }
 
 const selisihHari = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000)
@@ -86,12 +88,13 @@ export function pengeluaranPerKategori(trx: TrxRingkas[]) {
 }
 
 /** Tanda untuk Admin: hal administrasi keuangan yang belum beres. */
-export function perhatianAdmin(o: { transaksi: TrxRingkas[]; pajak: { disetor_pada: string | null }[] }): string[] {
+export function perhatianAdmin(o: { transaksi: TrxRingkas[]; pajak: { nominal: number; disetor_pada: string | null }[]; belumLengkap?: { bulan: string; jumlah: number } | null }): string[] {
   const p: string[] = []
   if (!o.transaksi.some((t) => t.jenis === 'masuk')) p.push('Dana masuk belum tercatat')
-  if (arusKas(o.transaksi).saldo < 0) p.push('Saldo kas minus')
+  if (arusKas(o.transaksi, o.pajak).saldo < 0) p.push('Saldo kas minus')
   const pajak = o.pajak.filter((x) => !x.disetor_pada).length
   if (pajak) p.push(`${pajak} pajak belum disetor`)
+  if (o.belumLengkap) p.push(`${o.belumLengkap.bulan}: ${o.belumLengkap.jumlah} hal belum lengkap sebelum tutup buku`)
   const tanpa = o.transaksi.filter((t) => t.jenis === 'keluar' && !t.nomor_bukti.trim()).length
   if (tanpa) p.push(`${tanpa} pengeluaran tanpa nomor bukti`)
   return p

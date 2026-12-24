@@ -1,11 +1,12 @@
 // Dokumentasi foto MC ala RumpakaSupervisor: tonggak 0/25/50/100% per pekerjaan, grid 3 foto per baris berlabel persen.
-import type { TahapFoto } from '../../lib/db-types'
+import type { FotoPakai, TahapFoto } from '../../lib/db-types'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
+import { itemPakai } from '../pengawasan/galeri-grup-core'
 
 export type TonggakFoto = Extract<TahapFoto, 'nol' | 'dua_lima' | 'lima_puluh' | 'seratus'>
 const PERSEN: Record<TonggakFoto, string> = { nol: '0%', dua_lima: '25%', lima_puluh: '50%', seratus: '100%' }
 
-interface FotoMin { id: string; tahap: string; menu_id: string | null; rab_item_id: string | null; path_thumb: string; diambil_pada: string | null; dibuat_pada: string }
+interface FotoMin { id: string; tahap: string; menu_id: string | null; rab_item_id: string | null; path_thumb: string; diambil_pada: string | null; dibuat_pada: string; pakai?: FotoPakai[] }
 export interface SelFoto { kunci: string; label: string; tahap: TonggakFoto; foto: FotoMin }
 
 interface RabMin { menu: { id: string; urutan: number; nama: string }[]; item: { id: string; menu_id: string; urutan: number; uraian: string }[] }
@@ -19,7 +20,7 @@ export function susunGridFoto(rab: RabMin, foto: FotoMin[], tahap: TonggakFoto[]
     for (const t of tahap) { const f = terbaru(xs.filter((x) => x.tahap === t)); if (f) hasil.push({ kunci: `${kunci}-${t}`, label, tahap: t, foto: f }) }
   }
   for (const m of [...rab.menu].sort((a, b) => a.urutan - b.urutan)) {
-    for (const i of rab.item.filter((x) => x.menu_id === m.id).sort((a, b) => a.urutan - b.urutan)) tambah(i.id, i.uraian, foto.filter((f) => f.rab_item_id === i.id))
+    for (const i of rab.item.filter((x) => x.menu_id === m.id).sort((a, b) => a.urutan - b.urutan)) tambah(i.id, i.uraian, foto.filter((f) => itemPakai(f).includes(i.id)))
     tambah(m.id, m.nama, foto.filter((f) => f.menu_id === m.id && !f.rab_item_id))
   }
   return hasil

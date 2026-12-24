@@ -139,8 +139,9 @@ describe('revisi jadwal', () => {
     await expect(db.sebagai(tl, `update jadwal_revisi set status = 'disetujui' where id = $1`, [r.id])).rejects.toThrow()
   })
 
-  test('buka kunci kurva S hanya oleh TL', async () => {
+  test('setelah lapangan mulai, buka kunci kurva S hanya oleh TL', async () => {
     await sahkanSemua()
+    await db.admin(`insert into laporan_harian (proyek_id, tanggal) values ($1, '2026-08-03')`, [p1])
     await expect(db.sebagai(perencana, 'select buka_kunci_jadwal($1)', [p1])).rejects.toThrow()
     await db.sebagai(tl, 'select buka_kunci_jadwal($1)', [p1])
     expect(await statusJadwal()).toBe('draf')
@@ -177,8 +178,9 @@ describe('celah revisi jadwal (review)', () => {
     await expect(db.sebagai(tl, 'select setujui_revisi_jadwal($1)', [r.id])).rejects.toThrow(/usulan/)
   })
 
-  test('item RAB yang ada di kurva S sah tidak bisa dihapus walau RAB dibuka TL; jadwalnya tetap', async () => {
+  test('item RAB yang ada di kurva S sah tidak bisa dihapus walau RAB dibuka TL setelah lapangan mulai; jadwalnya tetap', async () => {
     await sahkanSemua()
+    await db.admin(`insert into laporan_harian (proyek_id, tanggal) values ($1, '2026-08-03')`, [p1])
     await db.sebagai(tl, 'select buka_kembali_rab($1)', [p1])
     await expect(db.sebagai(tl, 'delete from rab_item where id = $1 returning id', [item1])).rejects.toThrow(/kurva S/)
     expect(await db.admin('select 1 from jadwal_item where rab_item_id = $1', [item1])).toHaveLength(1)

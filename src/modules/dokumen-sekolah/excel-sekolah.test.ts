@@ -32,7 +32,7 @@ test('laporan pendahuluan: tabel bantuan per kategori dengan jumlah = rumus SUM;
   const wb = await buka(await pendahuluanKeExcel(d, proyek, [{ menu: 'Ruang Kelas 1', arah: 1, gambar: { buffer: PNG, ext: 'png' } }, { menu: 'Ruang Kelas 1', arah: 2 }]))
   const [lap, dok] = wb.worksheets
   expect([lap.name, dok.name]).toEqual(['Laporan Pendahuluan', 'Dokumentasi'])
-  expect(teks(lap)).toEqual(expect.arrayContaining(['LAPORAN PENDAHULUAN (0%)', 'Bangun baru', 'Toilet Baru', 'Rehabilitasi', 'PKS-77', 'Budi']))
+  expect(teks(lap)).toEqual(expect.arrayContaining(['LAPORAN PENDAHULUAN (0%)', 'Bangunan baru', 'Toilet Baru', 'Rehabilitasi', 'PKS-77', 'Budi']))
   const jml = cari(lap, 'Jumlah')
   const nilai = lap.getRow(Number(jml.row)).getCell(5).value as ExcelJS.CellFormulaValue
   expect(nilai.formula).toMatch(/^SUM\(/)
@@ -51,7 +51,7 @@ test('laporan kemajuan: pernyataan KS dan lampiran foto berpasangan 0% & ≥50%'
 
 test('BAST: pihak, rincian nilai akhir, total rumus SUM dan terbilang', async () => {
   const d = susunBast({ proyek, pejabat, menu, pihak: 'p2sp', nilaiAkhir: { perMenu: new Map([['m1', 119e6], ['m2', 80e6]]), pekerjaanBaru: 0, total: 199e6 },
-    progresMenu: new Map([['m1', 100], ['m2', 100]]), cco: null, dok: { nomor: 'BAST/01', tanggal: '2026-11-30' } })
+    progresMenu: new Map([['m1', 100], ['m2', 100]]), progres: 100, cco: null, dok: { nomor: 'BAST/01', tanggal: '2026-11-30' } })
   const wb = await buka(await bastKeExcel(d))
   const ws = wb.worksheets[0]
   expect(teks(ws)).toEqual(expect.arrayContaining(['BERITA ACARA SERAH TERIMA HASIL PEKERJAAN', 'Nomor: BAST/01', 'PIHAK PERTAMA', 'PIHAK KEDUA', d.terbilang]))

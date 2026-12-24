@@ -54,7 +54,7 @@ test('sidebar menampilkan nama & peran, menu master, dan tanpa dock di luar proy
   const nav = screen.getByRole('complementary', { name: 'Navigasi' })
   expect(within(nav).getByText('Admin Demo')).toBeInTheDocument()
   expect(within(nav).getByText('Team Leader · Perencana')).toBeInTheDocument()
-  expect(within(nav).getByRole('link', { name: 'Pustaka AHSP' })).toHaveClass('is-active')
+  expect(within(nav).getByRole('link', { name: 'Master Analisa & Harga Satuan' })).toHaveClass('is-active')
   expect(within(nav).getByRole('link', { name: 'Pengaturan tim' })).toBeInTheDocument()
   expect(within(nav).queryByLabelText('Intip pekerjaan peran lain')).toBeNull()
   expect(screen.queryByRole('navigation', { name: 'Menu proyek' })).toBeNull()
@@ -92,7 +92,7 @@ test('Esc menutup submenu dock dan fokus kembali ke tombolnya', async () => {
   expect(document.activeElement).toBe(rab)
 })
 
-test('tab dock yang aktif diumumkan ke pembaca layar (aria-current), juga di Kop & info', () => {
+test('tab dock yang aktif diumumkan ke pembaca layar (aria-current), juga di Data sekolah', () => {
   tampil('/proyek/p1/info')
   expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
 })
@@ -101,10 +101,10 @@ test('pengawas hanya melihat menunya; intip menampilkan menu peran lain bertanda
   sesi.tl = false
   tampil('/proyek/p1')
   const dock = screen.getByRole('navigation', { name: 'Menu proyek' })
-  expect(within(dock).getByRole('button', { name: 'Laporan' })).toBeInTheDocument()
+  expect(within(dock).getByRole('link', { name: 'Harian' })).toBeInTheDocument()
   expect(within(dock).getByRole('button', { name: 'Kontrak' })).toBeInTheDocument()
   expect(within(dock).queryByRole('button', { name: 'Keuangan' })).toBeNull()
-  expect(within(dock).queryByRole('button', { name: 'RAB' })).toBeNull()
+  expect(within(dock).getByRole('link', { name: 'RAB' })).toHaveAttribute('href', '/proyek/p1/rab')
   expect(within(dock).queryByText('Galeri foto')).toBeNull()
   const nav = screen.getByRole('complementary', { name: 'Navigasi' })
   expect(within(nav).getByRole('link', { name: 'Galeri foto' })).toBeInTheDocument()
@@ -154,7 +154,7 @@ test('HP: tombol menu membuka laci sidebar, pindah halaman menutupnya', async ()
   expect(nav).not.toHaveClass('is-open')
   await userEvent.click(screen.getByRole('button', { name: 'Buka menu navigasi' }))
   expect(nav).toHaveClass('is-open')
-  await userEvent.click(within(nav).getByRole('link', { name: 'Pustaka AHSP' }))
+  await userEvent.click(within(nav).getByRole('link', { name: 'Master Analisa & Harga Satuan' }))
   expect(nav).not.toHaveClass('is-open')
 })
 
@@ -197,7 +197,7 @@ test('layar diubah dari laptop ke HP (putar layar/resize): laci tertutup ikut ja
 test('saklar panduan langkah berikutnya di sidebar: nyala bawaan, bisa dimatikan & diingat', async () => {
   tampil('/proyek/p1')
   const nav = screen.getByRole('complementary', { name: 'Navigasi' })
-  const saklar = within(nav).getByLabelText('Panduan langkah berikutnya')
+  const saklar = within(nav).getByLabelText('Panduan langkah')
   expect(saklar).toBeChecked()
   await userEvent.click(saklar)
   expect(saklar).not.toBeChecked()
@@ -216,4 +216,12 @@ test('breadcrumb di halaman proyek memudahkan kembali ke halaman induk', () => {
 test('tanpa breadcrumb di luar proyek', () => {
   tampil('/')
   expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull()
+})
+
+test('pindah halaman: judul tab berganti dan fokus pindah ke isi halaman', async () => {
+  tampil('/proyek/p1/info')
+  expect(document.title).toBe('Data sekolah · SD Negeri Bantarjati 5 · Revitalisasi Sekolah')
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Menu proyek' })).getByRole('link', { name: 'Dashboard' }))
+  expect(document.title).toBe('Dashboard · SD Negeri Bantarjati 5 · Revitalisasi Sekolah')
+  expect(screen.getByRole('main')).toHaveFocus()
 })

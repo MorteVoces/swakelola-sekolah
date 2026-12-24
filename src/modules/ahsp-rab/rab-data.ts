@@ -1,7 +1,8 @@
 // Ubah baris database RAB menjadi masukan mesin hitung (murni).
-import type { RabItem, RabKomponen } from '../../lib/db-types'
+import type { RabItem, RabKomponen, RabMenu } from '../../lib/db-types'
 import { hitungRab, type BarisRab, type Komponen } from './ahsp-core'
-import { parseDes } from './desimal'
+import { desDb } from './desimal'
+import { tkdnDb } from './tkdn-core'
 
 export function keBarisRab(item: RabItem[], komponen: RabKomponen[]): BarisRab[] {
   const per = new Map<string, Komponen[]>()
@@ -9,8 +10,9 @@ export function keBarisRab(item: RabItem[], komponen: RabKomponen[]): BarisRab[]
     const daftar = per.get(k.rab_item_id) ?? []
     daftar.push({
       sumber_daya_id: k.sumber_daya_id, kode: k.kode, nama: k.nama, jenis: k.jenis, satuan: k.satuan,
-      koefisien: parseDes(k.koefisien) ?? 0n,
+      koefisien: desDb(k.koefisien) ?? 0n,
       harga: k.harga === null ? null : BigInt(k.harga),
+      tkdn: tkdnDb(k.tkdn_persen),
     })
     per.set(k.rab_item_id, daftar)
   }
@@ -21,10 +23,11 @@ export function keBarisRab(item: RabItem[], komponen: RabKomponen[]): BarisRab[]
       menu_id: i.menu_id,
       uraian: i.uraian,
       satuan: i.satuan,
-      volume: parseDes(i.volume) ?? 0n,
+      volume: desDb(i.volume) ?? 0n,
       harga_manual: i.harga_manual === null ? null : BigInt(i.harga_manual),
       komponen: per.get(i.id) ?? [],
       overhead: Number(i.overhead_persen ?? 0) || 0,
+      tkdn: tkdnDb(i.tkdn_persen),
     }))
 }
 
@@ -35,4 +38,12 @@ export function nilaiPerMenu(item: RabItem[], komponen: RabKomponen[]): Map<stri
   const per = new Map<string, number>()
   for (const b of baris) per.set(b.menu_id, (per.get(b.menu_id) ?? 0) + Number(jumlah.get(b.id) ?? 0n))
   return per
+}
+
+/** Item semua bangunan Management beserta nilainya, urut seperti di RAB (rincian biaya administrasi RPD). */
+export function itemManagement(menu: RabMenu[], item: RabItem[], komponen: RabKomponen[]) {
+  const jumlah = new Map(hitungRab(keBarisRab(item, komponen)).baris.map((h) => [h.id, h.jumlah]))
+  return [...menu].filter((m) => m.kategori === 'management').sort((a, b) => a.urutan - b.urutan).flatMap((m) =>
+    item.filter((i) => i.menu_id === m.id).sort((a, b) => a.urutan - b.urutan)
+      .map((i) => ({ id: i.id, uraian: i.uraian, volume: Number(i.volume), satuan: i.satuan, jumlah: Number(jumlah.get(i.id) ?? 0n) })))
 }

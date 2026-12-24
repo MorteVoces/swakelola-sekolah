@@ -1,8 +1,18 @@
-// Foto galeri yang diambil pada satu tanggal: tampil di form laporan harian dan cetak harian.
+// Foto satu tanggal laporan: tampil di formulir harian dan cetak harian. Di formulir, foto bisa langsung dipotret,
+// diunggah, atau diambil dari galeri tanpa pindah halaman.
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import type { SumberFoto } from '../../lib/db-types'
+import { formatTanggal } from '../../lib/format'
+import { tambahKeAntrean } from './antrean-foto'
+import { GambarLokal, useAntreanProyek } from './AntreanProyek'
 import { useFoto, useUrlTanda } from './api-foto'
-import { LABEL_TAHAP } from './foto-core'
-import { tanggalFoto } from './galeri-grup-core'
+import { pakaiTanggal } from './api-galeri'
+import { LepasPakai } from './LepasPakai'
+import { tanggalFoto, tanggalPakai } from './galeri-grup-core'
+import { siapkanFoto } from './kompres'
+import { PilihDariGaleri, teksFoto, UbinFoto } from './PilihDariGaleri'
+import { PilihFile } from './PilihFile'
 
 /** Tanggal lokal (zona perangkat) dari waktu ambil foto. */
 export function tanggalLokal(iso: string | null): string {
@@ -13,26 +23,94 @@ export function tanggalLokal(iso: string | null): string {
 
 export function useFotoTanggal(proyekId: string, tanggal: string, batas = 12) {
   const f = useFoto(proyekId)
-  const foto = (f.data ?? []).filter((x) => tanggalFoto(x) === tanggal).slice(0, batas)
+  const semua = (f.data ?? []).filter((x) => tanggalPakai(x).includes(tanggal))
+  const foto = semua.slice(0, batas)
   const url = useUrlTanda(foto.map((x) => x.path_thumb)).data
-  return { foto, url }
+  return { foto, url, jumlah: semua.length }
 }
 
-export function FotoTanggal({ proyekId, tanggal }: { proyekId: string; tanggal: string }) {
-  const { foto, url } = useFotoTanggal(proyekId, tanggal)
+export interface PilihanItemFoto { id: string; menu_id: string; uraian: string }
+
+export function FotoTanggal({ proyekId, tanggal, pengunggah, tanggalLaporan, item = [] }: {
+  proyekId: string
+  tanggal: string
+  /** Id pengguna yang boleh menambah foto; kosong = hanya melihat. */
+  pengunggah?: string
+  /** Tanggal yang sudah punya laporan harian, untuk menandai foto yang sudah dipakai. */
+  tanggalLaporan?: ReadonlySet<string>
+  /** Pekerjaan yang bisa dipilih sebagai keterangan foto. */
+  item?: PilihanItemFoto[]
+}) {
+  const { foto, url, jumlah } = useFotoTanggal(proyekId, tanggal, 60)
   return (
-    <fieldset className="space-y-2">
-      <legend className="label">Foto tanggal ini (dari galeri; pindahkan foto ke tanggal lain lewat galeri)</legend>
-      {foto.length === 0 ? <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Belum ada foto yang diambil pada tanggal ini.</p> : (
+    <div className="space-y-3">
+      <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{jumlah ? <><span className="num">{jumlah}</span> foto untuk tanggal ini.</> : 'Belum ada foto untuk tanggal ini.'}</p>
+      {foto.length > 0 && (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-          {foto.map((x) => {
-            const label = [LABEL_TAHAP[x.tahap], x.keterangan].filter(Boolean).join(' · ')
-            const src = url?.get(x.path_thumb)
-            return <li key={x.id}>{src ? <img src={src} alt={label} className="aspect-square w-full rounded object-cover" /> : <div className="aspect-square w-full rounded animate-pulse" style={{ background: 'var(--bg-hover)' }} />}</li>
-          })}
+          {foto.map((x) => <li key={x.id}><UbinFoto src={url?.get(x.path_thumb)} alt={teksFoto(x)} />{x.keterangan && <span className="block truncate text-xs" style={{ color: 'var(--text-secondary)' }}>{x.keterangan}</span>}
+            {pengunggah && tanggalFoto(x) !== tanggal && <LepasPakai proyekId={proyekId} foto={x} cocok={(k) => k.tanggal === tanggal} />}</li>)}
         </ul>
       )}
-      <Link to={`/proyek/${proyekId}/galeri`} className="btn btn-sm">Tambah foto di galeri</Link>
-    </fieldset>
+      {pengunggah && <TambahFoto proyekId={proyekId} tanggal={tanggal} pengunggah={pengunggah} tanggalLaporan={tanggalLaporan ?? new Set()} item={item} />}
+      <Link to={`/proyek/${proyekId}/galeri`} className="btn btn-sm btn-ghost">Atur di galeri</Link>
+    </div>
+  )
+}
+
+function TambahFoto({ proyekId, tanggal, pengunggah, tanggalLaporan, item }: {
+  proyekId: string; tanggal: string; pengunggah: string; tanggalLaporan: ReadonlySet<string>; item: PilihanItemFoto[]
+}) {
+  const [itemId, setItemId] = useState('')
+  const [proses, setProses] = useState(false)
+  const [galat, setGalat] = useState<string[]>([])
+  const [pilihGaleri, setPilihGaleri] = useState(false)
+  const antre = useAntreanProyek(proyekId).filter((a) => (a.tag.tanggal_laporan ?? tanggalLokal(a.meta.diambilPada ?? new Date(a.dibuat).toISOString())) === tanggal)
+
+  async function unggah(files: File[], sumber: SumberFoto) {
+    setProses(true); setGalat([])
+    const gagal: string[] = []
+    const it = item.find((i) => i.id === itemId)
+    // Satu per satu supaya foto yang sudah siap tidak ikut hilang bila HP kehabisan memori
+    for (const file of files) {
+      try {
+        await tambahKeAntrean(proyekId, await siapkanFoto(file), {
+          menu_id: it?.menu_id ?? null, rab_item_id: it?.id ?? null, tahap: 'progres', arah: null, keterangan: it?.uraian ?? '', tanggal_laporan: tanggal,
+        }, sumber, pengunggah)
+      } catch (e) { gagal.push(e instanceof Error ? e.message : `Gagal memproses ${file.name}`) }
+    }
+    setGalat(gagal); setProses(false)
+  }
+  return (
+    <>
+      {antre.length > 0 && (
+        <div className="space-y-1">
+          <p className="badge info">{antre.length} foto sedang dikirim</p>
+          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">{antre.map((a) => <li key={a.id}><GambarLokal id={a.id} alt={a.tag.keterangan || 'Foto sedang dikirim'} /></li>)}</ul>
+        </div>
+      )}
+      {item.length > 0 && (
+        <div>
+          <label className="label" htmlFor="hr-foto-item">Foto pekerjaan</label>
+          <select id="hr-foto-item" className="input" value={itemId} disabled={proses} onChange={(e) => setItemId(e.target.value)}>
+            <option value="">Umum (tanpa pekerjaan)</option>
+            {item.map((i) => <option key={i.id} value={i.id}>{i.uraian}</option>)}
+          </select>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {proses ? <span className="btn" role="status">Memproses foto…</span> : (
+          <>
+            <PilihFile label="Kamera" sumber="kamera" onPilih={(f, s) => void unggah(f, s)} />
+            <PilihFile label="Unggah" sumber="galeri" onPilih={(f, s) => void unggah(f, s)} />
+            <button type="button" className="btn" onClick={() => setPilihGaleri(true)}>Dari galeri</button>
+          </>
+        )}
+      </div>
+      {galat.length > 0 && <ul role="alert">{galat.map((g, i) => <li key={i} className="field-error">{g}</li>)}</ul>}
+      {pilihGaleri && (
+        <PilihDariGaleri proyekId={proyekId} judul={`Foto untuk laporan ${formatTanggal(tanggal)}`} tanggalLaporan={tanggalLaporan} kecuali={(f) => tanggalPakai(f).includes(tanggal)}
+          onPakai={(ids) => pakaiTanggal(proyekId, ids, tanggal)} onTutup={() => setPilihGaleri(false)} />
+      )}
+    </>
   )
 }

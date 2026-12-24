@@ -1,0 +1,27 @@
+import { belumSiapDicek, hakRab, tahapRab } from './status-rab-core'
+
+test('tahap RAB dari kolom proyek', () => {
+  expect(tahapRab({ status_rab: 'draf' })).toBe('draf')
+  expect(tahapRab({ status_rab: 'draf', rab_diajukan_pada: '2026-12-23T00:00:00Z' })).toBe('dicek')
+  expect(tahapRab({ status_rab: 'disahkan', rab_diajukan_pada: null })).toBe('terkunci')
+})
+
+test('RAB siap dicek bila berisi, semua beranalisa, dan harganya lengkap', () => {
+  expect(belumSiapDicek({ jumlahItem: 0, tanpaAnalisa: 0, hargaLengkap: true })).toBe('RAB masih kosong')
+  expect(belumSiapDicek({ jumlahItem: 3, tanpaAnalisa: 2, hargaLengkap: true })).toBe('2 pekerjaan belum punya analisa')
+  expect(belumSiapDicek({ jumlahItem: 3, tanpaAnalisa: 0, hargaLengkap: false })).toBe('Masih ada harga dasar yang belum diisi')
+  expect(belumSiapDicek({ jumlahItem: 3, tanpaAnalisa: 0, hargaLengkap: true })).toBeNull()
+})
+
+test('hak tiap peran per tahap', () => {
+  const h = (tahap: 'draf' | 'dicek' | 'terkunci', peran: 'perencana' | 'pengawas' | 'tl', lapanganMulai = false) =>
+    Object.entries(hakRab({ tahap, jabatan: peran === 'tl' ? [] : [peran], teamLeader: peran === 'tl', lapanganMulai })).filter(([, v]) => v).map(([k]) => k).join(' ')
+  expect(h('draf', 'perencana')).toBe('ubah minta')
+  expect(h('dicek', 'perencana')).toBe('tarik kunci')
+  expect(h('dicek', 'pengawas')).toBe('kembalikan kunci')
+  expect(h('terkunci', 'perencana')).toBe('buka')
+  expect(h('terkunci', 'perencana', true)).toBe('')
+  expect(h('terkunci', 'pengawas')).toBe('')
+  expect(h('terkunci', 'tl', true)).toBe('buka')
+  expect(hakRab({ tahap: 'draf', jabatan: [], teamLeader: false, lapanganMulai: false })).toMatchObject({ ubah: false, kunci: false })
+})

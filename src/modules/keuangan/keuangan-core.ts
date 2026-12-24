@@ -30,9 +30,12 @@ export interface Trx {
   penerima_jabatan?: string
   dibuat_pada?: string
 }
-export interface Pajak { id: string; transaksi_id: string; jenis: JenisPajak; nominal: number; disetor_pada: string | null }
+export interface Pajak { id: string; transaksi_id: string; jenis: JenisPajak; nominal: number; disetor_pada: string | null
+  /** Nomor Transaksi Penerimaan Negara dari bukti setor. */
+  ntpn?: string
+}
 
-/** ≤ Rp10 juta nota, Rp10–50 juta kwitansi, > Rp50 juta SPK (spec §6). */
+/** ≤ Rp10 juta nota, Rp10–50 juta kwitansi, > Rp50 juta SPK (spec §6). Bukti bayar yang dicetak: lihat bukti-core.ts. */
 export function jenisBukti(nominal: number): 'nota' | 'kwitansi' | 'spk' {
   return nominal <= 10_000_000 ? 'nota' : nominal <= 50_000_000 ? 'kwitansi' : 'spk'
 }
@@ -56,6 +59,8 @@ function pengaruh(t: Trx, buku: Kas | 'semua'): [number, number] | null {
   return t.jenis === 'masuk' ? [t.nominal, 0] : [0, t.nominal]
 }
 
+const nomorSetor = (p: Pajak) => (p.ntpn?.trim() ? `NTPN ${p.ntpn.trim()}` : '')
+
 interface Kejadian { id: string; tanggal: string; uraian: string; nomor_bukti: string; kas: Kas; trx?: Trx; debet: number; kredit: number }
 
 /**
@@ -70,7 +75,7 @@ function kejadianPajak(trx: Trx[], pajak: Pajak[]): Kejadian[] {
     const dasar = { kas: t.kas, nomor_bukti: t.nomor_bukti }
     const terima: Kejadian = { ...dasar, id: `${p.id}-d`, tanggal: t.tanggal, uraian: `Diterima ${LABEL_PAJAK[p.jenis]}: ${t.uraian}`, debet: p.nominal, kredit: 0 }
     return p.disetor_pada
-      ? [terima, { ...dasar, id: `${p.id}-k`, tanggal: p.disetor_pada, uraian: `Disetor ${LABEL_PAJAK[p.jenis]}: ${t.uraian}`, nomor_bukti: '', debet: 0, kredit: p.nominal }]
+      ? [terima, { ...dasar, id: `${p.id}-k`, tanggal: p.disetor_pada, uraian: `Disetor ${LABEL_PAJAK[p.jenis]}: ${t.uraian}`, nomor_bukti: nomorSetor(p), debet: 0, kredit: p.nominal }]
       : [terima]
   })
 }
@@ -112,7 +117,7 @@ export function bukuPajak(trx: Trx[], pajak: Pajak[], dari: string, sampai: stri
     const t = tgl.get(p.transaksi_id)
     if (!t) continue
     kejadian.push({ id: `${p.id}-d`, tanggal: t.tanggal, uraian: `Dipungut ${LABEL_PAJAK[p.jenis]}: ${t.uraian}`, nomor_bukti: t.nomor_bukti, debet: p.nominal, kredit: 0 })
-    if (p.disetor_pada) kejadian.push({ id: `${p.id}-k`, tanggal: p.disetor_pada, uraian: `Disetor ${LABEL_PAJAK[p.jenis]}: ${t.uraian}`, nomor_bukti: '', debet: 0, kredit: p.nominal })
+    if (p.disetor_pada) kejadian.push({ id: `${p.id}-k`, tanggal: p.disetor_pada, uraian: `Disetor ${LABEL_PAJAK[p.jenis]}: ${t.uraian}`, nomor_bukti: nomorSetor(p), debet: 0, kredit: p.nominal })
   }
   kejadian.sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.id.localeCompare(b.id))
   let saldo = 0
@@ -187,4 +192,29 @@ export function rekapLpj(trx: Trx[], pajak: Pajak[], sampai: string) {
     return { bulan: b, masuk: k.totalDebet - pindah, keluar: k.totalKredit - pindah, saldo: k.saldoAkhir }
   })
   return { masuk, keluar, perKategori, saldoBank, saldoTunai, saldoBku, sisaDana: saldoBku - (dipungut - disetor), pajak: { dipungut, disetor, belum: dipungut - disetor }, perBulan }
+}
+
+/**
+ * Kekurangan saldo (rupiah) di kas asal bila transaksi ini dicatat; 0 = cukup. Dihitung sejak tanggal transaksi, jadi
+ * pengeluaran bertanggal mundur yang membuat hari sesudahnya minus juga ketahuan.
+ */
+export function kekuranganSaldo(trx: Trx[], pajak: Pajak[], baru: Pick<Trx, 'id' | 'tanggal' | 'jenis' | 'kas' | 'ke_kas' | 'nominal'>, pajakBaru: Omit<Pajak, 'id' | 'transaksi_id'>[] = []): number {
+  if (baru.jenis === 'masuk') return 0
+  const daftar = [...trx.filter((t) => t.id !== baru.id), { uraian: '', kategori: 'lainnya' as const, penerima: '', nomor_bukti: '', ...baru }]
+  const pj = [...pajak.filter((p) => p.transaksi_id !== baru.id), ...pajakBaru.map((p, i) => ({ ...p, id: `baru-${i}`, transaksi_id: baru.id }))]
+  // Saldo akhir tiap hari; urutan di dalam hari yang sama tidak bermakna
+  const akhirHari = new Map(bukuKas(daftar, baru.kas, baru.tanggal, '9999-12-31', pj).baris.map((b) => [b.tanggal, b.saldo]))
+  return Math.max(0, -Math.min(0, ...akhirHari.values()))
+}
+
+export interface SaringanTrx { cari: string; bulan: string; kategori: KategoriTrx | ''; kas: Kas | '' }
+export const SARINGAN_KOSONG: SaringanTrx = { cari: '', bulan: '', kategori: '', kas: '' }
+
+/** Cari di uraian, penerima, nomor bukti, dan nominal; bulan berbentuk "2026-08". */
+export function saringTrx<T extends Pick<Trx, 'tanggal' | 'uraian' | 'penerima' | 'nomor_bukti' | 'nominal' | 'kategori' | 'kas' | 'ke_kas'>>(trx: T[], s: SaringanTrx): T[] {
+  const kata = s.cari.trim().toLowerCase()
+  const digit = /^[\d.\s]+$/.test(kata) ? kata.replace(/\D/g, '') : ''
+  return trx.filter((t) =>
+    (!s.bulan || t.tanggal.startsWith(s.bulan)) && (!s.kategori || t.kategori === s.kategori) && (!s.kas || t.kas === s.kas || t.ke_kas === s.kas)
+    && (!kata || `${t.uraian} ${t.penerima} ${t.nomor_bukti}`.toLowerCase().includes(kata) || (!!digit && String(t.nominal).includes(digit))))
 }

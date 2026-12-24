@@ -51,3 +51,19 @@ test('saat RAB disahkan, O&P item dibekukan; perubahan AHSP sesudahnya tidak men
   await db.admin(`update ahsp set overhead_persen = 5`)
   expect(await db.admin(`select overhead_persen::text o from rab_item`)).toEqual([{ o: '10.00' }])
 })
+
+test('merapikan material: perencana mengubah kategori, menggabungkan lewat impor_ahsp, lalu menghapus; yang dipakai tidak bisa dihapus', async () => {
+  await imporSd([...SD, { kode: 'M.02', nama: 'Semen PC', jenis: 'bahan', satuan: 'kg', harga: 1500 }])
+  await imporAhsp([{ kode: 'A.1', uraian: 'Plester', satuan: 'm2', overhead_persen: 10, komponen: [{ kode_sumber_daya: 'M.02', koefisien: '10' }, { kode_sumber_daya: 'L.01', koefisien: '0.1' }] }])
+  const id = async (kode: string) => (await one<{ id: string }>(db.admin(`select id from sumber_daya where kode = $1`, [kode]))).id
+  const [semen, pc, pekerja] = [await id('M.01'), await id('M.02'), await id('L.01')]
+  expect(await db.sebagai(perencana, `update sumber_daya set kategori = 'Semen dan agregat' where id = $1 returning kategori`, [pc])).toEqual([{ kategori: 'Semen dan agregat' }])
+  await expect(db.sebagai(perencana, `delete from sumber_daya where id = $1`, [pc])).rejects.toThrow()
+  await imporAhsp([{ kode: 'A.1', uraian: 'Plester', satuan: 'm2', komponen: [{ sumber_daya_id: semen, koefisien: '10' }, { sumber_daya_id: pekerja, koefisien: '0.1' }] }])
+  expect(await db.sebagai(perencana, `delete from sumber_daya where id = $1 returning kode`, [pc])).toEqual([{ kode: 'M.02' }])
+  expect(await db.admin(`select s.kode, a.overhead_persen::text o from ahsp_komponen k join sumber_daya s on s.id = k.sumber_daya_id join ahsp a on a.id = k.ahsp_id order by 1`)).toEqual([{ kode: 'L.01', o: '10.00' }, { kode: 'M.01', o: '10.00' }])
+  const pengawas = await db.buatPengguna({ kantor, nama: 'Pengawas' })
+  await db.admin(`insert into penugasan (proyek_id, pengguna_id, jabatan) values ($1, $2, 'pengawas')`, [p, pengawas])
+  expect(await db.sebagai(pengawas, `update sumber_daya set kategori = 'X' returning id`)).toEqual([])
+  expect(await db.sebagai(pengawas, `delete from sumber_daya where id = $1 returning id`, [semen])).toEqual([])
+})

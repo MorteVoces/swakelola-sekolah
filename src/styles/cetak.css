@@ -1,17 +1,22 @@
 /* Lembar A4 dan aturan cetak. Warna hanya lewat token kertas (--paper, --ink). */
 @layer components {
-  .pratinjau-a4 { overflow-x: auto; padding: 16px 0; background: var(--paper-shade); border-radius: var(--radius-card); }
+  .pratinjau-a4 { overflow-x: auto; padding: 16px; background: var(--paper-shade); border-radius: var(--radius-card); }
   .halaman-a4 {
-    margin: 0 auto;
+    margin: 0 auto 6mm;
     background: var(--paper);
     color: var(--ink);
     font-family: 'Arial', 'Helvetica', sans-serif;
     font-size: 11pt;
     line-height: 1.35;
-    padding: 20mm;
+    padding: 15mm;
     box-sizing: border-box;
   }
-  .halaman-a4.portrait { width: 210mm; min-height: 297mm; }
+  /* Ukuran & margin sama dengan @page di bawah dan KERTAS di kertas-core.ts, supaya pratinjau = hasil cetak */
+  .halaman-a4[data-kertas="a4p"] { width: 210mm; min-height: 297mm; --layar: var(--layar-a4p, 1); zoom: var(--layar); }
+  .halaman-a4[data-kertas="a4l"] { width: 297mm; min-height: 210mm; padding: 12mm; --layar: var(--layar-a4l, 1); zoom: var(--layar); }
+  .halaman-a4[data-kertas="f4p"] { width: 215mm; min-height: 330mm; --layar: var(--layar-f4p, 1); zoom: var(--layar); }
+  .halaman-a4[data-kertas="f4l"] { width: 330mm; min-height: 215mm; padding: 12mm; --layar: var(--layar-f4l, 1); zoom: var(--layar); }
+  .ukuran-asli .halaman-a4 { --layar: 1; zoom: 1; }
   /* Dokumentasi foto MC: 3 foto per baris berlabel pekerjaan & persen */
   .grid-foto-mc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; list-style: none; padding: 0; margin: 2mm 0; }
   .grid-foto-mc li { break-inside: avoid; }
@@ -19,16 +24,33 @@
   .grid-foto-mc img, .grid-foto-kosong { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
   .grid-foto-kosong { background: var(--paper-shade); }
   .grid-foto-mc figcaption { font-size: 8.5pt; text-align: center; margin-top: 1mm; }
-  /* Bundel: tiap dokumen mulai di halaman baru; di layar diberi garis pemisah */
-  .bundel-dok + .bundel-dok { break-before: page; margin-top: 12mm; padding-top: 12mm; border-top: 1px dashed var(--ink-line); }
-  .halaman-a4:has(> .bundel-dok[data-orientasi="landscape"]) { width: 297mm; }
-  /* Halaman Cetak dokumen ala Rumpaka: kepala lembar (tidak tercetak) + isi; lembar yang ikut dicetak mulai di halaman baru */
-  .lembar-kepala { margin: 0 -12mm 4mm; padding: 2mm 4mm; border-radius: var(--radius-control); background: var(--paper-shade); font-family: inherit; }
-  .lembar-cetak ~ .lembar-kepala { margin-top: 12mm; }
-  .lembar-cetak ~ .lembar-cetak { break-before: page; }
-  .lembar-lewat { opacity: .45; }
-  .halaman-a4:has(.lembar-cetak .bundel-dok[data-orientasi="landscape"]) { width: 297mm; }
-  .halaman-a4.landscape { width: 297mm; min-height: 210mm; }
+  /* Halaman Cetak ala Rumpaka: tiap lembar punya kepala (tidak tercetak) dan kertasnya sendiri */
+  .lembar-kepala { max-width: 297mm; margin: 0 auto 8px; padding: 6px 12px; border-radius: var(--radius-control); border: 1px solid var(--border-subtle); background: var(--bg-surface-solid); color: var(--text-primary); }
+  .lembar-lewat .halaman-a4 { opacity: .4; }
+  .sampul { min-height: 250mm; border: 2px solid var(--ink-line); padding: 14mm; display: flex; flex-direction: column; justify-content: space-between; text-align: center; }
+  .sampul-logo { max-width: 34mm; max-height: 34mm; object-fit: contain; margin: 8mm auto 0; }
+  .sampul-judul { font-size: 26pt; font-weight: 700; line-height: 1.15; }
+  .sampul-sub { font-size: 14pt; font-weight: 700; margin-top: 3mm; }
+  .halaman-a4.landscape figure > svg { max-height: 72mm; }
+  .dok-tabel + p { margin-top: 2mm; }
+  .halaman-a4.landscape .sampul { min-height: 175mm; }
+  /* Live edit: teks yang bisa diketik di kertas dan blok Atur TTD (tombolnya tidak tercetak) */
+  .teks-ubah { border-radius: 2px; cursor: text; white-space: inherit; }
+  .teks-ubah[aria-multiline="true"] { white-space: pre-wrap; }
+  .teks-ubah:hover { outline: 1px dashed var(--accent-line); outline-offset: 2px; }
+  .teks-ubah:focus { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+  .teks-ubah[aria-invalid="true"] { outline: 2px solid var(--danger); outline-offset: 2px; }
+  .teks-awal { font-family: var(--font-sans, sans-serif); font-weight: 400; margin-left: 2mm; vertical-align: middle; }
+  /* Tombol di kertas tetap seukuran jari walau kertasnya dikecilkan di HP */
+  .ttd-atur .btn, .teks-awal { zoom: calc(1 / var(--layar, 1)); }
+  .ttd-atur { display: flex; justify-content: flex-end; margin-top: 4mm; font-family: var(--font-sans, sans-serif); }
+  .ttd-diatur { scroll-margin-top: 84px; outline: 2px dashed var(--accent-line); outline-offset: 2mm; }
+  .surat-isi > p:not(.dok-judul) { margin: 3mm 0; text-align: justify; }
+  .grid-foto-lembar { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; list-style: none; padding: 0; margin: 2mm 0; }
+  .grid-foto-lembar li { break-inside: avoid; }
+  .grid-foto-lembar figure { margin: 0; border: 1px solid var(--ink-line); padding: 1.5mm; }
+  .grid-foto-lembar img, .grid-foto-lembar .grid-foto-kosong { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+  .grid-foto-lembar figcaption { font-size: 9pt; text-align: center; margin-top: 1mm; }
 
   .kop { text-align: center; margin-bottom: 8mm; position: relative; }
   .kop-logo { position: absolute; left: 0; top: 0; max-width: 20mm; max-height: 20mm; object-fit: contain; }
@@ -45,9 +67,12 @@
   .ttd { margin-top: 10mm; break-inside: avoid; }
   .dok-penutup { break-inside: avoid; }
   .dok-halaman-baru { break-before: page; page-break-before: always; margin-top: 10mm; }
+  .dok-halaman-baru:has(> .fk) { margin-top: 0; }
   .ttd-tempat { text-align: right; margin-bottom: 4mm; }
-  .ttd-kolom { display: grid; gap: 8mm; text-align: center; }
-  .ttd-ruang { height: 22mm; display: flex; align-items: center; justify-content: center; }
+  /* Baris jabatan, ruang, nama sejajar antarkolom walau jabatannya dua baris */
+  .ttd-kolom { display: grid; column-gap: 8mm; text-align: center; }
+  .ttd-kolom > div { display: grid; grid-row: span 5; grid-template-rows: subgrid; }
+  .ttd-ruang { height: var(--ttd-ruang, 22mm); display: flex; align-items: center; justify-content: center; }
   .ttd-nama { font-weight: 700; text-decoration: underline; }
 
   .dok-judul { text-align: center; font-weight: 700; font-size: 13pt; margin: 4mm 0; }
@@ -63,11 +88,45 @@
   .dok-tabel tr { break-inside: avoid; }
   .dok-tengah { text-align: center; }
   .dok-tabel .num { white-space: nowrap; }
+  .dok-tabel td.dok-tengah { font-variant-numeric: tabular-nums; }
   .dok-tabel-rapat { font-size: 7.5pt; }
   .dok-tabel-rapat th, .dok-tabel-rapat td { padding: 0.6mm 0.8mm; }
   .dok-grup td, .dok-sub td, .dok-total td { font-weight: 700; }
   .dok-subgrup td { font-weight: 600; font-style: italic; }
   .dok-terbilang { margin-top: 3mm; font-size: 10pt; }
+
+  /* Formulir penilaian kerusakan: satu lembar A4 potret, susunan dan warna sel mengikuti Excel */
+  .fk { font-size: 6pt; line-height: 1.2; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .fk .dok-judul { text-align: left; font-size: 9pt; margin: 0 0 1.5mm; }
+  .fk table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .fk-identitas { margin-bottom: 2mm; }
+  .fk-identitas td { height: 3.6mm; padding: 0 1mm; vertical-align: middle; }
+  .fk-identitas td:first-child { padding-left: 0; }
+  .fk-isi { background: var(--kertas-isian); }
+  .fk-hitung { background: var(--kertas-hitung); }
+  .fk-tabel { font-size: 5.2pt; }
+  .fk-tabel th, .fk-tabel td { border: 1px solid var(--ink-line); padding: .2mm .4mm; text-align: center; vertical-align: middle; }
+  .fk-tabel th { font-size: 4.2pt; padding: .2mm; }
+  .fk-tabel tbody tr { height: 6.2mm; }
+  .fk-tabel .kiri { text-align: left; }
+  .fk-tabel td.fk-kecil { font-size: 4.6pt; padding: 0; }
+  .fk-tabel th.fk-kecil { font-size: 3.9pt; padding: 0; }
+  .fk-tabel .fk-nomor th { height: 2.6mm; font-weight: 400; font-style: italic; padding: .2mm 0; font-size: 4.4pt; }
+  .fk-tabel tfoot td { height: 7mm; font-weight: 700; font-size: 6pt; }
+  .fk-kesimpulan { display: grid; grid-template-columns: 1fr 26mm; width: 86mm; margin: 2mm 0 2mm auto; border: 1.5px solid var(--ink-line); font-weight: 700; }
+  .fk-kesimpulan > * { padding: 1.2mm; display: flex; align-items: center; justify-content: flex-end; text-align: right; }
+  .fk-kesimpulan > :last-child { justify-content: center; text-align: center; font-size: 10pt; border-left: 1.5px solid var(--ink-line); }
+  .fk-bawah { display: grid; grid-template-columns: 1fr 44mm; gap: 8mm; }
+  .fk-sketsa { border: 1px solid var(--ink-line); height: 72mm; padding: 1.5mm; display: flex; flex-direction: column; }
+  .fk-sketsa p { font-weight: 700; text-decoration: underline; }
+  .fk-sketsa img { flex: 1; min-height: 0; width: 100%; object-fit: contain; margin-top: 1mm; }
+  .fk-batas { border: 1.5px solid var(--ink-line); padding: 1mm; margin-bottom: 2mm; }
+  .fk-batas dl { display: grid; grid-template-columns: 1fr 1fr; margin: 0; }
+  .fk-batas dd { margin: 0; }
+  .ttd-tumpuk { text-align: center; break-inside: avoid; }
+  .ttd-tumpuk > div { margin-top: 1.5mm; }
+  /* Tiga tanda tangan ke bawah: ruangnya kira-kira 40% dari blok biasa */
+  .ttd-tumpuk .ttd-ruang { height: calc(var(--ttd-ruang, 22mm) * .4); }
 
   .papan-nama { border: 2px solid var(--ink-line); min-height: 170mm; display: flex; flex-direction: column; }
   .papan-kepala { text-align: center; font-weight: 700; padding: 6mm; border-bottom: 2px solid var(--ink-line); }
@@ -90,19 +149,37 @@
   .papan-kaki { margin-top: auto; text-align: center; padding: 6mm; border-top: 2px solid var(--ink-line); font-weight: 700; }
 }
 
-@page lanskap { size: A4 landscape; margin: 12mm; }
+@page a4p { size: 210mm 297mm; margin: 15mm; }
+@page a4l { size: 297mm 210mm; margin: 12mm; }
+@page f4p { size: 215mm 330mm; margin: 15mm; }
+@page f4l { size: 330mm 215mm; margin: 12mm; }
+@page a4p-polos { size: 210mm 297mm; margin: 15mm; }
+@page a4l-polos { size: 297mm 210mm; margin: 12mm; }
+@page f4p-polos { size: 215mm 330mm; margin: 15mm; }
+@page f4l-polos { size: 330mm 215mm; margin: 12mm; }
+
+/* Dipasang sebentar oleh AreaCetak untuk mengukur tinggi lembar seperti saat dicetak */
+.cetak-ukur .halaman-a4 { zoom: 1 !important; min-height: 0 !important; }
+.cetak-ukur .no-print { display: none !important; }
 
 @media print {
-  /* margin halaman lewat @page agar berlaku di setiap halaman, bukan hanya halaman pertama */
-  @page { size: A4; margin: 15mm; }
+  .teks-ubah, .ttd-diatur { outline: none !important; }
   html, body { background: var(--paper) !important; height: auto; }
-  body * { visibility: hidden; }
-  .halaman-a4, .halaman-a4 * { visibility: visible; }
-  .halaman-a4 { position: absolute; left: 0; top: 0; margin: 0; padding: 0; width: 100% !important; min-height: 0 !important; }
-  .pratinjau-a4 { padding: 0; background: none; }
-  .no-print { display: none !important; }
-  .bundel-dok + .bundel-dok { margin-top: 0; padding-top: 0; border-top: 0; }
-  .lembar-lewat { display: none !important; }
-  /* Dokumen lanskap (BA MC, BKU, kurva S, ...) di dalam bundel memakai halaman lanskap sendiri */
-  .bundel-dok[data-orientasi="landscape"] { page: lanskap; }
+  .no-print, .cetak-sembunyi, .lembar-lewat { display: none !important; }
+  /* Induk area cetak jadi blok biasa: di dalam flex/overflow, halaman lanskap & F4 tidak mendapat kertasnya sendiri */
+  .cetak-leluhur {
+    display: block !important; position: static !important; overflow: visible !important; transform: none !important; contain: none !important;
+    width: auto !important; min-width: 0 !important; max-width: none !important; height: auto !important; min-height: 0 !important; max-height: none !important;
+    margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important;
+  }
+  .halaman-a4[data-kertas] { width: auto; min-height: 0; margin: 0; padding: 0; zoom: var(--muat, 1); }
+  .lembar-cetak ~ .lembar-cetak, .halaman-a4 + .halaman-a4 { break-before: page; }
+  .halaman-a4[data-kertas="a4p"] { page: a4p; }
+  .halaman-a4[data-kertas="a4l"] { page: a4l; }
+  .halaman-a4[data-kertas="f4p"] { page: f4p; }
+  .halaman-a4[data-kertas="f4l"] { page: f4l; }
+  .halaman-a4[data-kertas="a4p"][data-polos] { page: a4p-polos; }
+  .halaman-a4[data-kertas="a4l"][data-polos] { page: a4l-polos; }
+  .halaman-a4[data-kertas="f4p"][data-polos] { page: f4p-polos; }
+  .halaman-a4[data-kertas="f4l"][data-polos] { page: f4l-polos; }
 }

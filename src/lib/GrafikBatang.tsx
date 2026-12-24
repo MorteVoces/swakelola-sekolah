@@ -3,8 +3,8 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 
-const WARNA = { utama: 'var(--accent-primary)', kedua: 'var(--accent-line)', bahaya: 'var(--danger)' } as const
-export interface SeriBatang { nama: string; nilai: number[]; warna: keyof typeof WARNA }
+const WARNA = { utama: 'var(--accent-primary)', kedua: 'var(--accent-line)', banding: 'var(--realisasi)', bahaya: 'var(--danger)' } as const
+export interface SeriBatang { nama: string; nilai: number[]; warna: keyof typeof WARNA; /** Batang bergaris tepi, supaya dua seri beda bentuk dan bukan cuma beda warna. */ garis?: boolean }
 
 export function GrafikBatang({ judul, kategori, seri, format, ke, tinggi = 160, maks: maksTetap }: {
   judul: string
@@ -44,6 +44,7 @@ export function GrafikBatang({ judul, kategori, seri, format, ke, tinggi = 160, 
                   const h = (Math.abs(s.nilai[i] ?? 0) / maks) * (tinggi - 4)
                   const lebar = (W - 8) / tampil.length
                   return <rect key={s.nama} data-seri={s.nama} x={4 + j * lebar} y={tinggi - h} width={Math.max(1, lebar - 2)} height={h} rx={2} fill={WARNA[s.warna]}
+                    {...(s.garis ? { fillOpacity: 0.18, stroke: WARNA[s.warna], strokeWidth: 1.5, vectorEffect: 'non-scaling-stroke' } : {})}
                     opacity={aktif === null || aktif === i ? 1 : 0.45} />
                 })}
               </svg>
@@ -74,7 +75,7 @@ export function GrafikBatang({ judul, kategori, seri, format, ke, tinggi = 160, 
             return (
               <button key={s.nama} type="button" className="btn btn-sm btn-ghost" aria-pressed={nyala}
                 onClick={() => setSembunyi((x) => { const y = new Set(x); if (nyala) y.add(s.nama); else y.delete(s.nama); return y })}>
-                <span aria-hidden="true" style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: nyala ? WARNA[s.warna] : 'transparent', border: `1px solid ${WARNA[s.warna]}` }} />
+                <span aria-hidden="true" style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: !nyala ? 'transparent' : s.garis ? `color-mix(in srgb, ${WARNA[s.warna]} 18%, transparent)` : WARNA[s.warna], border: `1px solid ${WARNA[s.warna]}` }} />
                 {s.nama}
               </button>
             )

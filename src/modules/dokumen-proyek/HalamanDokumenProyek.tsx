@@ -1,16 +1,20 @@
 // Dokumen proyek: repositori berkas & gambar proyek (unggah banyak lewat popup, pindah kategori dengan seret), plus foto
 // eksterior per bangunan (tampak depan/belakang/kanan/kiri).
 import { useMemo, useState } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import type { Foto } from '../../lib/db-types'
 import { formatTanggal } from '../../lib/format'
 import { Dialog } from '../../layout/Dialog'
+import { aksiAda } from '../../layout/MenuAksi'
+import { usePilihBaris } from '../../layout/PilihBaris'
+import { ringkasHasil, satuPerSatu } from '../../layout/pilih-baris-core'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { tanggalLokal } from '../pengawasan/FotoTanggal'
 import { LABEL_TAHAP } from '../pengawasan/foto-core'
-import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useAnggotaKantor } from '../tim/api'
 import { useJabatan } from '../tim/useJabatan'
@@ -124,7 +128,6 @@ export function HalamanDokumenProyek() {
   const { pengguna } = useSesi()
   const jabatan = useJabatan(proyekId)
   const tl = !!pengguna?.team_leader
-  const nama = useProyek(proyekId).data?.proyek.nama_sekolah ?? ''
   const q = useBerkas(proyekId)
   const anggota = useAnggotaKantor().data ?? []
   const [folder, setFolder] = useState<FolderBerkas | 'semua'>('semua')
@@ -156,11 +159,13 @@ export function HalamanDokumenProyek() {
     await segarkan()
   }
   const bolehUbah = (b: BerkasProyek) => tl || b.dibuat_oleh === pengguna?.id
-  async function pindah(id: string, fd: FolderBerkas) {
-    const b = semua.find((x) => x.id === id)
-    if (!b || b.folder === fd) return
-    try { await ubahBerkas(id, { folder: fd }); await segarkan(); setPesan([{ ok: true, teks: `${b.nama} dipindah ke ${FOLDER_BERKAS[fd]}.` }]) }
-    catch (e) { setPesan([{ ok: false, teks: e instanceof Error ? e.message : 'Gagal memindah berkas' }]) }
+  async function pindah(ids: string[], fd: FolderBerkas) {
+    const xs = semua.filter((b) => ids.includes(b.id) && bolehUbah(b) && b.folder !== fd)
+    if (!xs.length) return
+    const h = await satuPerSatu(xs, (b) => ubahBerkas(b.id, { folder: fd }))
+    await segarkan()
+    setPesan([h.gagal.length ? { ok: false, teks: xs.length === 1 ? h.gagal[0].pesan : ringkasHasil(h, 'berkas', 'dipindah') }
+      : { ok: true, teks: `${xs.length === 1 ? xs[0].nama : `${xs.length} berkas`} dipindah ke ${FOLDER_BERKAS[fd]}.` }])
   }
   async function unduh(b: BerkasProyek) {
     // Tautan bertanda membawa header unduhan (attachment), jadi membukanya di tab yang sama langsung mengunduh tanpa
@@ -173,17 +178,55 @@ export function HalamanDokumenProyek() {
       a.click()
     } catch (e) { setPesan([{ ok: false, teks: e instanceof Error ? e.message : 'Gagal mengunduh' }]) }
   }
-  async function hapus(b: BerkasProyek) {
-    if (!window.confirm(`Hapus ${b.nama}? Berkas tidak bisa dikembalikan.`)) return
-    try { await hapusBerkasProyek(b); await segarkan() } catch (e) { setPesan([{ ok: false, teks: e instanceof Error ? e.message : 'Gagal menghapus' }]) }
+  /** Beberapa berkas: diambil dulu satu per satu, karena membuka beberapa tautan unduhan sekaligus saling membatalkan. */
+  async function unduhBanyak(xs: BerkasProyek[]) {
+    const h = await satuPerSatu(xs, async (b) => {
+      setProses(`Mengunduh ${xs.indexOf(b) + 1}/${xs.length}…`)
+      const r = await fetch(await urlUnduh(b))
+      if (!r.ok) throw new Error('Gagal mengunduh')
+      const url = URL.createObjectURL(await r.blob())
+      const a = document.createElement('a')
+      a.href = url
+      a.download = b.nama
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    })
+    setProses(null)
+    setPesan([{ ok: !h.gagal.length, teks: ringkasHasil(h, 'berkas', 'terunduh') }])
   }
+  async function hapus(xs: BerkasProyek[]) {
+    const bisa = xs.filter(bolehUbah)
+    const lewat = xs.length - bisa.length
+    if (!await tanya(xs.length === 1 ? `Hapus ${xs[0].nama}? Berkas tidak bisa dikembalikan.`
+      : `Hapus ${bisa.length} berkas? Berkas tidak bisa dikembalikan.${lewat ? ` ${lewat} berkas lain dilewati karena diunggah orang lain.` : ''}`)) return
+    const h = await satuPerSatu(bisa, hapusBerkasProyek)
+    if (h.gagal.length) setPesan([{ ok: false, teks: xs.length === 1 ? h.gagal[0].pesan : ringkasHasil(h, 'berkas') }])
+    else if (xs.length > 1) setPesan([{ ok: true, teks: `${bisa.length} berkas dihapus.` }])
+    await segarkan()
+  }
+  const per = new Map(tampil.map((b) => [b.id, b]))
+  const keFolder = (xs: BerkasProyek[]) => (Object.keys(FOLDER_BERKAS) as FolderBerkas[]).filter((k) => xs.some((b) => b.folder !== k)).map((k) => ({ label: FOLDER_BERKAS[k], jalankan: () => void pindah(xs.map((b) => b.id), k) }))
+  const namaPengunggah = (b: BerkasProyek) => anggota.find((a) => a.id === b.dibuat_oleh)?.nama ?? 'Anggota'
+  const pilihan = usePilihBaris({
+    urut: tampil.map((b) => b.id), sebutan: 'berkas', label: (id) => per.get(id)!.nama,
+    aksi: (id) => {
+      const b = per.get(id)!
+      return aksiAda({ label: 'Unduh', jalankan: () => void unduh(b) }, bolehUbah(b) && { label: 'Pindah kategori', anak: keFolder([b]) }, bolehUbah(b) && { label: 'Hapus', bahaya: true, jalankan: () => void hapus([b]) })
+    },
+    aksiBanyak: (ids) => {
+      const xs = ids.map((id) => per.get(id)!)
+      const milik = xs.filter(bolehUbah)
+      const mati = !milik.length && 'Hanya pengunggah atau Team Leader'
+      return [{ label: 'Unduh', mati: proses, jalankan: () => void unduhBanyak(xs) }, { label: 'Pindah kategori', mati, anak: mati ? [] : keFolder(milik) }, { label: 'Hapus', bahaya: true, mati, jalankan: () => void hapus(xs) }]
+    },
+    salin: { kepala: ['Nama berkas', 'Kategori', 'Ukuran', 'Diunggah oleh', 'Tanggal'], baris: (id) => { const b = per.get(id)!; return [b.nama, FOLDER_BERKAS[b.folder], formatUkuran(b.ukuran_byte), namaPengunggah(b), formatTanggal(tanggalLokal(b.dibuat_pada))] } },
+  })
 
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Dokumen proyek · {nama}</h1>
+        <h1 className="text-lg font-semibold mr-auto">Dokumen proyek</h1>
         <Link to={`/proyek/${proyekId}/galeri`} className="btn btn-sm btn-ghost">Galeri foto</Link>
-        <Link to={`/proyek/${proyekId}`} className="btn btn-sm">Kembali ke proyek</Link>
       </div>
 
       <FotoEksterior proyekId={proyekId} boleh={bisa({ teamLeader: tl, jabatan }, 'unggah_foto')} />
@@ -210,42 +253,46 @@ export function HalamanDokumenProyek() {
                 style={sorotFolder === f ? { outline: '2px solid var(--accent-primary)' } : undefined}
                 onDragOver={(e) => { if (seret && f !== 'semua') { e.preventDefault(); setSorotFolder(f) } }}
                 onDragLeave={() => setSorotFolder(null)}
-                onDrop={(e) => { if (!seret || f === 'semua') return; e.preventDefault(); e.stopPropagation(); const id = seret; setSeret(null); setSorotFolder(null); void pindah(id, f) }}>
+                onDrop={(e) => { if (!seret || f === 'semua') return; e.preventDefault(); e.stopPropagation(); const id = seret; setSeret(null); setSorotFolder(null); void pindah([id], f) }}>
                 {f === 'semua' ? 'Semua' : FOLDER_BERKAS[f]} <span className="num">({n})</span>
               </button>
             )
           })}
-          <div className="ml-auto"><label className="sr-only" htmlFor="dok-cari">Cari berkas</label>
+          <div className="ml-auto">{pilihan.lapisan}<label className="sr-only" htmlFor="dok-cari">Cari berkas</label>
             <input id="dok-cari" className="input" type="search" placeholder="Cari berkas" value={cari} onChange={(e) => setCari(e.target.value)} /></div>
         </div>
         {q.isLoading ? <div className="h-24 animate-pulse rounded" style={{ background: 'var(--bg-hover)' }} aria-label="Memuat berkas" />
-          : q.isError ? <p className="field-error" role="alert">Daftar berkas tidak bisa dimuat.</p>
+          : q.isError ? <GalatMuat teks="Daftar berkas tidak bisa dimuat." />
           : (
+            <>
+            {tampil.length > 0 && <div className="flex justify-end">{pilihan.tombol(true)}</div>}
             <ul className="divide-y" aria-label="Daftar berkas" style={{ borderColor: 'var(--border-subtle)' }}>
               {tampil.map((b) => (
-                <li key={b.id} className="flex flex-wrap items-center gap-2 py-2" draggable={bolehUbah(b) ? true : undefined}
+                <li key={b.id} {...pilihan.baris(b.id, 'flex flex-wrap items-center gap-2 py-2')} draggable={bolehUbah(b) ? true : undefined}
                   style={bolehUbah(b) ? { cursor: 'grab' } : undefined}
                   onDragStart={(e) => { if (!bolehUbah(b)) return; setSeret(b.id); try { e.dataTransfer.setData('text/plain', b.nama); e.dataTransfer.effectAllowed = 'move' } catch { /* abaikan */ } }}
                   onDragEnd={() => { setSeret(null); setSorotFolder(null) }}>
+                  {pilihan.centangan(b.id)}
                   <div className="mr-auto min-w-0">
                     <p className="truncate text-sm font-medium">{b.nama}</p>
                     <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                      <span className="badge">{FOLDER_BERKAS[b.folder]}</span> <span className="num">{formatUkuran(b.ukuran_byte)}</span> · {anggota.find((a) => a.id === b.dibuat_oleh)?.nama ?? 'Anggota'} · {formatTanggal(tanggalLokal(b.dibuat_pada))}
+                      <span className="badge">{FOLDER_BERKAS[b.folder]}</span> <span className="num">{formatUkuran(b.ukuran_byte)}</span> · {namaPengunggah(b)} · {formatTanggal(tanggalLokal(b.dibuat_pada))}
                     </p>
                   </div>
                   {bolehUbah(b) && (
-                    <select className="input" aria-label={`Kategori ${b.nama}`} value={b.folder} onChange={(e) => void pindah(b.id, e.target.value as FolderBerkas)}>
+                    <select className="input" aria-label={`Kategori ${b.nama}`} value={b.folder} onChange={(e) => void pindah([b.id], e.target.value as FolderBerkas)}>
                       {(Object.keys(FOLDER_BERKAS) as FolderBerkas[]).map((f) => <option key={f} value={f}>{FOLDER_BERKAS[f]}</option>)}
                     </select>
                   )}
                   <button type="button" className="btn btn-sm" aria-label={`Unduh ${b.nama}`} onClick={() => void unduh(b)}>Unduh</button>
                   {bolehUbah(b) && (
-                    <button type="button" className="btn btn-sm btn-ghost" aria-label={`Hapus ${b.nama}`} onClick={() => void hapus(b)}>Hapus</button>
+                    <button type="button" className="btn btn-sm btn-ghost" aria-label={`Hapus ${b.nama}`} onClick={() => void hapus([b])}>Hapus</button>
                   )}
                 </li>
               ))}
               {tampil.length === 0 && <li className="py-3 text-sm" style={{ color: 'var(--text-secondary)' }}>{semua.length ? 'Tidak ada berkas yang cocok.' : 'Belum ada berkas. Unggah dokumen proyek di sini.'}</li>}
             </ul>
+            </>
           )}
       </section>
       {dialog && <DialogUnggahBerkas awal={dialog} onTutup={() => setDialog(null)} onUnggah={unggah} />}

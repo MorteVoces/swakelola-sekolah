@@ -1,4 +1,4 @@
-import { cekPagu, nilaiCco } from './cco-core'
+import { cekPagu, nilaiCco, nomorCco } from './cco-core'
 
 test('nilai CCO memisahkan pekerjaan tambah dan kurang', () => {
   expect(nilaiCco([
@@ -19,4 +19,10 @@ test('pembulatan per sisi (jumlah semula & menjadi dibulatkan sendiri-sendiri), 
     { volume_semula: 1.5, volume_menjadi: 1, harga_satuan: 3 },
     { volume_semula: 1, volume_menjadi: 1.5, harga_satuan: 3 },
   ]).bersih).toBe(0)
+})
+
+test('nomor CCO berikutnya melanjutkan yang tertinggi', () => {
+  expect(nomorCco([])).toBe('CCO-01')
+  expect(nomorCco([{ nomor: 'CCO-02' }])).toBe('CCO-03')
+  expect(nomorCco([{ nomor: '001/BA/2026' }, { nomor: '' }])).toBe('CCO-03')
 })

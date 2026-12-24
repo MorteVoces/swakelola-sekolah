@@ -3,6 +3,7 @@ import { hitungRab } from '../ahsp-rab/ahsp-core'
 import type { DataRab } from '../ahsp-rab/api-rab'
 import { keBarisRab } from '../ahsp-rab/rab-data'
 import type { DataPengawasan } from './api-pengawasan'
+import type { RabItem, StatusCcoDok } from '../../lib/db-types'
 import { bobotDariJumlah, jumlahMinggu, kurvaRealisasi, kurvaRencana, mingguKe, progresItem } from './progres-core'
 
 export interface ItemProgres {
@@ -34,18 +35,37 @@ export interface Ringkasan {
 
 export const num = (v: number | string) => (typeof v === 'number' ? v : Number(v))
 
+/**
+ * Item yang dikerjakan di lapangan: RAB awal + pekerjaan baru dari CCO yang berlaku.
+ * CCO yang tidak ada di `kontrak` (mis. laporan untuk tanggal sebelum CCO) tidak ikut.
+ */
+export function itemPelaksanaan(rab: Pick<DataRab, 'item' | 'itemCco'>, kontrak?: Map<string, number>): RabItem[] {
+  return [...rab.item, ...(rab.itemCco ?? []).filter((i) => kontrak?.has(i.id) || kontrak?.has(i.cco_item_id ?? ''))]
+}
+
+/** Volume kontrak satu item: dari CCO terakhir yang memuatnya, atau volume RAB. */
+export const volumeItem = (i: Pick<RabItem, 'id' | 'volume' | 'cco_item_id'>, kontrak?: Map<string, number>): number =>
+  kontrak?.get(i.id) ?? (i.cco_item_id ? kontrak?.get(i.cco_item_id) : undefined) ?? num(i.volume)
+
 export function ringkasProgres(
-  rab: Pick<DataRab, 'item' | 'komponen'>,
+  rab: Pick<DataRab, 'item' | 'itemCco' | 'komponen'>,
   pg: Pick<DataPengawasan, 'harian' | 'kegiatan' | 'jadwal'>,
   proyek: { tanggal_mulai: string | null; durasi_hari: number | null },
   hariIni: string,
   /** Volume kontrak per item setelah CCO disetujui (lihat volumeKontrak); kosong = volume RAB. */
   kontrak?: Map<string, number>,
 ): Ringkasan {
-  const baris = keBarisRab(rab.item, rab.komponen)
-  const hasil = hitungRab(baris)
-  const jumlahPer = new Map(hasil.baris.map((h) => [h.id, h.jumlah]))
-  const bobot = bobotDariJumlah(hasil.baris.map((h) => ({ id: h.id, jumlah: h.jumlah })))
+  const semua = itemPelaksanaan(rab, kontrak)
+  const volPer = new Map(semua.map((i) => [i.id, volumeItem(i, kontrak)]))
+  const baris = keBarisRab(semua, rab.komponen)
+  const volRab = new Map(baris.map((b) => [b.id, Number(b.volume) / 1e6]))
+  // Nilai dan bobot mengikuti kontrak setelah CCO; item yang volumenya tidak berubah memakai hitungan RAB apa adanya.
+  const jumlahPer = new Map(hitungRab(baris).baris.map((h) => {
+    const vol = volPer.get(h.id)!
+    return [h.id, h.hargaSatuan === null || Math.abs(vol - volRab.get(h.id)!) < 1e-9 ? h.jumlah : BigInt(Math.round(vol * Number(h.hargaSatuan)))]
+  }))
+  const bobot = bobotDariJumlah([...jumlahPer].map(([id, jumlah]) => ({ id, jumlah })))
+  const total = [...jumlahPer.values()].reduce<bigint>((s, j) => s + (j ?? 0n), 0n)
   const mulai = proyek.tanggal_mulai
   // Hanya laporan sampai tanggal acuan, supaya cetakan periode lalu tidak memakai progres hari ini
   const tanggalLap = new Map(pg.harian.filter((h) => h.tanggal <= hariIni).map((h) => [h.id, h.tanggal]))
@@ -56,7 +76,7 @@ export function ringkasProgres(
   }))
   const jadwal = new Map(pg.jadwal.map((j) => [j.rab_item_id, j]))
   const item: ItemProgres[] = baris.map((b) => {
-    const vol = kontrak?.get(b.id) ?? Number(b.volume) / 1e6
+    const vol = volPer.get(b.id)!
     const real = keg.filter((k) => k.rab_item_id === b.id).reduce((s, k) => s + k.volume, 0)
     const j = jadwal.get(b.id)
     return {
@@ -73,7 +93,7 @@ export function ringkasProgres(
   const progresFisik = Math.round(item.reduce((s, i) => s + (i.bobot * i.progres) / 100, 0) * 100) / 100
   const rencanaSekarang = mingguSekarang > 0 ? rencana[mingguSekarang - 1] : 0
   return {
-    item, total: hasil.total, nMinggu, rencana, realisasi, mingguSekarang, progresFisik, rencanaSekarang,
+    item, total, nMinggu, rencana, realisasi, mingguSekarang, progresFisik, rencanaSekarang,
     deviasi: Math.round((progresFisik - rencanaSekarang) * 100) / 100 || 0,
   }
 }
@@ -86,14 +106,17 @@ export const hariIniIso = () => {
 /** -0 dan sisa pembulatan kecil ditampilkan sebagai 0%. */
 export const formatPersen = (n: number) => `${(Math.abs(n) < 0.005 ? 0 : n).toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`
 
-/** Volume kontrak per item RAB: volume_menjadi dari CCO disetujui terakhir (urut tanggal) yang memuat item itu. */
+/**
+ * Volume kontrak per item: volume_menjadi dari CCO disetujui terakhir (urut tanggal) yang memuat item itu.
+ * Pekerjaan baru memakai id baris CCO-nya; dibaca lewat itemPelaksanaan/volumeItem.
+ */
 export function volumeKontrak(
-  cco: { id: string; tanggal: string; status: 'usulan' | 'disetujui' }[],
-  item: { cco_id: string; rab_item_id: string | null; volume_menjadi: number }[],
+  cco: { id: string; tanggal: string; status: StatusCcoDok }[],
+  item: { id?: string; cco_id: string; rab_item_id: string | null; volume_menjadi: number }[],
 ): Map<string, number> {
   const hasil = new Map<string, number>()
   for (const c of [...cco].filter((x) => x.status === 'disetujui').sort((a, b) => a.tanggal.localeCompare(b.tanggal))) {
-    for (const i of item) if (i.cco_id === c.id && i.rab_item_id) hasil.set(i.rab_item_id, i.volume_menjadi)
+    for (const i of item) { const k = i.rab_item_id ?? i.id; if (i.cco_id === c.id && k) hasil.set(k, i.volume_menjadi) }
   }
   return hasil
 }

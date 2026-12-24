@@ -1,35 +1,36 @@
-// Backup data volume (Pengawas) ala RumpakaSupervisor: ukuran lapangan per segmen (Jml × P × L × T × Koef) per item RAB.
-// Volume realisasi jadi usulan volume CCO; item tanpa segmen memakai volume kontrak.
+// Backup volume lapangan (Pengawas) ala RumpakaSupervisor: daftar item per bangunan di kiri, lembar ukuran item yang dibuka
+// di kanan. Hasil ukur jadi usulan volume CCO; item yang belum diukur memakai volume kontrak.
 // Backup volume rencana (Perencana) ada di HalamanBackupRencana (kolom perhitungan berupa rumus).
-import { usePanduan } from '../../layout/panduan'
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { tanya } from '../../layout/Tanya'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { Plus, Trash2 } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
+import { satuanTampil } from '../../lib/format'
+import { usePenjagaKeluar } from '../../lib/penjaga-keluar'
+import { GalatMuat } from '../../layout/GalatMuat'
+import { usePanduan } from '../../layout/panduan'
+import { useLayarHp } from '../../layout/useLayarHp'
 import { useSesi } from '../../auth/useSesi'
-import { bacaAngka } from '../../lib/angka-ketik'
 import { useRab } from '../ahsp-rab/api-rab'
-import { useFoto } from '../pengawasan/api-foto'
-import { volumeKontrak } from '../pengawasan/ringkas'
+import { daftarBangunan, isiBangunan, keLembar, susunTampilan } from '../ahsp-rab/lembar-core'
+import { TabBangunan } from '../ahsp-rab/TabBangunan'
+import { usePengawasan } from '../pengawasan/api-pengawasan'
+import { itemPelaksanaan, volumeItem, volumeKontrak } from '../pengawasan/ringkas'
 import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { segmenPerItem, simpanBackup, useBackup } from './api-backup'
 import { useCco } from './api-cco'
-import { deviasiBackup, volumeBackup, volumeSegmen, type Segmen } from './backup-core'
+import { deviasiBackup, LABEL_STATUS_UKUR, segmenDariRab, statusUkur, volumeBackup, type StatusUkur } from './backup-core'
+import { FotoBukti } from './FotoBukti'
+import { desimal, keDraf, keSegmen, LembarUkur, segmenBerisi, segmenSalah, type DrafSegmen } from './LembarUkur'
 
-interface Draf { label: string; qty: string; p: string; l: string; t: string; koef: string }
-const KOLOM: [keyof Omit<Draf, 'label'>, string][] = [['qty', 'Jumlah'], ['p', 'Panjang'], ['l', 'Lebar'], ['t', 'Tinggi'], ['koef', 'Koefisien']]
-const keAngka = (s: string): number | null => bacaAngka(s).nilai
-const salahIsi = (s: string) => bacaAngka(s).salah
-const keSegmen = (d: Draf): Segmen & { label: string } => ({ label: d.label.trim(), qty: keAngka(d.qty), p: keAngka(d.p), l: keAngka(d.l), t: keAngka(d.t), koef: keAngka(d.koef) })
-const teks = (n: number | null) => (n == null ? '' : String(n).replace('.', ','))
-const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 3 })
+const KELAS_STATUS: Record<StatusUkur, string> = { sesuai: 'ok', beda: 'warn', belum: '' }
+const sidik = (s: DrafSegmen[]) => JSON.stringify(s.filter(segmenBerisi).map(keSegmen))
 
 export function HalamanBackup() {
-  const jenis = 'realisasi' as const
-  const { id } = useParams()
-  const proyekId = id!
+  const proyekId = useParams().id!
   const qc = useQueryClient()
   const { pengguna } = useSesi()
   const jabatan = useJabatan(proyekId)
@@ -37,34 +38,58 @@ export function HalamanBackup() {
   const qR = useRab(proyekId)
   const qC = useCco(proyekId)
   const qB = useBackup(proyekId)
-  const qF = useFoto(proyekId)
+  const harian = usePengawasan(proyekId).data?.harian
   const tl = !!pengguna?.team_leader
   const boleh = bisa({ teamLeader: tl, jabatan }, 'isi_harian') || tl
-  const [draf, setDraf] = useState<Record<string, Draf[]>>({})
+  const [draf, setDraf] = useState<Record<string, DrafSegmen[]>>({})
+  const [cari, setCari] = useState('')
+  const [sp, setSp] = useSearchParams()
   const [proses, setProses] = useState(false)
   const [pesan, setPesan] = useState<{ ok: boolean; teks: string } | null>(null)
-
-  const server = useMemo(() => segmenPerItem(qB.data ?? [], jenis), [qB.data, jenis])
-  const kontrak = useMemo(() => (qC.data ? volumeKontrak(qC.data.cco, qC.data.item) : new Map<string, number>()), [qC.data])
-
+  const hp = useLayarHp()
   const panduan = usePanduan()
-  if (qP.isLoading || qR.isLoading || qB.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat backup data" />
-  if (!qP.data || !qR.data) return <p className="list-row text-sm" role="alert">Backup data tidak bisa dimuat.</p>
 
-  const segmenItem = (itemId: string): Draf[] => draf[itemId] ?? (server.get(itemId) ?? []).map((s) => ({
-    label: s.label, qty: teks(s.qty), p: teks(s.p), l: teks(s.l), t: teks(s.t), koef: teks(s.koef),
-  }))
-  const ubahItem = (itemId: string, isi: Draf[]) => setDraf({ ...draf, [itemId]: isi })
-  const kotor = Object.keys(draf)
-  const foto = new Map<string, number>()
-  for (const f of qF.data ?? []) if (f.rab_item_id) foto.set(f.rab_item_id, (foto.get(f.rab_item_id) ?? 0) + 1)
-  const jumlahSegmen = qR.data.item.reduce((s, i) => s + segmenItem(i.id).length, 0)
+  const server = useMemo(() => segmenPerItem(qB.data ?? [], 'realisasi'), [qB.data])
+  const rencana = useMemo(() => segmenPerItem(qB.data ?? [], 'rencana'), [qB.data])
+  const kontrak = useMemo(() => (qC.data ? volumeKontrak(qC.data.cco, qC.data.item) : new Map<string, number>()), [qC.data])
+  const tanggalLaporan = useMemo(() => new Set((harian ?? []).map((h) => h.tanggal)), [harian])
+  const segmenServer = (id: string) => (server.get(id) ?? []).map(keDraf)
+  const kotor = Object.keys(draf).filter((k) => sidik(draf[k]) !== sidik(segmenServer(k)))
+  usePenjagaKeluar(kotor.length > 0)
+
+  if (qP.isLoading || qR.isLoading || qB.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat backup volume" />
+  if (!qP.data || !qR.data) return <GalatMuat teks="Backup volume tidak bisa dimuat." />
+
+  // Pekerjaan baru dari CCO juga diukur di lapangan
+  const items = itemPelaksanaan(qR.data, kontrak)
+  const segmenItem = (id: string) => draf[id] ?? segmenServer(id)
+  const itemPer = new Map(items.map((i) => [i.id, i]))
+  const ukur = (i: { id: string }) => {
+    const vk = volumeItem(itemPer.get(i.id)!, kontrak)
+    const segs = segmenItem(i.id).filter(segmenBerisi).map(keSegmen)
+    return { vk, hasil: volumeBackup(vk, segs), status: statusUkur(vk, segs) }
+  }
+  const lembar = keLembar({ ...qR.data, item: items })
+  const bangunan = daftarBangunan(lembar)
+  const diminta = items.find((i) => i.id === sp.get('item'))
+  const dibuka = bangunan.find((b) => b.id === (diminta?.menu_id ?? sp.get('tab'))) ?? bangunan[0]
+  const urut = bangunan.flatMap((b) => isiBangunan(lembar, b.id).filter((x) => x.jenis === 'item').map((x) => x.id))
+  const diTab = dibuka ? susunTampilan(isiBangunan(lembar, dibuka.id), new Map()).flatMap(({ baris: b }) => (b.jenis === 'item' ? [b] : [])) : []
+  const kata = cari.trim().toLowerCase()
+  const tampil = diTab.filter((b) => b.uraian.toLowerCase().includes(kata))
+  // Laptop selalu membuka satu item; HP menampilkan daftarnya dulu
+  const aktif = diminta ?? (hp ? undefined : items.find((i) => i.id === diTab[0]?.id))
+  const berikut = aktif && urut[urut.indexOf(aktif.id) + 1]
+  const belum = new Map<string, number>()
+  for (const i of items) if (ukur(i).status === 'belum') belum.set(i.menu_id, (belum.get(i.menu_id) ?? 0) + 1)
+  const buka = (id: string) => setSp({ item: id }, { replace: true })
+  const keTab = (id: string | null) => { setCari(''); setSp(id ? { tab: id } : {}, { replace: true }) }
 
   async function simpan() {
-    const salah = kotor.find((k) => draf[k].some((d) => KOLOM.some(([c]) => salahIsi(d[c]))))
+    const salah = kotor.find((k) => draf[k].some(segmenSalah))
     if (salah) {
-      const it = qR.data!.item.find((i) => i.id === salah)
-      setPesan({ ok: false, teks: `Ukuran segmen "${it?.uraian ?? ''}" belum benar. Periksa isian yang ditandai.` })
+      buka(salah)
+      setPesan({ ok: false, teks: `Ukuran "${items.find((i) => i.id === salah)?.uraian ?? ''}" belum benar. Periksa isian yang ditandai.` })
       return
     }
     setProses(true); setPesan(null)
@@ -74,113 +99,97 @@ export function HalamanBackup() {
     let ok = 0
     try {
       for (const itemId of kotor) {
-        await simpanBackup(proyekId, itemId, jenis, kirim.get(itemId)!.map(keSegmen))
+        await simpanBackup(proyekId, itemId, 'realisasi', kirim.get(itemId)!.filter(segmenBerisi).map(keSegmen))
         ok++
       }
-      buang(kotor)
       await qc.invalidateQueries({ queryKey: ['backup', proyekId] })
+      buang(kotor)
       setPesan({ ok: true, teks: `${ok} item tersimpan.` })
       panduan('backup-realisasi', proyekId)
     } catch (e) {
-      buang(kotor.slice(0, ok))
       await qc.invalidateQueries({ queryKey: ['backup', proyekId] })
+      buang(kotor.slice(0, ok))
       setPesan({ ok: false, teks: e instanceof Error ? e.message : 'Gagal menyimpan' })
     } finally { setProses(false) }
   }
 
-  const menu = [...qR.data.menu].sort((a, b) => a.urutan - b.urutan)
+  const daftar = (
+    <div className="space-y-2">
+      <label className="sr-only" htmlFor="bk-cari">Cari item</label>
+      <input id="bk-cari" type="search" className="input" placeholder="Cari item" value={cari} onChange={(e) => setCari(e.target.value)} />
+      {tampil.length ? (
+        <ul className="daftar-ukur" aria-label="Item pekerjaan">
+          {tampil.map((b) => {
+            const { vk, hasil, status } = ukur(b)
+            return (
+              <li key={b.id}>
+                <button type="button" className={`baris-ukur${aktif?.id === b.id ? ' is-active' : ''}`} aria-current={aktif?.id === b.id || undefined} onClick={() => buka(b.id)}>
+                  <span className="grow min-w-0">
+                    <span className="block font-semibold">{b.uraian}</span>
+                    <span className="sel-ket num block text-left">{hasil.dariSegmen ? desimal(hasil.volume) : '0'} dari {desimal(vk)} {satuanTampil(b.satuan)}</span>
+                  </span>
+                  <span className={`badge ${KELAS_STATUS[status]}`}>{LABEL_STATUS_UKUR[status]}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      ) : <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{diTab.length ? 'Tidak ada item yang cocok.' : 'Belum ada pekerjaan di bangunan ini.'}</p>}
+    </div>
+  )
+  const lembarUkur = aktif && (() => {
+    const { vk, hasil } = ukur(aktif)
+    const segs = segmenItem(aktif.id)
+    const sat = satuanTampil(aktif.satuan)
+    const dev = deviasiBackup(vk, hasil.volume)
+    return (
+      <div className="space-y-4 min-w-0">
+        {hp && <button type="button" className="btn btn-ghost" onClick={() => keTab(aktif.menu_id)}><ChevronLeft size={16} strokeWidth={1.75} aria-hidden="true" /> Semua item</button>}
+        <div className="flex flex-wrap items-start gap-2">
+          <div className="mr-auto min-w-0">
+            <h2 className="font-semibold">{aktif.uraian}</h2>
+            <p className="sel-ket">{dibuka?.nama} · volume kontrak <span className="num">{desimal(vk)}</span> {sat}</p>
+          </div>
+          {boleh && (
+            <button type="button" className="btn btn-sm" disabled={proses} onClick={async () => {
+              if (segs.some(segmenBerisi) && !await tanya('Ganti ukuran yang sudah diisi dengan ukuran dari RAB?')) return
+              setDraf({ ...draf, [aktif.id]: segmenDariRab(rencana.get(aktif.id) ?? [], vk).map(keDraf) })
+            }}>Salin ukuran dari RAB</button>
+          )}
+        </div>
+        <LembarUkur key={aktif.id} item={aktif} segmen={segs} boleh={boleh} proses={proses} hp={hp} onUbah={(s) => setDraf({ ...draf, [aktif.id]: s })} />
+        {boleh && !hp && <p className="form-ket">Baris kosong di bawah selalu tersedia, sama seperti di Excel. Kolom yang tidak dipakai dibiarkan kosong.</p>}
+        <dl className="grid grid-cols-3 gap-2">
+          <div className="kotak-ukur"><dt>Kontrak</dt><dd className="num" data-testid="vol-kontrak">{desimal(vk)} {sat}</dd></div>
+          <div className="kotak-ukur"><dt>Hasil ukur</dt><dd className="num" data-testid="vol-realisasi">{hasil.dariSegmen ? `${desimal(hasil.volume)} ${sat}` : 'Belum diukur'}</dd></div>
+          <div className="kotak-ukur"><dt>Deviasi</dt><dd className="num" data-testid="deviasi">{!hasil.dariSegmen ? '–' : dev === 0 ? '0' : `${dev > 0 ? '+' : '−'}${desimal(Math.abs(dev))} ${sat}`}</dd></div>
+        </dl>
+        <FotoBukti key={`foto-${aktif.id}`} proyekId={proyekId} item={aktif} pengunggah={boleh ? pengguna?.id : undefined} tanggalLaporan={tanggalLaporan} />
+      </div>
+    )
+  })()
+
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold mr-auto">Backup data volume · {qP.data.proyek.nama_sekolah}</h1>
-        <p className="form-ket w-full order-last">Digunakan untuk: mencatat ukuran lapangan per segmen sebagai dasar volume CCO.</p>
+        <h1 className="text-lg font-semibold mr-auto">Backup volume</h1>
         <Link to={`/proyek/${proyekId}/cco`} className="btn btn-sm">Ke CCO</Link>
-        {boleh && (
-          <button type="button" className="btn btn-primary btn-sm" disabled={!kotor.length || proses} onClick={() => void simpan()}>
-            {proses ? 'Menyimpan…' : `Simpan perubahan (${kotor.length} item)`}
-          </button>
-        )}
       </div>
-      <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-        Isi ukuran lapangan per segmen/titik: volume = Jml × P × L × T × Koef (isian kosong dihitung 1). Volume realisasi dipakai sebagai usulan volume CCO; item tanpa segmen memakai volume kontrak.
-      </p>
-      <div className="grid gap-3 grid-cols-3">
-        <div className="card"><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Item</p><p className="angka-sedang num">{qR.data.item.length}</p></div>
-        <div className="card"><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Segmen</p><p className="angka-sedang num">{jumlahSegmen}</p></div>
-        <div className="card"><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Foto</p><p className="angka-sedang num">{[...foto.values()].reduce((s, n) => s + n, 0)}</p></div>
+      <p className="form-ket">Digunakan untuk: mencatat ukuran lapangan per segmen sebagai dasar volume CCO. Item yang belum diukur memakai volume kontrak.</p>
+      <div className="card panel">
+        <TabBangunan lembar={lembar} aktif={dibuka?.id ?? null} kurang={belum} ketKurang="item belum diukur" onPilih={keTab} />
+        <div className="panel-isi">
+          {hp ? lembarUkur ?? daftar : <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">{daftar}{lembarUkur}</div>}
+        </div>
       </div>
-      {pesan && <p className={pesan.ok ? 'text-sm' : 'field-error'} role={pesan.ok ? 'status' : 'alert'}>{pesan.teks}</p>}
-      <datalist id="koef-besi-sni">
-        <option value="0.222">Ø6 mm (0,222 kg/m')</option><option value="0.395">Ø8 mm (0,395 kg/m')</option>
-        <option value="0.617">Ø10 mm (0,617 kg/m')</option><option value="0.888">Ø12 mm (0,888 kg/m')</option>
-        <option value="1.042">D13 mm (1,042 kg/m')</option><option value="1.578">D16 mm (1,578 kg/m')</option>
-        <option value="2.226">D19 mm (2,226 kg/m')</option><option value="2.984">D22 mm (2,984 kg/m')</option>
-      </datalist>
-      <div className="card overflow-x-auto p-0">
-        <table className="w-full text-sm">
-          <thead>
-            <tr><th className="p-2 text-left min-w-[14rem]">Uraian / segmen</th>{KOLOM.map(([k, l]) => <th key={k} className="p-2">{l}</th>)}
-              <th className="p-2 text-right">Vol. kontrak</th><th className="p-2 text-right">Vol. realisasi</th><th className="p-2 text-right">Deviasi</th></tr>
-          </thead>
-          <tbody>
-            {menu.map((m) => [
-              <tr key={m.id} className="tbl-group"><td colSpan={9} className="p-2 font-semibold">{m.nama}</td></tr>,
-              ...qR.data!.item.filter((i) => i.menu_id === m.id).sort((a, b) => a.urutan - b.urutan).flatMap((i) => {
-                const segs = segmenItem(i.id)
-                const vk = kontrak.get(i.id) ?? Number(i.volume)
-                const vb = volumeBackup(vk, segs.map(keSegmen))
-                const dev = deviasiBackup(vk, vb.volume)
-                const nFoto = foto.get(i.id) ?? 0
-                return [
-                  <tr key={i.id} style={{ background: 'var(--bg-table-head)' }}>
-                    <td colSpan={6} className="p-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold mr-auto">{i.uraian}</span>
-                        <Link to={`/proyek/${proyekId}/galeri`} className="btn btn-sm btn-ghost">Foto ({nFoto})</Link>
-                        {boleh && (
-                          <button type="button" className="btn btn-sm" aria-label={`Tambah segmen ${i.uraian}`} disabled={proses}
-                            onClick={() => ubahItem(i.id, [...segs, { label: `Segmen ${segs.length + 1}`, qty: '1', p: '', l: '', t: '', koef: '' }])}>
-                            <Plus size={14} strokeWidth={1.75} aria-hidden="true" /> Segmen
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                    <td className="p-2 num" data-testid="vol-kontrak">{fmt(vk)} {i.satuan}</td>
-                    <td className="p-2 num" data-testid="vol-realisasi">{fmt(vb.volume)} {i.satuan}{!vb.dariSegmen && <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>dari kontrak</span>}</td>
-                    <td className="p-2 num">{dev === 0 ? '0' : <span className={`badge ${dev > 0 ? 'ok' : 'warn'}`}>{dev > 0 ? '+' : ''}{fmt(dev)}</span>}</td>
-                  </tr>,
-                  ...segs.map((s, n) => (
-                    <tr key={`${i.id}-${n}`}>
-                      <td className="p-2 pl-6">
-                        {boleh ? (
-                          <div className="flex items-center gap-1.5">
-                            <input aria-label={`Nama segmen ${n + 1} ${i.uraian}`} className="input" value={s.label} placeholder="A1 / As 1-2" disabled={proses}
-                              onChange={(e) => ubahItem(i.id, segs.map((x, j) => (j === n ? { ...x, label: e.target.value } : x)))} />
-                            <button type="button" className="btn btn-icon btn-ghost btn-danger" aria-label={`Hapus segmen ${n + 1} ${i.uraian}`} disabled={proses}
-                              onClick={() => ubahItem(i.id, segs.filter((_, j) => j !== n))}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" /></button>
-                          </div>
-                        ) : s.label}
-                      </td>
-                      {KOLOM.map(([k, l]) => (
-                        <td key={k} className="p-1">
-                          {boleh ? (
-                            <input aria-label={`${l} segmen ${n + 1} ${i.uraian}`} className="input num" style={{ minWidth: '4.5rem' }} inputMode="decimal"
-                              list={k === 'koef' ? 'koef-besi-sni' : undefined} value={s[k]} aria-invalid={salahIsi(s[k]) || undefined} disabled={proses}
-                              onChange={(e) => ubahItem(i.id, segs.map((x, j) => (j === n ? { ...x, [k]: e.target.value } : x)))} />
-                          ) : <span className="num block text-right">{s[k]}</span>}
-                        </td>
-                      ))}
-                      <td className="p-2" />
-                      <td className="p-2 num">{fmt(volumeSegmen(keSegmen(s)))}</td>
-                      <td className="p-2" />
-                    </tr>
-                  )),
-                ]
-              }),
-            ])}
-          </tbody>
-        </table>
-      </div>
+      {(boleh || pesan) && (
+        <div className="bar-simpan">
+          <p className="text-sm mr-auto min-w-0 truncate"><strong>{aktif ? aktif.uraian : dibuka?.nama}</strong>{kotor.length > 0 && <span className="num"> · {kotor.length} item belum disimpan</span>}</p>
+          {pesan && <p className={pesan.ok ? 'badge ok' : 'field-error w-full'} role={pesan.ok ? 'status' : 'alert'}>{pesan.teks}</p>}
+          {berikut && <button type="button" className="btn" onClick={() => { setCari(''); buka(berikut) }}>Item berikutnya</button>}
+          {boleh && <button type="button" className="btn btn-primary" disabled={!kotor.length || proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan backup'}</button>}
+        </div>
+      )}
     </section>
   )
 }

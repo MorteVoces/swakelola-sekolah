@@ -4,7 +4,9 @@ import type { Buku } from './keuangan-core'
 const muatExcel = async () => (await import('exceljs')).default
 const SINGKAT: Record<string, string> = { 'BUKU KAS UMUM': 'BKU', 'BUKU PEMBANTU KAS TUNAI': 'Kas Tunai', 'BUKU PEMBANTU BANK': 'Bank', 'BUKU PEMBANTU PAJAK': 'Pajak' }
 
-export async function bukuKeExcel(o: { judul: string; periode: string; sekolah: string; npsn: string; buku: Buku }): Promise<ArrayBuffer> {
+export async function bukuKeExcel(o: { judul: string; periode: string; sekolah: string; npsn: string; buku: Buku
+  ttd?: { tempatTanggal: string; kolom: { judul: string; nama: string; nip: string }[] }
+}): Promise<ArrayBuffer> {
   const Excel = await muatExcel()
   const wb = new Excel.Workbook()
   const ws = wb.addWorksheet(`${SINGKAT[o.judul] ?? 'Buku'} ${o.periode}`.slice(0, 31))
@@ -30,6 +32,18 @@ export async function bukuKeExcel(o: { judul: string; periode: string; sekolah: 
   jml.getCell(5).value = ada ? { formula: `SUM(E${mulai}:E${akhir})`, result: o.buku.totalKredit } : 0
   jml.getCell(6).value = ada ? { formula: `F${akhir}`, result: o.buku.saldoAkhir } : o.buku.saldoAwal
   for (let i = awal.number; i <= jml.number; i++) for (const k of [4, 5, 6]) ws.getRow(i).getCell(k).numFmt = '#,##0'
+  if (o.ttd) {
+    const t = jml.number + 2
+    ws.getCell(`E${t}`).value = o.ttd.tempatTanggal
+    o.ttd.kolom.forEach((k, i) => {
+      const kol = ['B', 'E'][i]
+      if (!kol) return
+      ws.getCell(`${kol}${t + 1}`).value = k.judul
+      ws.getCell(`${kol}${t + 5}`).value = k.nama || '(..............................)'
+      ws.getCell(`${kol}${t + 5}`).font = { bold: true, underline: true }
+      if (k.nip) ws.getCell(`${kol}${t + 6}`).value = `NIP ${k.nip}`
+    })
+  }
   return wb.xlsx.writeBuffer() as Promise<ArrayBuffer>
 }
 

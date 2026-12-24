@@ -1,5 +1,6 @@
 // Smart Gallery: grup foto buatan sendiri dan pemindahan foto ke laporan harian / backup data.
 import { useQuery } from '@tanstack/react-query'
+import { ambilSemua } from '../../lib/ambil-semua'
 import { supabase } from '../../lib/supabase'
 
 export interface FotoGrup { id: string; proyek_id: string; nama: string; dibuat_pada: string }
@@ -10,11 +11,10 @@ export const useFotoGrup = (proyekId: string) => useQuery({
   queryFn: async () => {
     const [g, i] = await Promise.all([
       supabase.from('foto_grup').select('id, proyek_id, nama, dibuat_pada').eq('proyek_id', proyekId).order('dibuat_pada'),
-      supabase.from('foto_grup_isi').select('grup_id, foto_id').eq('proyek_id', proyekId),
+      ambilSemua<FotoGrupIsi>((a, z) => supabase.from('foto_grup_isi').select('grup_id, foto_id').eq('proyek_id', proyekId).order('grup_id').order('foto_id').range(a, z)),
     ])
     if (g.error) throw new Error(g.error.message)
-    if (i.error) throw new Error(i.error.message)
-    return { grup: (g.data ?? []) as FotoGrup[], isi: (i.data ?? []) as FotoGrupIsi[] }
+    return { grup: (g.data ?? []) as FotoGrup[], isi: i }
   },
 })
 
@@ -43,7 +43,26 @@ export async function keluarGrup(grupId: string, fotoIds: string[]) {
 export async function aturTanggalLaporan(fotoIds: string[], tanggal: string | null) {
   cek(await supabase.from('foto').update({ tanggal_laporan: tanggal }).in('id', fotoIds).select('id'), TAK_BERHAK)
 }
-/** Tandai foto sebagai bukti backup data item RAB (ruang ikut item). */
-export async function aturItemFoto(fotoIds: string[], rabItemId: string, menuId: string) {
-  cek(await supabase.from('foto').update({ rab_item_id: rabItemId, menu_id: menuId }).in('id', fotoIds).select('id'), TAK_BERHAK)
+
+/** Tambah pemakaian; yang sudah ada dilewati. */
+async function tambahPakai(proyekId: string, fotoIds: string[], tujuan: { tanggal: string } | { rab_item_id: string } | { cco_id: string }) {
+  if (!fotoIds.length) return
+  const r = await supabase.from('foto_pakai').upsert(fotoIds.map((foto_id) => ({ foto_id, proyek_id: proyekId, ...tujuan })),
+    { onConflict: 'foto_id,tanggal,rab_item_id,cco_id', ignoreDuplicates: true })
+  if (r.error) throw new Error(r.error.code === '42501' && !r.error.message.includes('terkunci') ? TAK_BERHAK : r.error.message)
+}
+/** Pakai foto juga di laporan harian tanggal lain; pemakaian lamanya tetap. */
+export const pakaiTanggal = (proyekId: string, fotoIds: string[], tanggal: string) => tambahPakai(proyekId, fotoIds, { tanggal })
+/** Pakai foto sebagai bukti backup volume item; foto yang sudah menjadi bukti item lain tetap di sana juga. */
+export async function pakaiItem(proyekId: string, fotoIds: string[], rabItemId: string, menuId: string) {
+  // Foto tanpa item ditandai langsung (ruangnya ikut item); sisanya mendapat pemakaian tambahan.
+  const r = await supabase.from('foto').update({ rab_item_id: rabItemId, menu_id: menuId }).in('id', fotoIds).is('rab_item_id', null).select('id')
+  if (r.error) throw new Error(r.error.message)
+  const baru = new Set((r.data as { id: string }[]).map((x) => x.id))
+  await tambahPakai(proyekId, fotoIds.filter((id) => !baru.has(id)), { rab_item_id: rabItemId })
+}
+export const pakaiCco = (proyekId: string, fotoIds: string[], ccoId: string) => tambahPakai(proyekId, fotoIds, { cco_id: ccoId })
+/** Lepas satu pemakaian tambahan; fotonya tetap di galeri. */
+export async function lepasPakai(id: string) {
+  cek(await supabase.from('foto_pakai').delete().eq('id', id).select('id'), TAK_BERHAK)
 }

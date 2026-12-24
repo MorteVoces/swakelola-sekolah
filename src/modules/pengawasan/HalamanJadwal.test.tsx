@@ -17,13 +17,14 @@ vi.mock('../tim/useJabatan', () => ({ useJabatan: vi.fn() }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: vi.fn() }))
 vi.mock('../tim/api', () => ({ useAnggotaKantor: () => ({ data: [{ id: 'uPengawas', nama: 'Budi' }] }) }))
 vi.mock('../cco/api-cco', () => ({ useCco: () => ({ data: { cco: [], item: [] } }) }))
-const st = vi.hoisted(() => ({ statusJadwal: 'draf', statusRab: 'disahkan', jadwal: [] as unknown[], revisi: [] as unknown[], basi: false }))
+const st = vi.hoisted(() => ({ statusJadwal: 'draf', statusRab: 'disahkan', lapanganMulai: true, jadwal: [] as unknown[], revisi: [] as unknown[], basi: false }))
 vi.mock('../proyek/api', () => ({
   useProyek: () => ({ isLoading: false, data: { pejabat: [], proyek: {
     id: 'p1', nama_sekolah: 'SDN 1', tanggal_mulai: '2026-08-03', durasi_hari: 84, status_rab: st.statusRab, status_jadwal: st.statusJadwal,
   } } }),
 }))
 vi.mock('../ahsp-rab/api-rab', () => ({
+  useLapanganMulai: () => ({ data: st.lapanganMulai }),
   useRab: () => ({ isLoading: false, data: {
     proyek: { id: 'p1', nama_sekolah: 'SDN 1', status_rab: st.statusRab },
     pengaturan: { proyek_id: 'p1', daerah: 'Kota Bogor', tahun: 2026, pustaka_id: null },
@@ -123,9 +124,9 @@ test('susun ulang otomatis minta konfirmasi bila jadwal sudah ada; batal tidak m
 test('kurva S disahkan: perencana hanya membaca, pita kunci tampil', () => {
   siapkan({ peran: 'perencana', statusJadwal: 'disahkan', jadwal: [J('i1', [1, 2]), J('i2', [3, 4])] })
   tampil()
-  expect(screen.getByText('Kurva S rencana terkunci karena sudah disahkan')).toBeInTheDocument()
+  expect(screen.getByText('Kurva S terkunci')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /minggu \d+$/ })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Sahkan kurva S' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Kunci kurva S' })).toBeNull()
 })
 
 test('pengawas mengajukan revisi jadwal dengan alasan', async () => {
@@ -164,7 +165,7 @@ test('item tanpa jadwal ditandai dan kurva S belum bisa disahkan', () => {
   siapkan({ peran: 'perencana', jadwal: [J('i1', [1, 2])] })
   tampil()
   expect(within(screen.getByRole('row', { name: /Pasang plafon/ })).getByText('Belum dijadwalkan')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Sahkan kurva S' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Kunci kurva S' })).toBeDisabled()
   expect(screen.getByText('1 item belum dijadwalkan')).toBeInTheDocument()
 })
 
@@ -207,7 +208,7 @@ test('sahkan kurva S berhenti bila perubahan terakhir gagal tersimpan', async ()
   const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
   tampil()
   await userEvent.click(screen.getByRole('button', { name: 'Pasang plafon minggu 9' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Sahkan kurva S' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Kunci kurva S' }))
   await waitFor(() => expect(api.simpanJadwalSemua).toHaveBeenCalled())
   expect(konfirmasi).not.toHaveBeenCalled()
   expect(api.sahkanJadwal).not.toHaveBeenCalled()
@@ -237,4 +238,22 @@ test('jadwal diubah orang lain sejak halaman dibuka: simpan otomatis berhenti da
   await userEvent.click(screen.getByRole('button', { name: 'Pasang plafon minggu 9' }))
   expect(await screen.findByText(/baru saja diubah orang lain/, {}, { timeout: 3000 })).toBeInTheDocument()
   expect(api.simpanJadwalSemua).not.toHaveBeenCalled()
+})
+
+test('Team Leader menolak revisi dengan alasan; pengawas melihat alasannya', async () => {
+  const rev = { id: 'r1', proyek_id: 'p1', nomor: 1, alasan: 'Hujan', isi: [], sebelum: null, status: 'usulan', dibuat_oleh: 'uPengawas', dibuat_pada: '2026-09-01T02:00:00Z', diputus_oleh: null, diputus_pada: null }
+  siapkan({ peran: 'tl', statusJadwal: 'disahkan', jadwal: [J('i1', [1, 2]), J('i2', [3, 4])], revisi: [rev] })
+  const { unmount } = tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Tolak' }))
+  const d = within(screen.getByRole('dialog', { name: 'Tolak revisi jadwal #1' }))
+  await userEvent.click(d.getByRole('button', { name: 'Tolak' }))
+  expect(api.tolakRevisiJadwal).not.toHaveBeenCalled()
+  await userEvent.type(d.getByLabelText('Alasan menolak'), 'Terlalu mundur')
+  await userEvent.click(d.getByRole('button', { name: 'Tolak' }))
+  await waitFor(() => expect(api.tolakRevisiJadwal).toHaveBeenCalledWith('r1', 'Terlalu mundur'))
+  unmount()
+  siapkan({ peran: 'pengawas', statusJadwal: 'disahkan', jadwal: [J('i1', [1, 2]), J('i2', [3, 4])], revisi: [{ ...rev, status: 'ditolak', catatan: 'Terlalu mundur' }] })
+  tampil()
+  expect(screen.getByText('Revisi jadwal #1 ditolak Team Leader')).toBeInTheDocument()
+  expect(screen.getByText('Terlalu mundur')).toBeInTheDocument()
 })

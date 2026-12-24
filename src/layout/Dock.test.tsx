@@ -21,10 +21,10 @@ test('pengawas: tombol + membuka tiga pilihan, minggu berjalan otomatis', async 
   expect(plus).toHaveAttribute('aria-expanded', 'false')
   await userEvent.click(plus)
   const panel = screen.getByRole('group', { name: 'Aksi cepat' })
+  expect(within(panel).getByLabelText('Ambil foto')).toHaveAttribute('capture', 'environment')
   expect(within(panel).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-    ['Isi laporan minggu ini', '/proyek/p1/harian/minggu/3'],
     ['Isi harian hari ini', '/proyek/p1/harian?isi=hari-ini'],
-    ['Unggah foto', '/proyek/p1/galeri?unggah=1'],
+    ['Isi minggu ini', '/proyek/p1/harian/minggu/3'],
   ])
 })
 
@@ -37,12 +37,31 @@ test('perencana: menu RAB · Analisa · Kurva S tanpa tombol +', () => {
   expect(within(nav).getByRole('link', { name: 'Kurva S' })).toHaveAttribute('href', '/proyek/p1/jadwal')
 })
 
-test('pengawas: tombol + berada di tengah, antara Laporan dan Kontrak', () => {
+test('pengawas: tombol + berada di tengah, antara Mingguan dan Galeri', () => {
   ;(useJabatan as Mock).mockReturnValue(['pengawas'])
   tampil()
   const nav = screen.getByRole('navigation', { name: 'Menu proyek' })
   const urutan = within(nav).getAllByRole('button').concat(within(nav).getAllByRole('link'))
     .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
     .map((e) => e.getAttribute('aria-label') ?? e.textContent)
-  expect(urutan.slice(0, 5)).toEqual(['Dashboard', 'Laporan', 'Aksi cepat', 'Kontrak', 'Cetak'])
+  expect(urutan.slice(0, 8)).toEqual(['Dashboard', 'RAB', 'Harian', 'Mingguan', 'Aksi cepat', 'Galeri', 'Kontrak', 'Cetak'])
+})
+
+test('titik tiga: urutan menu bisa diatur, tersimpan di perangkat, dan bisa dikembalikan', async () => {
+  ;(useJabatan as Mock).mockReturnValue(['perencana'])
+  const { unmount } = tampil()
+  const urutan = () => within(screen.getByRole('navigation', { name: 'Menu proyek' })).getAllByRole('link').map((a) => a.getAttribute('aria-label'))
+  const awal = ['Dashboard', 'RAB', 'Backup volume', 'Analisa', 'Kerusakan', 'Kurva S', 'Cetak']
+  expect(urutan()).toEqual(awal)
+  await userEvent.click(screen.getByRole('button', { name: 'Atur urutan menu' }))
+  expect(screen.getByRole('button', { name: 'Majukan Dashboard' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Majukan Kurva S' }))
+  const baru = ['Dashboard', 'RAB', 'Backup volume', 'Analisa', 'Kurva S', 'Kerusakan', 'Cetak']
+  expect(urutan()).toEqual(baru)
+  unmount()
+  tampil()
+  expect(urutan()).toEqual(baru)
+  await userEvent.click(screen.getByRole('button', { name: 'Atur urutan menu' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Kembalikan urutan awal' }))
+  expect(urutan()).toEqual(awal)
 })

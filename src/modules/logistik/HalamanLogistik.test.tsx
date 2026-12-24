@@ -8,14 +8,14 @@ import { useJabatan } from '../tim/useJabatan'
 import { HalamanLogistik } from './HalamanLogistik'
 
 const data: api.DataKeuangan = {
-  transaksi: [], pajak: [], pekerja: [], hariKerja: [], transport: [], penerima: [], pelaksana: [], aktual: [],
+  transaksi: [], pajak: [], pekerja: [], hariKerja: [], transport: [], penerima: [], pelaksana: [], aktual: [], bayarUpah: [], tutup: [], nota: [],
   material: [
     { id: 'a', proyek_id: 'p1', tanggal: '2026-08-01', nama: 'Semen', satuan: 'zak', jenis: 'masuk', volume: 40, keterangan: '', nomor_bpb: '1' },
     { id: 'b', proyek_id: 'p1', tanggal: '2026-08-05', nama: 'Semen', satuan: 'zak', jenis: 'keluar', volume: 45, keterangan: 'Pondasi', nomor_bpb: '' },
     { id: 'c', proyek_id: 'p1', tanggal: '2026-08-03', nama: 'Pasir pasang', satuan: 'm3', jenis: 'masuk', volume: 4, keterangan: '', nomor_bpb: '2' },
   ],
 }
-vi.mock('../keuangan/api-keuangan', async (asli) => ({ ...(await asli<typeof api>()), useKeuangan: () => ({ isLoading: false, data }), tambahMaterial: vi.fn(), hapusMaterial: vi.fn() }))
+vi.mock('../keuangan/api-keuangan', async (asli) => ({ ...(await asli<typeof api>()), useKeuangan: () => ({ isLoading: false, data }), tambahMaterial: vi.fn(), ubahMaterial: vi.fn(), hapusMaterial: vi.fn() }))
 vi.mock('../proyek/api', () => ({ useProyek: () => ({ isLoading: false, data: { pejabat: [], proyek: { id: 'p1', nama_sekolah: 'SDN 1', kabupaten: 'Kota Bogor' } } }) }))
 vi.mock('../tim/useJabatan', () => ({ useJabatan: vi.fn() }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u', team_leader: false } }) }))
@@ -80,4 +80,18 @@ test('volume dari keypad HP "2.5" dibaca 2,5 (bukan 25)', async () => {
   await userEvent.type(screen.getByLabelText('Volume'), '2.5')
   await userEvent.click(screen.getByRole('button', { name: 'Catat mutasi' }))
   expect(api.tambahMaterial).toHaveBeenCalledWith(expect.objectContaining({ volume: 2.5 }))
+})
+
+test('mutasi yang salah catat bisa diubah lewat form yang sama', async () => {
+  ;(api.ubahMaterial as Mock).mockResolvedValue(undefined)
+  tampil(['admin'])
+  await userEvent.selectOptions(screen.getByLabelText('Buku material'), 'semen|zak')
+  await userEvent.click(screen.getByRole('button', { name: /^Ubah mutasi Semen .*5/ }))
+  expect(screen.getByLabelText('Volume')).toHaveValue('45')
+  await userEvent.clear(screen.getByLabelText('Volume'))
+  await userEvent.type(screen.getByLabelText('Volume'), '35')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan perubahan' }))
+  expect(api.ubahMaterial).toHaveBeenCalledWith('b', { tanggal: '2026-08-05', nama: 'Semen', satuan: 'zak', jenis: 'keluar', volume: 35, keterangan: 'Pondasi', nomor_bpb: '' })
+  expect(api.tambahMaterial).not.toHaveBeenCalled()
+  expect(await screen.findByRole('button', { name: 'Catat mutasi' })).toBeInTheDocument()
 })

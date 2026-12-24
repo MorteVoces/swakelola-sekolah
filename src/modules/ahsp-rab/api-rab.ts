@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
-import type { KategoriMenu, RabItem, RabKomponen, RabMenu, RabPengaturan, StatusRab } from '../../lib/db-types'
+import type { RabItem, RabKomponen, RabMenu, RabPengaturan, StatusRab } from '../../lib/db-types'
 import { ambilSemua } from '../../lib/ambil-semua'
 import { keTeksDb } from './desimal'
 import type { RabImpor } from './excel-core'
+import type { UbahanDb } from './lembar-core'
 import type { RabImporPintar } from './impor-pintar'
 
 const cek = <T>(r: { data: T | null; error: { message: string } | null }): T => {
@@ -17,16 +18,19 @@ const wajibBaris = (rows: unknown[] | null) => {
 
 export interface DataRab {
   /** nilai_bantuan 0 = belum diisi; terisi dari total RAB saat disahkan. */
-  proyek: { id: string; nama_sekolah: string; status_rab: StatusRab; nilai_bantuan?: number }
+  proyek: { id: string; nama_sekolah: string; status_rab: StatusRab; nilai_bantuan?: number; tahun_anggaran?: number; rab_diajukan_pada?: string | null; rab_catatan?: string | null }
   pengaturan: RabPengaturan | null
   menu: RabMenu[]
+  /** Pekerjaan RAB awal. */
   item: RabItem[]
+  /** Pekerjaan baru dari CCO yang disetujui; hanya untuk pelaksanaan (lihat itemPelaksanaan). Tidak ada di cache versi lama. */
+  itemCco?: RabItem[]
   komponen: RabKomponen[]
 }
 
 export async function ambilRab(proyekId: string): Promise<DataRab> {
   const [p, g, m, i, k] = await Promise.all([
-    supabase.from('proyek').select('id, nama_sekolah, status_rab, nilai_bantuan').eq('id', proyekId).single(),
+    supabase.from('proyek').select('id, nama_sekolah, status_rab, nilai_bantuan, tahun_anggaran, rab_diajukan_pada, rab_catatan').eq('id', proyekId).single(),
     supabase.from('rab_pengaturan').select('*').eq('proyek_id', proyekId).maybeSingle(),
     supabase.from('rab_menu').select('*').eq('proyek_id', proyekId).order('urutan'),
     ambilSemua<RabItem & { ahsp?: { overhead_persen: number | string } | null }>((a, z) =>
@@ -36,12 +40,13 @@ export async function ambilRab(proyekId: string): Promise<DataRab> {
   ])
   const proyek = cek(p) as DataRab['proyek']
   // O&P yang berlaku: nilai AHSP terkini selama draf, nilai beku di rab_item setelah RAB disahkan.
-  const item: RabItem[] = i.map(({ ahsp, ...x }) => ({ ...x, overhead_persen: proyek.status_rab === 'draf' ? (ahsp?.overhead_persen ?? 0) : (x.overhead_persen ?? 0) }))
+  const semua: RabItem[] = i.map(({ ahsp, ...x }) => ({ ...x, overhead_persen: proyek.status_rab === 'draf' ? (ahsp?.overhead_persen ?? 0) : (x.overhead_persen ?? 0) }))
   return {
     proyek,
     pengaturan: cek(g) as RabPengaturan | null,
     menu: cek(m) as RabMenu[],
-    item,
+    item: semua.filter((x) => !x.cco_item_id),
+    itemCco: semua.filter((x) => x.cco_item_id),
     komponen: k,
   }
 }
@@ -57,48 +62,15 @@ export async function simpanPpn(proyekId: string, aktif: boolean, persen: string
   wajibBaris(cek(r))
 }
 
-export async function simpanMenu(m: { id?: string; proyek_id: string; urutan: number; kategori: KategoriMenu; nama: string; jumlah: number; satuan: string }) {
-  const { id, ...isi } = m
-  const r = id ? await supabase.from('rab_menu').update(isi).eq('id', id).select('id') : await supabase.from('rab_menu').insert(isi).select('id')
+/** Tampilkan atau sembunyikan kolom TKDN di proyek ini; persen yang sudah diisi tidak disentuh. */
+export async function simpanTkdnAktif(proyekId: string, aktif: boolean) {
+  const r = await supabase.from('rab_pengaturan').update({ tkdn_aktif: aktif }).eq('proyek_id', proyekId).select('proyek_id')
   wajibBaris(cek(r))
 }
 
-export async function hapusMenu(id: string) {
-  wajibBaris(cek(await supabase.from('rab_menu').delete().eq('id', id).select('id')))
-}
-
-export interface ItemSimpan {
-  id?: string
-  proyek_id: string
-  menu_id: string
-  urutan: number
-  ahsp_id: string | null
-  uraian: string
-  satuan: string
-  /** teks baku untuk numeric, mis. "12.5" */
-  volume: string
-  harga_manual: number | null
-  kelompok?: string
-}
-
-export async function simpanItem(i: ItemSimpan) {
-  const { id, ...isi } = i
-  const r = id ? await supabase.from('rab_item').update(isi).eq('id', id).select('id') : await supabase.from('rab_item').insert(isi).select('id')
-  wajibBaris(cek(r))
-}
-
-export async function hapusItem(id: string) {
-  wajibBaris(cek(await supabase.from('rab_item').delete().eq('id', id).select('id')))
-}
-
-/** Tukar urutan dengan tetangga (arah -1 naik, 1 turun) di dalam kelompok yang sama. */
-export async function pindahUrutan(baris: { id: string; urutan: number }[], id: string, arah: -1 | 1, tabel: 'rab_menu' | 'rab_item') {
-  const urut = [...baris].sort((a, b) => a.urutan - b.urutan)
-  const i = urut.findIndex((b) => b.id === id)
-  const j = i + arah
-  if (i < 0 || j < 0 || j >= urut.length) return
-  // Satu transaksi di database: tidak ada lagi dua baris berurutan sama bila gagal di tengah.
-  cek(await supabase.rpc('tukar_urutan', { tabel, a: urut[i].id, b: urut[j].id }))
+/** Simpan perubahan lembar RAB (hanya selisihnya) dalam satu transaksi. */
+export async function simpanLembarRab(proyekId: string, data: UbahanDb) {
+  cek(await supabase.rpc('simpan_lembar_rab', { p: proyekId, data }))
 }
 
 /** Nilai kontrak proyek = total RAB (dengan PPN, dibulatkan) selama RAB terbuka. */
@@ -111,6 +83,21 @@ export async function sahkanRab(proyekId: string, nilai?: number) {
   cek(await supabase.rpc('sahkan_rab', { p: proyekId, ...(nilai ? { p_nilai: nilai } : {}) }))
 }
 
+/** Minta dicek: RAB jadi hanya-baca sampai dikunci, dikembalikan, atau ditarik; `nilai` = nilai kontrak saat dikirim. */
+export async function ajukanRab(proyekId: string, nilai: number) {
+  cek(await supabase.rpc('ajukan_rab', { p: proyekId, p_nilai: nilai }))
+}
+export async function tarikRab(proyekId: string) {
+  cek(await supabase.rpc('tarik_rab', { p: proyekId }))
+}
+export async function kembalikanRab(proyekId: string, catatan: string) {
+  cek(await supabase.rpc('kembalikan_rab', { p: proyekId, p_catatan: catatan }))
+}
+
+/** Pekerjaan lapangan sudah mulai (ada laporan harian, MC 0%, atau CCO): kunci hanya bisa dibuka Team Leader. */
+export const useLapanganMulai = (proyekId: string, aktif: boolean) =>
+  useQuery({ queryKey: ['lapangan_mulai', proyekId], queryFn: async () => cek<boolean>(await supabase.rpc('lapangan_mulai', { p: proyekId })), enabled: aktif })
+
 export async function bukaKembaliRab(proyekId: string) {
   cek(await supabase.rpc('buka_kembali_rab', { p: proyekId }))
 }
@@ -118,7 +105,7 @@ export async function bukaKembaliRab(proyekId: string) {
 export const useRab = (proyekId: string | undefined) =>
   useQuery({ queryKey: ['rab', proyekId], queryFn: () => ambilRab(proyekId!), enabled: !!proyekId })
 
-/** Impor RAB dari Excel (satu transaksi lewat impor_rab; RAB harus kosong). */
+/** Impor RAB dari Excel (satu transaksi lewat impor_rab; ditambahkan setelah isi yang sudah ada). */
 export async function imporRab(proyekId: string, data: RabImpor | RabImporPintar) {
   cek(await supabase.rpc('impor_rab', {
     p: proyekId,

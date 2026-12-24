@@ -8,7 +8,7 @@ const menu = [
 
 test('bantuan per kategori: urutan bangun baru, rehabilitasi, perabot, persiapan; nilai per menu; total', () => {
   const r = bantuanPerKategori(menu, new Map([['m1', 5_000_000], ['m2', 120_000_000], ['m3', 80_000_000]]))
-  expect(r.kelompok.map((k) => k.label)).toEqual(['Bangun baru', 'Rehabilitasi', 'Persiapan'])
+  expect(r.kelompok.map((k) => k.label)).toEqual(['Bangunan baru', 'Rehabilitasi', 'Persiapan'])
   expect(r.kelompok[0].baris).toEqual([{ id: 'm3', nama: 'Toilet Baru', jumlah: 2, satuan: 'unit', nilai: 80_000_000 }])
   expect(r.total).toBe(205_000_000)
 })
@@ -49,6 +49,8 @@ test('nilai akhir per menu = nilai RAB ± perubahan CCO disetujui; pekerjaan bar
 
 test('direktorat pemberi bantuan per jenjang', () => {
   expect(direktoratPemberi('SD')).toBe('Direktorat Sekolah Dasar')
+  expect(direktoratPemberi('SMP')).toBe('Direktorat Sekolah Menengah Pertama')
+  expect(direktoratPemberi('SMA')).toBe('Direktorat Sekolah Menengah Atas')
   expect(direktoratPemberi('SLB')).toBe('Direktorat Pendidikan Khusus dan Pendidikan Layanan Khusus')
   expect(direktoratPemberi('TK-PAUD')).toBe('Direktorat Pendidikan Anak Usia Dini')
 })

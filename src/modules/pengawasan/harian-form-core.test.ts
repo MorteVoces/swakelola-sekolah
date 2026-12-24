@@ -1,4 +1,4 @@
-import { barisRealisasi, laporanSebelum, persenDariVolume, saringBaris, teksWaHarian, volumeDariPersen } from './harian-form-core'
+import { itemTerakhir, barisRealisasi, laporanSebelum, persenDariVolume, saringBaris, teksWaHarian, volumeDariPersen } from './harian-form-core'
 
 const item = [
   { id: 'i1', menu_id: 'm1', uraian: 'Pasang bata', satuan: 'm2', volume: 100, bobot: 40 },
@@ -56,4 +56,15 @@ test('teks WhatsApp ringkas: tanggal, cuaca, tenaga, pekerjaan, alat, instruksi,
   expect(t).toContain('Instruksi: Pakai APD')
   expect(t).toContain('Rencana besok: Plester')
   expect(t).not.toContain('Kendala')
+})
+
+test('item terakhir dikerjakan: dari laporan terdekat sebelumnya yang berisi volume, ditambah isi laporan ini', () => {
+  const harian = [{ id: 'a', tanggal: '2026-08-03' }, { id: 'b', tanggal: '2026-08-04' }, { id: 'c', tanggal: '2026-08-05' }, { id: 'd', tanggal: '2026-08-06' }]
+  const kegiatan = [
+    { laporan_id: 'a', rab_item_id: 'i1', volume: 1 }, { laporan_id: 'b', rab_item_id: 'i2', volume: '2' }, { laporan_id: 'b', rab_item_id: 'i3', volume: 0 },
+    { laporan_id: 'd', rab_item_id: 'i4', volume: 1 },
+  ]
+  // c kosong, jadi dipakai b
+  expect([...itemTerakhir(harian, kegiatan, 'baru', '2026-08-06')]).toEqual(['i2'])
+  expect([...itemTerakhir(harian, kegiatan, 'd', '2026-08-06')]).toEqual(['i2', 'i4'])
 })

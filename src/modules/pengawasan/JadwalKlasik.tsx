@@ -1,13 +1,15 @@
 // Kurva S templat klasik: tabel jadwal pelaksanaan (bobot per minggu sebagai batang) dengan garis kurva S di atas kolom minggu.
-// Grid CSS: area kolom minggu ditumpuk SVG kurva kumulatif (grid item yang menumpang di sel yang sama).
+// Grid CSS: kurva kumulatif menumpang di area kolom minggu yang sama.
 import type { CSSProperties, ReactElement } from 'react'
-import { formatRupiah } from '../../lib/format'
+import { angkaRupiah } from '../../lib/format'
 import { kolomBulan, susunJadwalKlasik } from './jadwal-klasik'
 import type { JadwalBentuk } from './jadwal-core'
 
 export interface BarisJadwal { id: string; uraian: string; jumlah: number; bobot: number; kelompok?: string }
 
 const pct = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 2 })
+/** Kolom satu minggu terlalu sempit untuk nama bulan lengkap: "Februari 2027" jadi "Feb 2027". */
+const singkat = (bulan: string) => bulan.replace(/^(\S{3})\S*/, '$1')
 
 export function JadwalKlasik({ baris, jadwal, nMinggu, tanggalMulai, realisasi }: {
   baris: BarisJadwal[]
@@ -28,28 +30,42 @@ export function JadwalKlasik({ baris, jadwal, nMinggu, tanggalMulai, realisasi }
   const barisKelompok = baris.filter((_, i) => kelompokBaru(i)).length
   const akhirTubuh = kepala + baris.length + barisKelompok
   const titik = (xs: number[]) => xs.map((v, i) => `${i + 1},${100 - Math.max(0, Math.min(100, v))}`).join(' ')
+  // Garis kurva sebagai gambar latar: tidak meninggikan baris, dan tetap menyambung bila tabel berlanjut ke halaman berikutnya.
+  // Gambar latar tidak bisa membaca var(), jadi nilai token warna diambil dulu.
+  const kurva = (xs: number[], token: string, putus = ''): CSSProperties => {
+    const warna = getComputedStyle(document.documentElement).getPropertyValue(token).trim()
+    const gambar = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${nMinggu} 100" preserveAspectRatio="none"><polyline points="0,100 ${titik(xs)}" fill="none" stroke="${warna}" stroke-width="1.2" stroke-dasharray="${putus}" vector-effect="non-scaling-stroke"/></svg>`
+    return {
+      gridColumn: `${kolomTetap + 1} / -1`, gridRow: `${kepala + 1} / ${akhirTubuh + 1}`, zIndex: 1, pointerEvents: 'none',
+      background: `url("data:image/svg+xml,${encodeURIComponent(gambar)}") 0 0 / 100% 100% no-repeat`,
+      printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact',
+    }
+  }
   let r = kepala
   return (
-    <div className="jadwal-klasik" style={{ ...grid, position: 'relative' }} role="table" aria-label="Jadwal pelaksanaan">
-      {bulan.length > 0 && <>
-        <div style={sel({ gridColumn: `1 / ${kolomTetap + 1}`, gridRow: 1 })} />
+    <div className="jadwal-klasik" style={{ ...grid, position: 'relative' }}>
+      <div role="table" aria-label="Jadwal pelaksanaan" style={{ display: 'contents' }}>
+      {bulan.length > 0 && <div role="row" style={{ display: 'contents' }}>
+        <div role="cell" style={sel({ gridColumn: `1 / ${kolomTetap + 1}`, gridRow: 1 })} />
         {bulan.reduce<{ el: ReactElement[]; kol: number }>((a, b) => {
-          a.el.push(<div key={b.label} role="columnheader" style={sel({ gridColumn: `${a.kol} / span ${b.span}`, gridRow: 1, textAlign: 'center', fontWeight: 700 })}>{b.label}</div>)
+          a.el.push(<div key={b.label} role="columnheader" style={sel({ gridColumn: `${a.kol} / span ${b.span}`, gridRow: 1, textAlign: 'center', fontWeight: 700 })}>{b.span > 1 ? b.label : singkat(b.label)}</div>)
           a.kol += b.span
           return a
         }, { el: [], kol: kolomTetap + 1 }).el}
-      </>}
+      </div>}
+      <div role="row" style={{ display: 'contents' }}>
       {['No', 'Uraian pekerjaan', 'Jumlah (Rp)', 'Bobot (%)'].map((t, i) => (
         <div key={t} role="columnheader" style={sel({ gridColumn: i + 1, gridRow: kepala, fontWeight: 700, textAlign: 'center' })}>{t}</div>
       ))}
       {Array.from({ length: nMinggu }, (_, m) => (
         <div key={m} role="columnheader" style={sel({ gridColumn: kolomTetap + 1 + m, gridRow: kepala, fontWeight: 700, textAlign: 'center' })}>M{m + 1}</div>
       ))}
+      </div>
       {baris.flatMap((b, i) => {
         const el: ReactElement[] = []
         if (kelompokBaru(i)) {
           r++
-          el.push(<div key={`k-${i}`} role="row" style={sel({ gridColumn: `1 / -1`, gridRow: r, fontWeight: 700, fontStyle: 'italic' })}>{b.kelompok}</div>)
+          el.push(<div key={`k-${i}`} role="row" style={{ display: 'contents' }}><div role="cell" style={sel({ gridColumn: '1 / -1', gridRow: r, fontWeight: 700, fontStyle: 'italic' })}>{b.kelompok}</div></div>)
         }
         r++
         const per = j.perItem.get(b.id) ?? []
@@ -57,7 +73,7 @@ export function JadwalKlasik({ baris, jadwal, nMinggu, tanggalMulai, realisasi }
           <div key={b.id} role="row" style={{ display: 'contents' }}>
             <div role="cell" style={sel({ gridColumn: 1, gridRow: r, textAlign: 'center' })}>{i + 1}</div>
             <div role="cell" style={sel({ gridColumn: 2, gridRow: r })}>{b.uraian}</div>
-            <div role="cell" className="num" style={sel({ gridColumn: 3, gridRow: r })}>{formatRupiah(b.jumlah).replace(/^Rp\s?/, '')}</div>
+            <div role="cell" className="num" style={sel({ gridColumn: 3, gridRow: r })}>{angkaRupiah(b.jumlah)}</div>
             <div role="cell" className="num" style={sel({ gridColumn: 4, gridRow: r })}>{pct(b.bobot)}</div>
             {per.map((v, m) => (
               <div key={m} role="cell" className="num" style={sel({ gridColumn: kolomTetap + 1 + m, gridRow: r, background: v ? 'var(--jadwal-batang)' : undefined, fontSize: '6pt' })}>{v ? pct(v) : ''}</div>
@@ -74,11 +90,9 @@ export function JadwalKlasik({ baris, jadwal, nMinggu, tanggalMulai, realisasi }
           ))}
         </div>
       ))}
-      <svg aria-hidden="true" viewBox={`0 0 ${nMinggu} 100`} preserveAspectRatio="none"
-        style={{ gridColumn: `${kolomTetap + 1} / -1`, gridRow: `${kepala + 1} / ${akhirTubuh + 1}`, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 1 }}>
-        <polyline points={`0,100 ${titik(j.kumulatif)}`} fill="none" stroke="var(--kurva-rencana)" strokeWidth={1.2} vectorEffect="non-scaling-stroke" />
-        {realisasi?.length ? <polyline points={`0,100 ${titik(realisasi)}`} fill="none" stroke="var(--kurva-realisasi)" strokeWidth={1.2} strokeDasharray="3 2" vectorEffect="non-scaling-stroke" /> : null}
-      </svg>
+      </div>
+      <div data-kurva="rencana" aria-hidden="true" style={kurva(j.kumulatif, '--kurva-rencana')} />
+      {realisasi?.length ? <div data-kurva="realisasi" aria-hidden="true" style={kurva(realisasi, '--kurva-realisasi', '3 2')} /> : null}
     </div>
   )
 }
