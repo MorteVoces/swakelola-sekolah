@@ -81,11 +81,11 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
               <span className="block text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>{proyek ? 'Ruang kerja proyek' : 'Portofolio proyek'}</span>
             </span>
           </NavLink>
-          <button type="button" className="sidebar-ikon hidden md:inline-flex shrink-0"
+          <button type="button" className="sidebar-ikon hidden lg:inline-flex shrink-0"
             aria-label={kecil ? 'Lebarkan sidebar' : 'Lipat sidebar'} onClick={() => onKecil(!kecil)}>
             {kecil ? <ChevronRight {...ikon} /> : <ChevronLeft {...ikon} />}
           </button>
-          <button type="button" className="sidebar-ikon sidebar-tutup md:hidden inline-flex" aria-label="Tutup menu" onClick={onTutup}>
+          <button type="button" className="sidebar-ikon sidebar-tutup lg:hidden inline-flex" aria-label="Tutup menu" onClick={onTutup}>
             <X {...ikon} />
           </button>
         </div>
@@ -100,7 +100,7 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
         )}
       </div>
 
-      <nav className="sidebar-zone flex-1 overflow-y-auto space-y-1" aria-label="Navigasi utama">
+      <nav className="sidebar-zone space-y-1" aria-label="Navigasi utama">
         <p className="sidebar-title">Proyek</p>
         <Item ke="/" akhir label="Semua proyek" Ikon={FolderKanban} onPilih={onTutup} />
         {bolehBuat && <Item ke="/proyek/baru" label="Proyek baru" Ikon={FolderPlus} onPilih={onTutup} />}

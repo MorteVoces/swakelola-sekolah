@@ -9,7 +9,7 @@ import { Dock } from './Dock'
 import { useDaftarProyek } from '../modules/proyek/api'
 import { judulTab, proyekDariPath } from './nav-core'
 import { PemilihProyek, Sidebar } from './Sidebar'
-import { useLayarHp } from './useLayarHp'
+import { useLayarLaci } from './useLayarHp'
 
 const KUNCI_SIDEBAR = 'rs-sidebar-kecil'
 
@@ -17,7 +17,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation()
   const proyekId = proyekDariPath(pathname)
   const tl = !!useSesi().pengguna?.team_leader
-  const hp = useLayarHp()
+  const hp = useLayarLaci()
   const [laci, setLaci] = useState(false)
   const [kecil, setKecil] = useState(() => localStorage.getItem(KUNCI_SIDEBAR) === '1')
   const tombolMenu = useRef<HTMLButtonElement>(null)
@@ -59,7 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         ) : <span className="text-xs font-bold truncate flex-1">Revitalisasi Sekolah</span>}
       </header>
-      {laci && <div className="sidebar-backdrop no-print md:hidden" onClick={() => setLaci(false)} aria-hidden="true" />}
+      {laci && <div className="sidebar-backdrop no-print lg:hidden" onClick={() => setLaci(false)} aria-hidden="true" />}
       <Sidebar ref={refLaci} terbuka={laci} kecil={kecil} tersembunyi={hp && !laci} onTutup={() => setLaci(false)} onKecil={ubahKecil} />
       <div className={`app-main-wrap${kecil ? ' sidebar-kecil' : ''}`} inert={laciTerbuka}>
         <main ref={utama} tabIndex={-1} className={`app-main${proyekId ? ' ada-dock' : ''}`}>{proyekId && <Breadcrumb />}

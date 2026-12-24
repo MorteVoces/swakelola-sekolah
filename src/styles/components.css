@@ -218,6 +218,10 @@
     transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   }
   .app-sidebar.is-open { transform: translateX(0); }
+  /* Satu gulir untuk seluruh sidebar: di layar pendek menu tidak tersembunyi di balik bagian akun */
+  .app-sidebar { overflow-y: auto; overscroll-behavior: contain; }
+  .app-sidebar > .sidebar-zone { flex-shrink: 0; }
+  .app-sidebar > nav.sidebar-zone { flex: 1 0 auto; }
   .app-sidebar .sidebar-zone { padding: 10px; }
   .app-sidebar .sidebar-zone + .sidebar-zone { border-top: 1px solid var(--border-subtle); }
   .app-sidebar .sidebar-title { padding: 4px 10px 2px; font-size: 11px; font-weight: 600; color: var(--text-muted); }
@@ -267,7 +271,8 @@
   html:has(.app-main.ada-dock) { scroll-padding-top: 72px; scroll-padding-bottom: calc(var(--ruang-dock) + 8px); }
   html:has(.app-main.ada-dock .bar-simpan) { scroll-padding-bottom: calc(var(--ruang-dock) + 88px); }
 
-  @media (min-width: 768px) {
+  /* Sidebar menempel mulai 1024 px; di bawahnya (HP dan tablet) jadi laci supaya konten memakai lebar penuh */
+  @media (min-width: 1024px) {
     .app-sidebar { transform: none; }
     .app-sidebar.is-collapsed { width: 64px; }
     .app-sidebar.is-collapsed .sidebar-label,
@@ -277,9 +282,9 @@
     .app-topbar { display: none; }
     .app-main-wrap { padding-left: 256px; transition: padding-left 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
     .app-main-wrap.sidebar-kecil { padding-left: 64px; }
-    .app-main { padding: 24px 32px 32px; }
     .sidebar-backdrop { display: none; }
   }
+  @media (min-width: 768px) { .app-main { padding: 24px 32px 32px; } }
 
   /* Lapisan: konten < topbar(30) < laci(35/40) < dock(45) < modal(50) < pemberitahuan(60) */
   .dock {
@@ -422,8 +427,10 @@
     .dock-tab > .dock-label-pendek { display: block; }
   }
   @media (max-width: 379px) { .dock { left: 4px; right: 4px; padding: 6px 2px; } .dock-tab { padding: 6px 0; letter-spacing: -0.02em; } }
-  /* Tablet: dock di area konten (tidak menutupi sidebar), tumpuk ikon di atas label */
-  @media (min-width: 768px) {
+  /* Tablet: dock selebar layar (sidebar berupa laci), tumpuk ikon di atas label */
+  @media (min-width: 768px) { .dock { left: 12px; right: 12px; bottom: 16px; } }
+  /* Laptop: dock di area konten (tidak menutupi sidebar) */
+  @media (min-width: 1024px) {
     .dock { left: calc(256px + 12px); right: 12px; bottom: 16px; }
     .sidebar-kecil .dock { left: calc(64px + 12px); }
   }
@@ -785,6 +792,9 @@
 }
 .pita-hari:hover { background: var(--bg-hover); }
 .pita-hari.is-active { border-color: var(--accent-line); box-shadow: inset 0 -2px 0 var(--accent-line); }
+/* Status hari tidak patah jadi dua baris di kolom sempit (tablet) */
+.pita-hari .badge { white-space: nowrap; max-width: 100%; }
+@media (min-width: 768px) and (max-width: 1279px) { .pita-hari .badge { font-size: 11px; padding-inline: 6px; } }
 /* Laptop: riwayat ikut turun dan digulir sendiri, supaya halaman tidak memanjang karena daftar laporan */
 @media (min-width: 1024px) { .panel-riwayat { position: sticky; top: 16px; max-height: calc(100dvh - 120px); overflow-y: auto; } }
 .stepper > .btn { width: 40px; height: 40px; padding: 0; flex-shrink: 0; font-size: 16px; }
@@ -848,6 +858,8 @@ body:has(.bar-simpan) { --naik-bilah: 72px; }
 
 /* Panel grup galeri: daftar ke bawah di laptop, deretan yang digeser di HP dan tablet */
 .nav-galeri { display: flex; flex-direction: column; gap: 4px; }
+.zona-kirim { width: 100%; justify-content: flex-start; border-style: dashed; background: transparent; }
+.zona-kirim:disabled { opacity: 0.6; }
 @media (max-width: 1023px) {
   .nav-galeri { flex-direction: row; overflow-x: auto; padding: 8px; }
   .nav-galeri > .btn { flex-shrink: 0; }
