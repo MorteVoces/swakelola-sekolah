@@ -2,9 +2,9 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
-import { vi } from 'vitest'
+import { vi, type Mock } from 'vitest'
 import { HalamanUangTl } from './HalamanUangTl'
-import { hapusUang, simpanUang } from './api-uang-tl'
+import { hapusUang, simpanRencana, simpanUang } from './api-uang-tl'
 
 const sesi = vi.hoisted(() => ({ tl: true }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u', team_leader: sesi.tl } }) }))
@@ -12,10 +12,10 @@ vi.mock('../proyek/api', () => ({ useDaftarProyek: () => ({ data: [{ id: 'a', na
 vi.mock('../tim/api', () => ({ useAnggotaKantor: () => ({ data: [{ id: 'u', nama: 'Rama' }] }) }))
 vi.mock('./api-uang-tl', () => {
   const U = (id: string, proyek_id: string, jenis: string, nominal: number, uraian: string) => ({ id, proyek_id, jenis, nominal, uraian, tanggal: '2026-12-01', pihak: '', bukti_path: null, bukti_nama: '', dibuat_oleh: 'u', dibuat_pada: `2026-12-0${id}` })
-  return { useUangTl: () => ({ data: [U('1', 'a', 'masuk', 5_000_000, 'Titipan'), U('2', 'a', 'keluar', 1_000_000, 'Bensin'), U('3', 'b', 'keluar', 250_000, 'Fotokopi')] }), simpanUang: vi.fn(async () => undefined), hapusUang: vi.fn(async () => undefined), urlBukti: vi.fn() }
+  return { useUangTl: () => ({ data: [U('1', 'a', 'masuk', 5_000_000, 'Titipan'), U('2', 'a', 'keluar', 1_000_000, 'Bensin'), U('3', 'b', 'keluar', 250_000, 'Fotokopi')] }), simpanUang: vi.fn(async () => undefined), useRencanaUang: () => ({ data: [{ id: 'r1', proyek_id: 'b', jenis: 'keluar', nominal: 9_000_000, uraian: 'Sewa alat', tanggal: '2026-01-05', pihak: '', dibuat_pada: '' }] }), simpanRencana: vi.fn(async () => undefined), hapusRencana: vi.fn(), hapusUang: vi.fn(async () => undefined), urlBukti: vi.fn() }
 })
 const tampil = (ke = '/keuangan') => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[ke]}><HalamanUangTl /></MemoryRouter></QueryClientProvider>)
-beforeEach(() => { vi.clearAllMocks(); sesi.tl = true })
+beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); sesi.tl = true })
 
 test('jumlah semua proyek dan per proyek; memilih proyek menyaring daftar dan jumlahnya', async () => {
   tampil()
@@ -26,20 +26,64 @@ test('jumlah semua proyek dan per proyek; memilih proyek menyaring daftar dan ju
   expect(within(screen.getByRole('table', { name: 'Catatan uang' })).queryByText('Fotokopi')).toBeNull()
 })
 
-test('catat uang dari tautan proyek: proyek sudah terpilih, galat di bawah kolom, lalu tersimpan', async () => {
-  tampil('/keuangan?proyek=b')
-  await userEvent.click(screen.getByRole('button', { name: 'Catat uang' }))
-  const d = within(screen.getByRole('dialog', { name: 'Catat uang' }))
+test('catat cepat: proyek terpilih, tombol Ribu, saran keterangan, catat lagi mengosongkan isian dan mengingat proyek', async () => {
+  tampil('/keuangan?proyek=b&catat=keluar')
+  const d = within(await screen.findByRole('dialog', { name: 'Catat uang' }))
   expect(d.getByLabelText('Proyek')).toHaveValue('b')
+  expect(d.getByLabelText('Nominal (Rp)')).toHaveFocus()
   await userEvent.click(d.getByRole('button', { name: 'Simpan' }))
   expect(d.getByText('Isi nominal lebih dari 0')).toBeInTheDocument()
   expect(simpanUang).not.toHaveBeenCalled()
-  await userEvent.click(d.getByLabelText('Uang masuk'))
-  await userEvent.type(d.getByLabelText('Nominal (Rp)'), '750000')
-  await userEvent.type(d.getByLabelText('Keterangan'), 'Uang jalan')
+  await userEvent.type(d.getByLabelText('Nominal (Rp)'), '750')
+  await userEvent.click(d.getByRole('button', { name: 'Kalikan seribu' }))
+  await userEvent.click(d.getByRole('button', { name: 'Bensin' }))
+  await userEvent.click(d.getByRole('button', { name: 'Simpan, catat lagi' }))
+  await waitFor(() => expect(simpanUang).toHaveBeenCalledWith(expect.objectContaining({ proyek_id: 'b', jenis: 'keluar', nominal: 750_000, uraian: 'Bensin' }), null, undefined))
+  expect(await d.findByText('1 catatan tersimpan. Lanjut yang berikutnya.')).toBeInTheDocument()
+  expect(d.getByLabelText('Nominal (Rp)')).toHaveValue('')
+  await userEvent.click(d.getByRole('button', { name: 'Tutup' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Semua proyek' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Uang masuk' }))
+  expect(screen.getByLabelText('Proyek', { selector: '[role=dialog] select' })).toHaveValue('b')
+})
+
+test('foto nota: setelah difoto isian terbuka dengan buktinya; berkas selain foto dan PDF ditolak', async () => {
+  tampil('/keuangan?proyek=a')
+  const foto = new File(['x'], 'nota.jpg', { type: 'image/jpeg' })
+  await userEvent.upload(screen.getByLabelText('Foto nota'), foto)
+  const d = within(screen.getByRole('dialog', { name: 'Catat uang' }))
+  expect(d.getByText('nota.jpg')).toBeInTheDocument()
+  await userEvent.type(d.getByLabelText('Nominal (Rp)'), '20000')
+  await userEvent.type(d.getByLabelText('Keterangan'), 'Parkir')
   await userEvent.click(d.getByRole('button', { name: 'Simpan' }))
-  await waitFor(() => expect(simpanUang).toHaveBeenCalledWith(expect.objectContaining({ proyek_id: 'b', jenis: 'masuk', nominal: 750_000, uraian: 'Uang jalan' }), null, undefined))
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await waitFor(() => expect(simpanUang).toHaveBeenCalledWith(expect.objectContaining({ nominal: 20_000, uraian: 'Parkir' }), null, foto))
+  await userEvent.click(screen.getByRole('button', { name: 'Uang keluar' }))
+  await userEvent.upload(screen.getByLabelText('Pilih berkas bukti'), new File(['x'], 'a.zip', { type: 'application/zip' }), { applyAccept: false })
+  expect(screen.getByText('Bukti harus foto atau PDF.')).toBeInTheDocument()
+})
+
+test('cashflow: rencana lewat tanggal, uang kurang, dan rencana dicatat jadi uang yang terjadi', async () => {
+  tampil('/keuangan?tab=cashflow')
+  expect(screen.getByText('Uang sekarang sudah kurang', { exact: false })).toBeInTheDocument()
+  expect(screen.getByText('Lewat tanggal')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Sudah terjadi: Sewa alat 5 Januari 2026' }))
+  const d = within(screen.getByRole('dialog', { name: 'Catat uang' }))
+  expect(d.getByLabelText('Proyek')).toBeDisabled()
+  await userEvent.click(d.getByRole('button', { name: 'Simpan' }))
+  await waitFor(() => expect(simpanUang).toHaveBeenCalledWith(expect.objectContaining({ rencana_id: 'r1', proyek_id: 'b', nominal: 9_000_000 }), null, undefined))
+})
+
+test('rencana berulang tiap bulan tersimpan beberapa sekaligus', async () => {
+  tampil('/keuangan?tab=cashflow&proyek=a')
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah rencana' }))
+  const d = within(screen.getByRole('dialog', { name: 'Tambah rencana uang' }))
+  await userEvent.type(d.getByLabelText('Nominal (Rp)'), '100')
+  await userEvent.type(d.getByLabelText('Keterangan'), 'Gaji')
+  await userEvent.type(d.getByLabelText('Perkiraan tanggal'), '2027-01-31')
+  await userEvent.selectOptions(d.getByLabelText('Berulang'), '3')
+  await userEvent.click(d.getByRole('button', { name: 'Simpan' }))
+  await waitFor(() => expect(simpanRencana).toHaveBeenCalled())
+  expect((simpanRencana as Mock).mock.calls[0][0].map((x: { tanggal: string }) => x.tanggal)).toEqual(['2027-01-31', '2027-02-28', '2027-03-31'])
 })
 
 test('hapus ditanya dulu', async () => {

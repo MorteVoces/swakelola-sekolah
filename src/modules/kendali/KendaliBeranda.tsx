@@ -1,9 +1,11 @@
 // Bagian atas beranda Team Leader: yang perlu diputuskan, proyek yang bermasalah beserta penanggung jawabnya, dan uang Team Leader.
 import { Link } from 'react-router-dom'
 import { JABATAN, type Jabatan, type Proyek } from '../../lib/db-types'
-import { formatRupiah } from '../../lib/format'
+import { formatRupiah, formatTanggal } from '../../lib/format'
 import { LABEL_JABATAN } from '../tim/akses-core'
-import { useUangTl } from '../uang-tl/api-uang-tl'
+import { hariIniIso } from '../pengawasan/ringkas'
+import { useRencanaUang, useUangTl } from '../uang-tl/api-uang-tl'
+import { hitungCashflow, rencanaTerbuka } from '../uang-tl/cashflow-core'
 import { jumlahUang } from '../uang-tl/uang-tl-core'
 import { PerluKeputusan } from './PerluKeputusan'
 
@@ -16,6 +18,11 @@ export function KendaliBeranda({ proyek, tim, tanda, memuat, onSemua }: {
 }) {
   const uang = useUangTl(true)
   const j = uang.data && jumlahUang(uang.data)
+  const rencana = useRencanaUang(true).data
+  const hariIni = hariIniIso()
+  const terbuka = uang.data && rencana ? rencanaTerbuka(rencana, uang.data) : []
+  const kurang = uang.data && terbuka.length ? hitungCashflow(uang.data, terbuka, hariIni).kurang : null
+  const lewat = terbuka.filter((r) => r.tanggal < hariIni).length
   const masalah = proyek.filter((p) => tanda.get(p.id)?.length).sort((a, b) => tanda.get(b.id)!.length - tanda.get(a.id)!.length)
   return (
     <div className="grid gap-4 lg:grid-cols-2 items-start">
@@ -26,7 +33,17 @@ export function KendaliBeranda({ proyek, tim, tanda, memuat, onSemua }: {
             <h2 className="font-semibold">Keuangan Team Leader</h2>
             <p className="text-sm">{j ? <>Masuk <span className="num">{formatRupiah(j.masuk)}</span> · Keluar <span className="num">{formatRupiah(j.keluar)}</span> · Sisa <strong className="num">{formatRupiah(j.sisa)}</strong></> : uang.isError ? 'Tidak bisa dimuat.' : 'Memuat…'}</p>
           </div>
-          <Link to="/keuangan" className="btn btn-sm">Buka keuangan</Link>
+          {(kurang || lewat > 0) && (
+            <ul className="flex flex-wrap gap-1 w-full" aria-label="Peringatan cashflow">
+              {kurang && <li><Link to="/keuangan?tab=cashflow"><span className="badge bad">Uang kurang mulai {formatTanggal(kurang.sejak)}</span></Link></li>}
+              {lewat > 0 && <li><Link to="/keuangan?tab=cashflow"><span className="badge warn">{lewat} rencana lewat tanggal</span></Link></li>}
+            </ul>
+          )}
+          <div className="flex flex-wrap gap-2 w-full">
+            <Link to="/keuangan?catat=masuk" className="btn btn-sm">Uang masuk</Link>
+            <Link to="/keuangan?catat=keluar" className="btn btn-sm">Uang keluar</Link>
+            <Link to="/keuangan" className="btn btn-sm btn-ghost">Buka keuangan</Link>
+          </div>
         </section>
       </div>
       <section className="card panel" aria-label="Proyek bermasalah">

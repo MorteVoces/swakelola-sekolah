@@ -1,8 +1,8 @@
 // Menu Keuangan Team Leader: uang masuk, keluar, dan sisa per proyek. Terpisah dari buku resmi sekolah.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Camera } from 'lucide-react'
 import { useSesi } from '../../auth/useSesi'
 import { GalatMuat } from '../../layout/GalatMuat'
 import { tanya } from '../../layout/Tanya'
@@ -10,8 +10,10 @@ import { useLayarHp } from '../../layout/useLayarHp'
 import { angkaRupiah, formatRupiah, formatTanggal } from '../../lib/format'
 import { useDaftarProyek } from '../proyek/api'
 import { useAnggotaKantor } from '../tim/api'
-import { hapusUang, urlBukti, useUangTl } from './api-uang-tl'
-import { DialogUang } from './DialogUang'
+import { hapusUang, urlBukti, useRencanaUang, useUangTl } from './api-uang-tl'
+import { rencanaTerbuka } from './cashflow-core'
+import { bisaJadiBukti, DialogUang, type AwalUang } from './DialogUang'
+import { TabCashflow } from './TabCashflow'
 import { jumlahUang, LABEL_JENIS_UANG, saringUang, uangPerProyek, type JenisUang, type UangTl } from './uang-tl-core'
 
 const warnaSisa = (n: number) => (n < 0 ? { color: 'var(--danger)' } : undefined)
@@ -22,24 +24,46 @@ export function HalamanUangTl() {
   const hp = useLayarHp()
   const [alamat, setAlamat] = useSearchParams()
   const qU = useUangTl(tl)
+  const qR = useRencanaUang(tl)
   const qP = useDaftarProyek()
   const anggota = useAnggotaKantor().data ?? []
-  const [form, setForm] = useState<UangTl | 'baru' | null>(null)
+  const [form, setForm] = useState<{ lama: UangTl | null; awal: AwalUang } | null>(null)
+  const kamera = useRef<HTMLInputElement>(null)
   const [jenis, setJenis] = useState<'' | JenisUang>('')
   const [bulan, setBulan] = useState('')
   const [cari, setCari] = useState('')
   const [galat, setGalat] = useState<string | null>(null)
-  if (!tl) return <p className="text-sm">Halaman ini hanya untuk Team Leader.</p>
-  if (qU.isLoading || qP.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat keuangan" />
-  if (!qU.data || !qP.data) return <GalatMuat teks="Keuangan tidak bisa dimuat." />
-
   const proyek = alamat.get('proyek') ?? ''
-  const pilihProyek = (id: string) => setAlamat(id ? { proyek: id } : {}, { replace: true })
+  const tab = alamat.get('tab') === 'cashflow' ? 'cashflow' : 'catatan'
+  const siap = tl && !!qU.data && !!qP.data
+  const catat = (awal: Partial<AwalUang>) => { setGalat(null); setForm({ lama: null, awal: { proyek, jenis: 'keluar', ...awal } }) }
+  const aturAlamat = (x: Record<string, string>) => setAlamat((lama) => { const b = new URLSearchParams(lama); for (const [k, v] of Object.entries(x)) if (v) b.set(k, v); else b.delete(k); return b }, { replace: true })
+  // Tautan "Uang masuk" / "Uang keluar" dari halaman lain langsung membuka isiannya
+  const minta = alamat.get('catat')
+  useEffect(() => {
+    if (!siap || !minta) return
+    catat({ jenis: minta === 'masuk' ? 'masuk' : 'keluar' })
+    aturAlamat({ catat: '' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [siap, minta])
+  // Tempel tangkapan layar bukti transfer di mana saja di halaman ini
+  useEffect(() => {
+    if (!siap || form) return
+    const tempel = (e: ClipboardEvent) => { const b = [...(e.clipboardData?.files ?? [])].find(bisaJadiBukti); if (b && !document.querySelector('[role="dialog"]')) { e.preventDefault(); catat({ bukti: b }) } }
+    document.addEventListener('paste', tempel)
+    return () => document.removeEventListener('paste', tempel)
+  })
+  if (!tl) return <p className="text-sm">Halaman ini hanya untuk Team Leader.</p>
+  if (qU.isLoading || qR.isLoading || qP.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat keuangan" />
+  if (!qU.data || !qR.data || !qP.data) return <GalatMuat teks="Keuangan tidak bisa dimuat." />
+
+  const pilihProyek = (id: string) => aturAlamat({ proyek: id })
   const nama = new Map(qP.data.map((p) => [p.id, p.nama_sekolah]))
   const pencatat = new Map(anggota.map((a) => [a.id, a.nama]))
   const per = uangPerProyek(qP.data, qU.data)
   const lingkup = proyek ? qU.data.filter((u) => u.proyek_id === proyek) : qU.data
   const total = jumlahUang(lingkup)
+  const terbuka = rencanaTerbuka(qR.data, qU.data).filter((x) => !proyek || x.proyek_id === proyek)
   const daftar = saringUang(qU.data, { proyek, jenis, bulan, cari })
   const tersaring = !!(jenis || bulan || cari.trim())
   const jumlah = jumlahUang(daftar)
@@ -54,7 +78,7 @@ export function HalamanUangTl() {
   const aksi = (u: UangTl) => (
     <span className="flex flex-wrap gap-1 justify-end">
       {u.bukti_path && <button type="button" className="btn btn-sm btn-ghost" aria-label={`Lihat bukti ${u.uraian}`} onClick={() => lihat(u)}>Bukti</button>}
-      <button type="button" className="btn btn-sm btn-ghost" aria-label={`Ubah ${u.uraian}`} onClick={() => setForm(u)}>Ubah</button>
+      <button type="button" className="btn btn-sm btn-ghost" aria-label={`Ubah ${u.uraian}`} onClick={() => setForm({ lama: u, awal: { proyek: u.proyek_id, jenis: u.jenis } })}>Ubah</button>
       <button type="button" className="btn btn-sm btn-ghost btn-danger" aria-label={`Hapus ${u.uraian}`} onClick={() => void hapus(u)}>Hapus</button>
     </span>
   )
@@ -67,7 +91,12 @@ export function HalamanUangTl() {
           <h1 className="text-xl font-semibold">Keuangan Team Leader</h1>
           <p className="form-ket">Hanya Team Leader yang bisa melihat. Tidak masuk buku resmi sekolah.</p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setForm('baru')}><Plus aria-hidden="true" /> Catat uang</button>
+        <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
+          <button type="button" className="btn btn-primary col-span-2" onClick={() => kamera.current?.click()}><Camera aria-hidden="true" /> Foto nota</button>
+          <button type="button" className="btn" onClick={() => catat({ jenis: 'masuk' })}><ArrowDownLeft aria-hidden="true" /> Uang masuk</button>
+          <button type="button" className="btn" onClick={() => catat({ jenis: 'keluar' })}><ArrowUpRight aria-hidden="true" /> Uang keluar</button>
+        </div>
+        <input ref={kamera} type="file" accept="image/*" capture="environment" className="hidden" aria-label="Foto nota" onChange={(e) => { const b = e.target.files?.[0]; e.target.value = ''; if (b) catat({ bukti: b }) }} />
       </div>
       {galat && <p className="field-error" role="alert">{galat}</p>}
 
@@ -77,6 +106,13 @@ export function HalamanUangTl() {
         ))}
       </dl>
 
+      <div role="tablist" aria-label="Tampilan keuangan" className="flex flex-wrap items-end gap-2">
+        {([['catatan', 'Catatan uang'], ['cashflow', 'Cashflow']] as const).map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={tab === k} className={`seg-btn${tab === k ? ' is-active' : ''}`} onClick={() => aturAlamat({ tab: k === 'cashflow' ? k : '' })}>{l}</button>)}
+        {tab === 'cashflow' && <select aria-label="Proyek" className="input sm:ml-auto sm:max-w-xs" value={proyek} onChange={(e) => pilihProyek(e.target.value)}><option value="">Semua proyek</option>{per.map((b) => <option key={b.proyek.id} value={b.proyek.id}>{b.proyek.nama_sekolah}</option>)}</select>}
+      </div>
+
+      {tab === 'cashflow' ? <TabCashflow uang={lingkup} semuaUang={qU.data} terbuka={terbuka} proyek={proyek} daftarProyek={qP.data} nama={nama} segarkan={segarkan} coba={coba}
+        onTerjadi={(x) => catat({ proyek: x.proyek_id, jenis: x.jenis, rencana: x })} /> : <>
       <section className="card panel" aria-label="Per proyek">
         <div className="panel-kepala"><h2 className="font-semibold mr-auto">Per proyek</h2>{proyek && <button type="button" className="btn btn-sm" onClick={() => pilihProyek('')}>Semua proyek</button>}</div>
         {per.length === 0 ? <p className="panel-isi text-sm">Belum ada proyek.</p> : hp ? (
@@ -113,7 +149,7 @@ export function HalamanUangTl() {
           <div><label className="label" htmlFor="u-jenis">Jenis</label><select id="u-jenis" className="input" value={jenis} onChange={(e) => setJenis(e.target.value as '' | JenisUang)}><option value="">Semua</option><option value="masuk">Uang masuk</option><option value="keluar">Uang keluar</option></select></div>
           <div><label className="label" htmlFor="u-bulan">Bulan</label><input id="u-bulan" type="month" className="input" value={bulan} onChange={(e) => setBulan(e.target.value)} /></div>
         </div>
-        {daftar.length === 0 ? <p className="panel-isi text-sm">{lingkup.length ? 'Tidak ada catatan yang cocok.' : 'Belum ada catatan. Tekan "Catat uang" untuk mulai.'}</p> : hp ? (
+        {daftar.length === 0 ? <p className="panel-isi text-sm">{lingkup.length ? 'Tidak ada catatan yang cocok.' : 'Belum ada catatan. Foto notanya, atau tekan Uang masuk atau Uang keluar.'}</p> : hp ? (
           <ul className="space-y-2 p-3">
             {daftar.map((u) => (
               <li key={u.id} className="list-row space-y-1 text-sm">
@@ -141,7 +177,8 @@ export function HalamanUangTl() {
         )}
         {tersaring && daftar.length > 0 && <p className="panel-isi text-sm" role="status">{daftar.length} catatan: masuk <strong className="num">{formatRupiah(jumlah.masuk)}</strong>, keluar <strong className="num">{formatRupiah(jumlah.keluar)}</strong></p>}
       </section>
-      {form && <DialogUang proyek={qP.data.filter((p) => !p.diarsipkan_pada || p.id === proyek || (form !== 'baru' && p.id === form.proyek_id))} lama={form === 'baru' ? null : form} proyekAwal={proyek} onTutup={() => setForm(null)} onSimpan={segarkan} />}
+      </>}
+      {form && <DialogUang proyek={qP.data.filter((p) => !p.diarsipkan_pada || [proyek, form.lama?.proyek_id, form.awal.rencana?.proyek_id].includes(p.id))} uang={qU.data} lama={form.lama} awal={form.awal} onTutup={() => setForm(null)} onSimpan={segarkan} />}
     </section>
   )
 }

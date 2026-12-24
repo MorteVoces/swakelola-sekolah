@@ -6,9 +6,9 @@ export const LABEL_JENIS_UANG: Record<JenisUang, string> = { masuk: 'Uang masuk'
 
 export interface UangTl {
   id: string; proyek_id: string; tanggal: string; jenis: JenisUang; nominal: number; uraian: string; pihak: string
-  bukti_path: string | null; bukti_nama: string; dibuat_oleh: string | null; dibuat_pada: string
+  bukti_path: string | null; bukti_nama: string; /** Rencana yang terjadi lewat catatan ini. */ rencana_id?: string | null; dibuat_oleh: string | null; dibuat_pada: string
 }
-export type IsiUang = Pick<UangTl, 'proyek_id' | 'tanggal' | 'jenis' | 'nominal' | 'uraian' | 'pihak'>
+export type IsiUang = Pick<UangTl, 'proyek_id' | 'tanggal' | 'jenis' | 'nominal' | 'uraian' | 'pihak'> & { rencana_id?: string }
 export interface FormUang { proyek_id: string; tanggal: string; jenis: JenisUang; nominal: string; uraian: string; pihak: string }
 
 export function jumlahUang(xs: Pick<UangTl, 'jenis' | 'nominal'>[]) {
@@ -43,4 +43,16 @@ export function periksaUang(f: FormUang): { isi: IsiUang | null; galat: GalatUan
   if (!f.uraian.trim()) galat.uraian = 'Isi keterangan'
   if (Object.keys(galat).length || !nominal) return { isi: null, galat }
   return { isi: { proyek_id: f.proyek_id, tanggal: f.tanggal, jenis: f.jenis, nominal, uraian: f.uraian.trim(), pihak: f.pihak.trim() }, galat }
+}
+
+/** Keterangan yang paling sering dipakai untuk jenis ini, supaya tinggal diketuk; `pihak` diambil dari pemakaian terakhirnya. */
+export function saranUraian(uang: UangTl[], jenis: JenisUang, maks = 5): { uraian: string; pihak: string }[] {
+  const per = new Map<string, { uraian: string; pihak: string; n: number; terakhir: string }>()
+  for (const u of uang) {
+    if (u.jenis !== jenis) continue
+    const k = u.uraian.trim().toLowerCase(), x = per.get(k)
+    if (!x) per.set(k, { uraian: u.uraian, pihak: u.pihak, n: 1, terakhir: u.dibuat_pada })
+    else { x.n++; if (u.dibuat_pada > x.terakhir) Object.assign(x, { uraian: u.uraian, pihak: u.pihak, terakhir: u.dibuat_pada }) }
+  }
+  return [...per.values()].sort((a, b) => b.n - a.n || b.terakhir.localeCompare(a.terakhir)).slice(0, maks).map(({ uraian, pihak }) => ({ uraian, pihak }))
 }

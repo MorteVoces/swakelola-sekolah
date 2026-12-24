@@ -105,6 +105,12 @@ _Avoid_: Analisa kerusakan per gedung
 Catatan uang masuk dan keluar milik **Team Leader** per proyek. Hanya Team Leader yang bisa melihat, dan tidak pernah masuk buku resmi sekolah.
 _Avoid_: Buku kas, Keuangan proyek
 
+**Cashflow**:
+Perkiraan sisa uang **Team Leader** per bulan, dari catatan yang sudah terjadi dan **Rencana uang**.
+
+**Rencana uang**:
+Uang Team Leader yang bakal masuk atau keluar beserta perkiraan tanggalnya. Selesai begitu dicatat sebagai uang yang sudah terjadi.
+
 **Perlu keputusan**:
 Daftar **RAB**, **CCO**, dan revisi jadwal yang menunggu persetujuan **Team Leader**.
 

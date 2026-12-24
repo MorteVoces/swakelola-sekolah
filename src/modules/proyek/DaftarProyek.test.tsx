@@ -26,7 +26,7 @@ vi.mock('../dashboard/RingkasanProyek', () => ({
 const kendali = vi.hoisted(() => ({ tanda: [] as string[] }))
 vi.mock('../kendali/api-kendali', () => ({ useTimSemua: (_: unknown, aktif: boolean) => (aktif ? new Map(['a', 'b', 'c'].map((id) => [id, { tim: { perencana: [], pengawas: [{ id: 'w', nama: 'Budi' }], admin: [] }, tanda: id === 'a' ? [] : kendali.tanda }])) : null) }))
 vi.mock('../kendali/PerluKeputusan', () => ({ PerluKeputusan: () => <p>Daftar keputusan</p> }))
-vi.mock('../uang-tl/api-uang-tl', () => ({ useUangTl: () => ({ data: [{ jenis: 'masuk', nominal: 1000 }] }) }))
+vi.mock('../uang-tl/api-uang-tl', () => ({ useUangTl: () => ({ data: [{ jenis: 'masuk', nominal: 1000, tanggal: '2026-01-01' }] }), useRencanaUang: () => ({ data: [{ id: 'r', jenis: 'keluar', nominal: 5000, tanggal: '2026-01-02', uraian: 'x' }] }) }))
 
 const tampil = () => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><DaftarProyek /></MemoryRouter></QueryClientProvider>)
 
@@ -133,6 +133,9 @@ test('beranda Team Leader: keputusan, proyek bermasalah dengan penanggung jawabn
   expect(m.getByText('2 proyek')).toBeInTheDocument()
   expect(within(m.getByRole('list', { name: 'Masalah SD Negeri Cibuluh 1' })).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['Belum ada admin', 'Terlambat 10,13%'])
   expect(m.getAllByText('Pengawas: Budi')).toHaveLength(2)
+  expect(screen.getByText('1 rencana lewat tanggal')).toBeInTheDocument()
+  expect(screen.getByText(/Uang kurang mulai/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Uang keluar' })).toHaveAttribute('href', '/keuangan?catat=keluar')
   expect(screen.getByRole('link', { name: 'Buka keuangan' })).toHaveAttribute('href', '/keuangan')
   cleanup()
   kendali.tanda = []; sesi.tl = false

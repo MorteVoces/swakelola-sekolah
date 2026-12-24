@@ -3,6 +3,23 @@
 -- Hanya menambah: tidak ada baris lama yang diubah atau dihapus.
 
 -- ---------- 1. Buku uang Team Leader ----------
+-- Rencana uang (cashflow): dianggap sudah terjadi begitu ada catatan uang_tl yang menunjuknya.
+create table public.uang_tl_rencana (
+  id uuid primary key default gen_random_uuid(),
+  proyek_id uuid not null references public.proyek (id) on delete cascade,
+  tanggal date not null,
+  jenis text not null check (jenis in ('masuk', 'keluar')),
+  nominal bigint not null check (nominal > 0),
+  uraian text not null check (btrim(uraian) <> '' and length(uraian) <= 300),
+  pihak text not null default '' check (length(pihak) <= 120),
+  dibuat_oleh uuid references public.pengguna (id) default auth.uid(),
+  dibuat_pada timestamptz not null default now(),
+  unique (id, proyek_id)
+);
+create index uang_tl_rencana_proyek_idx on public.uang_tl_rencana (proyek_id, tanggal);
+create index uang_tl_rencana_dibuat_oleh_idx on public.uang_tl_rencana (dibuat_oleh);
+comment on table public.uang_tl_rencana is 'Rencana uang masuk dan keluar Team Leader per proyek. Hanya Team Leader yang bisa membaca.';
+
 create table public.uang_tl (
   id uuid primary key default gen_random_uuid(),
   proyek_id uuid not null references public.proyek (id) on delete cascade,
@@ -14,29 +31,38 @@ create table public.uang_tl (
   pihak text not null default '' check (length(pihak) <= 120),
   bukti_path text,
   bukti_nama text not null default '',
+  -- Rencana yang terjadi lewat catatan ini; satu rencana paling banyak satu catatan
+  rencana_id uuid unique,
   dibuat_oleh uuid references public.pengguna (id) default auth.uid(),
-  dibuat_pada timestamptz not null default now()
+  dibuat_pada timestamptz not null default now(),
+  foreign key (rencana_id, proyek_id) references public.uang_tl_rencana (id, proyek_id) on delete set null (rencana_id)
 );
+create index uang_tl_rencana_id_idx on public.uang_tl (rencana_id, proyek_id);
 create index uang_tl_proyek_idx on public.uang_tl (proyek_id, tanggal);
 create index uang_tl_dibuat_oleh_idx on public.uang_tl (dibuat_oleh);
 comment on table public.uang_tl is 'Uang masuk dan keluar Team Leader per proyek. Hanya Team Leader yang bisa membaca; tidak pernah masuk buku resmi sekolah.';
 
-alter table public.uang_tl enable row level security;
-revoke all on public.uang_tl from anon, authenticated;
-grant select, insert, update, delete on public.uang_tl to authenticated;
-create policy uang_tl_lihat on public.uang_tl for select to authenticated using (proyek_id in (select app.proyek_tl()));
-create policy uang_tl_tambah on public.uang_tl for insert to authenticated with check (proyek_id in (select app.proyek_tl()));
-create policy uang_tl_ubah on public.uang_tl for update to authenticated
-  using (proyek_id in (select app.proyek_tl())) with check (proyek_id in (select app.proyek_tl()));
-create policy uang_tl_hapus on public.uang_tl for delete to authenticated using (proyek_id in (select app.proyek_tl()));
-create trigger jaga_pencatat before insert or update on public.uang_tl for each row execute function app.jaga_pencatat();
-create trigger riwayat after insert or update or delete on public.uang_tl for each row execute function app.catat_riwayat('id');
+do $$
+declare t text;
+begin
+  foreach t in array array['uang_tl', 'uang_tl_rencana'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('create policy %I on public.%I for select to authenticated using (proyek_id in (select app.proyek_tl()))', t || '_lihat', t);
+    execute format('create policy %I on public.%I for insert to authenticated with check (proyek_id in (select app.proyek_tl()))', t || '_tambah', t);
+    execute format('create policy %I on public.%I for update to authenticated using (proyek_id in (select app.proyek_tl())) with check (proyek_id in (select app.proyek_tl()))', t || '_ubah', t);
+    execute format('create policy %I on public.%I for delete to authenticated using (proyek_id in (select app.proyek_tl()))', t || '_hapus', t);
+    execute format('create trigger jaga_pencatat before insert or update on public.%I for each row execute function app.jaga_pencatat()', t);
+    execute format('create trigger riwayat after insert or update or delete on public.%I for each row execute function app.catat_riwayat(%L)', t, 'id');
+  end loop;
+end $$;
 
 -- Riwayatnya juga hanya untuk Team Leader; tabel lain tetap seperti semula.
 drop policy riwayat_lihat on public.riwayat;
 create policy riwayat_lihat on public.riwayat for select to authenticated
   using (
-    case when tabel = 'uang_tl' then (select app.is_team_leader()) and kantor_id = (select app.kantor_saya())
+    case when tabel in ('uang_tl', 'uang_tl_rencana') then (select app.is_team_leader()) and kantor_id = (select app.kantor_saya())
       when tabel in ('pelaksana', 'pengeluaran_aktual')
       then proyek_id in (select app.proyek_admin())
         or (proyek_id is null and (select app.is_team_leader()) and kantor_id = (select app.kantor_saya()))
@@ -168,7 +194,7 @@ begin
   for t in
     select c.table_name from information_schema.columns c
     join information_schema.tables b on b.table_schema = c.table_schema and b.table_name = c.table_name and b.table_type = 'BASE TABLE'
-    where c.table_schema = 'public' and c.column_name = 'proyek_id' and c.table_name not in ('riwayat', 'uang_tl', 'penugasan', 'pustaka')
+    where c.table_schema = 'public' and c.column_name = 'proyek_id' and c.table_name not in ('riwayat', 'uang_tl', 'uang_tl_rencana', 'penugasan', 'pustaka')
   loop
     execute format('create trigger a_jaga_arsip before insert or update or delete on public.%I for each row execute function app.jaga_arsip()', t);
   end loop;

@@ -4,15 +4,33 @@ import { ambilSemua } from '../../lib/ambil-semua'
 import { supabase } from '../../lib/supabase'
 import { pathBerkas, validasiBerkas } from '../dokumen-proyek/berkas-core'
 import { siapkanFoto } from '../pengawasan/kompres'
+import type { RencanaUang } from './cashflow-core'
 import type { IsiUang, UangTl } from './uang-tl-core'
 
 const bucket = () => supabase.storage.from('uang-tl')
 
 export const useUangTl = (aktif: boolean) => useQuery({
-  queryKey: ['uang-tl'],
+  queryKey: ['uang-tl', 'catatan'],
   enabled: aktif,
   queryFn: async () => (await ambilSemua<UangTl>((a, z) => supabase.from('uang_tl').select('*').order('id').range(a, z))).map((u) => ({ ...u, nominal: Number(u.nominal) })),
 })
+
+export const useRencanaUang = (aktif: boolean) => useQuery({
+  queryKey: ['uang-tl', 'rencana'],
+  enabled: aktif,
+  queryFn: async () => (await ambilSemua<RencanaUang>((a, z) => supabase.from('uang_tl_rencana').select('*').order('id').range(a, z))).map((r) => ({ ...r, nominal: Number(r.nominal) })),
+})
+
+/** Rencana baru boleh beberapa sekaligus (berulang tiap bulan); mengubah selalu satu. */
+export async function simpanRencana(isi: IsiUang[], lama: RencanaUang | null): Promise<void> {
+  const r = lama ? await supabase.from('uang_tl_rencana').update(isi[0]).eq('id', lama.id).select('id') : await supabase.from('uang_tl_rencana').insert(isi).select('id')
+  if (r.error) throw new Error(r.error.message)
+  if (!r.data?.length) throw new Error('Tidak tersimpan: rencana ini sudah dihapus')
+}
+export async function hapusRencana(id: string): Promise<void> {
+  const r = await supabase.from('uang_tl_rencana').delete().eq('id', id)
+  if (r.error) throw new Error(r.error.message)
+}
 
 /** Foto dikecilkan dulu; PDF dan foto yang tidak bisa dibaca peramban diunggah apa adanya. */
 async function siapkanBukti(f: File): Promise<{ isi: Blob; nama: string }> {
@@ -46,6 +64,7 @@ export async function simpanUang(isi: IsiUang, lama: UangTl | null, bukti?: File
   const r = lama ? await supabase.from('uang_tl').update(data).eq('id', lama.id).select('id') : await supabase.from('uang_tl').insert(data).select('id')
   if (r.error || !r.data?.length) {
     if (berkas?.bukti_path) await buang(berkas.bukti_path)
+    if (r.error?.code === '23505') throw new Error('Rencana ini sudah dicatat')
     throw new Error(r.error?.message ?? 'Tidak tersimpan: catatan ini sudah dihapus')
   }
   if (berkas && lama?.bukti_path) await buang(lama.bukti_path)

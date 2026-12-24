@@ -42,6 +42,24 @@ test('buku uang Team Leader: hanya Team Leader sekantor yang membaca dan menulis
   expect(await db.admin('select id from transaksi')).toEqual([])
 })
 
+test('rencana uang: hanya Team Leader; terjadi sekali saja, terbuka lagi bila catatannya dihapus, dan catatan bertahan bila rencananya dihapus', async () => {
+  const rencana = (u: string) => db.sebagai(u, `insert into uang_tl_rencana (proyek_id, tanggal, jenis, nominal, uraian) values ($1, '2027-01-15', 'masuk', 7000000, 'Termin 2') returning id`, [p])
+  const r = (await one<{ id: string }>(rencana(tl))).id
+  for (const u of [pengawas, admin, luar]) {
+    await expect(rencana(u)).rejects.toThrow(/row-level security/)
+    expect(await db.sebagai(u, 'select id from uang_tl_rencana')).toEqual([])
+    expect(await db.sebagai(u, `select id from riwayat where tabel = 'uang_tl_rencana'`)).toEqual([])
+  }
+  const jadi = (x = p) => db.sebagai(tl, `insert into uang_tl (proyek_id, tanggal, jenis, nominal, uraian, rencana_id) values ($1, '2027-01-16', 'masuk', 6500000, 'Termin 2', $2) returning id`, [x, r])
+  await expect(jadi(p2)).rejects.toThrow(/foreign key/)
+  const u1 = (await one<{ id: string }>(jadi())).id
+  await expect(jadi()).rejects.toThrow(/unique/)
+  await db.sebagai(tl, 'delete from uang_tl where id = $1', [u1])
+  await jadi()
+  await db.sebagai(tl, 'delete from uang_tl_rencana where id = $1', [r])
+  expect(await db.sebagai(tl, 'select proyek_id, rencana_id from uang_tl')).toEqual([{ proyek_id: p, rencana_id: null }])
+})
+
 test('CCO dikembalikan dengan catatan: hanya Team Leader, wajib bercatatan, catatan hilang saat diajukan lagi', async () => {
   const c = (await one<{ id: string }>(db.sebagai(pengawas, `insert into cco (proyek_id, tanggal, alasan, status) values ($1, '2026-12-01', 'Plafon', 'usulan') returning id`, [p]))).id
   await expect(db.sebagai(pengawas, `select kembalikan_cco($1, 'x')`, [c])).rejects.toThrow(/Hanya Team Leader/)

@@ -20,7 +20,7 @@ const LABEL_TABEL: Record<string, string> = {
   transaksi: 'Transaksi', transaksi_pajak: 'Pajak transaksi', pekerja: 'Pekerja', hari_kerja: 'Hari kerja', material_mutasi: 'Logistik material',
   bayar_upah: 'Pembayaran upah', tutup_buku: 'Tutup buku',
   transport: 'Transport', transport_penerima: 'Penerima transport', pelaksana: 'Pelaksana', pengeluaran_aktual: 'Pengeluaran aktual',
-  uang_tl: 'Uang Team Leader',
+  uang_tl: 'Uang Team Leader', uang_tl_rencana: 'Rencana uang Team Leader',
   cco: 'CCO', cco_item: 'Item CCO', backup_segmen: 'Backup volume', kerusakan: 'Analisis kerusakan (form lama)', kerusakan_lantai: 'Analisis kerusakan',
   pbj: 'PBJ', pbj_item: 'Item PBJ', pbj_penyedia: 'Penyedia PBJ', pbj_harga: 'Harga penawaran PBJ',
   rpd_pengaturan: 'Pengaturan RPD', rpd_menu: 'RPD per ruang', ttd_dokumen: 'Tanda tangan dokumen', teks_dokumen: 'Teks dokumen', penanda_tangan: 'Penanda tangan',
@@ -38,7 +38,7 @@ export const labelTabel = (t: string) => LABEL_TABEL[t] ?? rapikan(t)
 export const labelKolom = (k: string) => LABEL_KOLOM[k] ?? rapikan(k)
 
 /** Kolom sistem: tidak ditampilkan dan tidak pernah ditulis ulang saat urungkan. */
-const SISTEM = new Set(['id', 'proyek_id', 'kantor_id', 'dibuat_oleh', 'dibuat_pada', 'diubah_oleh', 'diubah_pada', 'path', 'path_thumb', 'bukti_path',
+const SISTEM = new Set(['id', 'proyek_id', 'kantor_id', 'dibuat_oleh', 'dibuat_pada', 'diubah_oleh', 'diubah_pada', 'path', 'path_thumb', 'bukti_path', 'rencana_id',
   'status_rab', 'status_jadwal', 'rab_diajukan_pada', 'rab_diajukan_oleh', 'judul_draf', 'disahkan_oleh', 'disahkan_pada', 'status', 'cco_item_id', 'pbj_id', 'disetujui_oleh', 'disetujui_pada', 'overhead_persen'])
 
 function teks(v: unknown): string {
