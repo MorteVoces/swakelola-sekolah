@@ -888,6 +888,8 @@ button.kartu-orang-isi:focus-visible, .chip-lepas:focus-visible { outline: 2px s
 .avatar { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; font-size: 12px; font-weight: 700; color: var(--text-primary); border: 1px solid var(--border-subtle); }
 .avatar-1 { background: var(--baris-ruang); } .avatar-2 { background: var(--safe-border); } .avatar-3 { background: var(--mild-border); } .avatar-4 { background: var(--jump-border); } .avatar-5 { background: var(--surplus-border); }
 .kotak-tugas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 48px; padding: 5px; border: 1px solid transparent; border-radius: var(--radius-control); transition: background-color .15s ease, border-color .15s ease; }
+.kotak-tugas.kotak-bawaan { display: block; padding: 8px; }
+.kotak-bawaan > .btn { margin-top: 8px; }
 .kotak-tugas.is-kosong { border: 1px dashed var(--border-subtle); }
 .kotak-tugas.is-siap { border: 1px dashed var(--accent-line); background: var(--bg-hover); }
 .kotak-tugas.is-atas { border-style: solid; background: var(--baris-ruang); box-shadow: inset 0 0 0 1px var(--accent-line); }

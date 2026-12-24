@@ -114,6 +114,9 @@ Uang Team Leader yang bakal masuk atau keluar beserta perkiraan tanggalnya. Sele
 **Peran utama**:
 Peran yang diberikan **Team Leader** ke anggota tanpa menunggu ada proyek. Hanya patokan: hak di tiap sekolah tetap dari penugasannya.
 
+**Tim bawaan**:
+Pengawas dan admin yang ditentukan **Team Leader** dan otomatis bertugas di setiap proyek baru.
+
 **Perlu keputusan**:
 Daftar **RAB**, **CCO**, dan revisi jadwal yang menunggu persetujuan **Team Leader**.
 

@@ -18,6 +18,7 @@ vi.mock('./api', () => ({
   usePenugasanSemua: () => ({ data: [{ proyek_id: 'a', pengguna_id: 'w', jabatan: 'pengawas' }] }),
   aturSandi: vi.fn().mockResolvedValue(undefined),
 }))
+vi.mock('./TimBawaan', () => ({ TimBawaan: () => null }))
 vi.mock('./PetugasSekolah', () => ({ PetugasSekolah: () => null }))
 vi.mock('../proyek/api', () => ({ useDaftarProyek: () => ({ data: [{ id: 'a' }] }) }))
 vi.mock('../../auth/useSesi', () => ({

@@ -53,10 +53,29 @@ export async function ubahPetugas(tambah: Petugas[], cabut: Petugas[]): Promise<
   }
 }
 
-/** Pindahkan semua tugas seseorang di proyek berjalan ke orang lain; mengembalikan jumlah tugasnya. */
+export type JabatanBawaan = 'pengawas' | 'admin'
+/** Pengawas dan admin yang otomatis ditugaskan di proyek baru. */
+export const useTimBawaan = () => useQuery({
+  queryKey: ['tim-bawaan'],
+  queryFn: async () => {
+    const { data, error } = await supabase.from('tim_bawaan').select('jabatan, pengguna_id')
+    if (error) throw new Error(error.message)
+    return Object.fromEntries((data as { jabatan: JabatanBawaan; pengguna_id: string }[]).map((r) => [r.jabatan, r.pengguna_id])) as Partial<Record<JabatanBawaan, string>>
+  },
+})
+export async function setTimBawaan(kantorId: string, jabatan: JabatanBawaan, penggunaId: string | null): Promise<void> {
+  const r = penggunaId
+    ? await supabase.from('tim_bawaan').upsert({ kantor_id: kantorId, jabatan, pengguna_id: penggunaId }, { onConflict: 'kantor_id,jabatan' })
+    : await supabase.from('tim_bawaan').delete().eq('kantor_id', kantorId).eq('jabatan', jabatan)
+  if (r.error) throw new Error(r.error.message)
+}
+
+/** Pindahkan semua tugas seseorang di proyek berjalan ke orang lain, termasuk posisinya di tim bawaan; mengembalikan jumlah tugasnya. */
 export async function gantiPetugas(dari: string, ke: string): Promise<number> {
   const { data, error } = await supabase.rpc('ganti_petugas', { p_dari: dari, p_ke: ke })
   if (error) throw new Error(error.message)
+  const b = await supabase.from('tim_bawaan').update({ pengguna_id: ke }).eq('pengguna_id', dari)
+  if (b.error) throw new Error(`Tugasnya sudah pindah, tetapi tim bawaan belum: ${b.error.message}`)
   return Number(data)
 }
 

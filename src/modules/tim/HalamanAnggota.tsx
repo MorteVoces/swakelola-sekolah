@@ -15,6 +15,7 @@ import { DaftarOrang, type Kelompok } from './DaftarOrang'
 import { jumlahSekolah, peranUtama, type Pegangan } from './petugas-core'
 import { PetugasSekolah } from './PetugasSekolah'
 import { StrukturTim } from './StrukturTim'
+import { TimBawaan } from './TimBawaan'
 import { useSusunTim } from './useSusunTim'
 
 export function HalamanAnggota() {
@@ -109,12 +110,15 @@ export function HalamanAnggota() {
           <DaftarOrang orang={semua} saya={pengguna.id} peran={(o) => peranUtama(o, tugas)} beban={beban} aktivitas={aktivitas} pilihan={pilihan} seret={seret} onPilih={setPilihan} onSeret={setSeret} onLepas={lepas} onPindah={(o, ke) => void pindah(o, ke)}
             onGanti={(o) => { setInfo(null); setGalat(null); setGanti(o) }} onSandi={(o) => { setInfo(null); setGalat(null); setReset(o) }} />
         </section>
-        <PetugasSekolah pilihan={pilihan} seret={seret} onSeret={setSeret} susun={susun} />
+        <div className="space-y-4">
+          <TimBawaan orang={semua} pilihan={pilihan} seret={seret} onSeret={setSeret} />
+          <PetugasSekolah pilihan={pilihan} seret={seret} onSeret={setSeret} susun={susun} />
+        </div>
       </div>}
       {terpilih && <div className="bilah-pilih" role="status"><span><strong>{terpilih.nama}</strong> dipilih. Ketuk kotak tugasnya.</span><button type="button" className="btn btn-sm" onClick={() => setPilihan(null)}>Selesai</button></div>}
       {tambah && <DialogTambah onTutup={() => setTambah(false)} onSelesai={async (nama) => { setTambah(false); setInfo(`${nama} ditambahkan. Berikan kata sandi sementara kepadanya.`); await qc.invalidateQueries({ queryKey: ['anggota'] }) }} />}
       {ganti && <DialogGanti orang={ganti} jumlah={beban(ganti.id)} pilihan={(q.data ?? []).filter((o) => o.aktif && !o.team_leader && o.id !== ganti.id)} onTutup={() => setGanti(null)}
-        onSelesai={async (ke) => { setInfo(`Tugas ${ganti.nama} sudah dipindah ke ${ke}.`); setGanti(null); await qc.invalidateQueries({ queryKey: ['penugasan'] }) }} />}
+        onSelesai={async (ke) => { setInfo(`Tugas ${ganti.nama} sudah dipindah ke ${ke}.`); setGanti(null); await Promise.all([qc.invalidateQueries({ queryKey: ['penugasan'] }), qc.invalidateQueries({ queryKey: ['tim-bawaan'] })]) }} />}
       {reset && <DialogSandi orang={reset} onTutup={() => setReset(null)} onSelesai={() => { setInfo(`Kata sandi ${reset.nama} sudah diganti. Sampaikan kata sandi sementaranya, lalu minta ia menggantinya sendiri.`); setReset(null) }} />}
     </section>
   )
