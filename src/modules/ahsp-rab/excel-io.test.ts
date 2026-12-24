@@ -99,13 +99,13 @@ test('ekspor Excel lengkap: Rekap, RAB berjenjang, Analisa tertaut, Kurva S, Har
   expect([2, 3, 5, 6].map((k) => baris.getCell(k).alignment?.horizontal)).toEqual(['left', 'center', 'center', 'right'])
 })
 
-test('ekspor Excel RAB berjenjang: judul I › sub judul A dari kolom kelompok, tidak ditulis dengan tanda ›', async () => {
+test('ekspor Excel RAB berjenjang: judul I › sub judul a dari kolom kelompok, tidak ditulis dengan tanda ›', async () => {
   const d = dataRabContoh({ lumpsum: true, status: 'disahkan' }) as unknown as DataRab
   const data = { ...d, item: d.item.map((i) => ({ ...i, kelompok: i.id === 'i1' ? 'Pekerjaan dinding › Dinding kelas' : 'Pekerjaan dinding › Papan' })) } as DataRab
   const rab = (await buka(await tulisRabXlsx(data))).getWorksheet('RAB')!
   const kepala: string[] = []
-  rab.eachRow((r) => { const a = r.getCell(1).value; if (typeof a === 'string' && /^(I|A|B)$/.test(a)) kepala.push(`${a} ${r.getCell(2).value}`) })
-  expect(kepala).toEqual(['A Rehabilitasi · Ruang Kelas (2 Ruang)', 'I Pekerjaan dinding', 'A Dinding kelas', 'B Papan'])
+  rab.eachRow((r) => { const a = r.getCell(1).value; if (typeof a === 'string' && /^(I|A|B|a|b)$/.test(a)) kepala.push(`${a} ${r.getCell(2).value}`) })
+  expect(kepala).toEqual(['A Rehabilitasi · Ruang Kelas (2 Ruang)', 'I Pekerjaan dinding', 'a Dinding kelas', 'b Papan'])
   expect(teksSemua(rab).some((t) => t.includes('›'))).toBe(false)
 })
 

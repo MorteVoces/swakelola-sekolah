@@ -19,7 +19,7 @@ _Avoid_: Perabot, Persiapan (hanya masih terbaca di RAB lama)
 Kelompok pekerjaan di dalam satu **Bangunan**, misalnya Pekerjaan atap. Bisa dibagi lagi menjadi **Sub judul**.
 
 **Sub judul**:
-Pembagian lebih rinci di dalam satu **Judul**.
+Pembagian lebih rinci di dalam satu **Judul**. Bernomor huruf kecil (a, b, c), karena huruf besar dipakai untuk **Bangunan**.
 
 **Item**:
 Satu baris pekerjaan dalam **RAB** yang punya satuan, volume, dan harga satuan.

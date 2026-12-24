@@ -105,6 +105,7 @@ export function parseRabPintar(rows: readonly (readonly unknown[])[], ahsp: { ko
       // Penanda bisa di kolom No atau di depan uraian ("A. PEKERJAAN ..."). C, D, I, V, X bisa huruf judul atau romawi:
       // huruf judul berikutnya (A, B, C, ...) diutamakan sebagai judul.
       const tanda = (no || (/^([A-Z]|[IVXLC]+)[.)]\s+/i.exec(uraian)?.[1] ?? '')).replace(/[.)]$/, '').toUpperCase()
+      const hurufKecil = /^[a-z](\.\d+)?[.)]?$/.test(no || (/^([a-z])[.)]\s/.exec(uraian)?.[1] ?? ''))
       const teksJudul = no ? uraian : uraian.replace(/^([A-Z]|[IVXLC]+)[.)]\s+/i, '')
       if (bangunan) {
         const sub = !!judul && (tanda === String.fromCharCode(65 + nSub) || !/^[IVXLC]+$/.test(tanda))
@@ -113,8 +114,10 @@ export function parseRabPintar(rows: readonly (readonly unknown[])[], ahsp: { ko
         kelompok = sub ? `${judul} › ${teksJudul.trim()}` : judul
         continue
       }
-      if (tanda === String.fromCharCode(65 + data.menu.length) || (/^[A-Z]$/.test(tanda) && !/^[IVXLC]+$/.test(tanda))) tambahMenu(teksJudul)
-      else kelompok = teksJudul.trim()
+      // Sub judul di file ekspor aplikasi: huruf kecil di bawah judul romawi
+      if (hurufKecil && judul) { kelompok = `${judul} › ${teksJudul.trim()}`; continue }
+      if (tanda === String.fromCharCode(65 + data.menu.length) || (/^[A-Z]$/.test(tanda) && !/^[IVXLC]+$/.test(tanda))) { tambahMenu(teksJudul); judul = '' }
+      else kelompok = judul = teksJudul.trim()
       continue
     }
     if (menu < 0) tambahMenu('Pekerjaan')

@@ -106,6 +106,17 @@ test('satu sheet satu bangunan: romawi jadi judul, huruf jadi sub judul yang mul
   expect(data.item.map((i) => i.kelompok)).toEqual(['PEKERJAAN BETON › Pondasi', 'PEKERJAAN BETON › Sloof', 'PEKERJAAN ATAP › Rangka'])
 })
 
+test('huruf kecil di bawah judul romawi = sub judul, bukan bangunan baru (bentuk ekspor aplikasi)', () => {
+  const { data, galat } = parseRabPintar([
+    ['No', 'Uraian', 'Volume', 'Sat', 'Harga Satuan'],
+    ['A', 'RUANG KELAS'], ['I', 'Pekerjaan beton'], ['a', 'Pondasi'], [1, 'Galian', 1, 'm3', 1000], ['b', 'Sloof'], [1, 'Beton', 2, 'm3', 2000],
+    ['B', 'TOILET'], ['I', 'Pekerjaan sanitasi'], [1, 'Kloset', 2, 'bh', 1500000],
+  ], AHSP)
+  expect(galat).toEqual([])
+  expect(data.menu).toHaveLength(2)
+  expect(data.item.map((i) => i.kelompok)).toEqual(['Pekerjaan beton › Pondasi', 'Pekerjaan beton › Sloof', 'Pekerjaan sanitasi'])
+})
+
 test('database lama: Management dan Sanitasi dimasukkan ke kategori yang sudah dikenal', () => {
   const m = (kategori: 'management' | 'sanitasi' | 'perabot') => ({ kategori, nama: 'X', jumlah: 1, satuan: 'Ls' })
   expect(kategoriLama({ menu: [m('management'), m('sanitasi'), m('perabot')] }).menu.map((x) => x.kategori)).toEqual(['persiapan', 'bangun_baru', 'perabot'])

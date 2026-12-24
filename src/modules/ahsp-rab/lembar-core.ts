@@ -6,7 +6,7 @@ import type { KategoriMenu, Numerik, RabItem, RabMenu } from '../../lib/db-types
 import { bulatkan, desDb, keTeksDb, parseDesKetik } from './desimal'
 import { kategoriMenu } from './impor-pintar'
 import { kelompokItem, kelompokOtomatis } from './kelompok-core'
-import { hurufMenu, jalurKelompok, PEMISAH_KELOMPOK, susunBerjenjang } from './rab-tabel-core'
+import { hurufMenu, hurufSub, jalurKelompok, PEMISAH_KELOMPOK, susunBerjenjang } from './rab-tabel-core'
 import { romawi } from '../../lib/romawi'
 
 export interface BarisRuang { jenis: 'ruang'; id: string; nama: string; kategori: KategoriMenu; jumlah: number; satuan: string }
@@ -168,7 +168,7 @@ export const adaSelisih = (u: UbahanDb) => u.menu.length + u.item.length + u.hap
 // ---------- Tampilan ----------
 export interface BarisTampil { baris: BarisLembar; nomor: string; jumlah: bigint; ruang: string }
 
-/** Nomor (A, I, A, A.1, 1) dan jumlah harga tiap baris; ruang dan judul menjumlahkan isinya. */
+/** Nomor (A, I, a, a.1, 1) dan jumlah harga tiap baris; ruang dan judul menjumlahkan isinya. */
 export function susunTampilan(l: Lembar, jumlahItem: Map<string, bigint>): BarisTampil[] {
   const out: BarisTampil[] = []
   let nRuang = 0
@@ -185,7 +185,7 @@ export function susunTampilan(l: Lembar, jumlahItem: Map<string, bigint>): Baris
       const t = b.tingkat - 1
       nJudul[t]++
       nJudul.fill(0, t + 1)
-      const huruf = hurufMenu(Math.max(0, nJudul[1] - 1))
+      const huruf = hurufSub(Math.max(0, nJudul[1] - 1))
       x.nomor = t === 0 ? romawi(nJudul[0]) : t === 1 ? huruf : `${huruf}.${nJudul[2]}`
       judul = [...judul.filter((j) => j.t < t), { t, b: x }]
       nItem = 0

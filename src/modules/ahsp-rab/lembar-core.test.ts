@@ -113,7 +113,7 @@ test('urungkan hanya membalik perubahannya sendiri; tambahan orang lain tetap ad
 
 test('nomor dan jumlah harga tiap tingkat', () => {
   const t = susunTampilan(L, new Map([['i1', 100n], ['i2', 20n], ['i3', 3n], ['i4', 5n]]))
-  expect(t.map((x) => `${x.nomor}=${x.jumlah}`)).toEqual(['A=123', 'I=120', '1=100', '2=20', 'II=3', 'A=3', '1=3', 'B=5', 'I=5', '1=5'])
+  expect(t.map((x) => `${x.nomor}=${x.jumlah}`)).toEqual(['A=123', 'I=120', '1=100', '2=20', 'II=3', 'a=3', '1=3', 'B=5', 'I=5', '1=5'])
   expect(t.at(-1)!.ruang).toBe('m2')
 })
 

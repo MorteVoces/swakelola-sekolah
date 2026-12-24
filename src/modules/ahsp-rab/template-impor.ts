@@ -123,7 +123,7 @@ const TEMPLATE: Record<JenisTemplate, Template> = {
     langkah: [
       'Isi di lembar "RAB". Satu baris = satu item pekerjaan.',
       'Satu bangunan menjadi satu tab RAB. Semua itemnya memakai Kategori, Bangunan, Jumlah Bangunan, dan Satuan Bangunan yang sama.',
-      'Judul dan Sub Judul boleh kosong. Kalau diisi, RAB tersusun berjenjang: Judul (I, II), Sub Judul (A, B), lalu item (1, 2).',
+      'Judul dan Sub Judul boleh kosong. Kalau diisi, RAB tersusun berjenjang: Judul (I, II), Sub Judul (a, b), lalu item (1, 2).',
       'Isi Kode Analisa atau Harga Satuan, jangan keduanya. Kalau dua-duanya kosong, analisanya dipilih di web setelah impor.',
       'Simpan file, lalu di web buka halaman RAB proyek, klik "Impor Excel". Isinya ditambahkan di bawah RAB yang sudah ada.',
     ],

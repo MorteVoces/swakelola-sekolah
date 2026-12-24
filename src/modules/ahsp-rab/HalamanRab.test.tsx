@@ -179,7 +179,7 @@ describe('baris kosong di akhir tiap judul', () => {
   test('jenis dipilih sebelum mengetik: judul baru dibuat lalu kursor siap mengisi itemnya', async () => {
     await tampil()
     const jenis = screen.getByLabelText('Jenis baris baru di Pekerjaan plafon')
-    expect([...jenis.querySelectorAll('option')].map((o) => o.textContent!.split(',')[0])).toEqual(['II  Judul', 'A  Sub judul', '3  Item'])
+    expect([...jenis.querySelectorAll('option')].map((o) => o.textContent!.split(',')[0])).toEqual(['II  Judul', 'a  Sub judul', '3  Item'])
     const baris = jenis.closest('tr')!
     await userEvent.selectOptions(jenis, 'sub')
     expect(baris).toHaveClass('baris-judul')

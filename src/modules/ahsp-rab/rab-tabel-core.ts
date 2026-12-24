@@ -1,4 +1,4 @@
-// RAB satu tabel ala RumpakaSupervisor: bangunan (A, B, …) → judul (I) → sub judul (A) → judul kecil (A.1) → item (1, 2, …),
+// RAB satu tabel ala RumpakaSupervisor: bangunan (A, B, …) → judul (I) → sub judul (a) → judul kecil (a.1) → item (1, 2, …),
 // plus rekap per menu dengan PPN opsional. Murni, tanpa React/Supabase.
 import type { KategoriMenu, RabMenu } from '../../lib/db-types'
 import { terbilang } from '../../lib/terbilang'
@@ -27,6 +27,9 @@ export function hurufMenu(i: number): string {
   return s
 }
 
+/** Nomor sub judul: 0 → a. Huruf kecil supaya tidak tertukar dengan huruf bangunan di tab dan rekap. */
+export const hurufSub = (i: number): string => hurufMenu(i).toLowerCase()
+
 /** Pemisah tingkat di kolom kelompok: "Pekerjaan beton › Sloof › Sloof S1" (maksimal 3 tingkat). */
 export const PEMISAH_KELOMPOK = ' › '
 export const jalurKelompok = (k: string) => k.split('›').map((x) => x.trim()).filter(Boolean).slice(0, 3)
@@ -41,7 +44,7 @@ export interface KepalaJenjang<B> { tingkat: 1 | 2 | 3; nomor: string; nama: str
 export interface GrupJenjang<B> { kepala: KepalaJenjang<B>[]; jalur: string; item: B[] }
 
 /**
- * Bangunan → judul (I) → sub judul (A) → judul kecil (A.1) → item (1) dari kolom kelompok "Judul › Sub judul › Judul kecil".
+ * Bangunan → judul (I) → sub judul (a) → judul kecil (a.1) → item (1) dari kolom kelompok "Judul › Sub judul › Judul kecil".
  * Judul yang sama selalu berkumpul (urut kemunculan pertama). `urutJudul` = urutan jalur judul yang dipaksakan per menu,
  * termasuk judul yang belum berisi item (rab_menu.judul_draf); tanpa itu judul kosong tidak ikut.
  * Dipakai tabel RAB, cetak, dan ekspor Excel supaya penomorannya sama.
@@ -67,7 +70,7 @@ export function susunBerjenjang<M extends { id: string; urutan: number }, B exte
         if (sebelum[t] === nama && sebelum.slice(0, t).join('|') === xs.slice(0, t).join('|')) return
         nomor[t]++
         for (let u = t + 1; u < 3; u++) nomor[u] = 0
-        const no = t === 0 ? romawi(nomor[0]) : t === 1 ? hurufMenu(nomor[1] - 1) : `${hurufMenu(nomor[1] - 1)}.${nomor[2]}`
+        const no = t === 0 ? romawi(nomor[0]) : t === 1 ? hurufSub(nomor[1] - 1) : `${hurufSub(nomor[1] - 1)}.${nomor[2]}`
         const pre = gabung(xs.slice(0, t + 1))
         kepala.push({ tingkat: (t + 1) as 1 | 2 | 3, nomor: no, nama, jalur: pre, anggota: anggota(pre) })
         sebelum = xs.slice(0, t + 1)

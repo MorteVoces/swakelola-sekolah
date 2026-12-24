@@ -74,14 +74,14 @@ test('CetakRab: beberapa baris perhitungan dan koefisien besi dicetak per baris 
   expect(screen.getByRole('row', { name: /^1 Pasangan bata L1: 10/ })).toHaveTextContent('53,3')
 })
 
-test('CetakRab berjenjang: judul (I) › sub judul (A) dari tombol + di tabel RAB tercetak bertingkat dengan subtotal', () => {
+test('CetakRab berjenjang: judul (I) › sub judul (a) dari tombol + di tabel RAB tercetak bertingkat dengan subtotal', () => {
   const d = dataRabContoh({ status: 'disahkan', lumpsum: true }) as unknown as DataRab
   const data = { ...d, item: d.item.map((i) => ({ ...i, kelompok: i.id === 'i1' ? 'Pekerjaan dinding › Dinding kelas' : 'Pekerjaan dinding › Papan' })) } as DataRab
   render(<CetakRabIsi proyek={proyek} pejabat={pejabat} data={data} />)
   const judul = screen.getByText('Pekerjaan dinding').closest('tr')!
   expect(judul).toHaveTextContent(/^IPekerjaan dinding2\.773\.563,00$/)
-  expect(screen.getByText('Dinding kelas').closest('tr')).toHaveTextContent(/^ADinding kelas1\.573\.563,00$/)
-  expect(screen.getByText('Papan').closest('tr')).toHaveTextContent(/^BPapan1\.200\.000,00$/)
+  expect(screen.getByText('Dinding kelas').closest('tr')).toHaveTextContent(/^aDinding kelas1\.573\.563,00$/)
+  expect(screen.getByText('Papan').closest('tr')).toHaveTextContent(/^bPapan1\.200\.000,00$/)
   expect(screen.queryByText('Pekerjaan dinding › Dinding kelas')).toBeNull()
 })
 
