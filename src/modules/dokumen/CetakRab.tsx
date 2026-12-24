@@ -20,6 +20,7 @@ import { useProyek } from '../proyek/api'
 import { BlokTandaTangan } from './BlokTandaTangan'
 import { HalamanA4 } from './HalamanA4'
 import { KopSekolah } from './KopSekolah'
+import { JudulDok } from './TeksUbah'
 import { namaFileDokumen } from './nama-file'
 
 const rp = angkaRupiah
@@ -33,7 +34,7 @@ function Kepala({ proyek, judul }: { proyek: Proyek; judul: string }) {
   return (
     <>
       <KopSekolah proyek={proyek} />
-      <p className="dok-judul">{judul}</p>
+      <JudulDok teks={judul} />
       {proyek.status_rab === 'draf' && <p className="dok-draf">DRAF</p>}
     </>
   )
@@ -73,7 +74,7 @@ export function CetakRabIsi({ proyek, pejabat, data, kodeAhsp, backup }: {
       {!!tkdn?.total.kurang.length && <p className="dok-terbilang">Catatan: sebagian TKDN belum diisi, nilainya belum lengkap.</p>}
 
       <div style={{ breakBefore: 'page' }}>
-        <p className="dok-judul">RENCANA ANGGARAN BIAYA</p>
+        <JudulDok kunci="judul-rab" teks="RENCANA ANGGARAN BIAYA" />
         <table className="dok-tabel">
           <thead>
             <tr><th>No</th><th>Uraian Pekerjaan</th><th>Satuan</th><th>Volume</th><th>Harga Satuan (Rp)</th><th>Jumlah Harga (Rp)</th>{kepalaTkdn}</tr>
@@ -112,7 +113,7 @@ export function CetakRabIsi({ proyek, pejabat, data, kodeAhsp, backup }: {
 
       {analisa.length > 0 && (
         <div style={{ breakBefore: 'page' }}>
-          <p className="dok-judul">ANALISA HARGA SATUAN PEKERJAAN</p>
+          <JudulDok kunci="judul-analisa" teks="ANALISA HARGA SATUAN PEKERJAAN" />
           {analisa.map((a, n) => (
             <div key={a.ahsp_id} style={{ breakInside: 'avoid', marginBottom: '5mm' }}>
               <p className="dok-subjudul">{n + 1}. {kodeAhsp?.get(a.ahsp_id) ? `[${kodeAhsp.get(a.ahsp_id)}] - ` : ''}{a.uraian} ({satuanTampil(a.satuan)})</p>
@@ -139,7 +140,7 @@ export function CetakRabIsi({ proyek, pejabat, data, kodeAhsp, backup }: {
 
       {itemBackup.length > 0 && (
         <div style={{ breakBefore: 'page' }}>
-          <p className="dok-judul">PERHITUNGAN VOLUME</p>
+          <JudulDok kunci="judul-volume" teks="PERHITUNGAN VOLUME" />
           <table className="dok-tabel">
             <thead><tr><th>No</th><th>Uraian pekerjaan</th><th>Perhitungan</th><th>Volume</th></tr></thead>
             <tbody>

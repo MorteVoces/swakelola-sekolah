@@ -18,6 +18,7 @@ import { BlokTandaTangan } from './BlokTandaTangan'
 import { HalamanA4 } from './HalamanA4'
 import { GridFotoMc } from './GridFotoMc'
 import { KopSekolah } from './KopSekolah'
+import { JudulDok } from './TeksUbah'
 import { namaFileDokumen } from './nama-file'
 
 const rp = (n: number) => formatRupiah(n)
@@ -43,7 +44,7 @@ export function HalamanCetakCco() {
   return (
     <HalamanA4 orientasi="landscape" namaFile={namaFileDokumen('CCO', p.data.proyek.nama_sekolah, cco.nomor || cco.tanggal)}>
       <KopSekolah proyek={p.data.proyek} />
-      <p className="dok-judul">BERITA ACARA PERUBAHAN PEKERJAAN (CONTRACT CHANGE ORDER)</p>
+      <JudulDok teks="BERITA ACARA PERUBAHAN PEKERJAAN (CONTRACT CHANGE ORDER)" />
       {cco.status !== 'disetujui' && <p className="dok-draf">USULAN</p>}
       {cco.nomor && <p className="dok-tengah">Nomor: {cco.nomor}</p>}
       <p>Pada tanggal {formatTanggal(cco.tanggal)} disepakati perubahan volume pekerjaan dengan alasan: {cco.alasan}.</p>
@@ -100,7 +101,7 @@ function IsiKemajuan({ tahap, proyek, pejabat, rab, pg, masuk, keluar, ccoDisetu
   return (
     <HalamanA4 namaFile={namaFileDokumen(tahap === 50 ? 'Laporan Kemajuan 50' : 'Laporan Akhir 100', proyek.nama_sekolah)}>
       <KopSekolah proyek={proyek} />
-      <p className="dok-judul">{tahap === 50 ? 'LAPORAN KEMAJUAN PEKERJAAN 50%' : 'LAPORAN AKHIR PEKERJAAN 100%'}</p>
+      <JudulDok teks={tahap === 50 ? 'LAPORAN KEMAJUAN PEKERJAAN 50%' : 'LAPORAN AKHIR PEKERJAAN 100%'} />
       {ring.progresFisik < tahap && <p className="dok-draf">BELUM {tahap}%</p>}
       <table className="dok-identitas"><tbody>
         <tr><td>Progres fisik</td><td>:</td><td>{formatPersen(ring.progresFisik)} (rencana {formatPersen(ring.rencanaSekarang)}, deviasi {formatPersen(ring.deviasi)})</td></tr>

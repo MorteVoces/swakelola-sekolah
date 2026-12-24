@@ -12,12 +12,14 @@ import { tanggalFoto } from '../pengawasan/galeri-grup-core'
 import { rentangMinggu } from '../pengawasan/progres-core'
 import { useProyek } from '../proyek/api'
 import { tanggalSelesai } from '../proyek/proyek-core'
+import { useAtur } from './AturDokumen'
 import { BlokTandaTangan } from './BlokTandaTangan'
 import { akhirBulan } from './cetak-core'
 import { usePengawas } from './CetakLanjutan'
 import { GambarBerkas } from './GambarBerkas'
 import { HalamanA4 } from './HalamanA4'
 import { judulProgram, KopSekolah, KopSurat } from './KopSekolah'
+import { JudulDok, TeksData, TeksUbah } from './TeksUbah'
 import { namaFileDokumen } from './nama-file'
 import { rekapAlat, rekapBahan } from './rekap-bahan-core'
 
@@ -76,12 +78,12 @@ export function HalamanCetakSampul() {
       {({ proyek: p }, r) => (
         <div className="sampul">
           <div>
-            {judulProgram(p).map((b) => <p key={b} className="kop-judul">{b}</p>)}
+            <JudulDok kunci="program" className="kop-judul" teks={judulProgram(p).join('\n')} />
             {p.logo_path && <GambarBerkas path={p.logo_path} alt={`Logo ${p.nama_sekolah}`} className="sampul-logo" />}
           </div>
           <div>
-            <p className="sampul-judul">{r.nama.toUpperCase()}</p>
-            {r.rentang && <p className="sampul-sub">{r.rentang}</p>}
+            <JudulDok className="sampul-judul" teks={r.nama.toUpperCase()} />
+            {r.rentang && <p className="sampul-sub"><TeksUbah kunci="periode" awal={r.rentang} label="Periode" /></p>}
           </div>
           <div>
             <p className="sampul-sub">{p.nama_sekolah.toUpperCase()}</p>
@@ -104,14 +106,14 @@ export function HalamanCetakPengantar() {
           <div className="surat-isi">
             <KopSurat proyek={p} />
             <table className="dok-identitas"><tbody>
-              <tr><td>Nomor</td><td>:</td><td>……………………………………</td></tr>
-              <tr><td>Lampiran</td><td>:</td><td>1 (satu) berkas</td></tr>
-              <tr><td>Perihal</td><td>:</td><td>Penyampaian {nama}</td></tr>
+              <tr><td>Nomor</td><td>:</td><td><TeksUbah kunci="nomor" awal="……………………………………" label="Nomor surat" /></td></tr>
+              <tr><td>Lampiran</td><td>:</td><td><TeksUbah kunci="lampiran" awal="1 (satu) berkas" label="Lampiran" /></td></tr>
+              <tr><td>Perihal</td><td>:</td><td><TeksUbah kunci="perihal" awal={`Penyampaian ${nama}`} label="Perihal" baris /></td></tr>
             </tbody></table>
-            <p>Yth. Pejabat Pembuat Komitmen (PPK)<br />Program Revitalisasi Satuan Pendidikan Tahun {p.tahun_anggaran}<br />di tempat</p>
-            <p>Dengan hormat,</p>
-            <p>Sehubungan dengan pelaksanaan Program Revitalisasi Satuan Pendidikan Tahun {p.tahun_anggaran} di {p.nama_sekolah} (NPSN {p.npsn}){p.nomor_pks ? ` berdasarkan Perjanjian Kerja Sama Nomor ${p.nomor_pks}` : ''}, bersama ini kami sampaikan {nama}{r.rentang ? ` untuk periode ${r.rentang}` : ''} beserta lampirannya.</p>
-            <p>Demikian surat pengantar ini kami sampaikan. Atas perhatian Bapak/Ibu, kami ucapkan terima kasih.</p>
+            <p style={{ whiteSpace: 'pre-line' }}><TeksUbah kunci="tujuan" label="Tujuan surat" baris awal={`Yth. Pejabat Pembuat Komitmen (PPK)\nProgram Revitalisasi Satuan Pendidikan Tahun ${p.tahun_anggaran}\ndi tempat`} /></p>
+            <p><TeksUbah kunci="salam" awal="Dengan hormat," label="Salam pembuka" /></p>
+            <p><TeksUbah kunci="isi" label="Isi surat" baris awal={`Sehubungan dengan pelaksanaan Program Revitalisasi Satuan Pendidikan Tahun ${p.tahun_anggaran} di ${p.nama_sekolah} (NPSN ${p.npsn})${p.nomor_pks ? ` berdasarkan Perjanjian Kerja Sama Nomor ${p.nomor_pks}` : ''}, bersama ini kami sampaikan ${nama}${r.rentang ? ` untuk periode ${r.rentang}` : ''} beserta lampirannya.`} /></p>
+            <p><TeksUbah kunci="penutup" label="Penutup surat" baris awal="Demikian surat pengantar ini kami sampaikan. Atas perhatian Bapak/Ibu, kami ucapkan terima kasih." /></p>
             <div className="dok-penutup">
               <BlokTandaTangan pejabat={pejabat} lokasi={p.kabupaten ?? undefined} tanggal={r.sampai || undefined}
                 kolom={[{ judul: 'Ketua P2SP', peran: 'ketua_p2sp' }, { judul: 'Kepala Sekolah', peran: 'kepala_sekolah' }]} />
@@ -130,12 +132,12 @@ export function HalamanCetakPengesahan() {
       {({ proyek: p, pejabat, pengawas }, r) => (
         <div className="surat-isi">
           <KopSekolah proyek={p} />
-          <p className="dok-judul">LEMBAR PENGESAHAN<br />LAPORAN AKHIR</p>
-          <p>Laporan akhir pelaksanaan Program Revitalisasi Satuan Pendidikan Tahun {p.tahun_anggaran} di {p.nama_sekolah}{r.rentang ? ` untuk masa pelaksanaan ${r.rentang}` : ''} telah disusun oleh pelaksana, diperiksa oleh pengawas, dan disetujui oleh Panitia Pembangunan Satuan Pendidikan (P2SP) serta Kepala Sekolah.</p>
+          <JudulDok teks={`LEMBAR PENGESAHAN\nLAPORAN AKHIR`} />
+          <p><TeksUbah kunci="isi" label="Isi pengesahan" baris awal={`Laporan akhir pelaksanaan Program Revitalisasi Satuan Pendidikan Tahun ${p.tahun_anggaran} di ${p.nama_sekolah}${r.rentang ? ` untuk masa pelaksanaan ${r.rentang}` : ''} telah disusun oleh pelaksana, diperiksa oleh pengawas, dan disetujui oleh Panitia Pembangunan Satuan Pendidikan (P2SP) serta Kepala Sekolah.`} /></p>
           <div className="dok-penutup">
             <BlokTandaTangan pejabat={pejabat} lokasi={p.kabupaten ?? undefined}
               kolom={[{ judul: 'Disusun oleh, Pelaksana', peran: 'pelaksana' }, { judul: 'Diperiksa oleh, Pengawas', nama: pengawas }]} />
-            <BlokTandaTangan pejabat={pejabat}
+            <BlokTandaTangan pejabat={pejabat} bagian="2"
               kolom={[{ judul: 'Disetujui oleh, Ketua P2SP', peran: 'ketua_p2sp' }, { judul: 'Mengetahui, Kepala Sekolah', peran: 'kepala_sekolah' }]} />
           </div>
         </div>
@@ -154,7 +156,7 @@ export function HalamanCetakDaftarIsi() {
       {({ proyek }) => (
         <div>
           <KopSekolah proyek={proyek} />
-          <p className="dok-judul">DAFTAR ISI</p>
+          <JudulDok teks="DAFTAR ISI" />
           {isi.length ? (
             <table className="dok-tabel">
               <thead><tr><th>No</th><th>Dokumen</th></tr></thead>
@@ -186,7 +188,7 @@ function IsiRekapBahan({ d, r }: { d: DataDasar; r: PeriodeDokumen }) {
   return (
     <div>
       <KopSekolah proyek={d.proyek} />
-      <p className="dok-judul">REKAPITULASI BAHAN DAN ALAT<br />{r.nama.replace(/^Laporan /, '').toUpperCase()}</p>
+      <JudulDok teks={`REKAPITULASI BAHAN DAN ALAT\n${r.nama.replace(/^Laporan /, '').toUpperCase()}`} />
       <p className="dok-tengah">Periode {r.rentang}</p>
       <p className="dok-subjudul">A. Bahan masuk</p>
       {bahan.length ? (
@@ -216,6 +218,7 @@ export function HalamanCetakRekapBahan() {
 
 // ---------- Dokumentasi foto ----------
 function IsiFoto({ d, r }: { d: DataDasar; r: PeriodeDokumen }) {
+  const atur = useAtur()
   const f = useFoto(d.proyek.id)
   const foto = (f.data ?? []).map((x) => ({ x, tgl: tanggalFoto(x) }))
     .filter(({ tgl }) => !r.dari || (tgl >= r.dari && tgl <= r.sampai))
@@ -228,7 +231,7 @@ function IsiFoto({ d, r }: { d: DataDasar; r: PeriodeDokumen }) {
     <>
       {lembar.map((isi, i) => (
         <div key={i} className={i ? 'dok-halaman-baru' : undefined}>
-          <p className="dok-judul">DOKUMENTASI FOTO<br />{d.proyek.nama_sekolah.toUpperCase()}</p>
+          <JudulDok teks={`DOKUMENTASI FOTO\n${d.proyek.nama_sekolah.toUpperCase()}`} />
           <p className="dok-tengah">{r.nama}{r.rentang ? `, ${r.rentang}` : ''}</p>
           {isi.length === 0 && <p className="dok-tengah">Belum ada foto pada periode ini.</p>}
           <ul className="grid-foto-lembar" aria-label={`Dokumentasi foto lembar ${i + 1}`}>
@@ -238,7 +241,7 @@ function IsiFoto({ d, r }: { d: DataDasar; r: PeriodeDokumen }) {
               return (
                 <li key={x.id}><figure>
                   {src ? <img src={src} alt={teks} /> : <div className="grid-foto-kosong" aria-hidden="true" />}
-                  <figcaption>{teks}</figcaption>
+                  <figcaption>{formatTanggal(tgl)} · <TeksData nilai={x.keterangan ?? ''} kosong={LABEL_TAHAP[x.tahap]} label={`Keterangan foto ${formatTanggal(tgl)}`} onSimpan={atur ? (t) => atur.simpanFoto(x.id, t) : undefined} /></figcaption>
                 </figure></li>
               )
             })}

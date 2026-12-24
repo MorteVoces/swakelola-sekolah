@@ -21,7 +21,7 @@ const LABEL_TABEL: Record<string, string> = {
   transport: 'Transport', transport_penerima: 'Penerima transport', pelaksana: 'Pelaksana', pengeluaran_aktual: 'Pengeluaran aktual',
   cco: 'CCO', cco_item: 'Item CCO', backup_segmen: 'Backup volume', kerusakan: 'Analisis kerusakan',
   pbj: 'PBJ', pbj_item: 'Item PBJ', pbj_penyedia: 'Penyedia PBJ', pbj_harga: 'Harga penawaran PBJ',
-  rpd_pengaturan: 'Pengaturan RPD', rpd_menu: 'RPD per ruang', ttd_dokumen: 'Tanda tangan dokumen', penanda_tangan: 'Penanda tangan',
+  rpd_pengaturan: 'Pengaturan RPD', rpd_menu: 'RPD per ruang', ttd_dokumen: 'Tanda tangan dokumen', teks_dokumen: 'Teks dokumen', penanda_tangan: 'Penanda tangan',
   pustaka: 'Kumpulan analisa', ahsp: 'Analisa', ahsp_komponen: 'Komponen analisa', sumber_daya: 'Bahan, upah, dan alat', harga_dasar: 'Harga dasar',
 }
 const LABEL_KOLOM: Record<string, string> = {
@@ -67,7 +67,7 @@ export const KUNCI_URUNGKAN: Record<string, string[]> = {
   proyek: ['id'], pejabat_proyek: ['id'], rab_pengaturan: ['proyek_id'], rab_menu: ['id'], rab_item: ['id'], jadwal_item: ['rab_item_id'],
   // transaksi sengaja tidak ada: pajaknya disimpan di baris lain (transaksi_pajak), urungkan sebagian membuat buku tidak cocok
   laporan_harian: ['id'], kerusakan: ['id'], material_mutasi: ['id'], rpd_pengaturan: ['proyek_id'], rpd_menu: ['menu_id'],
-  ttd_dokumen: ['proyek_id', 'dokumen'], berkas_proyek: ['id'], foto: ['id'],
+  ttd_dokumen: ['proyek_id', 'dokumen'], teks_dokumen: ['proyek_id', 'dokumen', 'lembar', 'kunci'], berkas_proyek: ['id'], foto: ['id'],
 }
 /** Kolom *_path menunjuk berkas storage yang mungkin sudah dihapus: tidak pernah dipulihkan. */
 const kolomSistem = (k: string) => SISTEM.has(k) || k.endsWith('_path')
@@ -103,7 +103,7 @@ export const MODUL_RIWAYAT: { id: string; label: string; tabel: string[] }[] = [
   { id: 'rab', label: 'RAB & jadwal', tabel: ['rab_pengaturan', 'rab_menu', 'rab_item', 'jadwal_item', 'jadwal_revisi', 'mc0', 'mc0_item'] },
   { id: 'lapangan', label: 'Laporan lapangan', tabel: ['laporan_harian', 'harian_tenaga', 'harian_alat', 'harian_material', 'harian_kegiatan', 'backup_segmen'] },
   { id: 'keuangan', label: 'Keuangan & PBJ', tabel: ['transaksi', 'transaksi_pajak', 'pekerja', 'hari_kerja', 'material_mutasi', 'transport', 'transport_penerima', 'pelaksana', 'pengeluaran_aktual', 'pbj', 'pbj_item', 'pbj_penyedia', 'pbj_harga'] },
-  { id: 'dokumen', label: 'Dokumen, foto & CCO', tabel: ['foto', 'foto_eksterior', 'foto_grup', 'foto_grup_isi', 'berkas_proyek', 'dokumen_sekolah', 'kerusakan', 'rpd_pengaturan', 'rpd_menu', 'ttd_dokumen', 'cco', 'cco_item'] },
+  { id: 'dokumen', label: 'Dokumen, foto & CCO', tabel: ['foto', 'foto_eksterior', 'foto_grup', 'foto_grup_isi', 'berkas_proyek', 'dokumen_sekolah', 'kerusakan', 'rpd_pengaturan', 'rpd_menu', 'ttd_dokumen', 'teks_dokumen', 'cco', 'cco_item'] },
   { id: 'proyek', label: 'Proyek & tim', tabel: ['proyek', 'pejabat_proyek', 'penugasan'] },
 ]
 

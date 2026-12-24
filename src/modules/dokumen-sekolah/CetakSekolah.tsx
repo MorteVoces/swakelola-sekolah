@@ -10,6 +10,7 @@ import { useCco } from '../cco/api-cco'
 import { usePengawas } from '../dokumen/CetakLanjutan'
 import { HalamanA4 } from '../dokumen/HalamanA4'
 import { judulProgram, KopSurat } from '../dokumen/KopSekolah'
+import { JudulDok } from '../dokumen/TeksUbah'
 import { namaFileDokumen } from '../dokumen/nama-file'
 import { unduhBuffer } from '../ahsp-rab/excel-io'
 import { useKeuangan } from '../keuangan/api-keuangan'
@@ -147,7 +148,7 @@ function Pendahuluan({ d }: { d: DataSekolah }) {
         return { buf: await pendahuluanKeExcel(isi, d.proyek, foto.map((x, i) => ({ menu: x.menu, arah: x.f.arah, gambar: g[i] }))), nama: xlsx(nama) }
       }} siap={foto.length === 0 || !!url.data} />
       {judulProgram(d.proyek).map((j) => <p key={j} className="dok-judul" style={{ margin: 0 }}>{j}</p>)}
-      <p className="dok-judul">LAPORAN PENDAHULUAN (0%)</p>
+      <JudulDok teks="LAPORAN PENDAHULUAN (0%)" />
       <table className="dok-identitas"><tbody>{isi.identitas.map(([l, v]) => <tr key={l}><td>{l}</td><td>:</td><td>{v}</td></tr>)}</tbody></table>
       <p className="dok-subjudul">1. Bantuan yang diterima sekolah adalah</p>
       <table className="dok-tabel">
@@ -168,7 +169,7 @@ function Pendahuluan({ d }: { d: DataSekolah }) {
         <tbody>{isi.ttd.map((t) => <tr key={t.jabatan} style={{ height: '16mm' }}><td>{t.nama || '……………………'}</td><td>{t.jabatan}</td><td /></tr>)}</tbody>
       </table>
       <div className="dok-halaman-baru" />
-      <p className="dok-judul">DOKUMENTASI LAPORAN PENDAHULUAN</p>
+      <JudulDok kunci="judul-foto" teks="DOKUMENTASI LAPORAN PENDAHULUAN" />
       <p className="dok-tengah">{d.proyek.nama_sekolah}</p>
       {foto.length === 0 ? <p>Belum ada foto bertanda 0% per ruang di galeri proyek.</p> : (
         <table className="dok-tabel">
@@ -212,7 +213,7 @@ function Kemajuan({ d }: { d: DataSekolah }) {
         return { buf: await kemajuanKeExcel(isi, d.proyek, g), nama: xlsx(nama) }
       }} siap={pasangan.length === 0 || !!url.data} />
       <KopSurat proyek={d.proyek} />
-      <p className="dok-judul" style={{ marginBottom: 0 }}>LAPORAN KEMAJUAN PENYELESAIAN PEKERJAAN</p>
+      <JudulDok teks="LAPORAN KEMAJUAN PENYELESAIAN PEKERJAAN" style={{ marginBottom: 0 }} />
       <p className="dok-tengah">NOMOR {isi.nomor}</p>
       <p>{isi.pembuka}</p>
       <table className="dok-identitas"><tbody>{isi.identitas.map(([l, v]) => <tr key={l}><td>{l}</td><td>:</td><td>{v}</td></tr>)}</tbody></table>
@@ -224,7 +225,7 @@ function Kemajuan({ d }: { d: DataSekolah }) {
         <p className="ttd-nama">{isi.kepala.nama || '(..............................)'}</p><p>NIP. {isi.kepala.nip || '……………………'}</p>
       </div>
       <div className="dok-halaman-baru" />
-      <p className="dok-judul">FOTO-FOTO KEMAJUAN PEKERJAAN</p>
+      <JudulDok kunci="judul-foto" teks="FOTO-FOTO KEMAJUAN PEKERJAAN" />
       {pasangan.length === 0 ? <p>Belum ada foto bertanda 0% dan 50% per ruang di galeri.</p> : (
         <table className="dok-tabel">
           <thead><tr><th>Ruang</th><th>Foto kondisi 0%</th><th>Foto progres ≥50%</th></tr></thead>
@@ -260,7 +261,7 @@ function Bast({ d, pihak }: { d: DataSekolah; pihak: 'p2sp' | 'dinas' }) {
     <HalamanA4 namaFile={nama}>
       <TombolExcel buat={async () => ({ buf: await bastKeExcel(isi), nama: xlsx(nama) })} />
       <KopSurat proyek={d.proyek} />
-      <p className="dok-judul" style={{ marginBottom: 0 }}>{isi.judul}</p>
+      <JudulDok teks={isi.judul} style={{ marginBottom: 0 }} />
       <p className="dok-tengah">Nomor: {isi.nomor}</p>
       {ring.progresFisik < 100 && <p className="dok-draf">BELUM 100%</p>}
       <p>{isi.pembuka}</p>

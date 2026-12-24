@@ -17,6 +17,7 @@ import { tanggalSelesai } from '../proyek/proyek-core'
 import { BlokTandaTangan } from './BlokTandaTangan'
 import { HalamanA4 } from './HalamanA4'
 import { KopSekolah } from './KopSekolah'
+import { JudulDok } from './TeksUbah'
 import { namaFileDokumen } from './nama-file'
 
 const rp = (n: number) => formatRupiah(n)
@@ -52,7 +53,7 @@ export function HalamanCetakLpj() {
   return (
     <HalamanA4 namaFile={namaFileDokumen('LPJ Keuangan', proyek.nama_sekolah)}>
       <KopSekolah proyek={proyek} />
-      <p className="dok-judul">LAPORAN PERTANGGUNGJAWABAN PENGGUNAAN DANA<br />PROGRAM REVITALISASI SATUAN PENDIDIKAN TAHUN {proyek.tahun_anggaran}</p>
+      <JudulDok teks={`LAPORAN PERTANGGUNGJAWABAN PENGGUNAAN DANA\nPROGRAM REVITALISASI SATUAN PENDIDIKAN TAHUN ${proyek.tahun_anggaran}`} />
       <table className="dok-identitas"><tbody>
         <tr><td>Nomor SK / PKS</td><td>:</td><td>{proyek.nomor_sk ?? '—'} / {proyek.nomor_pks ?? '—'}</td></tr>
         <tr><td>Nilai bantuan</td><td>:</td><td>{rp(proyek.nilai_bantuan)}</td></tr>
@@ -127,7 +128,7 @@ export function HalamanCetakLpj() {
         const buku = bukuKas(k.transaksi, 'semua', `${b.bulan}-01`, akhir, k.pajak)
         return (
           <div key={b.bulan} className="dok-halaman-baru">
-            <p className="dok-judul">LAMPIRAN · BUKU KAS UMUM<br />BULAN {namaBulan(b.bulan).toUpperCase()}</p>
+            <JudulDok kunci={`judul-bku-${b.bulan}`} teks={`LAMPIRAN · BUKU KAS UMUM\nBULAN ${namaBulan(b.bulan).toUpperCase()}`} />
             <table className="dok-tabel">
               <thead><tr><th>Tanggal</th><th>No. bukti</th><th>Uraian</th><th>Debet (Rp)</th><th>Kredit (Rp)</th><th>Saldo (Rp)</th></tr></thead>
               <tbody>

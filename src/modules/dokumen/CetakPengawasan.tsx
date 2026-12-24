@@ -27,6 +27,7 @@ import { GridFotoMc } from './GridFotoMc'
 import { JadwalKlasik } from '../pengawasan/JadwalKlasik'
 import { susunHierarki } from '../ahsp-rab/kelompok-core'
 import { KopSekolah } from './KopSekolah'
+import { CatatanHarian, JudulDok } from './TeksUbah'
 import { namaFileDokumen } from './nama-file'
 import { useMaterialMutasi } from '../keuangan/api-keuangan'
 
@@ -246,7 +247,7 @@ export function HalamanCetakMingguanFasilitator() {
         return (
           <div>
             {ringkasan && <>
-            <p className="dok-judul">PROGRAM REVITALISASI SATUAN PENDIDIKAN {d.proyek.jenjang === 'SD' ? 'SEKOLAH DASAR ' : ''}TAHUN {d.proyek.tahun_anggaran}<br />LAPORAN MINGGUAN FASILITATOR</p>
+            <JudulDok teks={`PROGRAM REVITALISASI SATUAN PENDIDIKAN ${d.proyek.jenjang === 'SD' ? 'SEKOLAH DASAR ' : ''}TAHUN ${d.proyek.tahun_anggaran}\nLAPORAN MINGGUAN FASILITATOR`} />
             <table className="dok-identitas"><tbody>
               <tr><td>Nama Sekolah</td><td>:</td><td>{d.proyek.nama_sekolah}</td><td>Fasilitator</td><td>:</td><td>{d.pengawas ?? '……………………'}</td></tr>
               <tr><td>NPSN</td><td>:</td><td>{d.proyek.npsn}</td><td>Minggu ke</td><td>:</td><td>{m} ({terbilangAngka(m)})</td></tr>
@@ -283,7 +284,7 @@ export function HalamanCetakMingguanFasilitator() {
               const keg = d.pg.kegiatan.filter((k) => k.laporan_id === h.id)
               return (
                 <div key={h.id} className={ringkasan ? 'dok-halaman-baru' : undefined}>
-                  <p className="dok-judul">LAPORAN HARIAN<br />PROGRAM REVITALISASI SATUAN PENDIDIKAN TAHUN {d.proyek.tahun_anggaran}</p>
+                  <JudulDok lembar={`harian-fasilitator/${h.tanggal}`} teks={`LAPORAN HARIAN\nPROGRAM REVITALISASI SATUAN PENDIDIKAN TAHUN ${d.proyek.tahun_anggaran}`} />
                   <table className="dok-identitas"><tbody>
                     <tr><td>Nama Sekolah</td><td>:</td><td>{d.proyek.nama_sekolah}</td><td>Hari</td><td>:</td><td>{hariDari(h.tanggal)}</td></tr>
                     <tr><td>NPSN</td><td>:</td><td>{d.proyek.npsn}</td><td>Tanggal</td><td>:</td><td>{formatTanggal(h.tanggal)}</td></tr>
@@ -302,9 +303,9 @@ export function HalamanCetakMingguanFasilitator() {
                   <p>Cuaca: {teksCuaca(h)}{h.jam_kerja_siang ? ` · Jam kerja ${h.jam_kerja_siang}` : ''}</p>
                   <p className="dok-subjudul">Kegiatan</p>
                   {keg.length ? <ul>{keg.map((k) => { const i = ini.item.find((x) => x.id === k.rab_item_id); return <li key={k.rab_item_id}>{i?.uraian ?? 'Item'}: {fmtVol(num(k.volume))} {i?.satuan}</li> })}</ul> : <p>—</p>}
-                  {h.catatan && <p>Instruksi pengawas: {h.catatan}</p>}
-                  {h.kendala && <p>Kendala: {h.kendala}</p>}
-                  {h.rencana_besok && <p>Rencana kerja besok: {h.rencana_besok}</p>}
+                  {h.catatan && <p>Instruksi pengawas: <CatatanHarian laporan={h} kolom="catatan" label="Instruksi pengawas" /></p>}
+                  {h.kendala && <p>Kendala: <CatatanHarian laporan={h} kolom="kendala" label="Kendala" /></p>}
+                  {h.rencana_besok && <p>Rencana kerja besok: <CatatanHarian laporan={h} kolom="rencana_besok" label="Rencana kerja besok" /></p>}
                 </div>
               )
             })}
@@ -341,7 +342,7 @@ export function HalamanCetakHarian() {
         return (
           <div>
             <KopSekolah proyek={d.proyek} />
-            <p className="dok-judul">LAPORAN HARIAN</p>
+            <JudulDok teks="LAPORAN HARIAN" />
             <Identitas proyek={d.proyek} baris={[
               ['Hari/tanggal', formatTanggal(h.tanggal)],
               ['Minggu ke', d.proyek.tanggal_mulai ? mingguKe(d.proyek.tanggal_mulai, h.tanggal) : '—'],
@@ -357,9 +358,9 @@ export function HalamanCetakHarian() {
             <p className="dok-subjudul">D. Peralatan</p>
             {alat.length ? <p>{alat.map((a) => `${a.nama} (${a.jumlah})`).join(', ')}</p> : <p>—</p>}
             <p className="dok-subjudul">E. Instruksi pengawas dan catatan lapangan</p>
-            <p>Instruksi pengawas: {h.catatan || '—'}</p>
-            <p>{h.kendala ? `Hari sebagian tidak dapat dipergunakan untuk bekerja: ${h.kendala}` : 'Hari sepenuhnya dapat dipergunakan untuk bekerja.'}</p>
-            {h.rencana_besok && <p>Rencana kerja besok: {h.rencana_besok}</p>}
+            <p>Instruksi pengawas: <CatatanHarian laporan={h} kolom="catatan" label="Instruksi pengawas" /></p>
+            <p>{h.kendala ? <>Hari sebagian tidak dapat dipergunakan untuk bekerja: <CatatanHarian laporan={h} kolom="kendala" label="Kendala" /></> : 'Hari sepenuhnya dapat dipergunakan untuk bekerja.'}</p>
+            {h.rencana_besok && <p>Rencana kerja besok: <CatatanHarian laporan={h} kolom="rencana_besok" label="Rencana kerja besok" /></p>}
             <DokumentasiHarian proyekId={d.proyek.id} tanggal={h.tanggal} />
             <div className="dok-penutup">{ttdLapangan(d, h.tanggal)}</div>
           </div>
@@ -386,7 +387,7 @@ export function HalamanCetakMingguan() {
         return (
           <div>
             <KopSekolah proyek={d.proyek} />
-            <p className="dok-judul">LAPORAN MINGGUAN KE-{m}</p>
+            <JudulDok teks={`LAPORAN MINGGUAN KE-${m}`} />
             <Identitas proyek={d.proyek} baris={[['Periode', `${formatTanggal(rg.mulai)} s.d. ${formatTanggal(rg.selesai)}`], ['Jumlah laporan harian', lap.length]]} />
             <p className="dok-subjudul">A. Progres per ruang</p>
             <TabelProgresMenu d={d} ini={ring} lalu={ringLalu} />
@@ -398,7 +399,7 @@ export function HalamanCetakMingguan() {
             <p className="dok-subjudul">D. Material masuk</p>
             <TabelMaterial pg={d.pg} laporan={lap} />
             <p className="dok-subjudul">E. Kendala</p>
-            {lap.filter((l) => l.kendala).length ? <ul>{lap.filter((l) => l.kendala).map((l) => <li key={l.id}>{formatTanggal(l.tanggal)}: {l.kendala}</li>)}</ul> : <p>Tidak ada.</p>}
+            {lap.filter((l) => l.kendala).length ? <ul>{lap.filter((l) => l.kendala).map((l) => <li key={l.id}>{formatTanggal(l.tanggal)}: <CatatanHarian laporan={l} kolom="kendala" label="Kendala" /></li>)}</ul> : <p>Tidak ada.</p>}
             <div className="dok-penutup">
               <BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} tanggal={rg.selesai}
                 kolom={[{ judul: 'Mengetahui, Kepala Sekolah', peran: 'kepala_sekolah' }, { judul: 'Diperiksa, Tim Teknis (Pengawas)', nama: d.pengawas }, { judul: 'Dibuat oleh, Kepala Pelaksana', peran: 'pelaksana' }]} />
@@ -424,7 +425,7 @@ export function HalamanCetakBulanan() {
         return (
           <div>
             <KopSekolah proyek={d.proyek} />
-            <p className="dok-judul">LAPORAN BULANAN {BULAN[mo - 1]?.toUpperCase()} {y}</p>
+            <JudulDok teks={`LAPORAN BULANAN ${BULAN[mo - 1]?.toUpperCase()} ${y}`} />
             <Identitas proyek={d.proyek} baris={[['Periode', `${formatTanggal(dari)} s.d. ${formatTanggal(sampai)}`], ['Progres fisik akhir bulan', formatPersen(ring.progresFisik)]]} />
             <p className="dok-subjudul">A. Kurva S</p>
             <KurvaS rencana={ring.rencana} realisasi={ring.realisasi} mingguSekarang={ring.mingguSekarang} cetak />
@@ -470,7 +471,7 @@ export function HalamanCetakKurvaS() {
             <div>
               {pilih}
               <KopSekolah proyek={d.proyek} />
-              <p className="dok-judul">JADWAL PELAKSANAAN PEKERJAAN (KURVA S)</p>
+              <JudulDok teks="JADWAL PELAKSANAAN PEKERJAAN (KURVA S)" />
               {!d.pg.jadwal.length && <p>Isi jadwal pekerjaan per item dulu (halaman Kurva S) supaya batang & kurva rencana terbentuk.</p>}
               <JadwalKlasik baris={baris} jadwal={d.pg.jadwal} nMinggu={ring.rencana.length} tanggalMulai={d.proyek.tanggal_mulai}
                 realisasi={ring.mingguSekarang > 0 ? ring.realisasi.slice(0, ring.mingguSekarang) : undefined} />
@@ -485,7 +486,7 @@ export function HalamanCetakKurvaS() {
           <div>
             {pilih}
             <KopSekolah proyek={d.proyek} />
-            <p className="dok-judul">KURVA S RENCANA DAN REALISASI</p>
+            <JudulDok teks="KURVA S RENCANA DAN REALISASI" />
             <KurvaS rencana={ring.rencana} realisasi={ring.realisasi} mingguSekarang={ring.mingguSekarang} cetak />
             <table className="dok-tabel">
               <thead><tr><th>Minggu</th>{ring.rencana.map((_, i) => <th key={i}>{i + 1}</th>)}</tr></thead>
@@ -517,7 +518,7 @@ export function HalamanCetakMc0() {
         return (
           <div>
             <KopSekolah proyek={d.proyek} />
-            <p className="dok-judul">BERITA ACARA MUTUAL CHECK 0% (MC-0)</p>
+            <JudulDok teks="BERITA ACARA MUTUAL CHECK 0% (MC-0)" />
             {mc.nomor && <p className="dok-tengah">Nomor: {mc.nomor}</p>}
             <p>Pada hari ini, {formatTanggal(mc.tanggal)}, telah dilaksanakan pemeriksaan bersama (mutual check) kondisi awal lokasi pekerjaan Program Revitalisasi Satuan Pendidikan di {d.proyek.nama_sekolah} dengan hasil sebagai berikut:</p>
             <table className="dok-tabel">
@@ -565,7 +566,7 @@ export function HalamanCetakPendahuluan() {
         return (
           <div>
             <KopSekolah proyek={d.proyek} />
-            <p className="dok-judul">LAPORAN PENDAHULUAN (0%)</p>
+            <JudulDok teks="LAPORAN PENDAHULUAN (0%)" />
             <p className="dok-subjudul">1. Data proyek</p>
             <Identitas proyek={d.proyek} baris={[
               ['Nomor SK', d.proyek.nomor_sk || '—'], ['Nomor PKS', d.proyek.nomor_pks || '—'],

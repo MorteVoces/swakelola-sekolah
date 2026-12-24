@@ -11,6 +11,7 @@ import { useProyek } from '../proyek/api'
 import { BlokTandaTangan } from './BlokTandaTangan'
 import { HalamanA4 } from './HalamanA4'
 import { KopSekolah, KopSurat } from './KopSekolah'
+import { JudulDok } from './TeksUbah'
 import { namaFileDokumen } from './nama-file'
 
 const rp = (n: number | null) => (n === null ? '—' : formatRupiah(n))
@@ -44,7 +45,7 @@ function Perencanaan({ d }: { d: D }) {
   return (
     <div>
       <KopSekolah proyek={d.proyek} />
-      <p className="dok-judul">DOKUMEN PERENCANAAN</p>
+      <JudulDok teks="DOKUMEN PERENCANAAN" />
       <Identitas d={d} baris={[['Kategori Barang/Jasa', p.kategori]]} />
       <table className="dok-tabel">
         <thead><tr><th>No</th><th>Jenis</th><th>Keterangan</th></tr></thead>
@@ -70,7 +71,7 @@ function Pembandingan({ d }: { d: D }) {
   return (
     <div>
       <KopSekolah proyek={d.proyek} />
-      <p className="dok-judul">DOKUMEN HASIL PEMBANDINGAN</p>
+      <JudulDok teks="DOKUMEN HASIL PEMBANDINGAN" />
       <Identitas d={d} baris={[['Kategori Barang/Jasa', p.kategori], ['Hasil Pembandingan', pilih ? `${pilih.nama} dipilih dengan harga terendah yang memenuhi spesifikasi` : ganti('')]]} />
       <table className="dok-tabel">
         <thead><tr><th>Uraian</th>{p.penyedia.map((s, n) => <th key={s.id}>Produk {['I', 'II', 'III', 'IV', 'V'][n] ?? n + 1} (Rp)</th>)}</tr></thead>
@@ -100,7 +101,7 @@ function Negosiasi({ d }: { d: D }) {
   return (
     <div>
       <KopSekolah proyek={d.proyek} />
-      <p className="dok-judul">DOKUMEN NEGOSIASI</p>
+      <JudulDok teks="DOKUMEN NEGOSIASI" />
       <Identitas d={d} baris={[
         ['Nama Calon Penyedia', ganti(s?.nama)], ['Alamat Calon Penyedia', ganti(s?.alamat)],
         ['Tanggal Terima Barang/Jasa', p.waktu_serah ? formatTanggal(p.waktu_serah) : ganti('')],
@@ -162,7 +163,7 @@ function Pemeriksaan({ d }: { d: D }) {
   return (
     <div>
       <KopSekolah proyek={proyek} />
-      <p className="dok-judul">SURAT HASIL PEMERIKSAAN</p>
+      <JudulDok teks="SURAT HASIL PEMERIKSAAN" />
       <p>Pada hari ini, {p.tanggal_pemeriksaan ? kalimatTanggal(p.tanggal_pemeriksaan) : '…………… tanggal …………… bulan …………… tahun ……………'}, sesuai dengan:</p>
       <table className="dok-identitas"><tbody>
         <tr><td>Nomor Surat Pemesanan</td><td>:</td><td>{ganti(p.nomor_pemesanan)}</td></tr>
@@ -205,7 +206,7 @@ function Bast({ d }: { d: D }) {
   return (
     <div>
       <KopSekolah proyek={proyek} />
-      <p className="dok-judul">BERITA ACARA SERAH TERIMA BARANG/JASA</p>
+      <JudulDok teks="BERITA ACARA SERAH TERIMA BARANG/JASA" />
       <p>Pada hari ini, {p.tanggal_bast ? kalimatTanggal(p.tanggal_bast) : '…………… tanggal …………… bulan …………… tahun ……………'}, kami yang bertanda tangan di bawah ini:</p>
       <table className="dok-identitas"><tbody>
         <tr><td>1. Nama</td><td>:</td><td>{ganti(s?.nama)}, selaku penyedia, selanjutnya disebut <strong>PIHAK PERTAMA</strong></td></tr>

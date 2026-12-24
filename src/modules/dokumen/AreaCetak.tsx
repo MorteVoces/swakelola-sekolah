@@ -30,7 +30,7 @@ function lepasCetak() {
 }
 
 const belumSiap = (area: Element | null) =>
-  !!area && (!!area.querySelector('.lembar-cetak .animate-pulse, .lembar-cetak [aria-busy="true"]') || Array.from(area.querySelectorAll('img')).some((g) => !g.complete))
+  !!area && (Array.from(area.querySelectorAll('.animate-pulse, [aria-busy="true"]')).some((x) => !x.closest('.lembar-lewat')) || Array.from(area.querySelectorAll('img')).some((g) => !g.complete))
 
 /** Cetak setelah semua lembar dan foto selesai dimuat (paling lama 15 detik); nama berkas PDF mengikuti `judul`. */
 export async function cetakArea(judul: string) {

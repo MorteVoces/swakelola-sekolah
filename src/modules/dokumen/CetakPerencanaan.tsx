@@ -1,6 +1,6 @@
 // Dokumen perencanaan dari RAB: BOQ (daftar kuantitas tanpa harga), RPD (rencana penggunaan dana; penarikan dana per minggu), RKS.
 import { GalatMuat } from '../../layout/GalatMuat'
-import { useContext, useState, type ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
 import { angkaRupiah, formatRupiah, satuanTampil, formatTanggal } from '../../lib/format'
@@ -16,19 +16,15 @@ import { ringkasProgres } from '../pengawasan/ringkas'
 import { masaPelaksanaan, rencanaDana, susunRpd, susunRks } from '../perencanaan/perencanaan-core'
 import { useRpd } from '../perencanaan/api-rpd'
 import { persenTkdn, tkdnRpd } from '../perencanaan/rpd-tkdn'
-import { useSesi } from '../../auth/useSesi'
-import { bisa } from '../tim/akses-core'
-import { useJabatan } from '../tim/useJabatan'
 import { useKerusakan } from '../perencanaan/api-kerusakan'
 import { adaTahap2, KELAS_RUSAK, klasifikasiKerusakan, rusakKomponen, sistemKomponen, tingkatKerusakan, type KomponenRusak } from '../perencanaan/kerusakan-core'
-import { keKolomBlok, usePenandaTangan, useTtdDokumen, type KolomTtd } from './api-ttd'
-import { PanelTtd } from './PanelTtd'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { useAnggotaKantor, usePenugasan } from '../tim/api'
 import { useProyek } from '../proyek/api'
 import { BlokTandaTangan } from './BlokTandaTangan'
 import { HalamanA4, KonteksBundel } from './HalamanA4'
 import { KopSekolah } from './KopSekolah'
+import { JudulDok } from './TeksUbah'
 import { namaFileDokumen } from './nama-file'
 
 const TTD = [{ judul: 'Ketua P2SP', peran: 'ketua_p2sp' as const }, { judul: 'Kepala Sekolah', peran: 'kepala_sekolah' as const }]
@@ -51,7 +47,7 @@ function Judul({ d, judul }: { d: D; judul: string }) {
   return (
     <>
       <KopSekolah proyek={d.proyek} />
-      <p className="dok-judul">{judul}</p>
+      <JudulDok teks={judul} />
       {d.proyek.status_rab === 'draf' && <p className="dok-draf">DRAF</p>}
     </>
   )
@@ -114,8 +110,8 @@ export function HalamanCetakRpd() {
           <div>
             {q.isError && <p className="no-print field-error" role="alert">Isian RPD tersimpan tidak bisa dimuat; pratinjau memakai persen bawaan.</p>}
             {!bundel && <p className="no-print mb-4"><Link className="btn btn-sm" to={`/proyek/${id}/rab?tab=rpd`}>Buka tab RPD di RAB</Link></p>}
-            <p className="dok-judul">RENCANA PENGGUNAAN DANA</p>
-            <p className="dok-judul" style={{ marginTop: 0 }}>PROGRAM REVITALISASI {PROGRAM[pr.jenjang] ?? 'SATUAN PENDIDIKAN'}</p>
+            <JudulDok teks="RENCANA PENGGUNAAN DANA" />
+            <JudulDok kunci="judul-program" teks={`PROGRAM REVITALISASI ${PROGRAM[pr.jenjang] ?? 'SATUAN PENDIDIKAN'}`} style={{ marginTop: 0 }} />
             {pr.status_rab === 'draf' && <p className="dok-draf">DRAF</p>}
             <table className="dok-identitas"><tbody>
               <tr><td>NAMA SATUAN PENDIDIKAN</td><td>:</td><td>{pr.nama_sekolah}</td></tr>
@@ -234,26 +230,12 @@ function kelompokSistem(k: KomponenRusak[]) {
 }
 const p2 = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 2 })
 
-/** Susunan tanda tangan bawaan formulir kerusakan: petugas survei, kepala sekolah, dinas. */
-export const TTD_KERUSAKAN_BAWAAN = (kabupaten?: string | null): KolomTtd[] => [
-  { judul: 'Petugas Survei', sumber: 'perencana' },
-  { pengantar: 'Mengetahui,', judul: 'Kepala Sekolah', sumber: 'peran', peran: 'kepala_sekolah' },
-  { pengantar: 'Mengetahui,', judul: `Kepala Dinas Pendidikan ${kabupaten || 'Kabupaten/Kota'}`, sumber: 'tulis' },
-]
-
 /** Formulir Penilaian Kerusakan Bangunan (format PUPR): tahap 1 visual, tahap 2 volume per tingkat kerusakan. */
 export function HalamanCetakKerusakan() {
   const { id } = useParams()
   const qK = useKerusakan(id!)
   const qT = usePenugasan(id!)
   const qA = useAnggotaKantor()
-  const qD = usePenandaTangan()
-  const qS = useTtdDokumen(id!, 'kerusakan')
-  const { pengguna } = useSesi()
-  const jabatan = useJabatan(id!)
-  const boleh = bisa({ teamLeader: !!pengguna?.team_leader, jabatan }, 'kelola_rab') || !!pengguna?.team_leader
-  const bundel = useContext(KonteksBundel)
-  const [ubahan, setUbahan] = useState<KolomTtd[] | null>(null)
   return (
     <Bingkai jenis="Penilaian Kerusakan" orientasi="landscape">
       {(d) => {
@@ -263,13 +245,9 @@ export function HalamanCetakKerusakan() {
         })
         const idPerencana = (qT.data ?? []).find((x) => x.jabatan === 'perencana')?.pengguna_id
         const perencana = (qA.data ?? []).find((x) => x.id === idPerencana)?.nama
-        const kolomTtd = ubahan ?? qS.data ?? TTD_KERUSAKAN_BAWAAN(d.proyek.kabupaten)
         if (!ada.length) return <p>Belum ada analisis kerusakan yang diisi.</p>
         return (
           <div>
-            {boleh && !bundel && !qS.isLoading && (
-              <PanelTtd proyekId={d.proyek.id} dokumen="kerusakan" kolom={kolomTtd} setKolom={setUbahan} daftar={qD.data ?? []} />
-            )}
             <Judul d={d} judul="REKAPITULASI PENILAIAN KERUSAKAN BANGUNAN" />
             <table className="dok-tabel">
               <thead><tr><th>No</th><th>Ruang</th><th>Tanggal survei</th><th>Tingkat kerusakan</th><th>Klasifikasi</th></tr></thead>
@@ -283,7 +261,7 @@ export function HalamanCetakKerusakan() {
               const grup = kelompokSistem(k.komponen)
               return (
                 <div key={m.id} className="dok-halaman-baru">
-                  <p className="dok-judul" style={{ textAlign: 'left' }}>FORMULIR PENILAIAN KERUSAKAN BANGUNAN</p>
+                  <JudulDok kunci="judul-formulir" teks="FORMULIR PENILAIAN KERUSAKAN BANGUNAN" style={{ textAlign: 'left' }} />
                   <table className="dok-identitas" aria-label={`Identitas bangunan ${m.nama}`}>
                     <tbody>
                       {([['Nama sekolah', pr.nama_sekolah], ['NPSN', pr.npsn], ['Nama bangunan', `${LABEL_KATEGORI[m.kategori]} · ${m.nama}`], ['NUP (no. urut perolehan)', idn.nup || '-'],
@@ -327,7 +305,11 @@ export function HalamanCetakKerusakan() {
               )
             })}
             <div className="dok-penutup"><BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined}
-              kolom={keKolomBlok(kolomTtd, qD.data ?? [], perencana)} /></div>
+              kolom={[
+                { judul: 'Petugas Survei', nama: perencana },
+                { pengantar: 'Mengetahui,', judul: 'Kepala Sekolah', peran: 'kepala_sekolah' },
+                { pengantar: 'Mengetahui,', judul: `Kepala Dinas Pendidikan ${d.proyek.kabupaten || 'Kabupaten/Kota'}` },
+              ]} /></div>
           </div>
         )
       }}

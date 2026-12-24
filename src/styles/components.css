@@ -580,6 +580,20 @@
   .contoh-tema { display: inline-flex; flex-shrink: 0; overflow: hidden; border: 1px solid var(--border-control); border-radius: var(--radius-control); }
   .contoh-tema > span { width: 14px; height: 20px; }
 
+  /* Panel Atur TTD: menempel di bawah layar, kolomnya berjajar seperti di kertas; blok yang diatur tampil di atasnya */
+  .panel-ttd { position: fixed; z-index: 48; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(1120px, calc(100vw - 24px)); max-height: 56vh; display: flex; flex-direction: column; gap: 12px; padding: var(--space-4); border: 1px solid var(--accent-line); border-radius: var(--radius-card); background: var(--bg-surface-solid); color: var(--text-primary); box-shadow: var(--shadow-dock); }
+  .panel-ttd:focus { outline: none; }
+  .panel-ttd > * { flex-shrink: 0; }
+  .panel-ttd > .panel-ttd-isi { flex: 0 1 auto; min-height: 0; overflow: auto; }
+  .panel-ttd-kolom { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: 12px; }
+  .panel-ttd-ruang { height: 60vh; }
+  .ttd-isian { display: flex; flex-direction: column; gap: 8px; padding: 4px 12px 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); min-width: 0; }
+  .ttd-isian > legend { padding: 0 6px; }
+  @media (max-width: 767px) {
+    .panel-ttd { left: 0; right: 0; bottom: 0; transform: none; width: auto; max-height: 64vh; border-radius: var(--radius-card) var(--radius-card) 0 0; padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
+    .panel-ttd-kolom { grid-auto-flow: row; grid-auto-columns: auto; }
+  }
+
   /* Pita status: garis tebal di kiri, teks, lalu tombol */
   .pita-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: 12px var(--space-4); border: 1px solid var(--border-subtle); border-left: 4px solid var(--accent-strong); border-radius: var(--radius-card); background: var(--bg-surface-solid); }
   .pita-status.is-perhatian { border-left-color: var(--warning); }

@@ -27,6 +27,7 @@ import { HalamanLaporan } from './modules/pengawasan/HalamanLaporan'
 import { HalamanDokumenProyek } from './modules/dokumen-proyek/HalamanDokumenProyek'
 import { HalamanRiwayat } from './modules/riwayat/HalamanRiwayat'
 import { RUTE_DOKUMEN } from './modules/dokumen/rute-cetak'
+import { RuteDokumen } from './modules/dokumen/AturDokumen'
 import { HalamanBundel } from './modules/dokumen/HalamanBundel'
 import { HalamanKeuangan } from './modules/keuangan/HalamanKeuangan'
 import { HalamanCco } from './modules/cco/HalamanCco'
@@ -69,14 +70,17 @@ export default function App() {
                 <Route path="/proyek/:id/harian/minggu/:n" element={<HalamanIsiMingguan />} />
                 <Route path="/proyek/:id/jadwal" element={<HalamanJadwal />} />
                 <Route path="/proyek/:id/mc0" element={<HalamanMc0 />} />
-                <Route path="/proyek/:id/laporan" element={<HalamanLaporan />} />
                 <Route path="/proyek/:id/dokumen" element={<HalamanDokumenProyek />} />
                 <Route path="/proyek/:id/riwayat" element={<HalamanRiwayat />} />
                 <Route path="/proyek/:id/keuangan" element={<HalamanKeuangan />} />
                 <Route path="/proyek/:id/cco" element={<HalamanCco />} />
                 <Route path="/proyek/:id/keuangan/cetak" element={<HalamanCetakKeuanganHub />} />
-                {RUTE_DOKUMEN.map((r) => <Route key={r.pola} path={r.pola} element={r.el} />)}
-                <Route path="/proyek/:id/cetak/bundel" element={<HalamanBundel />} />
+                {/* Atur TTD & live edit tersedia di semua halaman dokumen */}
+                <Route element={<RuteDokumen />}>
+                  <Route path="/proyek/:id/laporan" element={<HalamanLaporan />} />
+                  {RUTE_DOKUMEN.map((r) => <Route key={r.pola} path={r.pola} element={r.el} />)}
+                  <Route path="/proyek/:id/cetak/bundel" element={<HalamanBundel />} />
+                </Route>
                 <Route path="*" element={<BelumAda judul="Halaman tidak ditemukan." />} />
               </Routes>
             </AppShell>

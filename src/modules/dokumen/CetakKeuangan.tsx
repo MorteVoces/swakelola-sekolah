@@ -18,6 +18,7 @@ import { tanggalSelesai } from '../proyek/proyek-core'
 import { BlokTandaTangan } from './BlokTandaTangan'
 import { HalamanA4 } from './HalamanA4'
 import { KopSekolah, KopSurat } from './KopSekolah'
+import { JudulDok } from './TeksUbah'
 import { namaFileDokumen } from './nama-file'
 import { bukuBankKeExcel, bukuKeExcel } from '../keuangan/excel-buku'
 import { unduhBuffer } from '../ahsp-rab/excel-io'
@@ -114,7 +115,7 @@ export function HalamanCetakBuku() {
                 }}>Unduh Excel</button>
               </div>
               <KopSekolah proyek={d.proyek} />
-              <p className="dok-judul">BUKU BANK</p>
+              <JudulDok teks="BUKU BANK" />
               <p className="dok-tengah">Bulan {namaBulan(bulan!)}</p>
               <TabelBukuBank buku={buku} />
               <div className="dok-penutup"><BlokTandaTangan kolom={ttdBank(d.proyek.nama_sekolah)} pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} tanggal={sampai} /></div>
@@ -132,7 +133,7 @@ export function HalamanCetakBuku() {
               }}>Unduh Excel</button>
             </div>
             <KopSekolah proyek={d.proyek} />
-            <p className="dok-judul">{JUDUL_BUKU[jenis!]}<br />BULAN {namaBulan(bulan!).toUpperCase()}</p>
+            <JudulDok teks={`${JUDUL_BUKU[jenis!]}\nBULAN ${namaBulan(bulan!).toUpperCase()}`} />
             <TabelBuku buku={buku} />
             <p className="dok-terbilang">Pada hari ini {formatTanggal(sampai)} buku ini ditutup dengan saldo {rp(buku.saldoAkhir)} (<em>{terbilang(buku.saldoAkhir)}</em>).</p>
             {jenis === 'bku' && (
@@ -162,7 +163,7 @@ export function HalamanCetakBukti() {
         return (
           <div>
             <KopSekolah proyek={d.proyek} />
-            <p className="dok-judul">{judul}</p>
+            <JudulDok teks={judul} />
             {t.nomor_bukti && <p className="dok-tengah">Nomor: {t.nomor_bukti}</p>}
             <table className="dok-identitas"><tbody>
               <tr><td>{jb === 'spk' ? 'Pemberi kerja' : 'Sudah terima dari'}</td><td>:</td><td>P2SP {d.proyek.nama_sekolah}</td></tr>
@@ -194,7 +195,7 @@ export function HalamanCetakDanaMasuk() {
         return (
           <div>
             <KopSurat proyek={d.proyek} />
-            <p className="dok-judul">SURAT PERNYATAAN DANA MASUK REKENING</p>
+            <JudulDok teks="SURAT PERNYATAAN DANA MASUK REKENING" />
             <p>Yang bertanda tangan di bawah ini, Kepala Sekolah dan Bendahara {d.proyek.nama_sekolah}, menyatakan bahwa dana Program Revitalisasi Satuan Pendidikan telah masuk ke rekening sekolah dengan rincian:</p>
             <table className="dok-identitas"><tbody>
               <tr><td>Tanggal masuk</td><td>:</td><td>{formatTanggal(t.tanggal)}</td></tr>
@@ -222,7 +223,7 @@ export function HalamanCetakTransport() {
         return (
           <div>
             <KopSekolah proyek={d.proyek} />
-            <p className="dok-judul">DAFTAR PENERIMA UANG TRANSPORT</p>
+            <JudulDok teks="DAFTAR PENERIMA UANG TRANSPORT" />
             <table className="dok-identitas"><tbody>
               <tr><td>Kegiatan</td><td>:</td><td>{t.kegiatan}</td></tr><tr><td>Tanggal</td><td>:</td><td>{formatTanggal(t.tanggal)}</td></tr>
             </tbody></table>
@@ -252,7 +253,7 @@ export function HalamanCetakUpah() {
         return (
           <div>
             <KopSekolah proyek={d.proyek} />
-            <p className="dok-judul">LAPORAN UPAH TENAGA KERJA HARIAN<br />BULAN {namaBulan(bulan!).toUpperCase()}</p>
+            <JudulDok teks={`LAPORAN UPAH TENAGA KERJA HARIAN\nBULAN ${namaBulan(bulan!).toUpperCase()}`} />
             <table className="dok-tabel">
               <thead><tr><th>No</th><th>Nama</th><th>Jenis</th><th>Hari kerja</th><th>Upah/hari (Rp)</th><th>Jumlah (Rp)</th></tr></thead>
               <tbody>
@@ -294,7 +295,7 @@ export function HalamanCetakMaterial() {
             {buku.map((b, i) => (
               <div key={b.kunci} style={i ? { breakBefore: 'page' } : undefined}>
                 <KopSekolah proyek={d.proyek} />
-                <p className="dok-judul">BUKU MATERIAL</p>
+                <JudulDok teks="BUKU MATERIAL" />
                 <p>Jenis Material: <strong>{b.nama}</strong></p>
                 <table className="dok-tabel">
                   <thead>
@@ -352,7 +353,7 @@ export function HalamanCetakAnggaran() {
         return (
           <div>
             <KopSekolah proyek={d.proyek} />
-            <p className="dok-judul">LAPORAN PENGELUARAN SESUAI ANGGARAN</p>
+            <JudulDok teks="LAPORAN PENGELUARAN SESUAI ANGGARAN" />
             <table className="dok-tabel">
               <thead><tr><th>No</th><th>Komponen</th><th>Anggaran RAB (Rp)</th><th>Realisasi (Rp)</th><th>Sisa (Rp)</th><th>%</th></tr></thead>
               <tbody>
@@ -375,7 +376,7 @@ export function HalamanCetakAktual() {
       {(d) => (
         <div>
           <KopSekolah proyek={d.proyek} />
-          <p className="dok-judul">LAPORAN PENGELUARAN AKTUAL PELAKSANA</p>
+          <JudulDok teks="LAPORAN PENGELUARAN AKTUAL PELAKSANA" />
           {d.k.pelaksana.length === 0 && <p>Tidak ada data (hanya untuk Admin dan Team Leader).</p>}
           {d.k.pelaksana.map((p) => {
             const s = sisaPlafon(p, d.k.aktual)

@@ -10,6 +10,7 @@ import { useCco } from '../cco/api-cco'
 import { AreaCetak, cetakArea } from '../dokumen/AreaCetak'
 import { daftarTabCetak, dokumenTab, LABEL_TAB_CETAK, lembarTerpilih, PERIODE_TAB, pilihanBundel, type TabCetak } from '../dokumen/cetak-core'
 import { KERTAS, KODE_KERTAS, kodeKertas, type ArahKertas, type KodeKertas, type UkuranKertas } from '../dokumen/kertas-core'
+import { MasterTtd } from '../dokumen/MasterTtd'
 import { namaFileDokumen } from '../dokumen/nama-file'
 import { IsiBundel } from '../dokumen/HalamanBundel'
 import { PanelDokumenSekolah } from '../dokumen-sekolah/PanelDokumenSekolah'
@@ -55,6 +56,7 @@ export function HalamanLaporan() {
   const [arah, setArah] = useState<ArahKertas>('auto')
   const [kertasLembar, setKertasLembar] = useState<Record<string, KodeKertas>>({})
   const [asli, setAsli] = useState(false)
+  const [master, setMaster] = useState(false)
   const [tanpaCetak, setTanpaCetak] = useState<Set<string>>(new Set())
   if (qP.isLoading || qG.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat laporan" />
   if (!qP.data || !qG.data) return <GalatMuat teks="Data tidak bisa dimuat." />
@@ -133,7 +135,7 @@ export function HalamanLaporan() {
             </summary>
             <div role="group" aria-label="Isi bundel PDF" className="space-y-2 mt-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="form-ket mr-auto">Centang dokumen yang ikut di bundel; pratinjaunya langsung tampil di bawah.</span>
+                <span className="form-ket mr-auto">Centang dokumen yang ikut di bundel; pratinjaunya langsung tampil di bawah. Judul, surat, dan catatan bisa diketik langsung di kertas.</span>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => ubahCentang(kunciPilihan, true)}>Centang semua</button>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => ubahCentang(kunciPilihan, false)}>Kosongkan</button>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={pilihanAwal}>Pilihan awal</button>
@@ -159,7 +161,8 @@ export function HalamanLaporan() {
             {tab === 'perencanaan' && <TombolEksporRab proyekId={proyekId} jadwal={qG.data.jadwal} tanggalMulai={p.tanggal_mulai} durasiHari={p.durasi_hari} />}
             {tab === 'keuangan' && <Link to={`/proyek/${proyekId}/keuangan/cetak`} className="btn btn-sm btn-ghost">Kuitansi, bukti &amp; transport</Link>}
             {tab === 'keuangan' && <Link to={`/proyek/${proyekId}/pbj`} className="btn btn-sm btn-ghost">Dokumen PBJ</Link>}
-            <button type="button" className="btn btn-primary ml-auto" disabled={!ikut.length} onClick={() => void cetakArea(judulBerkas)}>Cetak PDF</button>
+            <button type="button" className="btn ml-auto" onClick={() => setMaster(true)}>Master TTD</button>
+            <button type="button" className="btn btn-primary" disabled={!ikut.length} onClick={() => void cetakArea(judulBerkas)}>Cetak PDF</button>
           </div>
         </div>
       )}
@@ -207,6 +210,7 @@ export function HalamanLaporan() {
           </AreaCetak>
         </>
       )}
+      {master && <MasterTtd proyekId={proyekId} onTutup={() => setMaster(false)} />}
     </section>
   )
 }

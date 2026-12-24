@@ -1,26 +1,58 @@
-import type { PejabatProyek, PeranPejabat } from '../../lib/db-types'
+import type { CSSProperties, ReactNode } from 'react'
+import type { PejabatProyek } from '../../lib/db-types'
 import { formatTanggal } from '../../lib/format'
+import { keKolomBlok, UKURAN_BAWAAN, type KolomBlok, type UkuranTtd } from './atur-core'
+import { useAtur, useLokasiDokumen } from './AturDokumen'
+import { TeksUbah } from './TeksUbah'
 
 interface Props {
-  /** peran = pejabat sekolah dari pejabat_proyek; nama = penanda tangan lain (mis. pengawas dari daftar anggota). */
-  kolom: { judul: string; peran?: PeranPejabat; nama?: string; nip?: string; pengantar?: string }[]
+  /** Susunan bawaan. peran = pejabat sekolah dari pejabat_proyek; nama = penanda tangan lain (mis. pengawas dari daftar anggota). */
+  kolom: KolomBlok[]
   pejabat: PejabatProyek[]
   lokasi?: string
   tanggal?: string
+  /** Pembeda bila satu dokumen punya beberapa blok dengan penanda tangan berbeda. */
+  bagian?: string
 }
 
-export function BlokTandaTangan({ kolom, pejabat, lokasi, tanggal }: Props) {
+/** Blok tanda tangan dokumen. Di halaman cetak susunannya mengikuti Atur TTD jenis dokumen itu. */
+export function BlokTandaTangan(p: Props) {
+  return useAtur() ? <BlokTerhubung {...p} /> : <Blok {...p} tempat={tempat(p)} />
+}
+
+const tempat = (p: Props) => [p.lokasi, p.tanggal ? formatTanggal(p.tanggal) : ''].filter(Boolean).join(', ')
+
+function BlokTerhubung(p: Props) {
+  const atur = useAtur()!
+  const l = useLokasiDokumen()
+  if (!l) return <Blok {...p} tempat={tempat(p)} />
+  const dokumen = p.bagian ? `${l.dokumen}-${p.bagian}` : l.dokumen
+  const s = atur.susunan(dokumen)
+  const diatur = atur.sedangDiatur === dokumen
   return (
-    <div className="ttd">
-      {(lokasi || tanggal) && (
-        <p className="ttd-tempat">{[lokasi, tanggal ? formatTanggal(tanggal) : ''].filter(Boolean).join(', ')}</p>
+    <div data-blok-ttd className={diatur ? 'ttd-diatur' : undefined} aria-busy={atur.muat || undefined}>
+      {atur.boleh(dokumen) && (
+        <div className="no-print ttd-atur">
+          <button type="button" className="btn btn-sm" aria-pressed={diatur} onClick={(e) => atur.aturTtd({ dokumen, bawaan: p.kolom, blok: e.currentTarget.closest('[data-blok-ttd]') })}>Atur TTD</button>
+        </div>
       )}
+      <Blok {...p} kolom={s ? keKolomBlok(s.kolom, p.kolom, atur.sumber) : p.kolom} ukuran={s?.ukuran}
+        tempat={tempat(p) && <TeksUbah kunci={`tempat-tanggal${p.bagian ? `-${p.bagian}` : ''}`} awal={tempat(p)} label="Tempat dan tanggal tanda tangan" />} />
+    </div>
+  )
+}
+
+function Blok({ kolom, pejabat, tempat, ukuran }: Pick<Props, 'kolom' | 'pejabat'> & { tempat: ReactNode; ukuran?: UkuranTtd }) {
+  const gaya = { '--ttd-ruang': `${ukuran?.ruang ?? UKURAN_BAWAAN.ruang}mm`, fontSize: ukuran?.teks && ukuran.teks !== 100 ? `${ukuran.teks / 100}em` : undefined } as CSSProperties
+  return (
+    <div className="ttd" style={gaya}>
+      {tempat && <p className="ttd-tempat">{tempat}</p>}
       <div className="ttd-kolom" style={{ gridTemplateColumns: `repeat(${kolom.length}, 1fr)` }}>
-        {kolom.map((k) => {
+        {kolom.map((k, i) => {
           const p: Pick<PejabatProyek, 'nama' | 'nip'> | undefined =
             k.peran ? pejabat.find((x) => x.peran === k.peran) : k.nama ? { nama: k.nama, nip: k.nip ?? null } : undefined
           return (
-            <div key={`${k.peran ?? ''}${k.judul}`}>
+            <div key={i}>
               {kolom.some((x) => x.pengantar) && <p>{k.pengantar ?? '\u00a0'}</p>}
               <p>{k.judul},</p>
               {/* Ruang tanda tangan basah */}

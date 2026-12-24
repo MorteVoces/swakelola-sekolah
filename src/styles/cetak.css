@@ -12,11 +12,11 @@
     box-sizing: border-box;
   }
   /* Ukuran & margin sama dengan @page di bawah dan KERTAS di kertas-core.ts, supaya pratinjau = hasil cetak */
-  .halaman-a4[data-kertas="a4p"] { width: 210mm; min-height: 297mm; zoom: var(--layar-a4p, 1); }
-  .halaman-a4[data-kertas="a4l"] { width: 297mm; min-height: 210mm; padding: 12mm; zoom: var(--layar-a4l, 1); }
-  .halaman-a4[data-kertas="f4p"] { width: 215mm; min-height: 330mm; zoom: var(--layar-f4p, 1); }
-  .halaman-a4[data-kertas="f4l"] { width: 330mm; min-height: 215mm; padding: 12mm; zoom: var(--layar-f4l, 1); }
-  .ukuran-asli .halaman-a4 { zoom: 1; }
+  .halaman-a4[data-kertas="a4p"] { width: 210mm; min-height: 297mm; --layar: var(--layar-a4p, 1); zoom: var(--layar); }
+  .halaman-a4[data-kertas="a4l"] { width: 297mm; min-height: 210mm; padding: 12mm; --layar: var(--layar-a4l, 1); zoom: var(--layar); }
+  .halaman-a4[data-kertas="f4p"] { width: 215mm; min-height: 330mm; --layar: var(--layar-f4p, 1); zoom: var(--layar); }
+  .halaman-a4[data-kertas="f4l"] { width: 330mm; min-height: 215mm; padding: 12mm; --layar: var(--layar-f4l, 1); zoom: var(--layar); }
+  .ukuran-asli .halaman-a4 { --layar: 1; zoom: 1; }
   /* Dokumentasi foto MC: 3 foto per baris berlabel pekerjaan & persen */
   .grid-foto-mc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; list-style: none; padding: 0; margin: 2mm 0; }
   .grid-foto-mc li { break-inside: avoid; }
@@ -34,6 +34,17 @@
   .halaman-a4.landscape figure > svg { max-height: 88mm; }
   .dok-tabel + p { margin-top: 2mm; }
   .halaman-a4.landscape .sampul { min-height: 175mm; }
+  /* Live edit: teks yang bisa diketik di kertas dan blok Atur TTD (tombolnya tidak tercetak) */
+  .teks-ubah { border-radius: 2px; cursor: text; white-space: inherit; }
+  .teks-ubah[aria-multiline="true"] { white-space: pre-wrap; }
+  .teks-ubah:hover { outline: 1px dashed var(--accent-line); outline-offset: 2px; }
+  .teks-ubah:focus { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+  .teks-ubah[aria-invalid="true"] { outline: 2px solid var(--danger); outline-offset: 2px; }
+  .teks-awal { font-family: var(--font-sans, sans-serif); font-weight: 400; margin-left: 2mm; vertical-align: middle; }
+  /* Tombol di kertas tetap seukuran jari walau kertasnya dikecilkan di HP */
+  .ttd-atur .btn, .teks-awal { zoom: calc(1 / var(--layar, 1)); }
+  .ttd-atur { display: flex; justify-content: flex-end; margin-top: 4mm; font-family: var(--font-sans, sans-serif); }
+  .ttd-diatur { scroll-margin-top: 84px; outline: 2px dashed var(--accent-line); outline-offset: 2mm; }
   .surat-isi > p:not(.dok-judul) { margin: 3mm 0; text-align: justify; }
   .grid-foto-lembar { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; list-style: none; padding: 0; margin: 2mm 0; }
   .grid-foto-lembar li { break-inside: avoid; }
@@ -60,7 +71,7 @@
   /* Baris jabatan, ruang, nama sejajar antarkolom walau jabatannya dua baris */
   .ttd-kolom { display: grid; column-gap: 8mm; text-align: center; }
   .ttd-kolom > div { display: grid; grid-row: span 5; grid-template-rows: subgrid; }
-  .ttd-ruang { height: 22mm; display: flex; align-items: center; justify-content: center; }
+  .ttd-ruang { height: var(--ttd-ruang, 22mm); display: flex; align-items: center; justify-content: center; }
   .ttd-nama { font-weight: 700; text-decoration: underline; }
 
   .dok-judul { text-align: center; font-weight: 700; font-size: 13pt; margin: 4mm 0; }
@@ -118,6 +129,7 @@
 .cetak-ukur .no-print { display: none !important; }
 
 @media print {
+  .teks-ubah, .ttd-diatur { outline: none !important; }
   html, body { background: var(--paper) !important; height: auto; }
   .no-print, .cetak-sembunyi, .lembar-lewat { display: none !important; }
   /* Induk area cetak jadi blok biasa: di dalam flex/overflow, halaman lanskap & F4 tidak mendapat kertasnya sendiri */
