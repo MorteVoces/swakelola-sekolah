@@ -1,5 +1,5 @@
 // Panel cetak per peran (ala RumpakaSupervisor): tab jenis laporan, dokumen per tab, dan URL bundel beberapa dokumen.
-import type { Jabatan } from '../../lib/db-types'
+import type { Jabatan, StatusCcoDok } from '../../lib/db-types'
 import { formatTanggal } from '../../lib/format'
 import { rentangMinggu } from '../pengawasan/progres-core'
 
@@ -24,7 +24,7 @@ export interface Periode {
   /** Minggu yang ikut bundel (boleh lebih dari satu). */
   minggu: number[]
   bulan: string
-  cco: { id: string; nomor: string; status: 'usulan' | 'disetujui' }[]
+  cco: { id: string; nomor: string; status: StatusCcoDok }[]
   tanggalMulai?: string | null
   /** Jumlah minggu proyek (lampiran mingguan di tab Bulanan dan Akhir). */
   jumlahMinggu?: number
@@ -127,7 +127,7 @@ export function dokumenTab(tab: TabCetak, p: Periode, o: { kerusakan?: { id: str
     case 'surat': return [
       ...susun('Berita acara', [
         ['mc0', 'BA MC 0%', 'cetak/mc0'],
-        ...p.cco.map((c): Isi => [`cco-${c.id}`, `BA CCO ${c.nomor || 'tanpa nomor'}${c.status === 'usulan' ? ' (usulan)' : ''}`, `cetak/cco/${c.id}`]),
+        ...p.cco.filter((c) => c.status !== 'draf').map((c): Isi => [`cco-${c.id}`, `BA CCO ${c.nomor || 'tanpa nomor'}${c.status === 'usulan' ? ' (usulan)' : ''}`, `cetak/cco/${c.id}`]),
         ['bast-p2sp', 'BAST P2SP → Kepala Sekolah', 'cetak/sekolah/bast/p2sp'], ['bast-dinas', 'BAST Kepala Sekolah → PPK', 'cetak/sekolah/bast/dinas'],
       ]),
       ...susun('Laporan sekolah', [
@@ -138,6 +138,7 @@ export function dokumenTab(tab: TabCetak, p: Periode, o: { kerusakan?: { id: str
       ...susun('Buku', [
         ...(p.bulan ? (['bku', 'tunai', 'bank', 'pajak'] as const).map((j): Isi => [j, { bku: 'Buku kas umum', tunai: 'Buku kas tunai', bank: 'Buku bank', pajak: 'Buku pajak' }[j], `keuangan/cetak/buku/${j}/${p.bulan}`]) : []),
         ['material', 'Buku material', 'keuangan/cetak/material'],
+        ...(p.bulan ? [['semua-kuitansi', 'Semua kuitansi bulan ini', `keuangan/cetak/semua-kuitansi/${p.bulan}`] as Isi] : []),
       ]),
       ...susun('Laporan', [
         ...(p.bulan ? [['upah', 'Upah & HOK', `keuangan/cetak/upah/${p.bulan}`] as Isi] : []),

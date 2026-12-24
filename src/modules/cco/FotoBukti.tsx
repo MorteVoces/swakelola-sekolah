@@ -4,7 +4,9 @@ import type { SumberFoto } from '../../lib/db-types'
 import { tambahKeAntrean } from '../pengawasan/antrean-foto'
 import { GambarLokal, useAntreanProyek } from '../pengawasan/AntreanProyek'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
-import { aturItemFoto } from '../pengawasan/api-galeri'
+import { pakaiItem } from '../pengawasan/api-galeri'
+import { itemPakai } from '../pengawasan/galeri-grup-core'
+import { LepasPakai } from '../pengawasan/LepasPakai'
 import { siapkanFoto } from '../pengawasan/kompres'
 import { PilihDariGaleri, teksFoto, UbinFoto } from '../pengawasan/PilihDariGaleri'
 import { PilihFile } from '../pengawasan/PilihFile'
@@ -16,7 +18,7 @@ export function FotoBukti({ proyekId, item, pengunggah, tanggalLaporan }: {
   pengunggah?: string
   tanggalLaporan: ReadonlySet<string>
 }) {
-  const foto = (useFoto(proyekId).data ?? []).filter((f) => f.rab_item_id === item.id)
+  const foto = (useFoto(proyekId).data ?? []).filter((f) => itemPakai(f).includes(item.id))
   const url = useUrlTanda(foto.map((f) => f.path_thumb)).data
   const antre = useAntreanProyek(proyekId).filter((a) => a.tag.rab_item_id === item.id)
   const [proses, setProses] = useState(false)
@@ -39,7 +41,7 @@ export function FotoBukti({ proyekId, item, pengunggah, tanggalLaporan }: {
       <h3 className="font-semibold text-sm">Foto bukti item ini <span className="badge num">{foto.length} foto</span></h3>
       {foto.length + antre.length > 0 ? (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-          {foto.map((f) => <li key={f.id}><UbinFoto src={url?.get(f.path_thumb)} alt={teksFoto(f)} /></li>)}
+          {foto.map((f) => <li key={f.id}><UbinFoto src={url?.get(f.path_thumb)} alt={teksFoto(f)} />{pengunggah && f.rab_item_id !== item.id && <LepasPakai proyekId={proyekId} foto={f} cocok={(k) => k.rab_item_id === item.id} />}</li>)}
           {antre.map((a) => <li key={a.id}><GambarLokal id={a.id} alt="Foto sedang dikirim" /><span className="badge info">Sedang dikirim</span></li>)}
         </ul>
       ) : <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada foto untuk item ini.</p>}
@@ -56,9 +58,8 @@ export function FotoBukti({ proyekId, item, pengunggah, tanggalLaporan }: {
       )}
       {galat.length > 0 && <ul role="alert">{galat.map((g, i) => <li key={i} className="field-error">{g}</li>)}</ul>}
       {pilih && (
-        <PilihDariGaleri proyekId={proyekId} judul={`Foto bukti ${item.uraian}`} tanggalLaporan={tanggalLaporan} kecuali={(f) => f.rab_item_id === item.id}
-          pindah={(f) => !!f.rab_item_id} teksPindah={(n) => `${n} foto akan pindah dari item lain ke item ini.`}
-          onPakai={(ids) => aturItemFoto(ids, item.id, item.menu_id)} onTutup={() => setPilih(false)} />
+        <PilihDariGaleri proyekId={proyekId} judul={`Foto bukti ${item.uraian}`} tanggalLaporan={tanggalLaporan} kecuali={(f) => itemPakai(f).includes(item.id)}
+          onPakai={(ids) => pakaiItem(proyekId, ids, item.id, item.menu_id)} onTutup={() => setPilih(false)} />
       )}
     </section>
   )

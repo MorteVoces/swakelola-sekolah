@@ -21,6 +21,7 @@ import { PilihFile } from './PilihFile'
 import { useFotoGrup } from './api-galeri'
 import { usePengawasan } from './api-pengawasan'
 import { useProyek } from '../proyek/api'
+import { useCco } from '../cco/api-cco'
 import { jumlahMinggu } from './progres-core'
 
 type Tampilan = 'grup' | 'semua' | 'kategori'
@@ -55,6 +56,8 @@ export function HalamanGaleri() {
   const harian = usePengawasan(proyekId).data?.harian
   const tanggalLaporan = useMemo(() => harian && new Set(harian.map((h) => h.tanggal)), [harian])
   const grupFoto = useFotoGrup(proyekId).data ?? { grup: [], isi: [] }
+
+  const cco = useCco(proyekId).data?.cco ?? []
 
   const tl = !!pengguna?.team_leader
   const bolehUnggah = bisa({ teamLeader: tl, jabatan }, 'unggah_foto')
@@ -185,7 +188,7 @@ export function HalamanGaleri() {
             </section>
           )}
           <GaleriPintar proyekId={proyekId} foto={tampil} url={url} mulai={proyek?.tanggal_mulai ?? null} nMinggu={jumlahMinggu(proyek?.durasi_hari ?? 120)}
-            menu={menu} item={item} grup={grupFoto} tanggalLaporan={tanggalLaporan} boleh={bolehUnggah} tampilan={tampilan}
+            menu={menu} item={item} grup={grupFoto} cco={cco} tanggalLaporan={tanggalLaporan} boleh={bolehUnggah} tampilan={tampilan}
             label={(f) => label(f.tahap, f.menu_id, f.keterangan)} onBuka={setBuka} />
         </div>
       ) : modePulau ? (
@@ -239,7 +242,7 @@ export function HalamanGaleri() {
       )}
 
       {buka && (
-        <DetailFoto foto={buka} menu={menu} item={item}
+        <DetailFoto foto={semua.find((f) => f.id === buka.id) ?? buka} tanggalLaporan={tanggalLaporan} menu={menu} item={item}
           namaPengunggah={anggota.find((a) => a.id === buka.dibuat_oleh)?.nama ?? null}
           bolehUbah={bolehUnggah}
           bolehHapus={tl || (bolehUnggah && buka.dibuat_oleh === pengguna?.id)}

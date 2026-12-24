@@ -8,7 +8,7 @@ import { useJabatan } from '../tim/useJabatan'
 import { HalamanLogistik } from './HalamanLogistik'
 
 const data: api.DataKeuangan = {
-  transaksi: [], pajak: [], pekerja: [], hariKerja: [], transport: [], penerima: [], pelaksana: [], aktual: [],
+  transaksi: [], pajak: [], pekerja: [], hariKerja: [], transport: [], penerima: [], pelaksana: [], aktual: [], bayarUpah: [], tutup: [], nota: [],
   material: [
     { id: 'a', proyek_id: 'p1', tanggal: '2026-08-01', nama: 'Semen', satuan: 'zak', jenis: 'masuk', volume: 40, keterangan: '', nomor_bpb: '1' },
     { id: 'b', proyek_id: 'p1', tanggal: '2026-08-05', nama: 'Semen', satuan: 'zak', jenis: 'keluar', volume: 45, keterangan: 'Pondasi', nomor_bpb: '' },

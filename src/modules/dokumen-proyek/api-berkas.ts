@@ -18,12 +18,13 @@ export const useBerkas = (proyekId: string) => useQuery({
 })
 
 /** Unggah ke storage lalu catat barisnya; bila pencatatan gagal, berkas storage dibuang lagi. */
-export async function unggahBerkas(proyekId: string, file: File, folder: FolderBerkas, keterangan = '') {
+export async function unggahBerkas(proyekId: string, file: File, folder: FolderBerkas, keterangan = '', transaksiId?: string) {
   const path = pathBerkas(proyekId, crypto.randomUUID(), file.name)
   const u = await supabase.storage.from('dokumen').upload(path, file, { contentType: file.type || undefined })
   if (u.error) throw new Error(`${file.name}: ${u.error.message}`)
   const r = await supabase.from('berkas_proyek').insert({
     proyek_id: proyekId, folder, nama: file.name.slice(0, 200), path, jenis_mime: (file.type || '').slice(0, 120), ukuran_byte: file.size, keterangan,
+    ...(transaksiId ? { transaksi_id: transaksiId } : {}),
   }).select('id')
   if (r.error || !r.data?.length) {
     await supabase.storage.from('dokumen').remove([path])

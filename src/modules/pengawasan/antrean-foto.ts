@@ -37,7 +37,7 @@ export interface BerkasAntrean {
   thumb: Blob
 }
 
-export type BarisFoto = Omit<Foto, 'dibuat_oleh' | 'dibuat_pada'>
+export type BarisFoto = Omit<Foto, 'dibuat_oleh' | 'dibuat_pada' | 'pakai'>
 
 export interface PengirimApi {
   unggahBerkas(path: string, blob: Blob): Promise<void>

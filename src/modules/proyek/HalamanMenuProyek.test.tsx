@@ -35,7 +35,7 @@ vi.mock('../keuangan/api-keuangan', async (asli) => ({ ...(await asli<object>())
     { id: 't2', tanggal: '2026-09-02', jenis: 'keluar', kas: 'tunai', ke_kas: null, kategori: 'bahan', nominal: 15_000_000, uraian: 'Semen 40 sak', penerima: 'TB Maju', nomor_bukti: '' },
   ],
   pajak: [{ id: 'x', transaksi_id: 't2', jenis: 'pph22', nominal: 225_000, disetor_pada: null }],
-  pekerja: [], hariKerja: [], material: [], transport: [], penerima: [], pelaksana: [], aktual: [],
+  pekerja: [], hariKerja: [], material: [], transport: [], penerima: [], pelaksana: [], aktual: [], bayarUpah: [], tutup: [], nota: [],
 } }) }))
 vi.mock('../dokumen-sekolah/api-dokumen-sekolah', async (asli) => ({ ...(await asli<object>()), useDokumenSekolah: () => ({ data: new Map([['pendahuluan', { jenis: 'pendahuluan', nomor: '01/P2SP', tanggal: '2026-08-01' }]]) }) }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: vi.fn() }))
@@ -150,7 +150,7 @@ test('Admin (bukan TL/pengawas/perencana) melihat dashboard admin: keuangan, dok
   expect(screen.queryByRole('figure', { name: 'Kurva S rencana dan realisasi' })).toBeNull()
   const kartu = (judul: string) => screen.getByRole('heading', { name: judul }).closest('.card') as HTMLElement
   expect(kartu('Dana masuk')).toHaveTextContent('Rp 210.000.000,00')
-  expect(kartu('Saldo kas')).toHaveTextContent('Rp 195.000.000,00')
+  expect(kartu('Saldo buku kas')).toHaveTextContent('Rp 195.225.000,00')
   expect(kartu('Dokumen administrasi')).toHaveTextContent('1 dari 4')
   expect(screen.getByRole('figure', { name: 'Arus kas per bulan' })).toBeInTheDocument()
   expect(screen.getByRole('figure', { name: 'Pengeluaran per kategori' })).toBeInTheDocument()

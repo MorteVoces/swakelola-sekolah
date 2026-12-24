@@ -90,6 +90,13 @@ export function hitungRab(baris: BarisRab[]): HasilRab {
   return { baris: hasil, perMenu, total, lengkap: hasil.every((h) => h.jumlah !== null), bobot }
 }
 
+/** Biaya langsung per satuan pekerjaan menurut jenis sumber daya (perbandingan saja, tidak dibulatkan). */
+export function biayaPerJenis(b: Pick<BarisRab, 'komponen'>): Record<JenisSumberDaya, number> {
+  const per: Record<JenisSumberDaya, number> = { bahan: 0, upah: 0, alat: 0 }
+  for (const k of b.komponen) if (k.harga !== null) per[k.jenis] += Number(kali(k.koefisien, dariRupiah(k.harga)))
+  return per
+}
+
 export interface Kebutuhan {
   sumber_daya_id: string
   kode: string

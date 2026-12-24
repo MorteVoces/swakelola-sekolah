@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ambilSemua } from '../../lib/ambil-semua'
+import type { StatusCcoDok } from '../../lib/db-types'
 import { supabase } from '../../lib/supabase'
 
 const cek = <T>(r: { data: T | null; error: { message: string } | null }): T => {
@@ -7,7 +8,7 @@ const cek = <T>(r: { data: T | null; error: { message: string } | null }): T => 
   return r.data as T
 }
 
-export interface Cco { id: string; proyek_id: string; nomor: string; tanggal: string; alasan: string; status: 'usulan' | 'disetujui' }
+export interface Cco { id: string; proyek_id: string; nomor: string; tanggal: string; alasan: string; status: StatusCcoDok }
 export interface CcoItem {
   id: string; cco_id: string; proyek_id: string; rab_item_id: string | null; uraian: string; satuan: string
   volume_semula: number; volume_menjadi: number; harga_satuan: number
@@ -27,8 +28,10 @@ export async function ambilCco(proyekId: string): Promise<{ cco: Cco[]; item: Cc
 }
 export const useCco = (proyekId: string) => useQuery({ queryKey: ['cco', proyekId], queryFn: () => ambilCco(proyekId) })
 
-/** CCO beserta itemnya dalam satu transaksi database (simpan_cco). */
-export async function simpanCco(c: Omit<Cco, 'id' | 'status'> & { id?: string }, item: Omit<CcoItem, 'id' | 'cco_id' | 'proyek_id'>[]) {
+/** Isian CCO yang disimpan; `foto` = semua id foto lampiran, tidak dikirim = foto lama dibiarkan. */
+export type CcoSimpan = Omit<Cco, 'id' | 'status'> & { id?: string; status: 'draf' | 'usulan'; foto?: string[] }
+/** CCO beserta item dan fotonya dalam satu transaksi database (simpan_cco). */
+export async function simpanCco(c: CcoSimpan, item: Omit<CcoItem, 'id' | 'cco_id' | 'proyek_id'>[]) {
   cek(await supabase.rpc('simpan_cco', { p: { ...c, item } }))
 }
 export async function setujuiCco(id: string) {

@@ -7,6 +7,9 @@ import { angkaRupiah, formatRupiah, formatTanggal } from '../../lib/format'
 import { GrafikBatang } from '../../lib/GrafikBatang'
 import { useDokumenSekolah, type JenisDokSekolah } from '../dokumen-sekolah/api-dokumen-sekolah'
 import { useKeuangan } from '../keuangan/api-keuangan'
+import { namaBulan } from '../keuangan/TabTutup'
+import { akhirBulan, ditutupSampai, periksaBulan } from '../keuangan/tutup-core'
+import { hariIniIso } from '../pengawasan/ringkas'
 import { LABEL_KATEGORI_TRX, type KategoriTrx } from '../keuangan/keuangan-core'
 import { arusKas, arusKasBulanan, pengeluaranPerKategori, perhatianAdmin } from './dashboard-core'
 
@@ -28,12 +31,16 @@ export function DashboardAdmin({ proyek }: { proyek: Proyek }) {
   const qK = useKeuangan(proyek.id)
   const qD = useDokumenSekolah(proyek.id)
   const d = qK.data
-  const kas = d ? arusKas(d.transaksi) : null
+  const kas = d ? arusKas(d.transaksi, d.pajak) : null
   const bulanan = d ? arusKasBulanan(d.transaksi) : []
   const kategori = d ? pengeluaranPerKategori(d.transaksi) : []
-  const perhatian = d ? perhatianAdmin({ transaksi: d.transaksi, pajak: d.pajak }) : []
+  // Bulan selesai paling awal yang bukunya belum ditutup
+  const kunci = d ? ditutupSampai(d.tutup) : null
+  const bulanTutup = bulanan.map((b) => b.bulan).find((b) => akhirBulan(b) <= hariIniIso() && (!kunci || akhirBulan(b) > kunci))
+  const kurang = d && bulanTutup ? periksaBulan(d, bulanTutup).filter((c) => !c.beres).length : 0
+  const perhatian = d ? perhatianAdmin({ transaksi: d.transaksi, pajak: d.pajak, belumLengkap: bulanTutup && kurang ? { bulan: namaBulan(bulanTutup), jumlah: kurang } : null }) : []
   const terakhir = d ? [...d.transaksi].sort((a, b) => b.tanggal.localeCompare(a.tanggal)).slice(0, 5) : []
-  const dokTerisi = JENIS_DOK.filter((j) => qD.data?.get(j)?.nomor?.trim()).length
+  const dokTerisi = JENIS_DOK.filter((j) => { const x = qD.data?.get(j); return x?.nomor?.trim() && x.tanggal }).length
   const Besar = ({ children }: { children: ReactNode }) => <p className="num font-semibold angka-sedang">{children}</p>
 
   return (
@@ -50,9 +57,9 @@ export function DashboardAdmin({ proyek }: { proyek: Proyek }) {
       <div className="grid gap-3 sm:gap-4 grid-cols-2 xl:grid-cols-4">
         <Kartu judul="Dana masuk">{kas ? <Besar>{formatRupiah(kas.masuk)}</Besar> : <Kerangka />}</Kartu>
         <Kartu judul="Dana keluar">{kas ? <Besar>{formatRupiah(kas.keluar)}</Besar> : <Kerangka />}</Kartu>
-        <Kartu judul="Saldo kas">{kas ? <Besar>{formatRupiah(kas.saldo)}</Besar> : <Kerangka />}</Kartu>
+        <Kartu judul="Saldo buku kas">{kas ? <><Besar>{formatRupiah(kas.saldo)}</Besar>{kas.titipanPajak > 0 && <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Termasuk pajak belum disetor {formatRupiah(kas.titipanPajak)}</p>}</> : <Kerangka />}</Kartu>
         <Kartu judul="Dokumen administrasi">
-          {qD.data ? <><Besar>{dokTerisi} dari {JENIS_DOK.length}</Besar><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Laporan pendahuluan, kemajuan, BAST</p></> : <Kerangka />}
+          {qD.data ? <><Besar>{dokTerisi} dari {JENIS_DOK.length}</Besar><p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Nomor dan tanggalnya sudah diisi</p></> : <Kerangka />}
         </Kartu>
       </div>
 
@@ -69,6 +76,7 @@ export function DashboardAdmin({ proyek }: { proyek: Proyek }) {
           {!d ? <Kerangka /> : perhatian.length === 0 ? <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Administrasi keuangan rapi.</p> : (
             <ul className="space-y-1" aria-label="Perlu perhatian admin">{perhatian.map((x) => <li key={x}><span className="badge warn">{x}</span></li>)}</ul>
           )}
+          {bulanTutup && <Link to={`/proyek/${proyek.id}/keuangan?tab=tutup`} className="btn btn-sm">Tutup buku {namaBulan(bulanTutup)}</Link>}
         </div>
       </div>
 

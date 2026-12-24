@@ -15,7 +15,7 @@ import { bacaAntreanHarian, bacaGagalHarian, hapusGagalHarian, kirimAntreanHaria
 import { mingguKe } from './progres-core'
 import { hariIniIso, ringkasProgres, volumeKontrak } from './ringkas'
 import { useCco } from '../cco/api-cco'
-import { tanggalFoto } from './galeri-grup-core'
+import { tanggalPakai } from './galeri-grup-core'
 import { useFoto } from './api-foto'
 import { DaftarMinggu } from './DaftarMinggu'
 import { semingguDari, statusHari } from './harian-core'
@@ -89,7 +89,7 @@ export function HalamanHarian() {
   const segarkan = () => qc.invalidateQueries({ queryKey: ['pengawasan', proyekId] })
   const urut = [...data.harian].sort((a, b) => b.tanggal.localeCompare(a.tanggal))
   const fotoPerTanggal = new Map<string, number>()
-  for (const f of qF.data ?? []) { const t = tanggalFoto(f); fotoPerTanggal.set(t, (fotoPerTanggal.get(t) ?? 0) + 1) }
+  for (const f of qF.data ?? []) for (const t of tanggalPakai(f)) fotoPerTanggal.set(t, (fotoPerTanggal.get(t) ?? 0) + 1)
   const buka = (tanggal: string, salinDari?: string) => { setPesan(null); setBanyak(false); setAktif(tanggal); setForm((f) => ({ tanggal, salinDari, n: f.n + 1 })) }
   const ring = qR.data?.komponen ? ringkasProgres(qR.data, data, proyek, hariIni, qC.data ? volumeKontrak(qC.data.cco, qC.data.item) : undefined) : null
   const itemHarian: ItemHarian[] = ring

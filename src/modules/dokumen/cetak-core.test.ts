@@ -20,7 +20,7 @@ test('dokumen per tab memakai periode terpilih; kerusakan opsional; CCO per nomo
   expect(dokumenTab('harian', { ...periode, tanggal: '' })).toEqual([])
   expect(dokumenTab('keuangan', periode).map((d) => d.path)).toEqual([
     'keuangan/cetak/buku/bku/2026-08', 'keuangan/cetak/buku/tunai/2026-08', 'keuangan/cetak/buku/bank/2026-08', 'keuangan/cetak/buku/pajak/2026-08',
-    'keuangan/cetak/material', 'keuangan/cetak/upah/2026-08', 'cetak/kebutuhan', 'keuangan/cetak/anggaran', 'keuangan/cetak/lpj',
+    'keuangan/cetak/material', 'keuangan/cetak/semua-kuitansi/2026-08', 'keuangan/cetak/upah/2026-08', 'cetak/kebutuhan', 'keuangan/cetak/anggaran', 'keuangan/cetak/lpj',
   ])
   expect(dokumenTab('surat', periode).map((d) => d.label)).toContain('BA CCO CCO-01')
   expect(dokumenTab('akhir', periode).filter((d) => d.bawaan).map((d) => d.kunci))
@@ -59,4 +59,10 @@ test('minggu yang menyentuh satu bulan dan hari terakhir bulan', () => {
   expect(mingguDalamBulan('2026-08-03', 6, '2026-09')).toEqual([5, 6])
   expect(akhirBulan('2028-02')).toBe('2028-02-29')
   expect(akhirBulan('2026-12')).toBe('2026-12-31')
+})
+
+test('draf CCO tidak masuk daftar cetak; usulan ditandai', () => {
+  const isi = JSON.stringify(dokumenTab('surat', { ...periode, cco: [{ id: 'd1', nomor: 'CCO-02', status: 'draf' }, { id: 'u1', nomor: 'CCO-03', status: 'usulan' }] }))
+  expect(isi).not.toContain('CCO-02')
+  expect(isi).toContain('BA CCO CCO-03 (usulan)')
 })

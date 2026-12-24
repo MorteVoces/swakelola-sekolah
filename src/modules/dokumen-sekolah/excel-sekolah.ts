@@ -197,13 +197,21 @@ export async function bastKeExcel(d: ReturnType<typeof susunBast>): Promise<Arra
   const awal = r
   d.baris.forEach((b, i) => {
     const x = ws.getRow(r++)
-    x.values = [i + 1, b.uraian, b.progres == null ? '' : b.progres / 100, b.nilai, 'Baik']
+    x.values = [i + 1, b.uraian, b.progres == null ? '' : b.progres / 100, b.nilai, b.kondisi]
     x.getCell(3).numFmt = '0.00%'; x.getCell(4).numFmt = '#,##0'
     for (let c = 1; c <= 5; c++) x.getCell(c).border = garis
   })
+  // Dengan PPN: jumlah pekerjaan, PPN, dan pembulatan ditulis dulu; nilai akhir = penjumlahannya
+  d.rincian.forEach((x, i) => {
+    const b = ws.getRow(r++)
+    b.getCell(2).value = x.label
+    b.getCell(4).value = i === 0 ? { formula: `SUM(D${awal}:D${r - 2})`, result: x.nilai } : x.nilai
+    b.getCell(4).numFmt = '#,##0'
+    for (let c = 1; c <= 5; c++) b.getCell(c).border = garis
+  })
   const j = ws.getRow(r++)
-  j.getCell(2).value = 'Jumlah'; j.font = tebal
-  j.getCell(4).value = { formula: `SUM(D${awal}:D${r - 2})`, result: d.total }
+  j.getCell(2).value = d.rincian.length ? 'Nilai akhir' : 'Jumlah'; j.font = tebal
+  j.getCell(4).value = { formula: `SUM(D${d.rincian.length ? r - 1 - d.rincian.length : awal}:D${r - 2})`, result: d.total }
   j.getCell(4).numFmt = '#,##0'
   for (let c = 1; c <= 5; c++) j.getCell(c).border = garis
   gabung(ws, `A${r}:E${r++}`, d.terbilang, { italic: true })

@@ -7,8 +7,9 @@ import { formatTanggal } from '../../lib/format'
 import { tambahKeAntrean } from './antrean-foto'
 import { GambarLokal, useAntreanProyek } from './AntreanProyek'
 import { useFoto, useUrlTanda } from './api-foto'
-import { aturTanggalLaporan } from './api-galeri'
-import { tanggalFoto } from './galeri-grup-core'
+import { pakaiTanggal } from './api-galeri'
+import { LepasPakai } from './LepasPakai'
+import { tanggalFoto, tanggalPakai } from './galeri-grup-core'
 import { siapkanFoto } from './kompres'
 import { PilihDariGaleri, teksFoto, UbinFoto } from './PilihDariGaleri'
 import { PilihFile } from './PilihFile'
@@ -22,7 +23,7 @@ export function tanggalLokal(iso: string | null): string {
 
 export function useFotoTanggal(proyekId: string, tanggal: string, batas = 12) {
   const f = useFoto(proyekId)
-  const semua = (f.data ?? []).filter((x) => tanggalFoto(x) === tanggal)
+  const semua = (f.data ?? []).filter((x) => tanggalPakai(x).includes(tanggal))
   const foto = semua.slice(0, batas)
   const url = useUrlTanda(foto.map((x) => x.path_thumb)).data
   return { foto, url, jumlah: semua.length }
@@ -46,7 +47,8 @@ export function FotoTanggal({ proyekId, tanggal, pengunggah, tanggalLaporan, ite
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{jumlah ? <><span className="num">{jumlah}</span> foto untuk tanggal ini.</> : 'Belum ada foto untuk tanggal ini.'}</p>
       {foto.length > 0 && (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-          {foto.map((x) => <li key={x.id}><UbinFoto src={url?.get(x.path_thumb)} alt={teksFoto(x)} />{x.keterangan && <span className="block truncate text-xs" style={{ color: 'var(--text-secondary)' }}>{x.keterangan}</span>}</li>)}
+          {foto.map((x) => <li key={x.id}><UbinFoto src={url?.get(x.path_thumb)} alt={teksFoto(x)} />{x.keterangan && <span className="block truncate text-xs" style={{ color: 'var(--text-secondary)' }}>{x.keterangan}</span>}
+            {pengunggah && tanggalFoto(x) !== tanggal && <LepasPakai proyekId={proyekId} foto={x} cocok={(k) => k.tanggal === tanggal} />}</li>)}
         </ul>
       )}
       {pengunggah && <TambahFoto proyekId={proyekId} tanggal={tanggal} pengunggah={pengunggah} tanggalLaporan={tanggalLaporan ?? new Set()} item={item} />}
@@ -106,9 +108,8 @@ function TambahFoto({ proyekId, tanggal, pengunggah, tanggalLaporan, item }: {
       </div>
       {galat.length > 0 && <ul role="alert">{galat.map((g, i) => <li key={i} className="field-error">{g}</li>)}</ul>}
       {pilihGaleri && (
-        <PilihDariGaleri proyekId={proyekId} judul={`Foto untuk laporan ${formatTanggal(tanggal)}`} tanggalLaporan={tanggalLaporan} kecuali={(f) => tanggalFoto(f) === tanggal}
-          pindah={(_, dipakai) => dipakai.some((p) => p.startsWith('Harian'))} teksPindah={(n) => `${n} foto akan pindah dari laporan tanggal lain ke tanggal ini.`}
-          onPakai={(ids) => aturTanggalLaporan(ids, tanggal)} onTutup={() => setPilihGaleri(false)} />
+        <PilihDariGaleri proyekId={proyekId} judul={`Foto untuk laporan ${formatTanggal(tanggal)}`} tanggalLaporan={tanggalLaporan} kecuali={(f) => tanggalPakai(f).includes(tanggal)}
+          onPakai={(ids) => pakaiTanggal(proyekId, ids, tanggal)} onTutup={() => setPilihGaleri(false)} />
       )}
     </>
   )

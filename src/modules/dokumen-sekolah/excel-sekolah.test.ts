@@ -51,7 +51,7 @@ test('laporan kemajuan: pernyataan KS dan lampiran foto berpasangan 0% & ≥50%'
 
 test('BAST: pihak, rincian nilai akhir, total rumus SUM dan terbilang', async () => {
   const d = susunBast({ proyek, pejabat, menu, pihak: 'p2sp', nilaiAkhir: { perMenu: new Map([['m1', 119e6], ['m2', 80e6]]), pekerjaanBaru: 0, total: 199e6 },
-    progresMenu: new Map([['m1', 100], ['m2', 100]]), cco: null, dok: { nomor: 'BAST/01', tanggal: '2026-11-30' } })
+    progresMenu: new Map([['m1', 100], ['m2', 100]]), progres: 100, cco: null, dok: { nomor: 'BAST/01', tanggal: '2026-11-30' } })
   const wb = await buka(await bastKeExcel(d))
   const ws = wb.worksheets[0]
   expect(teks(ws)).toEqual(expect.arrayContaining(['BERITA ACARA SERAH TERIMA HASIL PEKERJAAN', 'Nomor: BAST/01', 'PIHAK PERTAMA', 'PIHAK KEDUA', d.terbilang]))

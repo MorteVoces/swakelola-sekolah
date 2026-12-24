@@ -3,6 +3,7 @@
 import type { KategoriMenu, PejabatProyek, PeranPejabat, Proyek } from '../../lib/db-types'
 import { formatRupiah, formatTanggal } from '../../lib/format'
 import { kalimatTanggal, terbilang } from '../../lib/terbilang'
+import { BUKTI_RESMI } from '../keuangan/bukti-core'
 import { untukPembayaran } from '../keuangan/kuitansi-core'
 import { LABEL_KATEGORI } from '../ahsp-rab/rab-tabel-core'
 import { bantuanPerKategori, direktoratPemberi, URUT_KATEGORI } from './sekolah-core'
@@ -28,13 +29,13 @@ export interface DataKuitansi {
 
 export function susunKuitansi(o: {
   proyek: Proyek; pejabat: PejabatProyek[]; nomorBuku: string
-  trx: { tanggal: string; uraian: string; nominal: number; penerima: string; kode_rekening?: string; kode_kegiatan?: string; penerima_wakil?: string; penerima_jabatan?: string }
+  trx: { tanggal: string; uraian: string; nominal: number; penerima: string; kategori?: string; kode_rekening?: string; kode_kegiatan?: string; penerima_wakil?: string; penerima_jabatan?: string }
 }): DataKuitansi {
   const { proyek: p, trx: t } = o
   return {
-    judul: 'KUITANSI BOSP', nomorBuku: o.nomorBuku, kodeRekening: t.kode_rekening ?? '', kodeKegiatan: t.kode_kegiatan ?? '',
-    dari: `Bendahara ${p.nama_sekolah}`, nominal: t.nominal, terbilang: terbilang(t.nominal),
-    untuk: untukPembayaran({ uraian: t.uraian, kode_rekening: t.kode_rekening ?? '' }, p.tahun_anggaran),
+    judul: BUKTI_RESMI.judul, nomorBuku: o.nomorBuku, kodeRekening: t.kode_rekening ?? '', kodeKegiatan: t.kode_kegiatan ?? '',
+    dari: BUKTI_RESMI.pembayar(p.nama_sekolah), nominal: t.nominal, terbilang: terbilang(t.nominal),
+    untuk: untukPembayaran({ uraian: t.uraian, kode_rekening: t.kode_rekening ?? '', kategori: t.kategori }, p.tahun_anggaran),
     tempatTanggal: tempat(p, t.tanggal), penerima: t.penerima,
     bendahara: orang(o.pejabat, 'bendahara'), wakil: { nama: t.penerima_wakil ?? '', jabatan: t.penerima_jabatan ?? '' },
     mengetahui: `Kepala ${p.nama_sekolah}`, kepala: orang(o.pejabat, 'kepala_sekolah'),
@@ -45,11 +46,14 @@ export function susunKuitansi(o: {
 export function susunPendahuluan(o: {
   proyek: Proyek; pejabat: PejabatProyek[]; menu: Menu[]; nilai: Map<string, number>
   danaMasuk: { tanggal: string; nominal: number } | null; pengawas: string | undefined
+  /** Jumlah, PPN, pembulatan; kosong bila nilai kontrak = jumlah pekerjaan. */
+  rincian?: { label: string; nilai: number }[]; total?: number
 }) {
   const p = o.proyek
+  const bantuan = bantuanPerKategori(o.menu, o.nilai)
   return {
     identitas: [['Nama Sekolah', p.nama_sekolah], ['NPSN', p.npsn], ['Kab/Kota', p.kabupaten ?? ''], ['Provinsi', p.provinsi ?? '']] as [string, string][],
-    bantuan: bantuanPerKategori(o.menu, o.nilai),
+    bantuan: { ...bantuan, rincian: o.rincian ?? [], total: o.total ?? bantuan.total },
     isian: [
       ['Tanggal Perjanjian Kerja Sama', p.tanggal_pks ? formatTanggal(p.tanggal_pks) : TITIK],
       ['Nomor Perjanjian Kerja Sama', p.nomor_pks || TITIK],
@@ -96,7 +100,9 @@ export interface Pihak { nama: string; nip: string | null; jabatan: string; alam
 export function susunBast(o: {
   proyek: Proyek; pejabat: PejabatProyek[]; menu: Menu[]; pihak: 'p2sp' | 'dinas'
   nilaiAkhir: { perMenu: Map<string, number>; pekerjaanBaru: number; total: number }
-  progresMenu: Map<string, number>; cco: { nomor: string; tanggal: string } | null; dok: Dok
+  /** Jumlah, PPN, pembulatan sebelum nilai kontrak akhir (`nilaiAkhir.total`). */
+  rincian?: { label: string; nilai: number }[]
+  progresMenu: Map<string, number>; progres: number; cco: { nomor: string; tanggal: string } | null; dok: Dok
 }) {
   const p = o.proyek
   const alamat = alamatSekolah(p)
@@ -107,16 +113,19 @@ export function susunBast(o: {
   const tgl = o.dok?.tanggal ?? null
   const dasar = [`Surat Keputusan Nomor ${p.nomor_sk || TITIK}`, `Perjanjian Kerja Sama Nomor ${p.nomor_pks || TITIK}`]
   if (o.cco) dasar.push(`Berita Acara Perubahan Pekerjaan (CCO) Nomor ${o.cco.nomor || TITIK} tanggal ${formatTanggal(o.cco.tanggal)}`)
-  const baris: { uraian: string; nilai: number; progres: number | null }[] = urutMenu(o.menu).map((m) => ({
-    uraian: `${LABEL_KATEGORI[m.kategori]} · ${m.nama} (${Number(m.jumlah)} ${m.satuan})`, nilai: o.nilaiAkhir.perMenu.get(m.id) ?? 0, progres: o.progresMenu.get(m.id) ?? 0,
+  const selesai = o.progres >= 100
+  // Pernyataan "baik dan lengkap" hanya untuk pekerjaan yang benar-benar selesai
+  const kondisi = (progres: number | null) => ((progres ?? o.progres) >= 100 ? 'Baik' : 'Belum selesai')
+  const baris: { uraian: string; nilai: number; progres: number | null; kondisi: string }[] = urutMenu(o.menu).map((m) => ({
+    kondisi: kondisi(o.progresMenu.get(m.id) ?? 0), uraian: `${LABEL_KATEGORI[m.kategori]} · ${m.nama} (${Number(m.jumlah)} ${m.satuan})`, nilai: o.nilaiAkhir.perMenu.get(m.id) ?? 0, progres: o.progresMenu.get(m.id) ?? 0,
   }))
-  if (o.nilaiAkhir.pekerjaanBaru) baris.push({ uraian: 'Pekerjaan tambah (CCO)', nilai: o.nilaiAkhir.pekerjaanBaru, progres: null })
+  if (o.nilaiAkhir.pekerjaanBaru) baris.push({ uraian: 'Pekerjaan tambah (CCO)', nilai: o.nilaiAkhir.pekerjaanBaru, progres: null, kondisi: kondisi(null) })
   return {
     judul: 'BERITA ACARA SERAH TERIMA HASIL PEKERJAAN', nomor: o.dok?.nomor || TITIK,
     pembuka: `Pada hari ini ${tgl ? kalimatTanggal(tgl) : `${TITIK} tanggal ${TITIK} bulan ${TITIK} tahun ${TITIK}`}, kami yang bertanda tangan di bawah ini:`,
     pihak1, pihak2,
-    dasar: `PIHAK PERTAMA menyerahkan hasil pekerjaan Program Revitalisasi Satuan Pendidikan ${p.nama_sekolah} Tahun Anggaran ${p.tahun_anggaran} kepada PIHAK KEDUA, dan PIHAK KEDUA telah menerima hasil pekerjaan tersebut dalam keadaan baik dan lengkap, berdasarkan ${daftarKalimat(dasar)}, dengan rincian sebagai berikut:`,
-    baris, total: o.nilaiAkhir.total, terbilang: terbilang(o.nilaiAkhir.total),
+    dasar: `PIHAK PERTAMA menyerahkan hasil pekerjaan Program Revitalisasi Satuan Pendidikan ${p.nama_sekolah} Tahun Anggaran ${p.tahun_anggaran} kepada PIHAK KEDUA, dan PIHAK KEDUA telah menerima hasil pekerjaan tersebut ${selesai ? 'dalam keadaan baik dan lengkap' : `dengan kemajuan fisik sebesar ${o.progres.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`}, berdasarkan ${daftarKalimat(dasar)}, dengan rincian sebagai berikut:`,
+    baris, rincian: o.rincian ?? [], total: o.nilaiAkhir.total, terbilang: terbilang(o.nilaiAkhir.total),
     penutup: [
       o.pihak === 'p2sp'
         ? 'Sejak Berita Acara ini ditandatangani, pemeliharaan dan pemanfaatan hasil pekerjaan menjadi tanggung jawab PIHAK KEDUA.'

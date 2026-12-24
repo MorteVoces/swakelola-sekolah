@@ -207,6 +207,16 @@ export interface RabKomponen {
 
 export type TahapFoto = 'nol' | 'dua_lima' | 'progres' | 'lima_puluh' | 'seratus'
 export type SumberFoto = 'kamera' | 'galeri'
+/** Hanya 'disetujui' yang mengubah volume kontrak; 'draf' belum diajukan. */
+export type StatusCcoDok = 'draf' | 'usulan' | 'disetujui'
+/** Pemakaian tambahan sebuah foto; satu baris satu tujuan (tanggal laporan harian, item backup volume, atau CCO). */
+export interface FotoPakai {
+  id: string
+  tanggal: string | null
+  rab_item_id: string | null
+  cco_id: string | null
+  cco?: { nomor: string; tanggal: string } | null
+}
 export interface Foto {
   id: string
   proyek_id: string
@@ -218,6 +228,8 @@ export interface Foto {
   diambil_pada: string | null
   /** Tanggal laporan harian yang memakai foto (diatur di Smart Gallery); kosong = tanggal diambil. */
   tanggal_laporan?: string | null
+  /** Pemakaian tambahan (tabel foto_pakai), dibaca bersama fotonya. */
+  pakai?: FotoPakai[]
   lat: Numerik | null
   lng: Numerik | null
   sumber: SumberFoto

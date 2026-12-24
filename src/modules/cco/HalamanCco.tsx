@@ -1,3 +1,6 @@
+import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
+import { usePengawasan } from '../pengawasan/api-pengawasan'
+import { PilihDariGaleri, teksFoto, UbinFoto } from '../pengawasan/PilihDariGaleri'
 import { aksiAda } from '../../layout/MenuAksi'
 import { tanya } from '../../layout/Tanya'
 import { PilihBaris } from '../../layout/PilihBaris'
@@ -19,7 +22,7 @@ import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { hariIniIso, itemPelaksanaan, ringkasProgres, volumeItem, volumeKontrak } from '../pengawasan/ringkas'
-import { hapusCco, setujuiCco, simpanCco, useCco, type Cco, type CcoItem } from './api-cco'
+import { hapusCco, setujuiCco, simpanCco, useCco, type Cco, type CcoItem, type CcoSimpan } from './api-cco'
 import { cekPagu, nilaiCco } from './cco-core'
 import { segmenPerItem, useBackup } from './api-backup'
 import { LABEL_STATUS_CCO, ringkasCcoTabel, statusCco, volumeBackup, type StatusCco } from './backup-core'
@@ -39,6 +42,8 @@ export function HalamanCco() {
   const qR = useRab(proyekId)
   const qC = useCco(proyekId)
   const qB = useBackup(proyekId)
+  const qF = useFoto(proyekId)
+  const harian = usePengawasan(proyekId).data?.harian
   const [ubah, setUbah] = useState<Cco | 'baru' | null>(null)
   const [galat, setGalat] = useState<string | null>(null)
   const tl = !!pengguna?.team_leader
@@ -48,7 +53,7 @@ export function HalamanCco() {
   if (!qP.data || !qR.data || !qC.data) return <GalatMuat teks="CCO tidak bisa dimuat." />
   const proyek = qP.data.proyek
   const ring = ringkasProgres(qR.data, { harian: [], kegiatan: [], jadwal: [] }, proyek, hariIniIso())
-  const segarkan = () => qc.invalidateQueries({ queryKey: ['cco', proyekId] })
+  const segarkan = () => Promise.all([qc.invalidateQueries({ queryKey: ['cco', proyekId] }), qc.invalidateQueries({ queryKey: ['foto', proyekId] })])
   /** true bila berhasil; form hanya ditutup saat berhasil supaya isian tidak hilang. */
   const jalankan = async (f: () => Promise<unknown>) => {
     setGalat(null)
@@ -66,16 +71,19 @@ export function HalamanCco() {
 
   const ccoPer = new Map(qC.data.cco.map((c) => [c.id, c]))
   const nilaiPer = (id: string) => nilaiCco(qC.data!.item.filter((x) => x.cco_id === id))
-  const bisaHapus = (c: Cco) => c.status === 'usulan' && boleh
+  /** Draf dan usulan masih bisa diubah; yang disetujui terkunci. */
+  const terbuka = (c: Cco) => c.status !== 'disetujui'
+  const bisaHapus = (c: Cco) => terbuka(c) && boleh
+  const fotoPer = (id: string) => (qF.data ?? []).filter((f) => f.pakai?.some((k) => k.cco_id === id)).map((f) => f.id)
   const setujui = async (c: Cco) => { if (await tanya('Setujui CCO ini? Setelah disetujui tidak bisa diubah.')) void jalankan(() => setujuiCco(c.id)) }
-  const hapus = async (c: Cco) => { if (await tanya('Hapus usulan CCO ini?')) void jalankan(() => hapusCco(c.id)) }
+  const hapus = async (c: Cco) => { if (await tanya(c.status === 'draf' ? 'Hapus draf CCO ini?' : 'Hapus usulan CCO ini?')) void jalankan(() => hapusCco(c.id)) }
   const hapusBanyak = async (ids: string[]) => {
     const bisa = ids.filter((id) => bisaHapus(ccoPer.get(id)!))
     const lewat = ids.length - bisa.length
-    if (!await tanya(`Hapus ${bisa.length} usulan CCO?${lewat ? ` ${lewat} CCO yang sudah disetujui dilewati.` : ''}`)) return
+    if (!await tanya(`Hapus ${bisa.length} CCO?${lewat ? ` ${lewat} CCO yang sudah disetujui dilewati.` : ''}`)) return
     const h = await satuPerSatu(bisa, hapusCco)
     await segarkan()
-    setGalat(h.gagal.length ? ringkasHasil(h, 'usulan CCO') : null)
+    setGalat(h.gagal.length ? ringkasHasil(h, 'CCO') : null)
   }
 
   return (
@@ -83,7 +91,7 @@ export function HalamanCco() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold mr-auto">CCO / adendum</h1>
       </div>
-      <p className="form-ket">Digunakan untuk: mengusulkan perubahan volume atau pekerjaan setelah RAB dikunci; Team Leader yang menyetujui.</p>
+      <p className="form-ket">Digunakan untuk: mengusulkan perubahan volume atau pekerjaan setelah RAB dikunci; Team Leader yang menyetujui. Simpan sebagai draf bila belum siap diajukan.</p>
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
         Volume baru bisa diambil dari <Link to={`/proyek/${proyekId}/backup`} className="underline">Backup volume</Link>. CCO yang disetujui terkunci. Volume, nilai, dan bobotnya langsung dipakai di dashboard, kurva S, dan laporan; pekerjaan baru ikut muncul di laporan harian dan jadwal.
       </p>
@@ -91,7 +99,7 @@ export function HalamanCco() {
       {galat && <p className="field-error" role="alert">{galat}</p>}
       {boleh && !ubah && <button type="button" className="btn btn-primary" onClick={() => setUbah('baru')}>Usulkan CCO</button>}
       {ubah && (
-        <FormCco proyekId={proyekId} awal={ubah === 'baru' ? null : ubah} item={ubah === 'baru' ? [] : qC.data.item.filter((x) => x.cco_id === ubah.id)}
+        <FormCco key={ubah === 'baru' ? 'baru' : ubah.id} proyekId={proyekId} fotoAwal={ubah === 'baru' ? [] : fotoPer(ubah.id)} fotoSiap={!!qF.data} tanggalLaporan={new Set((harian ?? []).map((h) => h.tanggal))} awal={ubah === 'baru' ? null : ubah} item={ubah === 'baru' ? [] : qC.data.item.filter((x) => x.cco_id === ubah.id)}
           menu={qR.data.menu}
           rab={[...itemKontrak].sort((a, b) => a.urutan - b.urutan).map((i) => {
             const vk = volumeItem(i, kontrak)
@@ -107,25 +115,26 @@ export function HalamanCco() {
         aksi={(id) => {
           const c = ccoPer.get(id)!
           const usulan = c.status === 'usulan'
-          return aksiAda(usulan && boleh && { label: 'Ubah', jalankan: () => setUbah(c) }, { label: 'Cetak', jalankan: () => navigate(`/proyek/${proyekId}/cetak/cco/${id}`) },
+          return aksiAda(terbuka(c) && boleh && { label: c.status === 'draf' ? 'Lanjutkan' : 'Ubah', jalankan: () => setUbah(c) }, { label: 'Cetak', jalankan: () => navigate(`/proyek/${proyekId}/cetak/cco/${id}`) },
             usulan && tl && { label: 'Setujui', jalankan: () => setujui(c) }, bisaHapus(c) && { label: 'Hapus', bahaya: true, jalankan: () => hapus(c) })
         }}
         aksiBanyak={(ids) => aksiAda(boleh && { label: 'Hapus', bahaya: true, mati: !ids.some((id) => bisaHapus(ccoPer.get(id)!)) && 'CCO yang disetujui tidak bisa dihapus', jalankan: () => void hapusBanyak(ids) })}
-        salin={{ kepala: ['Status', 'Nomor', 'Tanggal', 'Alasan', 'Tambah (Rp)', 'Kurang (Rp)'], baris: (id) => { const c = ccoPer.get(id)!; const n = nilaiPer(id); return [c.status === 'disetujui' ? 'Disetujui' : 'Usulan', c.nomor, formatTanggal(c.tanggal), c.alasan, n.tambah, n.kurang] } }}>
+        salin={{ kepala: ['Status', 'Nomor', 'Tanggal', 'Alasan', 'Tambah (Rp)', 'Kurang (Rp)'], baris: (id) => { const c = ccoPer.get(id)!; const n = nilaiPer(id); return [LABEL_DOK[c.status], c.nomor, formatTanggal(c.tanggal), c.alasan, n.tambah, n.kurang] } }}>
       {(t) => (<>
       <div className="flex justify-end">{t.tombol(true)}</div>
       {qC.data.cco.map((c) => {
         const n = nilaiPer(c.id)
+        const nFoto = fotoPer(c.id).length
         return (
           <div key={c.id} {...t.baris(c.id, 'list-row flex flex-wrap items-center gap-2')}>
             {t.centangan(c.id)}
-            <span className={`badge ${c.status === 'disetujui' ? 'ok' : 'warn'}`}>{c.status === 'disetujui' ? 'Disetujui' : 'Usulan'}</span>
-            <span className="mr-auto">{c.nomor || 'CCO'} · {formatTanggal(c.tanggal)} · {c.alasan}</span>
+            <span className={`badge ${c.status === 'disetujui' ? 'ok' : c.status === 'usulan' ? 'warn' : ''}`}>{LABEL_DOK[c.status]}</span>
+            <span className="mr-auto">{c.nomor || 'CCO'} · {formatTanggal(c.tanggal)} · {c.alasan || 'Alasan belum diisi'}{nFoto > 0 && <> · <span className="num">{nFoto}</span> foto</>}</span>
             <span className="num text-sm">+{formatRupiah(n.tambah)} / −{formatRupiah(n.kurang)}</span>
             <Link to={`/proyek/${proyekId}/cetak/cco/${c.id}`} className="btn btn-sm btn-ghost">Cetak</Link>
-            {c.status === 'usulan' && boleh && <button type="button" className="btn btn-sm" onClick={() => setUbah(c)}>Ubah</button>}
+            {terbuka(c) && boleh && <button type="button" className="btn btn-sm" onClick={() => setUbah(c)}>{c.status === 'draf' ? 'Lanjutkan' : 'Ubah'}</button>}
             {c.status === 'usulan' && tl && <button type="button" className="btn btn-sm" onClick={() => setujui(c)}>Setujui</button>}
-            {c.status === 'usulan' && boleh && <button type="button" className="btn btn-sm btn-ghost btn-danger" onClick={() => hapus(c)}>Hapus</button>}
+            {bisaHapus(c) && <button type="button" className="btn btn-sm btn-ghost btn-danger" onClick={() => hapus(c)}>Hapus</button>}
           </div>
         )
       })}
@@ -136,6 +145,7 @@ export function HalamanCco() {
   )
 }
 
+const LABEL_DOK: Record<Cco['status'], string> = { draf: 'Draf', usulan: 'Usulan', disetujui: 'Disetujui' }
 type BarisBaru = { kunci: number; uraian: string; satuan: string; volume: string; harga: string; menuId: string }
 interface ItemTabel { id: string; menu_id: string; uraian: string; satuan: string; volume: number; asli: number; harga: number; backup: number | null }
 const teksVol = (n: number) => String(Math.round(n * 1e4) / 1e4).replace('.', ',')
@@ -145,8 +155,12 @@ const salahVol = (t: string) => !Number.isFinite(keVol(t)) || keVol(t) < 0
 const KELAS_STATUS: Record<StatusCco, string> = { tetap: '', tambah: 'ok', kurang: 'warn', dihapus: 'bad', baru: 'ok' }
 
 /** Usulan CCO: hanya item yang berubah yang tampil; item lain dibuka lewat "Tampilkan semua item". */
-function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBatal, onSimpan }: {
+function FormCco({ proyekId, fotoAwal, fotoSiap, tanggalLaporan, awal, item, menu, rab, totalRab, nilaiBantuan, onBatal, onSimpan }: {
   proyekId: string
+  fotoAwal: string[]
+  /** Galeri sudah terbaca, jadi foto bisa dipilih. */
+  fotoSiap: boolean
+  tanggalLaporan: ReadonlySet<string>
   awal: Cco | null
   item: CcoItem[]
   menu: { id: string; nama: string; urutan: number }[]
@@ -154,7 +168,7 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
   totalRab: number
   nilaiBantuan: number
   onBatal: () => void
-  onSimpan: (c: Omit<Cco, 'id' | 'status'> & { id?: string }, item: Omit<CcoItem, 'id' | 'cco_id' | 'proyek_id'>[]) => Promise<void>
+  onSimpan: (c: CcoSimpan, item: Omit<CcoItem, 'id' | 'cco_id' | 'proyek_id'>[]) => Promise<void>
 }) {
   const [nomor, setNomor] = useState(awal?.nomor ?? '')
   const [tanggal, setTanggal] = useState(awal?.tanggal ?? hariIniIso())
@@ -173,7 +187,10 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
   const hp = useLayarHp()
   const [galat, setGalat] = useState<string | null>(null)
 
-  const isian = JSON.stringify([nomor, tanggal, alasan, vol, baru.map(({ kunci: _, ...b }) => b)])
+  // null = belum diubah di form ini, mengikuti yang tersimpan
+  const [fotoUbah, setFoto] = useState<string[] | null>(null)
+  const foto = fotoUbah ?? fotoAwal
+  const isian = JSON.stringify([nomor, tanggal, alasan, fotoUbah, vol, baru.map(({ kunci: _, ...b }) => b)])
   const [isianAwal] = useState(isian)
   usePenjagaKeluar(isian !== isianAwal)
 
@@ -187,19 +204,25 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
   const pagu = cekPagu(totalRab, ring.bersih, nilaiBantuan)
   const setBarisBaru = (i: number, o: Partial<BarisBaru>) => setBaru(baru.map((b, j) => (j === i ? { ...b, ...o } : b)))
 
-  async function simpan() {
+  async function simpan(status: 'draf' | 'usulan') {
     setGalat(null)
-    if (!alasan.trim()) return setGalat('Tulis alasan perubahan')
+    const draf = status === 'draf'
+    if (!tanggal) return setGalat('Isi tanggal CCO')
+    if (!draf && !alasan.trim()) return setGalat('Tulis alasan perubahan')
     const salah = rab.find((r) => salahVol(vol[r.id] ?? ''))
     if (salah) return setGalat(`Volume CCO "${salah.uraian}" belum benar`)
-    if (baru.some((b) => !b.uraian.trim() || !b.satuan.trim() || salahVol(b.volume))) return setGalat('Pekerjaan baru perlu uraian, satuan, dan volume')
-    if (baru.some((b) => !b.menuId)) return setGalat('Pilih bangunan untuk setiap pekerjaan baru')
+    // Draf boleh belum lengkap; baris yang masih kosong sama sekali tidak disimpan
+    const isiBaru = draf ? baru.filter((b) => b.uraian.trim() || b.satuan.trim() || b.volume.trim() || b.harga.trim()) : baru
+    if (isiBaru.some((b) => !b.uraian.trim())) return setGalat('Tulis uraian pekerjaan baru')
+    if (draf && isiBaru.some((b) => b.volume.trim() && salahVol(b.volume))) return setGalat('Volume pekerjaan baru belum benar')
+    if (!draf && baru.some((b) => !b.satuan.trim() || salahVol(b.volume))) return setGalat('Pekerjaan baru perlu uraian, satuan, dan volume')
+    if (!draf && baru.some((b) => !b.menuId)) return setGalat('Pilih bangunan untuk setiap pekerjaan baru')
     const berubah = rab.filter((r) => Math.abs(volCco(r) - r.volume) > 1e-9)
-    if (!berubah.length && !baru.length) return setGalat('Belum ada volume yang berubah')
+    if (!draf && !berubah.length && !baru.length) return setGalat('Belum ada volume yang berubah')
     setProses(true)
-    await onSimpan({ id: awal?.id, proyek_id: proyekId, nomor: nomor.trim(), tanggal, alasan: alasan.trim() }, [
+    await onSimpan({ id: awal?.id, proyek_id: proyekId, nomor: nomor.trim(), tanggal, alasan: alasan.trim(), status, ...(fotoUbah ? { foto: fotoUbah } : {}) }, [
       ...berubah.map((r) => ({ rab_item_id: r.id, uraian: r.uraian, satuan: r.satuan, volume_semula: r.volume, volume_menjadi: volCco(r), harga_satuan: r.harga })),
-      ...baru.map((b) => ({ rab_item_id: null, uraian: b.uraian.trim(), satuan: b.satuan.trim(), volume_semula: 0, volume_menjadi: keVol(b.volume), harga_satuan: hargaBaru(b), menu_id: b.menuId })),
+      ...isiBaru.map((b) => ({ rab_item_id: null, uraian: b.uraian.trim(), satuan: b.satuan.trim(), volume_semula: 0, volume_menjadi: keVol(b.volume) || 0, harga_satuan: hargaBaru(b), menu_id: b.menuId || null })),
     ])
     setProses(false)
   }
@@ -330,6 +353,7 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
           </div>
         )}
       </div>
+      <FotoCco proyekId={proyekId} ids={foto} siap={fotoSiap} tanggalLaporan={tanggalLaporan} onUbah={setFoto} />
       <dl className="grid gap-2 grid-cols-1 sm:grid-cols-3">
         <div className="kotak-ukur"><dt>Tambah</dt><dd className="num">{formatRupiah(ring.tambah)}</dd></div>
         <div className="kotak-ukur"><dt>Kurang</dt><dd className="num">{formatRupiah(ring.kurang)}</dd></div>
@@ -348,8 +372,32 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
         <p className="text-sm mr-auto">Selisih bersih <strong className="num">{bersih}</strong></p>
         {galat && <p className="field-error w-full" role="alert">{galat}</p>}
         <button type="button" className="btn" onClick={onBatal}>Batal</button>
-        <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Ajukan ke Team Leader'}</button>
+        {awal?.status !== 'usulan' && <button type="button" className="btn" disabled={proses} onClick={() => void simpan('draf')}>Simpan draf</button>}
+        <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpan('usulan')}>{proses ? 'Menyimpan…' : 'Ajukan ke Team Leader'}</button>
       </div>
     </div>
+  )
+}
+
+/** Foto lampiran CCO, dipilih dari galeri; tersimpan bersama CCO-nya dan ikut tercetak di berita acara. */
+function FotoCco({ proyekId, ids, siap, tanggalLaporan, onUbah }: { proyekId: string; ids: string[]; siap: boolean; tanggalLaporan: ReadonlySet<string>; onUbah: (ids: string[]) => void }) {
+  const [pilih, setPilih] = useState(false)
+  const foto = (useFoto(proyekId).data ?? []).filter((f) => ids.includes(f.id))
+  const url = useUrlTanda(foto.map((f) => f.path_thumb)).data
+  return (
+    <section className="card space-y-2" aria-label="Foto CCO">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold mr-auto">Foto lapangan <span className="badge num">{foto.length} foto</span></h2>
+        <button type="button" className="btn btn-sm" disabled={!siap} onClick={() => setPilih(true)}>Dari galeri</button>
+      </div>
+      {foto.length ? (
+        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6 lg:grid-cols-8">
+          {foto.map((f) => <li key={f.id}><UbinFoto src={url?.get(f.path_thumb)} alt={teksFoto(f)} />
+            <button type="button" className="btn btn-sm btn-ghost w-full" aria-label={`Lepas foto ${teksFoto(f)} dari CCO`} onClick={() => onUbah(ids.filter((x) => x !== f.id))}>Lepas</button></li>)}
+        </ul>
+      ) : <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada foto. Foto yang dipilih ikut tercetak di berita acara CCO.</p>}
+      {pilih && <PilihDariGaleri proyekId={proyekId} judul="Foto untuk CCO" tanggalLaporan={tanggalLaporan} kecuali={(f) => ids.includes(f.id)}
+        onPakai={async (baru) => onUbah([...ids, ...baru])} onTutup={() => setPilih(false)} />}
+    </section>
   )
 }

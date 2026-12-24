@@ -13,7 +13,8 @@ import { PilihSatuan } from '../ahsp-rab/PilihSatuan'
 import { SKALA } from '../ahsp-rab/desimal'
 import { keBarisRab } from '../ahsp-rab/rab-data'
 import { simpanTransaksi, tambahMaterialBanyak, useKeuangan, type DataKeuangan } from '../keuangan/api-keuangan'
-import { jenisBukti, kekuranganSaldo, LABEL_KATEGORI_TRX, type Kas, type KategoriTrx } from '../keuangan/keuangan-core'
+import { butuhSpk } from '../keuangan/bukti-core'
+import { kekuranganSaldo, LABEL_KATEGORI_TRX, type Kas, type KategoriTrx } from '../keuangan/keuangan-core'
 import { nomorBukuBaru } from '../keuangan/kuitansi-core'
 import { nomorBpbBerikut } from '../logistik/logistik-core'
 import { hariIniIso } from '../pengawasan/ringkas'
@@ -27,7 +28,6 @@ import {
 } from './pbj-core'
 
 const rp = (n: number | null) => (n === null ? '—' : formatRupiah(n))
-const BUKTI = { nota: 'Nota (sampai Rp10 juta)', kwitansi: 'Kwitansi (Rp10–50 juta)', spk: 'SPK (di atas Rp50 juta)' }
 const DOK: Partial<Record<KunciLangkah, string>> = {
   perencanaan: 'perencanaan', pembandingan: 'pembandingan', negosiasi: 'negosiasi', pemesanan: 'pemesanan', pemeriksaan: 'pemeriksaan', bast: 'bast',
 }
@@ -360,7 +360,7 @@ function FormPbj({ awal, baru, boleh, rab, keu }: { awal: Pbj; baru: boolean; bo
             </div>
           )
         })}
-        <p className="text-sm">Total hasil negosiasi: <strong className="num">{rp(nego)}</strong>{nego !== null && <> · bukti bayar: {BUKTI[jenisBukti(nego)]}</>}</p>
+        <p className="text-sm">Total hasil negosiasi: <strong className="num">{rp(nego)}</strong>{nego !== null && <> · bukti bayar: kuitansi{butuhSpk(nego) && ' dan SPK'}</>}</p>
         {nego !== null && p.alokasi > 0 && nego > p.alokasi && <p className="field-error">Total melebihi alokasi anggaran {rp(p.alokasi)}.</p>}
       </Bagian>
 
@@ -408,7 +408,7 @@ function FormPbj({ awal, baru, boleh, rab, keu }: { awal: Pbj; baru: boolean; bo
         )}
       </Bagian>
 
-      <Bagian judul="7. Bukti pembayaran" cetak={dibayar ? `/proyek/${p.proyek_id}/keuangan/cetak/bukti/${dibayar.id}` : undefined} selesai={sel('bayar')}>
+      <Bagian judul="7. Bukti pembayaran" cetak={dibayar ? `/proyek/${p.proyek_id}/keuangan/cetak/kuitansi/${dibayar.id}` : undefined} selesai={sel('bayar')}>
         <Bidang id="by-trx" label="Transaksi pembayaran (dari buku kas)">
           <select id="by-trx" className="input" disabled={dis} value={p.transaksi_id ?? ''} onChange={(e) => ubah({ transaksi_id: e.target.value || null })}>
             <option value="">Belum dibayar</option>
