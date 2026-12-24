@@ -43,7 +43,7 @@ test('susunan per peran: perencana, pengawas, admin melihat pekerjaannya sendiri
   expect(pr[1]).toEqual({ tab: 'rab', label: 'RAB', ke: '/proyek/p1/rab' })
   expect(pr[2]).toEqual({ tab: 'backup', label: 'Backup volume', pendek: 'Volume', ke: '/proyek/p1/rab/backup' })
   expect(menuDock('p1', { teamLeader: false, jabatan: ['perencana'] }).find((x) => x.label === 'Kerusakan')?.ke).toBe('/proyek/p1/kerusakan')
-  expect(label({ teamLeader: false, jabatan: ['pengawas'] })).toEqual(['Dashboard', 'Harian', 'Mingguan', 'Galeri', 'Kontrak', 'Cetak'])
+  expect(label({ teamLeader: false, jabatan: ['pengawas'] })).toEqual(['Dashboard', 'RAB', 'Harian', 'Mingguan', 'Galeri', 'Kontrak', 'Cetak'])
   const kontrak = menuDock('p1', { teamLeader: false, jabatan: ['pengawas'] }).find((x) => x.label === 'Kontrak')!
   expect(kontrak.sub?.map((s) => s.label)).toEqual(['MC 0%', 'Backup volume', 'CCO / adendum', 'Revisi jadwal'])
   expect(label({ teamLeader: false, jabatan: ['admin'] })).toEqual(['Dashboard', 'Keuangan', 'PBJ', 'Logistik', 'Cetak'])
@@ -62,6 +62,8 @@ test('intip: menu peran lain tampil dengan tanda lihat saja; menu sendiri tanpa 
   expect(m.map((x) => x.label)).toEqual(['Dashboard', 'RAB', 'Backup volume', 'Laporan', 'Kontrak', 'Keuangan', 'Cetak'])
   expect(m.find((x) => x.label === 'Laporan')!.sub?.every((s) => !s.lihatSaja)).toBe(true)
   expect(m.find((x) => x.label === 'Keuangan')!.sub?.every((s) => s.lihatSaja)).toBe(true)
+  expect(m.find((x) => x.label === 'RAB')!.sub?.filter((s) => !s.lihatSaja).map((s) => s.label)).toEqual(['RAB'])
+  expect(label({ teamLeader: false, jabatan: ['pengawas', 'admin'] })).toContain('RAB')
   expect(menuDock('p1', { teamLeader: true, jabatan: [], intip: true }).flatMap((x): { lihatSaja?: boolean }[] => x.sub ?? [x]).some((s) => s.lihatSaja)).toBe(false)
 })
 

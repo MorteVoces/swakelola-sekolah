@@ -44,7 +44,7 @@ test('pengawas: tombol + berada di tengah, antara Mingguan dan Galeri', () => {
   const urutan = within(nav).getAllByRole('button').concat(within(nav).getAllByRole('link'))
     .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
     .map((e) => e.getAttribute('aria-label') ?? e.textContent)
-  expect(urutan.slice(0, 7)).toEqual(['Dashboard', 'Harian', 'Mingguan', 'Aksi cepat', 'Galeri', 'Kontrak', 'Cetak'])
+  expect(urutan.slice(0, 8)).toEqual(['Dashboard', 'RAB', 'Harian', 'Mingguan', 'Aksi cepat', 'Galeri', 'Kontrak', 'Cetak'])
 })
 
 test('titik tiga: urutan menu bisa diatur, tersimpan di perangkat, dan bisa dikembalikan', async () => {

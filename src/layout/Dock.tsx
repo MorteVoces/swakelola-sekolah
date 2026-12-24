@@ -38,8 +38,8 @@ export function Dock({ proyekId }: { proyekId: string }) {
   const mingguSekarang = proyek?.tanggal_mulai && hariIni >= proyek.tanggal_mulai
     ? Math.min(jumlahMinggu(proyek.durasi_hari ?? 120), Math.max(1, mingguKe(proyek.tanggal_mulai, hariIni))) : null
   const cepat = aksiCepat(peran, proyekId, mingguSekarang)
-  // + tepat di tengah (sebelum tab ke-⌊n/2⌋): pengawas = Dashboard · Harian · Mingguan · + · Galeri · Kontrak · Cetak
-  const posisiFab = Math.floor(menu.length / 2)
+  // + di tengah (setelah ⌈n/2⌉ tab): pengawas = Dashboard · RAB · Harian · Mingguan · + · Galeri · Kontrak · Cetak
+  const posisiFab = Math.ceil(menu.length / 2)
   const iAktif = indeksAktif(menu, aktif)
 
   const pemicu = useRef(new Map<TabDock | 'cepat' | 'urutan', HTMLButtonElement>())

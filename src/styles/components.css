@@ -416,7 +416,8 @@
   .dock-pill svg { width: 16px; height: 16px; }
   /* HP: label panjang memakai bentuk pendeknya; ruang dibagi menurut panjang label */
   @media (max-width: 767px) {
-    .dock-tab { flex: 1 1 auto; }
+    .dock-tab { flex: 1 1 auto; min-width: 34px; }
+    @media (max-width: 369px) { .dock-tab { min-width: 30px; } }
     .dock-tab > .dock-label-panjang { display: none; }
     .dock-tab > .dock-label-pendek { display: block; }
   }

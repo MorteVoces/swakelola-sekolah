@@ -50,7 +50,7 @@ export function indeksAktif(menu: ItemDock[], aktif: TabDock | null): number {
 }
 
 type Pemilik = Jabatan | 'semua'
-interface SubDef extends SubDock { milik: Pemilik }
+interface SubDef extends SubDock { milik: Pemilik | Jabatan[] }
 interface TabDef { tab: TabDock; label: string; pendek?: string; ke: string; milik?: Pemilik; sub?: SubDef[] }
 
 /** Susunan gabungan (Team Leader, tanpa peran, atau lebih dari satu jabatan). */
@@ -59,7 +59,7 @@ function menuGabungan(id: string): TabDef[] {
   return [
     { tab: 'dashboard', label: 'Dashboard', ke: d, milik: 'semua' },
     { tab: 'rab', label: 'RAB', ke: `${d}/rab`, sub: [
-      { label: 'RAB', ket: 'susun & kunci', ke: `${d}/rab`, milik: 'perencana' },
+      { label: 'RAB', ket: 'susun & kunci', ke: `${d}/rab`, milik: ['perencana', 'pengawas'] },
       { label: 'Analisa', ket: 'harga dasar & analisa', ke: `${d}/analisa`, milik: 'perencana' },
       { label: 'Kurva S', ket: 'jadwal rencana', ke: `${d}/jadwal`, milik: 'perencana' },
       { label: 'Analisis kerusakan', ke: `${d}/kerusakan`, milik: 'perencana' },
@@ -99,7 +99,9 @@ function menuPeran(id: string, j: Jabatan): ItemDock[] | null {
     { tab: 'kerusakan', label: 'Kerusakan', pendek: 'Rusak', ke: `${d}/kerusakan` },
     { tab: 'kurva', label: 'Kurva S', ke: `${d}/jadwal` },
     cetak]
+  // pengawas mengecek dan mengunci RAB, jadi RAB selalu ada di menunya
   if (j === 'pengawas') return [{ ...dash, pendek: 'Dasbor' },
+    { tab: 'rab', label: 'RAB', ke: `${d}/rab` },
     { tab: 'harian', label: 'Harian', ke: `${d}/harian` },
     { tab: 'mingguan', label: 'Mingguan', ke: `${d}/harian?mode=mingguan` },
     { tab: 'galeri', label: 'Galeri', ke: `${d}/galeri` },
@@ -134,7 +136,7 @@ export function menuDock(id: string, o?: PeranMenu): ItemDock[] {
     if (peran) return peran
   }
   const semua = !o || o.teamLeader
-  const punya = (m: Pemilik) => semua || m === 'semua' || jabatan.includes(m as Jabatan)
+  const punya = (m: Pemilik | Jabatan[]) => semua || m === 'semua' || (Array.isArray(m) ? m : [m]).some((x) => jabatan.includes(x as Jabatan))
   const hasil: ItemDock[] = []
   for (const t of menuGabungan(id)) {
     const dasar = { tab: t.tab, label: t.label, ...(t.pendek ? { pendek: t.pendek } : {}) }

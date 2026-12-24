@@ -104,7 +104,7 @@ test('pengawas hanya melihat menunya; intip menampilkan menu peran lain bertanda
   expect(within(dock).getByRole('link', { name: 'Harian' })).toBeInTheDocument()
   expect(within(dock).getByRole('button', { name: 'Kontrak' })).toBeInTheDocument()
   expect(within(dock).queryByRole('button', { name: 'Keuangan' })).toBeNull()
-  expect(within(dock).queryByRole('button', { name: 'RAB' })).toBeNull()
+  expect(within(dock).getByRole('link', { name: 'RAB' })).toHaveAttribute('href', '/proyek/p1/rab')
   expect(within(dock).queryByText('Galeri foto')).toBeNull()
   const nav = screen.getByRole('complementary', { name: 'Navigasi' })
   expect(within(nav).getByRole('link', { name: 'Galeri foto' })).toBeInTheDocument()
