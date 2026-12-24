@@ -132,6 +132,8 @@ export function HalamanBackupRencana() {
         <summary className="cursor-pointer font-semibold">Cara mengisi</summary>
         <ul className="list-disc pl-5 pt-1 space-y-1">
           <li>Ketik perhitungan dengan angka, + − × : dan kurung, mis. <span className="num">6,97 × 8,12 + 0,232 × 3,335</span>.</li>
+          <li>Tulisan abu-abu di kolom Perhitungan mengikuti satuannya: m³ = panjang × lebar × tinggi, m² = panjang × lebar, m¹ = panjang.</li>
+          <li>Satuan mengikuti analisa yang dipilih di kolom Harga Satuan pada RAB. Pekerjaan yang belum punya analisa belum punya satuan.</li>
           <li>Tombol + menambah baris di bawahnya; semua baris dijumlahkan. Nama baris terisi otomatis dan bisa diganti, mis. L1 atau P1.</li>
           <li>Untuk besi, isi panjang total dalam meter, lalu pilih ukuran besi atau ketik koefisiennya. Hasilnya dalam kg.</li>
           <li>Volume di RAB selalu diambil dari halaman ini setelah disimpan. Angka dari impor atau tempelan Excel tampil sebagai perhitungan awal dan bisa diganti rumus.</li>

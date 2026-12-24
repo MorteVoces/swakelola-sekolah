@@ -5,7 +5,7 @@ import { ChevronDown, Plus, Trash2 } from 'lucide-react'
 import type { TabelPilih } from '../../layout/PilihBaris'
 import { bacaAngka } from '../../lib/angka-ketik'
 import { satuanTampil } from '../../lib/format'
-import { BARIS_KOSONG, hitungBaris, hitungSemuaBaris, KOEFISIEN_BESI, namaBerikut, type BarisHitung } from './backup-core'
+import { BARIS_KOSONG, hitungBaris, hitungSemuaBaris, KOEFISIEN_BESI, namaBerikut, petunjukHitung, type BarisHitung } from './backup-core'
 
 const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 3 })
 const teksKoef = (n: number) => String(n).replace('.', ',')
@@ -34,6 +34,7 @@ export function BarisBackup({ nomor, uraian, satuan, baris, fokus, bolehUbah, pr
   const ubah = (n: number, x: Partial<BarisHitung>) => onUbah(isi.map((b, j) => (j === n ? { ...b, ...x } : b)))
   const total = hitungSemuaBaris(baris)
   const s = satuanTampil(satuan)
+  const petunjuk = petunjukHitung(satuan)
   const bukanKg = !!satuan.trim() && satuan.trim().toLowerCase() !== 'kg'
   const gabung = isi.length
 
@@ -56,7 +57,7 @@ export function BarisBackup({ nomor, uraian, satuan, baris, fokus, bolehUbah, pr
           {bolehUbah ? (
             <>
               <div className="flex items-center">
-                <input aria-label={`Perhitungan ${nama}`} className="sel sel-isian kiri min-w-0 flex-1" inputMode="decimal" placeholder={n === 0 ? 'Contoh: 6,97 × 8,12' : undefined}
+                <input aria-label={`Perhitungan ${nama}`} className="sel sel-isian kiri min-w-0 flex-1" inputMode="decimal" placeholder={n === 0 ? petunjuk.isi : undefined} title={b.rumus ? undefined : `Contoh: ${petunjuk.contoh}`}
                   value={b.rumus} aria-invalid={!!h.galatRumus || undefined} autoFocus={barisBaru === n || (fokus && n === 0)} disabled={proses} onChange={(e) => ubah(n, { rumus: e.target.value })} />
                 {n === 0 ? (
                   <button type="button" className="btn btn-sm btn-icon btn-ghost shrink-0" aria-label={`Tambah baris perhitungan ${uraian}`} title="Tambah baris perhitungan" disabled={proses}
@@ -96,7 +97,7 @@ export function BarisBackup({ nomor, uraian, satuan, baris, fokus, bolehUbah, pr
         </td>
         {n === 0 && (
           <>
-            <td rowSpan={gabung}>{s}</td>
+            <td rowSpan={gabung}>{s || <span className="sel-ket belum-diisi" title="Satuan mengikuti analisa yang dipilih di kolom Harga Satuan pada RAB">Pilih analisa</span>}</td>
             <td rowSpan={gabung} data-testid="vol-backup" className="font-semibold">
               {total.salah ? <span className="belum-diisi">Periksa</span> : total.nilai === null ? <span className="belum-diisi">Belum diisi</span> : fmt(total.nilai)}
             </td>

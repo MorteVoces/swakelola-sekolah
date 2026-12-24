@@ -108,6 +108,19 @@ export const KOEFISIEN_BESI: { nama: string; koef: number }[] = [
   { nama: 'Ø32 / D32', koef: 6.313 },
 ]
 
+/** Petunjuk isian Perhitungan menurut satuan item: teks abu-abu di sel dan contoh angkanya. */
+export function petunjukHitung(satuan: string): { isi: string; contoh: string } {
+  const s = satuan.trim().toLowerCase().replace(/\s+/g, '').replace('³', '3').replace('²', '2').replace(/[¹'’]/, '1').replace(/\.$/, '')
+  if (!s) return { isi: 'Contoh: 6,97 × 8,12', contoh: '6,97 × 8,12' }
+  if (s === 'm3') return { isi: 'Panjang × lebar × tinggi', contoh: '4 × 0,2 × 0,3' }
+  if (s === 'm2') return { isi: 'Panjang × lebar', contoh: '6,97 × 8,12' }
+  if (/^(m1?|meter)$/.test(s)) return { isi: 'Panjang', contoh: '6,97 + 8,12' }
+  if (s === 'kg') return { isi: 'Panjang besi (m)', contoh: '12 × 4,5, lalu pilih ukuran besinya' }
+  if (/^(ls|lumpsum|paket)$/.test(s)) return { isi: 'Contoh: 1', contoh: '1' }
+  if (/^(oh|oj)$/.test(s)) return s === 'oh' ? { isi: 'Orang × hari', contoh: '3 × 6' } : { isi: 'Orang × jam', contoh: '3 × 8' }
+  return { isi: 'Jumlah', contoh: '2 × 6' }
+}
+
 /** Satu baris Perhitungan yang diketik. koef null = hitungan biasa; teks = hitungan besi (rumus = panjang total m, hasil kg). */
 export interface BarisHitung { nama: string; rumus: string; koef: string | null }
 

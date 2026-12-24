@@ -1,4 +1,4 @@
-import { segmenDariRab, statusUkur, deviasiBackup, statusCco, volumeSegmen, volumeBackup, ringkasCcoTabel, hitungRumus, barisDariSegmen, hitungBaris, hitungSemuaBaris, KOEFISIEN_BESI, namaBerikut, segmenDariBaris, teksBaris } from './backup-core'
+import { segmenDariRab, statusUkur, deviasiBackup, statusCco, volumeSegmen, volumeBackup, ringkasCcoTabel, hitungRumus, barisDariSegmen, hitungBaris, hitungSemuaBaris, KOEFISIEN_BESI, namaBerikut, segmenDariBaris, teksBaris, petunjukHitung } from './backup-core'
 
 test('volume segmen = Jml × P × L × T × Koef; isian kosong dihitung 1; tanpa Jml/P/L/T = 0', () => {
   expect(volumeSegmen({ qty: 2, p: 3, l: 4, t: null, koef: null })).toBe(24)
@@ -113,4 +113,13 @@ test('ukuran dari RAB: segmen rencana disalin; tanpa segmen memakai satu baris s
   const r = { label: 'B1', qty: 5, p: null, l: null, t: null, koef: 0.617 }
   expect(segmenDariRab([r, { label: 'B2', qty: 0, p: null, l: null, t: null, koef: null }], 3.085)).toEqual([r])
   expect(segmenDariRab([], 12.5)).toEqual([{ label: 'Volume kontrak', qty: 12.5, p: null, l: null, t: null, koef: null }])
+})
+
+test('petunjuk perhitungan mengikuti satuan, apa pun cara menulisnya', () => {
+  const isi = (s: string) => petunjukHitung(s).isi
+  expect(['m3', 'M3', 'm³'].map(isi)).toEqual(Array(3).fill('Panjang × lebar × tinggi'))
+  expect(['m2', 'm²'].map(isi)).toEqual(Array(2).fill('Panjang × lebar'))
+  expect(['m', 'm1', "m'", 'm¹'].map(isi)).toEqual(Array(4).fill('Panjang'))
+  expect(['kg', 'Ls', 'OH', 'bh', 'unit', ''].map(isi)).toEqual(['Panjang besi (m)', 'Contoh: 1', 'Orang × hari', 'Jumlah', 'Jumlah', 'Contoh: 6,97 × 8,12'])
+  for (const s of ['m3', 'm2', 'm1', 'Ls', 'OH', 'bh', '']) expect(hitungRumus(petunjukHitung(s).contoh)).toMatchObject({ salah: false })
 })

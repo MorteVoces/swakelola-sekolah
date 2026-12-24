@@ -221,3 +221,12 @@ test('pilih banyak: baris hitungan terpilih dihapus dari draf, sisanya tetap', a
   expect(screen.queryByRole('toolbar')).toBeNull()
   konfirmasi.mockRestore()
 })
+
+test('pekerjaan tanpa satuan diberi tahu bahwa satuannya datang dari analisa di RAB', () => {
+  const lama = item.satuan
+  item.satuan = ''
+  try {
+    tampil()
+    expect(screen.getByText('Pilih analisa')).toBeInTheDocument()
+  } finally { item.satuan = lama }
+})
