@@ -24,9 +24,10 @@ const tampil = () => {
 }
 beforeEach(() => vi.clearAllMocks())
 
-test('usulan CCO berupa tabel semua item RAB: volume CCO awal = kontrak, status Tetap', async () => {
+test('semua item bisa ditampilkan: volume CCO awal = kontrak, status Tetap', async () => {
   tampil()
   await userEvent.click(screen.getByRole('button', { name: 'Usulkan CCO' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Tampilkan semua item' }))
   const bata = screen.getByRole('row', { name: /^Pasangan bata/ })
   expect(within(bata).getByLabelText('Volume CCO Pasangan bata')).toHaveValue('12,5')
   expect(within(bata).getByText('Tetap')).toBeInTheDocument()
@@ -36,15 +37,16 @@ test('usulan CCO berupa tabel semua item RAB: volume CCO awal = kontrak, status 
 test('ubah volume → status Tambah, ringkasan Adendum; ambil dari backup; samakan dengan kontrak', async () => {
   tampil()
   await userEvent.click(screen.getByRole('button', { name: 'Usulkan CCO' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Tampilkan semua item' }))
   const vol = screen.getByLabelText('Volume CCO Papan informasi')
   await userEvent.clear(vol)
   await userEvent.type(vol, '0')
   expect(within(screen.getByRole('row', { name: /^Papan informasi/ })).getByText('Dihapus')).toBeInTheDocument()
   expect(screen.getByRole('status', { name: 'Ringkasan CCO' })).toHaveTextContent('Adendum')
-  await userEvent.click(screen.getByRole('button', { name: 'Ambil volume dari backup data' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Ambil dari Backup volume' }))
   expect(screen.getByLabelText('Volume CCO Pasangan bata')).toHaveValue('15')
   expect(within(screen.getByRole('row', { name: /^Pasangan bata/ })).getByText('Tambah')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Samakan semua volume CCO = kontrak awal' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Kembalikan ke kontrak' }))
   expect(screen.getByLabelText('Volume CCO Pasangan bata')).toHaveValue('12,5')
   expect(screen.getByLabelText('Volume CCO Papan informasi')).toHaveValue('1')
 })
@@ -54,14 +56,14 @@ test('simpan hanya mengirim item yang berubah dan pekerjaan baru', async () => {
   tampil()
   await userEvent.click(screen.getByRole('button', { name: 'Usulkan CCO' }))
   await userEvent.type(screen.getByLabelText('Alasan perubahan'), 'Ukuran lapangan')
-  await userEvent.click(screen.getByRole('button', { name: 'Ambil volume dari backup data' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah pekerjaan baru' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Ambil dari Backup volume' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Pekerjaan baru' }))
   await userEvent.type(screen.getByLabelText('Uraian pekerjaan baru 1'), 'Talang air')
   await userEvent.selectOptions(screen.getByLabelText('Satuan pekerjaan baru 1'), 'm1')
   await userEvent.type(screen.getByLabelText('Volume pekerjaan baru 1'), '6')
   await userEvent.type(screen.getByLabelText('Harga satuan pekerjaan baru 1'), '85.000')
   expect(within(screen.getByRole('row', { name: /Talang air/ })).getByText('Baru')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Simpan usulan' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Ajukan ke Team Leader' }))
   expect(apiCco.simpanCco).toHaveBeenCalledWith(expect.objectContaining({ alasan: 'Ukuran lapangan' }), [
     expect.objectContaining({ rab_item_id: 'i1', uraian: 'Pasangan bata', volume_semula: 12.5, volume_menjadi: 15 }),
     { rab_item_id: null, uraian: 'Talang air', satuan: 'm1', volume_semula: 0, volume_menjadi: 6, harga_satuan: 85_000 },
@@ -71,6 +73,7 @@ test('simpan hanya mengirim item yang berubah dan pekerjaan baru', async () => {
 test('volume dari keypad HP: satu titik = desimal (12.375 bukan 12375); isian salah diberi galat di bawah field', async () => {
   tampil()
   await userEvent.click(screen.getByRole('button', { name: 'Usulkan CCO' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Tampilkan semua item' }))
   const vol = screen.getByLabelText('Volume CCO Pasangan bata')
   await userEvent.clear(vol)
   await userEvent.type(vol, '12.375')
@@ -85,10 +88,24 @@ test('hapus pekerjaan baru yang sudah diisi minta konfirmasi dengan namanya; bat
   const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(false)
   tampil()
   await userEvent.click(screen.getByRole('button', { name: 'Usulkan CCO' }))
-  await userEvent.click(screen.getByRole('button', { name: /Tambah pekerjaan baru/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Pekerjaan baru' }))
   await userEvent.type(screen.getByLabelText('Uraian pekerjaan baru 1'), 'Talang air')
   await userEvent.click(screen.getByRole('button', { name: 'Hapus pekerjaan baru 1' }))
   expect(konfirmasi).toHaveBeenCalledWith('Hapus "Talang air" dari usulan?')
   expect(screen.getByLabelText('Uraian pekerjaan baru 1')).toHaveValue('Talang air')
   konfirmasi.mockRestore()
+})
+
+test('bawaannya hanya item yang berubah; baris yang sedang diketik tidak hilang saat angkanya sempat sama', async () => {
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Usulkan CCO' }))
+  expect(screen.getByText('Belum ada item yang berubah.')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Ambil dari Backup volume' }))
+  const vol = screen.getByLabelText('Volume CCO Pasangan bata')
+  expect(vol).toHaveValue('15')
+  expect(screen.queryByLabelText('Volume CCO Papan informasi')).toBeNull()
+  await userEvent.clear(vol)
+  await userEvent.type(vol, '12,5')
+  expect(screen.getByLabelText('Volume CCO Pasangan bata')).toHaveValue('12,5')
+  expect(screen.getByRole('heading', { name: /Item yang berubah/ })).toHaveTextContent('0 item')
 })

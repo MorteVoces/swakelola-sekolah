@@ -3,6 +3,7 @@ import { PilihBaris } from '../../layout/PilihBaris'
 import { ringkasHasil, satuPerSatu } from '../../layout/pilih-baris-core'
 import { useState } from 'react'
 import { GalatMuat } from '../../layout/GalatMuat'
+import { useLayarHp } from '../../layout/useLayarHp'
 import { InputRupiah } from '../../layout/InputRupiah'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -18,7 +19,7 @@ import { hapusCco, setujuiCco, simpanCco, useCco, type Cco, type CcoItem } from 
 import { cekPagu, nilaiCco } from './cco-core'
 import { segmenPerItem, useBackup } from './api-backup'
 import { LABEL_STATUS_CCO, ringkasCcoTabel, statusCco, volumeBackup, type StatusCco } from './backup-core'
-import { Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { bacaAngka } from '../../lib/angka-ketik'
 
 let k = 0
@@ -76,9 +77,9 @@ export function HalamanCco() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold mr-auto">CCO / adendum</h1>
       </div>
-      <p className="form-ket">Digunakan untuk: mengusulkan perubahan volume atau pekerjaan setelah RAB dikunci pengawas; Team Leader yang menyetujui.</p>
+      <p className="form-ket">Digunakan untuk: mengusulkan perubahan volume atau pekerjaan setelah RAB dikunci; Team Leader yang menyetujui.</p>
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-        Pengawas mengusulkan perubahan volume (bisa diambil dari <Link to={`/proyek/${proyekId}/backup`} className="underline">Backup data volume</Link>); Team Leader menyetujui. CCO yang disetujui terkunci dan volume &amp; bobotnya langsung dipakai di dashboard, kurva S, dan laporan.
+        Volume baru bisa diambil dari <Link to={`/proyek/${proyekId}/backup`} className="underline">Backup volume</Link>. CCO yang disetujui terkunci dan volume &amp; bobotnya langsung dipakai di dashboard, kurva S, dan laporan.
       </p>
       {aktif && <p><span className="badge ok">Volume &amp; bobot CCO aktif</span></p>}
       {galat && <p className="field-error" role="alert">{galat}</p>}
@@ -137,7 +138,7 @@ const keVol = (t: string) => bacaAngka(t).nilai ?? NaN
 const salahVol = (t: string) => !Number.isFinite(keVol(t)) || keVol(t) < 0
 const KELAS_STATUS: Record<StatusCco, string> = { tetap: '', tambah: 'ok', kurang: 'warn', dihapus: 'bad', baru: 'ok' }
 
-/** Usulan CCO ala RumpakaSupervisor: semua item RAB dalam satu tabel, volume CCO bisa diambil dari backup data. */
+/** Usulan CCO: hanya item yang berubah yang tampil; item lain dibuka lewat "Tampilkan semua item". */
 function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBatal, onSimpan }: {
   proyekId: string
   awal: Cco | null
@@ -158,7 +159,12 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
   })))
   const [baru, setBaru] = useState<BarisBaru[]>(() => item.filter((x) => !x.rab_item_id).map((x) => ({
     kunci: ++k, uraian: x.uraian, satuan: x.satuan, volume: teksVol(x.volume_menjadi), harga: String(x.harga_satuan) })))
-  const [hanyaBerubah, setHanyaBerubah] = useState(false)
+  const [semua, setSemua] = useState(false)
+  /** Item yang sudah diketik tetap tampil walau angkanya sempat sama dengan kontrak. */
+  const [disentuh, setDisentuh] = useState<ReadonlySet<string>>(new Set())
+  const [proses, setProses] = useState(false)
+  const [info, setInfo] = useState<string | null>(null)
+  const hp = useLayarHp()
   const [galat, setGalat] = useState<string | null>(null)
 
   const volCco = (r: ItemTabel) => { const v = keVol(vol[r.id] ?? ''); return Number.isFinite(v) && v >= 0 ? v : r.volume }
@@ -179,98 +185,151 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
     if (baru.some((b) => !b.uraian.trim() || !b.satuan.trim() || salahVol(b.volume))) return setGalat('Pekerjaan baru perlu uraian, satuan, dan volume')
     const berubah = rab.filter((r) => Math.abs(volCco(r) - r.volume) > 1e-9)
     if (!berubah.length && !baru.length) return setGalat('Belum ada volume yang berubah')
+    setProses(true)
     await onSimpan({ id: awal?.id, proyek_id: proyekId, nomor: nomor.trim(), tanggal, alasan: alasan.trim() }, [
       ...berubah.map((r) => ({ rab_item_id: r.id, uraian: r.uraian, satuan: r.satuan, volume_semula: r.volume, volume_menjadi: volCco(r), harga_satuan: r.harga })),
       ...baru.map((b) => ({ rab_item_id: null, uraian: b.uraian.trim(), satuan: b.satuan.trim(), volume_semula: 0, volume_menjadi: keVol(b.volume), harga_satuan: hargaBaru(b) })),
     ])
+    setProses(false)
   }
 
-  const urutMenu = [...menu].sort((a, b) => a.urutan - b.urutan)
-  const adaBackup = rab.some((r) => r.backup !== null)
+  const namaMenu = new Map(menu.map((m) => [m.id, m.nama]))
+  const urutanMenu = new Map(menu.map((m) => [m.id, m.urutan]))
+  const berubah = (r: ItemTabel) => salahVol(vol[r.id] ?? '') || Math.abs(volCco(r) - r.volume) > 1e-9
+  const tampil = [...rab].sort((a, b) => (urutanMenu.get(a.menu_id) ?? 0) - (urutanMenu.get(b.menu_id) ?? 0)).filter((r) => semua || disentuh.has(r.id) || berubah(r))
+  const jumlahBerubah = rab.filter(berubah).length + baru.length
+  const bedaUkur = rab.filter((r) => r.backup !== null)
+  const ambilBackup = () => {
+    setVol({ ...vol, ...Object.fromEntries(bedaUkur.map((r) => [r.id, teksVol(r.backup!)])) })
+    setInfo(bedaUkur.some((r) => Math.abs(r.backup! - r.volume) > 1e-9) ? null : 'Semua hasil ukur di Backup volume sama dengan kontrak.')
+  }
+  const hapusBaru = (i: number) => {
+    const b = baru[i]
+    if ((b.uraian.trim() || b.volume.trim() || b.harga.trim()) && !window.confirm(`Hapus "${b.uraian.trim() || `pekerjaan baru ${i + 1}`}" dari usulan?`)) return
+    setBaru(baru.filter((_, j) => j !== i))
+  }
+  const hitung = (r: ItemTabel) => {
+    const v = volCco(r)
+    const st = statusCco({ baru: false, kontrak: r.volume, cco: v })
+    const jk = Math.round(r.volume * r.harga), jc = Math.round(v * r.harga)
+    return { st, jk, jc }
+  }
+  const beda = (jk: number, jc: number) => (jc === jk ? '' : `${jc > jk ? '+' : '−'}${angkaRupiah(Math.abs(jc - jk))}`)
+  const isianVol = (r: ItemTabel) => {
+    const salah = salahVol(vol[r.id] ?? '')
+    return (
+      <>
+        <input id={`cco-v-${r.id}`} aria-label={`Volume CCO ${r.uraian}`} className={`input ${hp ? 'num' : 'text-center'}`} inputMode="decimal" value={vol[r.id] ?? ''}
+          aria-invalid={salah || undefined} aria-describedby={salah ? `cco-g-${r.id}` : undefined}
+          onChange={(e) => { setVol({ ...vol, [r.id]: e.target.value }); if (!disentuh.has(r.id)) setDisentuh(new Set(disentuh).add(r.id)) }} />
+        {salah && <p id={`cco-g-${r.id}`} className="field-error">Angka tidak terbaca</p>}
+      </>
+    )
+  }
+  const isianBaru = (b: BarisBaru, i: number) => ({
+    uraian: <input aria-label={`Uraian pekerjaan baru ${i + 1}`} className="input" placeholder="Uraian pekerjaan" value={b.uraian} onChange={(e) => setBarisBaru(i, { uraian: e.target.value })} />,
+    satuan: <PilihSatuan jenis="pekerjaan" aria-label={`Satuan pekerjaan baru ${i + 1}`} value={b.satuan} onChange={(v) => setBarisBaru(i, { satuan: v })} />,
+    volume: <input aria-label={`Volume pekerjaan baru ${i + 1}`} className={`input ${hp ? 'num' : 'text-center'}`} inputMode="decimal" value={b.volume} onChange={(e) => setBarisBaru(i, { volume: e.target.value })} />,
+    harga: <InputRupiah tanpaRp aria-label={`Harga satuan pekerjaan baru ${i + 1}`} value={b.harga} onChange={(e) => setBarisBaru(i, { harga: e.target.value })} />,
+    hapus: <button type="button" className="btn btn-icon btn-ghost btn-danger" aria-label={`Hapus pekerjaan baru ${i + 1}`} onClick={() => hapusBaru(i)}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" /></button>,
+    jumlah: Math.round((keVol(b.volume) || 0) * hargaBaru(b)),
+  })
+  const kosong = !tampil.length && !baru.length
+  const bersih = `${ring.bersih > 0 ? '+' : ring.bersih < 0 ? '−' : ''}${formatRupiah(Math.abs(ring.bersih))}`
   return (
-    <div className="card space-y-3">
-      <div className="grid gap-3 sm:grid-cols-3">
+    <div className="space-y-4">
+      <div className="card grid gap-3 sm:grid-cols-[14rem_11rem_minmax(0,1fr)]">
         <div><label className="label" htmlFor="cco-nomor">Nomor</label><input id="cco-nomor" className="input" value={nomor} onChange={(e) => setNomor(e.target.value)} /></div>
         <div><label className="label" htmlFor="cco-tanggal">Tanggal</label><input id="cco-tanggal" type="date" className="input" value={tanggal} onChange={(e) => setTanggal(e.target.value)} /></div>
         <div><label className="label" htmlFor="cco-alasan">Alasan perubahan</label><input id="cco-alasan" className="input" value={alasan} onChange={(e) => setAlasan(e.target.value)} /></div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn btn-sm" disabled={!adaBackup} title={adaBackup ? undefined : 'Belum ada segmen di Backup data volume'}
-          onClick={() => setVol({ ...vol, ...Object.fromEntries(rab.filter((r) => r.backup !== null).map((r) => [r.id, teksVol(r.backup!)])) })}>Ambil volume dari backup data</button>
-        <button type="button" className="btn btn-sm" onClick={() => setVol(Object.fromEntries(rab.map((r) => [r.id, teksVol(r.volume)])))}>Samakan semua volume CCO = kontrak awal</button>
-        <button type="button" className="btn btn-sm" onClick={() => setBaru([...baru, { kunci: ++k, uraian: '', satuan: '', volume: '', harga: '' }])}>Tambah pekerjaan baru</button>
-        <label className="inline-flex items-center gap-2 text-sm ml-auto"><input type="checkbox" checked={hanyaBerubah} onChange={(e) => setHanyaBerubah(e.target.checked)} /> Hanya yang berubah</label>
+      <div className="card panel">
+        <div className="bilah-alat">
+          <h2 className="font-semibold mr-auto">Item yang berubah <span className="badge num">{jumlahBerubah} item</span></h2>
+          <button type="button" className="btn btn-sm" disabled={!bedaUkur.length} title={bedaUkur.length ? undefined : 'Belum ada ukuran di Backup volume'} onClick={ambilBackup}>Ambil dari Backup volume</button>
+          <button type="button" className="btn btn-sm" onClick={() => setBaru([...baru, { kunci: ++k, uraian: '', satuan: '', volume: '', harga: '' }])}><Plus size={14} strokeWidth={1.75} aria-hidden="true" /> Pekerjaan baru</button>
+          {jumlahBerubah > baru.length && <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setVol(Object.fromEntries(rab.map((r) => [r.id, teksVol(r.volume)]))); setDisentuh(new Set()) }}>Kembalikan ke kontrak</button>}
+          <label className="inline-flex items-center gap-2 min-h-[40px]"><input type="checkbox" checked={semua} onChange={(e) => setSemua(e.target.checked)} /> Tampilkan semua item</label>
+        </div>
+        {info && <p className="px-4 pt-3 text-sm" role="status">{info}</p>}
+        {kosong ? (
+          <div className="panel-isi space-y-1">
+            <p className="font-semibold">Belum ada item yang berubah.</p>
+            <p className="text-sm">Ambil hasil ukur dari Backup volume, tambah pekerjaan baru, atau tampilkan semua item lalu ketik volume barunya.</p>
+          </div>
+        ) : hp ? (
+          <ul className="space-y-2 p-3" aria-label="Item CCO">
+            {tampil.map((r) => { const { st, jk, jc } = hitung(r); return (
+              <li key={r.id} className={`kartu-item space-y-2 p-3${st === 'tetap' ? '' : ' is-isi'}`}>
+                <div className="flex items-start gap-2"><p className="text-sm grow min-w-0"><strong>{r.uraian}</strong><span className="sel-ket block">{namaMenu.get(r.menu_id)}</span></p><span className={`badge ${KELAS_STATUS[st]}`}>{LABEL_STATUS_CCO[st]}</span></div>
+                <div className="grid grid-cols-2 items-end gap-3">
+                  <p className="sel-ket">Kontrak <span className="num">{teksVol(r.volume)}</span> {satuanTampil(r.satuan)}{r.backup !== null && <span className="block">Hasil ukur <span className="num">{teksVol(r.backup)}</span></span>}</p>
+                  <div><label className="label" htmlFor={`cco-v-${r.id}`}>Volume CCO</label>{isianVol(r)}</div>
+                </div>
+                {jk !== jc && <p className="text-sm">Selisih (Rp) <strong className="num">{beda(jk, jc)}</strong></p>}
+              </li>
+            ) })}
+            {baru.map((b, i) => { const x = isianBaru(b, i); return (
+              <li key={b.kunci} className="kartu-item is-isi space-y-2 p-3">
+                <div className="flex items-center gap-2"><span className="badge ok mr-auto">Baru</span>{x.hapus}</div>
+                <div><span className="label" aria-hidden="true">Uraian</span>{x.uraian}</div>
+                <div className="grid grid-cols-2 gap-2"><div><span className="label" aria-hidden="true">Satuan</span>{x.satuan}</div><div><span className="label" aria-hidden="true">Volume</span>{x.volume}</div></div>
+                <div><span className="label" aria-hidden="true">Harga satuan (Rp)</span>{x.harga}</div>
+                <p className="text-sm">Jumlah (Rp) <strong className="num">+{angkaRupiah(x.jumlah)}</strong></p>
+              </li>
+            ) })}
+          </ul>
+        ) : (
+          <div className="lembar-gulir">
+            <table className="tabel tabel-rupiah tabel-isian w-full text-sm" aria-label="Item CCO" style={{ tableLayout: 'fixed', minWidth: 1080 }}>
+              <colgroup><col /><col style={{ width: 84 }} /><col style={{ width: 84 }} /><col style={{ width: 110 }} /><col style={{ width: 130 }} /><col style={{ width: 136 }} /><col style={{ width: 136 }} /><col style={{ width: 130 }} /><col style={{ width: 96 }} /></colgroup>
+              <thead><tr>
+                <th scope="col" className="kiri">Uraian item</th><th scope="col">Volume kontrak</th><th scope="col">Hasil ukur</th><th scope="col">Volume CCO</th>
+                <th scope="col">Harga satuan (Rp)</th><th scope="col" className="kanan">Jumlah kontrak (Rp)</th><th scope="col" className="kanan">Jumlah CCO (Rp)</th><th scope="col" className="kanan">Selisih (Rp)</th><th scope="col">Status</th>
+              </tr></thead>
+              <tbody>
+                {tampil.map((r) => { const { st, jk, jc } = hitung(r); return (
+                  <tr key={r.id}>
+                    <td className="kiri">{r.uraian}<span className="sel-ket block">{namaMenu.get(r.menu_id)} · {satuanTampil(r.satuan)}</span></td>
+                    <td>{teksVol(r.volume)}</td><td>{r.backup === null ? '–' : teksVol(r.backup)}</td>
+                    <td className="p-1">{isianVol(r)}</td>
+                    <td>{angkaRupiah(r.harga)}</td><td className="kanan">{angkaRupiah(jk)}</td><td className="kanan">{angkaRupiah(jc)}</td><td className="kanan">{beda(jk, jc)}</td>
+                    <td><span className={`badge ${KELAS_STATUS[st]}`}>{LABEL_STATUS_CCO[st]}</span></td>
+                  </tr>
+                ) })}
+                {baru.length > 0 && <tr className="baris-ruang"><td colSpan={9} className="kiri">Pekerjaan baru</td></tr>}
+                {baru.map((b, i) => { const x = isianBaru(b, i); return (
+                  <tr key={b.kunci}>
+                    <td className="p-1"><div className="flex gap-1"><div className="grow">{x.uraian}</div><div style={{ width: 88 }}>{x.satuan}</div></div></td>
+                    <td>0</td><td>–</td><td className="p-1">{x.volume}</td><td className="p-1">{x.harga}</td>
+                    <td className="kanan">{angkaRupiah(0)}</td><td className="kanan">{angkaRupiah(x.jumlah)}</td><td className="kanan">+{angkaRupiah(x.jumlah)}</td>
+                    <td><span className="badge ok">Baru</span>{x.hapus}</td>
+                  </tr>
+                ) })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
-      <div className="overflow-x-auto">
-        <table className="tabel tabel-rupiah tabel-isian w-full text-sm">
-          <thead><tr>
-            <th className="kiri min-w-[12rem]">Uraian</th><th>Satuan</th><th>Volume kontrak</th><th>Volume backup</th>
-            <th>Volume CCO</th><th>Harga Satuan (Rp)</th><th className="kanan">Jumlah kontrak (Rp)</th><th className="kanan">Jumlah CCO (Rp)</th><th className="kanan">Selisih (Rp)</th><th>Status</th>
-          </tr></thead>
-          <tbody>
-            {urutMenu.map((m) => {
-              const isi = rab.filter((r) => r.menu_id === m.id).filter((r) => !hanyaBerubah || salahVol(vol[r.id] ?? '') || Math.abs(volCco(r) - r.volume) > 1e-9)
-              if (!isi.length) return null
-              return [
-                <tr key={m.id} className="baris-ruang"><td colSpan={10} className="kiri">{m.nama}</td></tr>,
-                ...isi.map((r) => {
-                  const v = volCco(r)
-                  const st = statusCco({ baru: false, kontrak: r.volume, cco: v })
-                  const jk = Math.round(r.volume * r.harga)
-                  const jc = Math.round(v * r.harga)
-                  return (
-                    <tr key={r.id}>
-                      <td className="kiri">{r.uraian}</td><td>{satuanTampil(r.satuan)}</td>
-                      <td>{teksVol(r.volume)}</td><td>{r.backup === null ? '—' : teksVol(r.backup)}</td>
-                      <td className="p-1"><input aria-label={`Volume CCO ${r.uraian}`} className="input text-center" style={{ minWidth: '5.5rem' }} inputMode="decimal" value={vol[r.id] ?? ''}
-                        aria-invalid={salahVol(vol[r.id] ?? '') || undefined} aria-describedby={salahVol(vol[r.id] ?? '') ? `cco-g-${r.id}` : undefined}
-                        onChange={(e) => setVol({ ...vol, [r.id]: e.target.value })} />
-                        {salahVol(vol[r.id] ?? '') && <p id={`cco-g-${r.id}`} className="field-error">Angka tidak terbaca</p>}</td>
-                      <td>{angkaRupiah(r.harga)}</td><td className="kanan">{angkaRupiah(jk)}</td><td className="kanan">{angkaRupiah(jc)}</td>
-                      <td className="kanan">{jc === jk ? '' : `${jc > jk ? '+' : '−'}${angkaRupiah(Math.abs(jc - jk))}`}</td>
-                      <td className="p-2 text-center"><span className={`badge ${KELAS_STATUS[st]}`}>{LABEL_STATUS_CCO[st]}</span></td>
-                    </tr>
-                  )
-                }),
-              ]
-            })}
-            {baru.length > 0 && <tr className="baris-ruang"><td colSpan={10} className="kiri">Pekerjaan baru (tambah)</td></tr>}
-            {baru.map((b, i) => {
-              const v = keVol(b.volume) || 0
-              const h = hargaBaru(b)
-              return (
-                <tr key={b.kunci}>
-                  <td className="p-1"><input aria-label={`Uraian pekerjaan baru ${i + 1}`} className="input" value={b.uraian} onChange={(e) => setBarisBaru(i, { uraian: e.target.value })} /></td>
-                  <td className="p-1" style={{ minWidth: '5.5rem' }}><PilihSatuan jenis="pekerjaan" aria-label={`Satuan pekerjaan baru ${i + 1}`} value={b.satuan} onChange={(v) => setBarisBaru(i, { satuan: v })} /></td>
-                  <td>0</td><td>—</td>
-                  <td className="p-1"><input aria-label={`Volume pekerjaan baru ${i + 1}`} className="input text-center" style={{ minWidth: '5.5rem' }} inputMode="decimal" value={b.volume} onChange={(e) => setBarisBaru(i, { volume: e.target.value })} /></td>
-                  <td className="p-1"><InputRupiah tanpaRp aria-label={`Harga satuan pekerjaan baru ${i + 1}`} style={{ minWidth: '8rem' }} value={b.harga} onChange={(e) => setBarisBaru(i, { harga: e.target.value })} /></td>
-                  <td className="kanan">{angkaRupiah(0)}</td><td className="kanan">{angkaRupiah(Math.round(v * h))}</td><td className="kanan">+{angkaRupiah(Math.round(v * h))}</td>
-                  <td className="p-2 text-center">
-                    <span className="badge ok">Baru</span>
-                    <button type="button" className="btn btn-icon btn-ghost btn-danger" aria-label={`Hapus pekerjaan baru ${i + 1}`} onClick={() => {
-                      if ((b.uraian.trim() || b.volume.trim() || b.harga.trim()) && !window.confirm(`Hapus "${b.uraian.trim() || `pekerjaan baru ${i + 1}`}" dari usulan?`)) return
-                      setBaru(baru.filter((_, j) => j !== i))
-                    }}>
-                      <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
-                    </button>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+      <dl className="grid gap-2 grid-cols-1 sm:grid-cols-3">
+        <div className="kotak-ukur"><dt>Tambah</dt><dd className="num">{formatRupiah(ring.tambah)}</dd></div>
+        <div className="kotak-ukur"><dt>Kurang</dt><dd className="num">{formatRupiah(ring.kurang)}</dd></div>
+        <div className="kotak-ukur"><dt>Selisih bersih</dt><dd className="num">{bersih}</dd></div>
+      </dl>
       <div role="status" aria-label="Ringkasan CCO" className="text-sm num space-y-1">
         <p><span className={`badge ${ring.jenis === 'cco' ? 'ok' : 'warn'}`}>{ring.jenis === 'cco' ? 'CCO (nilai kontrak tetap)' : 'Adendum (nilai kontrak berubah)'}</span></p>
-        <p>Nilai kontrak {formatRupiah(ring.nilaiKontrak)} → nilai CCO {formatRupiah(ring.nilaiCco)} · Tambah {formatRupiah(ring.tambah)} · Kurang {formatRupiah(ring.kurang)} · Perubahan {ring.persen.toLocaleString('id-ID')}%</p>
+        <p>Nilai kontrak {formatRupiah(ring.nilaiKontrak)} menjadi {formatRupiah(ring.nilaiCco)} · Perubahan {ring.persen.toLocaleString('id-ID')}%</p>
         {ring.lebih10 && <p><span className="badge bad">Perubahan kumulatif {ring.persenKumulatif.toLocaleString('id-ID')}% dari kontrak awal (lebih dari 10%)</span></p>}
         {pagu.melebihi && <p><span className="badge bad">Nilai baru {formatRupiah(pagu.baru)} melebihi nilai kontrak {formatRupiah(nilaiBantuan)}</span></p>}
       </div>
-      {galat && <p className="field-error" role="alert">{galat}</p>}
-      <div className="flex justify-end gap-2">
+      <ol className="alur-setuju" aria-label="Alur persetujuan">
+        <li className="is-active" aria-current="step">Disusun Pengawas</li><li>Dicek Team Leader</li><li>Disetujui dan volume kontrak ikut berubah</li>
+      </ol>
+      <div className="bar-simpan">
+        <p className="text-sm mr-auto">Selisih bersih <strong className="num">{bersih}</strong></p>
+        {galat && <p className="field-error w-full" role="alert">{galat}</p>}
         <button type="button" className="btn" onClick={onBatal}>Batal</button>
-        <button type="button" className="btn btn-primary" onClick={() => void simpan()}>Simpan usulan</button>
+        <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Ajukan ke Team Leader'}</button>
       </div>
     </div>
   )

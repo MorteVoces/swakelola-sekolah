@@ -787,3 +787,10 @@ body:has(.bar-simpan) { --naik-bilah: 72px; }
 .kotak-ukur { padding: 8px 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); }
 .kotak-ukur dt { font-size: 12px; color: var(--text-secondary); }
 .kotak-ukur dd { text-align: left; font-weight: 600; }
+
+/* Alur persetujuan CCO */
+.alur-setuju { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; color: var(--text-secondary); counter-reset: alur; }
+.alur-setuju li { display: inline-flex; align-items: center; gap: 8px; counter-increment: alur; }
+.alur-setuju li::before { content: counter(alur); display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid var(--border-control); border-radius: 50%; font-size: 12px; font-weight: 600; }
+.alur-setuju li.is-active { color: var(--text-primary); font-weight: 600; }
+.alur-setuju li.is-active::before { border-color: var(--accent-primary); background: var(--accent-primary); color: var(--accent-on); }
