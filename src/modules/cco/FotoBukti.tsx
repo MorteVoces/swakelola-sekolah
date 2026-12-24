@@ -1,0 +1,65 @@
+// Foto bukti ukuran satu item pekerjaan: foto galeri yang ditandai item ini. Bisa dipotret, diunggah, atau diambil dari galeri.
+import { useState } from 'react'
+import type { SumberFoto } from '../../lib/db-types'
+import { tambahKeAntrean } from '../pengawasan/antrean-foto'
+import { GambarLokal, useAntreanProyek } from '../pengawasan/AntreanProyek'
+import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
+import { aturItemFoto } from '../pengawasan/api-galeri'
+import { siapkanFoto } from '../pengawasan/kompres'
+import { PilihDariGaleri, teksFoto, UbinFoto } from '../pengawasan/PilihDariGaleri'
+import { PilihFile } from '../pengawasan/PilihFile'
+
+export function FotoBukti({ proyekId, item, pengunggah, tanggalLaporan }: {
+  proyekId: string
+  item: { id: string; menu_id: string; uraian: string }
+  /** Id pengguna yang boleh menambah foto; kosong = hanya melihat. */
+  pengunggah?: string
+  tanggalLaporan: ReadonlySet<string>
+}) {
+  const foto = (useFoto(proyekId).data ?? []).filter((f) => f.rab_item_id === item.id)
+  const url = useUrlTanda(foto.map((f) => f.path_thumb)).data
+  const antre = useAntreanProyek(proyekId).filter((a) => a.tag.rab_item_id === item.id)
+  const [proses, setProses] = useState(false)
+  const [galat, setGalat] = useState<string[]>([])
+  const [pilih, setPilih] = useState(false)
+
+  async function unggah(files: File[], sumber: SumberFoto) {
+    if (!pengunggah) return
+    setProses(true); setGalat([])
+    const gagal: string[] = []
+    for (const file of files) {
+      try {
+        await tambahKeAntrean(proyekId, await siapkanFoto(file), { menu_id: item.menu_id, rab_item_id: item.id, tahap: 'progres', arah: null, keterangan: item.uraian }, sumber, pengunggah)
+      } catch (e) { gagal.push(e instanceof Error ? e.message : `Gagal memproses ${file.name}`) }
+    }
+    setGalat(gagal); setProses(false)
+  }
+  return (
+    <section className="space-y-2" aria-label="Foto bukti item ini">
+      <h3 className="font-semibold text-sm">Foto bukti item ini <span className="badge num">{foto.length} foto</span></h3>
+      {foto.length + antre.length > 0 ? (
+        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          {foto.map((f) => <li key={f.id}><UbinFoto src={url?.get(f.path_thumb)} alt={teksFoto(f)} /></li>)}
+          {antre.map((a) => <li key={a.id}><GambarLokal id={a.id} alt="Foto sedang dikirim" /><span className="badge info">Sedang dikirim</span></li>)}
+        </ul>
+      ) : <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada foto untuk item ini.</p>}
+      {pengunggah && (
+        <div className="flex flex-wrap gap-2">
+          {proses ? <span className="btn" role="status">Memproses foto…</span> : (
+            <>
+              <PilihFile label="Kamera" sumber="kamera" onPilih={(f, s) => void unggah(f, s)} />
+              <PilihFile label="Unggah" sumber="galeri" onPilih={(f, s) => void unggah(f, s)} />
+              <button type="button" className="btn" onClick={() => setPilih(true)}>Dari galeri</button>
+            </>
+          )}
+        </div>
+      )}
+      {galat.length > 0 && <ul role="alert">{galat.map((g, i) => <li key={i} className="field-error">{g}</li>)}</ul>}
+      {pilih && (
+        <PilihDariGaleri proyekId={proyekId} judul={`Foto bukti ${item.uraian}`} tanggalLaporan={tanggalLaporan} kecuali={(f) => f.rab_item_id === item.id}
+          pindah={(f) => !!f.rab_item_id} teksPindah={(n) => `${n} foto akan pindah dari item lain ke item ini.`}
+          onPakai={(ids) => aturItemFoto(ids, item.id, item.menu_id)} onTutup={() => setPilih(false)} />
+      )}
+    </section>
+  )
+}

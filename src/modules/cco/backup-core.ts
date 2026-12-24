@@ -18,6 +18,21 @@ export function volumeBackup(kontrak: number, segmen: Segmen[]): { volume: numbe
   return { volume: empat(segmen.reduce((s, x) => s + volumeSegmen(x), 0)), dariSegmen: true }
 }
 
+export type StatusUkur = 'sesuai' | 'beda' | 'belum'
+export const LABEL_STATUS_UKUR: Record<StatusUkur, string> = { sesuai: 'Sesuai', beda: 'Beda', belum: 'Belum' }
+
+/** Item yang belum punya segmen = belum diukur (volumenya masih memakai kontrak). */
+export function statusUkur(kontrak: number, segmen: Segmen[]): StatusUkur {
+  if (!segmen.length) return 'belum'
+  return deviasiBackup(kontrak, volumeBackup(kontrak, segmen).volume) === 0 ? 'sesuai' : 'beda'
+}
+
+/** Ukuran RAB sebagai awal ukuran lapangan: segmen backup volume RAB, atau satu segmen sebesar volume kontrak. */
+export function segmenDariRab(rencana: (Segmen & { label: string })[], kontrak: number): (Segmen & { label: string })[] {
+  const s = rencana.filter((x) => volumeSegmen(x) !== 0).map(({ label, qty, p, l, t, koef }) => ({ label, qty, p, l, t, koef }))
+  return s.length ? s : [{ label: 'Volume kontrak', qty: kontrak, p: null, l: null, t: null, koef: null }]
+}
+
 export const deviasiBackup = (kontrak: number, backup: number) => empat(backup - kontrak)
 
 /**
