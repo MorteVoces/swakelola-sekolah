@@ -784,7 +784,7 @@ body:has(.bar-simpan) { --naik-bilah: 72px; }
 .baris-ukur.is-active { box-shadow: inset 3px 0 0 var(--accent-line); }
 .baris-ukur:focus-visible { outline: 2px solid var(--accent-line); outline-offset: -2px; }
 @media (min-width: 1024px) { .daftar-ukur { max-height: calc(100dvh - 320px); min-height: 320px; } }
-.kotak-ukur { padding: 8px 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); }
+.kotak-ukur { padding: 8px 12px; background: var(--bg-surface-solid); border: 1px solid var(--border-subtle); border-radius: var(--radius-control); }
 .kotak-ukur dt { font-size: 12px; color: var(--text-secondary); }
 .kotak-ukur dd { text-align: left; font-weight: 600; }
 
@@ -794,3 +794,22 @@ body:has(.bar-simpan) { --naik-bilah: 72px; }
 .alur-setuju li::before { content: counter(alur); display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid var(--border-control); border-radius: 50%; font-size: 12px; font-weight: 600; }
 .alur-setuju li.is-active { color: var(--text-primary); font-weight: 600; }
 .alur-setuju li.is-active::before { border-color: var(--accent-primary); background: var(--accent-primary); color: var(--accent-on); }
+
+/* Tabel isian: teks sejajar tengah dengan kotak isiannya */
+.app-main table.tabel-isian tbody td { vertical-align: middle; }
+.tabel-isian td > .input { display: block; }
+
+/* Panel grup galeri: daftar ke bawah di laptop, deretan yang digeser di HP dan tablet */
+.nav-galeri { display: flex; flex-direction: column; gap: 4px; }
+@media (max-width: 1023px) {
+  .nav-galeri { flex-direction: row; overflow-x: auto; padding: 8px; }
+  .nav-galeri > .btn { flex-shrink: 0; }
+  .nav-galeri > .label { display: none; }
+}
+
+/* HP: tombol cukup besar untuk jempol, keterangan formulir disembunyikan supaya isian cepat terlihat */
+@media (max-width: 767px) {
+  .app-main .btn, .app-main .seg-btn { min-height: 40px; }
+  .app-main .btn-icon { min-width: 40px; }
+  .grup-form-kepala .form-ket { display: none; }
+}

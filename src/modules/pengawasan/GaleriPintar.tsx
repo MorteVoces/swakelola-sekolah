@@ -71,7 +71,7 @@ export function GaleriPintar(p: {
           {src ? <img src={src} alt={teks} loading="lazy" className="aspect-square w-full rounded object-cover" />
             : <div className="aspect-square w-full animate-pulse rounded" style={{ background: 'var(--bg-hover)' }} />}
           <span className="mt-1 block truncate text-xs" style={{ color: 'var(--text-secondary)' }}>{teks || 'Tanpa keterangan'}</span>
-          <span className="block text-xs num" style={{ color: 'var(--text-secondary)' }}>{formatTanggal(tanggalFoto(f))}{f.tanggal_laporan && ' (dipindah)'}</span>
+          <span className="block text-xs num text-left" style={{ color: 'var(--text-secondary)' }}>{formatTanggal(tanggalFoto(f))}{f.tanggal_laporan && ' (dipindah)'}</span>
           {pakai && <span className={`badge ${pakai.length ? 'ok' : ''}`} title={pakai.join(', ') || undefined}>{pakai.length ? pakai[0] : 'Belum dipakai'}{pakai.length > 1 && ` +${pakai.length - 1}`}</span>}
         </button>
         {p.boleh && (
@@ -98,13 +98,13 @@ export function GaleriPintar(p: {
   const grupTampil = p.grup.grup.filter((g) => !fokus || (fokus.jenis === 'grup' && fokus.id === g.id))
   const mingguTampil = perMinggu.filter((m) => !fokus || (fokus.jenis === 'minggu' && fokus.n === m.minggu))
   const tombolNav = (teks: string, aktif: boolean, onClick: () => void, extra: object = {}) => (
-    <button type="button" className={`btn btn-sm w-full justify-start ${aktif ? '' : 'btn-ghost'}`} aria-pressed={aktif} onClick={onClick} {...extra}>{teks}</button>
+    <button type="button" className={`btn btn-sm justify-start ${aktif ? '' : 'btn-ghost'}`} aria-pressed={aktif} onClick={onClick} {...extra}>{teks}</button>
   )
   const grupAktif = fokus?.jenis === 'grup' ? p.grup.grup.find((g) => g.id === fokus.id) : undefined
 
   return (
     <div className="grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)] items-start">
-      <nav className="card space-y-1 lg:sticky lg:top-4" aria-label="Grup foto">
+      <nav className="card nav-galeri lg:sticky lg:top-4" aria-label="Grup foto">
         {tombolNav(`Semua foto (${p.foto.length})`, !fokus, () => setFokus(null))}
         {p.tanggalLaporan && tombolNav(`Belum dipakai (${belum.length})`, fokus?.jenis === 'belum', () => setFokus({ jenis: 'belum' }))}
         {perMinggu.map((m) => tombolNav(`${namaMinggu(m.minggu)} (${m.foto.length})`, fokus?.jenis === 'minggu' && fokus.n === m.minggu,
@@ -115,14 +115,14 @@ export function GaleriPintar(p: {
           target((ids) => void jalankan(() => masukGrup(p.proyekId, g.id, ids), `${ids.length} foto masuk grup ${g.nama}.`))))}
         {p.boleh && tombolNav('+ Grup baru', false, () => setGrupBaru(true))}
         {p.boleh && (
-          <>
+          <div className="hidden space-y-1 lg:block">
             <p className="label pt-2">Kirim foto ke sini</p>
             <p className="form-ket">Seret foto ke sini, atau centang lalu pilih tujuan.</p>
             {tombolNav('Harian…', false, () => setTujuan({ jenis: 'harian', ids: terpilih }), { disabled: !terpilih.length && !seret, ...target((ids) => setTujuan({ jenis: 'harian', ids })) })}
             {tombolNav('Mingguan…', false, () => setTujuan({ jenis: 'mingguan', ids: terpilih }), { disabled: !terpilih.length && !seret, ...target((ids) => setTujuan({ jenis: 'mingguan', ids })) })}
             {tombolNav('Grup…', false, () => setTujuan({ jenis: 'grup', ids: terpilih }), { disabled: !terpilih.length && !seret, ...target((ids) => setTujuan({ jenis: 'grup', ids })) })}
             {tombolNav('Backup volume…', false, () => setTujuan({ jenis: 'backup', ids: terpilih }), { disabled: !terpilih.length && !seret, ...target((ids) => setTujuan({ jenis: 'backup', ids })) })}
-          </>
+          </div>
         )}
       </nav>
 

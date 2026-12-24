@@ -281,8 +281,8 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
           </ul>
         ) : (
           <div className="lembar-gulir">
-            <table className="tabel tabel-rupiah tabel-isian w-full text-sm" aria-label="Item CCO" style={{ tableLayout: 'fixed', minWidth: 1080 }}>
-              <colgroup><col /><col style={{ width: 84 }} /><col style={{ width: 84 }} /><col style={{ width: 110 }} /><col style={{ width: 130 }} /><col style={{ width: 136 }} /><col style={{ width: 136 }} /><col style={{ width: 130 }} /><col style={{ width: 96 }} /></colgroup>
+            <table className="tabel tabel-rupiah tabel-isian w-full text-sm" aria-label="Item CCO" style={{ tableLayout: 'fixed', minWidth: 1020 }}>
+              <colgroup><col /><col style={{ width: 76 }} /><col style={{ width: 72 }} /><col style={{ width: 92 }} /><col style={{ width: 118 }} /><col style={{ width: 124 }} /><col style={{ width: 124 }} /><col style={{ width: 118 }} /><col style={{ width: 88 }} /></colgroup>
               <thead><tr>
                 <th scope="col" className="kiri">Uraian item</th><th scope="col">Volume kontrak</th><th scope="col">Hasil ukur</th><th scope="col">Volume CCO</th>
                 <th scope="col">Harga satuan (Rp)</th><th scope="col" className="kanan">Jumlah kontrak (Rp)</th><th scope="col" className="kanan">Jumlah CCO (Rp)</th><th scope="col" className="kanan">Selisih (Rp)</th><th scope="col">Status</th>
@@ -300,7 +300,7 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
                 {baru.length > 0 && <tr className="baris-ruang"><td colSpan={9} className="kiri">Pekerjaan baru</td></tr>}
                 {baru.map((b, i) => { const x = isianBaru(b, i); return (
                   <tr key={b.kunci}>
-                    <td className="p-1"><div className="flex gap-1"><div className="grow">{x.uraian}</div><div style={{ width: 88 }}>{x.satuan}</div></div></td>
+                    <td className="p-1"><div className="space-y-1">{x.uraian}{x.satuan}</div></td>
                     <td>0</td><td>–</td><td className="p-1">{x.volume}</td><td className="p-1">{x.harga}</td>
                     <td className="kanan">{angkaRupiah(0)}</td><td className="kanan">{angkaRupiah(x.jumlah)}</td><td className="kanan">+{angkaRupiah(x.jumlah)}</td>
                     <td><span className="badge ok">Baru</span>{x.hapus}</td>
@@ -316,7 +316,7 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
         <div className="kotak-ukur"><dt>Kurang</dt><dd className="num">{formatRupiah(ring.kurang)}</dd></div>
         <div className="kotak-ukur"><dt>Selisih bersih</dt><dd className="num">{bersih}</dd></div>
       </dl>
-      <div role="status" aria-label="Ringkasan CCO" className="text-sm num space-y-1">
+      <div role="status" aria-label="Ringkasan CCO" className="text-sm num text-left space-y-1">
         <p><span className={`badge ${ring.jenis === 'cco' ? 'ok' : 'warn'}`}>{ring.jenis === 'cco' ? 'CCO (nilai kontrak tetap)' : 'Adendum (nilai kontrak berubah)'}</span></p>
         <p>Nilai kontrak {formatRupiah(ring.nilaiKontrak)} menjadi {formatRupiah(ring.nilaiCco)} · Perubahan {ring.persen.toLocaleString('id-ID')}%</p>
         {ring.lebih10 && <p><span className="badge bad">Perubahan kumulatif {ring.persenKumulatif.toLocaleString('id-ID')}% dari kontrak awal (lebih dari 10%)</span></p>}

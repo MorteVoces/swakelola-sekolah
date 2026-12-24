@@ -333,8 +333,8 @@ export function FormHarian({ proyekId, namaProyek, tanggal, salinDari, data, ite
 
         <GrupForm judul="3. Peralatan digunakan" kegunaan="mencatat alat yang dipakai hari ini.">
           {alat.map((a, i) => (
-            <div key={i} className="grid gap-2 grid-cols-[1fr_5rem_auto] items-end">
-              <div>
+            <div key={i} className="grid gap-2 grid-cols-[1fr_5rem_auto] lg:grid-cols-[1fr_auto] items-end">
+              <div className="lg:col-span-2">
                 <label className="label" htmlFor={`hr-a-${i}`}>Nama alat</label>
                 <input id={`hr-a-${i}`} className="input" value={a.nama} onChange={(e) => setAlat(alat.map((x, j) => (j === i ? { ...x, nama: e.target.value } : x)))} />
               </div>
@@ -367,7 +367,7 @@ export function FormHarian({ proyekId, namaProyek, tanggal, salinDari, data, ite
           <div className="flex flex-wrap gap-1" role="group" aria-label="Pilihan cepat cuaca">
             {PRESET.map(([t, c]) => <button key={t} type="button" className="btn btn-sm" onClick={() => setF(c)}>{t}</button>)}
           </div>
-          <div className="grid gap-2 grid-cols-2 sm:grid-cols-4">
+          <div className="grid gap-2 grid-cols-2 sm:grid-cols-4 lg:grid-cols-2">
             {WAKTU.map(([k, l]) => (
               <div key={k}>
                 <label className="label" htmlFor={`hr-${k}`}>Cuaca {l.toLowerCase()}</label>
