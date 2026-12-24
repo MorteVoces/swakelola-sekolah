@@ -20,7 +20,7 @@ test('dokumen per tab memakai periode terpilih; kerusakan opsional; CCO per nomo
   expect(dokumenTab('harian', { ...periode, tanggal: '' })).toEqual([])
   expect(dokumenTab('keuangan', periode).map((d) => d.path)).toEqual([
     'keuangan/cetak/buku/bku/2026-08', 'keuangan/cetak/buku/tunai/2026-08', 'keuangan/cetak/buku/bank/2026-08', 'keuangan/cetak/buku/pajak/2026-08',
-    'keuangan/cetak/material', 'keuangan/cetak/upah/2026-08', 'cetak/kebutuhan', 'keuangan/cetak/anggaran', 'keuangan/cetak/lpj',
+    'keuangan/cetak/material', 'keuangan/cetak/semua-kuitansi/2026-08', 'keuangan/cetak/upah/2026-08', 'cetak/kebutuhan', 'keuangan/cetak/anggaran', 'keuangan/cetak/lpj',
   ])
   expect(dokumenTab('surat', periode).map((d) => d.label)).toContain('BA CCO CCO-01')
   expect(dokumenTab('akhir', periode).filter((d) => d.bawaan).map((d) => d.kunci))

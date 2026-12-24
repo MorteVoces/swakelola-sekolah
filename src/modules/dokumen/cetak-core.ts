@@ -137,6 +137,7 @@ export function dokumenTab(tab: TabCetak, p: Periode, o: { kerusakan?: boolean }
       ...susun('Buku', [
         ...(p.bulan ? (['bku', 'tunai', 'bank', 'pajak'] as const).map((j): Isi => [j, { bku: 'Buku kas umum', tunai: 'Buku kas tunai', bank: 'Buku bank', pajak: 'Buku pajak' }[j], `keuangan/cetak/buku/${j}/${p.bulan}`]) : []),
         ['material', 'Buku material', 'keuangan/cetak/material'],
+        ...(p.bulan ? [['semua-kuitansi', 'Semua kuitansi bulan ini', `keuangan/cetak/semua-kuitansi/${p.bulan}`] as Isi] : []),
       ]),
       ...susun('Laporan', [
         ...(p.bulan ? [['upah', 'Upah & HOK', `keuangan/cetak/upah/${p.bulan}`] as Isi] : []),

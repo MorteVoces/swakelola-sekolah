@@ -8,8 +8,8 @@ import { HalamanCetakKebutuhan, HalamanCetakRab } from './CetakRab'
 import { HalamanCetakBulanan, HalamanCetakHarian, HalamanCetakKurvaS, HalamanCetakMc0, HalamanCetakMingguan, HalamanCetakMingguanFasilitator, HalamanCetakPendahuluan } from './CetakPengawasan'
 import { HalamanCetakAkhir100, HalamanCetakCco, HalamanCetakKemajuan50 } from './CetakLanjutan'
 import { HalamanCetakDaftarIsi, HalamanCetakFoto, HalamanCetakPengantar, HalamanCetakPengesahan, HalamanCetakRekapBahan, HalamanCetakSampul } from './CetakPelengkap'
-import { HalamanCetakBast, HalamanCetakKemajuanSekolah, HalamanCetakKuitansi, HalamanCetakPendahuluanSekolah } from '../dokumen-sekolah/CetakSekolah'
-import { HalamanCetakAktual, HalamanCetakAnggaran, HalamanCetakBuku, HalamanCetakBukti, HalamanCetakDanaMasuk, HalamanCetakMaterial, HalamanCetakTransport, HalamanCetakUpah } from './CetakKeuangan'
+import { HalamanCetakBast, HalamanCetakKemajuanSekolah, HalamanCetakKuitansi, HalamanCetakPendahuluanSekolah, HalamanCetakSemuaKuitansi } from '../dokumen-sekolah/CetakSekolah'
+import { HalamanCetakAktual, HalamanCetakAnggaran, HalamanCetakBuku, HalamanCetakBukti, HalamanCetakDaftarUpah, HalamanCetakDanaMasuk, HalamanCetakMaterial, HalamanCetakTransport, HalamanCetakUpah } from './CetakKeuangan'
 
 export const RUTE_DOKUMEN: { pola: string; el: ReactElement }[] = [
   { pola: '/proyek/:id/pbj/:pbjId/cetak/:dok', el: <HalamanCetakPbj /> },
@@ -42,6 +42,8 @@ export const RUTE_DOKUMEN: { pola: string; el: ReactElement }[] = [
   { pola: '/proyek/:id/cetak/sekolah/kemajuan', el: <HalamanCetakKemajuanSekolah /> },
   { pola: '/proyek/:id/cetak/sekolah/bast/:pihak', el: <HalamanCetakBast /> },
   { pola: '/proyek/:id/keuangan/cetak/kuitansi/:trxId', el: <HalamanCetakKuitansi /> },
+  { pola: '/proyek/:id/keuangan/cetak/semua-kuitansi/:bulan', el: <HalamanCetakSemuaKuitansi /> },
+  { pola: '/proyek/:id/keuangan/cetak/daftar-upah/:trxId', el: <HalamanCetakDaftarUpah /> },
   { pola: '/proyek/:id/keuangan/cetak/buku/:jenis/:bulan', el: <HalamanCetakBuku /> },
   { pola: '/proyek/:id/keuangan/cetak/bukti/:trxId', el: <HalamanCetakBukti /> },
   { pola: '/proyek/:id/keuangan/cetak/dana-masuk/:trxId', el: <HalamanCetakDanaMasuk /> },

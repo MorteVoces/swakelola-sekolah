@@ -24,7 +24,7 @@ vi.mock('../keuangan/api-keuangan', () => ({ useKeuangan: () => ({ isLoading: fa
     { id: 'b', tanggal: '2026-08-05', uraian: 'Semen', jenis: 'keluar', kas: 'bank', ke_kas: null, kategori: 'bahan', nominal: 15_000_000, penerima: 'TB', nomor_bukti: 'KW-1' },
   ],
   pajak: [{ id: 'x', transaksi_id: 'b', jenis: 'pph22', nominal: 225_000, disetor_pada: '2026-08-10' }],
-  pekerja: [], hariKerja: [], material: [], transport: [], penerima: [], pelaksana: [], aktual: [],
+  pekerja: [], hariKerja: [], material: [], transport: [], penerima: [], pelaksana: [], aktual: [], bayarUpah: [], tutup: [], nota: [],
 } }) }))
 beforeEach(() => vi.clearAllMocks())
 const peran = vi.hoisted(() => ({ jabatan: ['perencana'] as string[] }))
@@ -34,6 +34,7 @@ vi.mock('../perencanaan/api-rpd', () => ({
   useRpd: () => ({ isLoading: false, data: { pengaturan: null, menu: [{ menu_id: 'm1', volume: 112, satuan: 'm²', mebelair: 500_000 }] } }),
   simpanRpd: vi.fn(),
 }))
+vi.mock('../cco/api-cco', () => ({ useCco: () => ({ isLoading: false, data: { cco: [], item: [] } }) }))
 vi.mock('../pbj/api-pbj', () => ({ usePbj: () => ({ data: [] }) }))
 
 const tampil = (path: string, pola: string, el: React.ReactElement) =>
@@ -86,8 +87,10 @@ test('LPJ: penerimaan, penggunaan per komponen, posisi kas, sisa dana, daftar bu
   expect(screen.getByText(/LAPORAN PERTANGGUNGJAWABAN PENGGUNAAN DANA/)).toBeInTheDocument()
   expect(screen.getByRole('row', { name: /Jumlah penerimaan/ })).toHaveTextContent('210.000.000,00')
   expect(screen.getByRole('row', { name: /Sisa dana bantuan/ })).toHaveTextContent('Rp 195.000.000,00')
-  const bukti = screen.getAllByRole('row', { name: /KW-1/ }).find((r) => /Kwitansi/.test(r.textContent ?? ''))!
-  expect(within(bukti).getByText('Kwitansi')).toBeInTheDocument()
+  // Anggaran = nilai RAB penuh dibulatkan (1.573.563 → 1.573.000), bukan hanya kebutuhan bahan dan upah
+  expect(screen.getByRole('row', { name: /Jumlah pengeluaran/ })).toHaveTextContent('1.573.000,00')
+  const bukti = screen.getAllByRole('row', { name: /KW-1/ }).find((r) => /Kuitansi/.test(r.textContent ?? ''))!
+  expect(within(bukti).getByText('Kuitansi')).toBeInTheDocument()
   expect(screen.getByText(/LAMPIRAN · BUKU KAS UMUM/)).toBeInTheDocument()
   expect(screen.getByText('Rina')).toBeInTheDocument()
 })

@@ -1,16 +1,19 @@
 // Dokumen keuangan A4. Semua buku dihitung dari transaksi tercatat (anti-tujuan spec: buku tidak dirancang dari RAB).
 import { useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import { GalatMuat } from '../../layout/GalatMuat'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
 import { angkaRupiah, formatRupiah, formatTanggal } from '../../lib/format'
 import { terbilang } from '../../lib/terbilang'
-import { kebutuhanSumberDaya } from '../ahsp-rab/ahsp-core'
 import { useRab } from '../ahsp-rab/api-rab'
-import { kelompokKebutuhan } from '../ahsp-rab/HalamanKebutuhan'
-import { keBarisRab } from '../ahsp-rab/rab-data'
+import { useCco } from '../cco/api-cco'
+import { anggaranPerKomponen } from '../keuangan/anggaran-core'
+import { butuhSpk } from '../keuangan/bukti-core'
+import { denganNomor } from '../keuangan/kuitansi-core'
+import { akhirBulan, ditutupSampai, periksaBulan } from '../keuangan/tutup-core'
+import { hariIniIso } from '../pengawasan/ringkas'
 import { useKeuangan, type DataKeuangan } from '../keuangan/api-keuangan'
-import { bukuBank, bukuKas, bukuPajak, jenisBukti, LABEL_KATEGORI_TRX, LABEL_PAJAK, rekapUpah, sisaPlafon, type Buku, type KategoriTrx } from '../keuangan/keuangan-core'
+import { bukuBank, bukuKas, bukuPajak, LABEL_KATEGORI_TRX, rekapLpj, rekapUpah, sisaPlafon, type Buku, type KategoriTrx } from '../keuangan/keuangan-core'
 import { daftarBulan } from '../pengawasan/progres-core'
 import { JENIS_TENAGA, LABEL_TENAGA } from '../pengawasan/progres-core'
 import { useProyek } from '../proyek/api'
@@ -28,7 +31,6 @@ import { bukuMaterial } from '../logistik/logistik-core'
 
 const rp = (n: number) => formatRupiah(n)
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
-const akhirBulan = (b: string) => { const [y, m] = b.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10) }
 const namaBulan = (b: string) => { const [y, m] = b.split('-').map(Number); return `${BULAN[m - 1]} ${y}` }
 const TTD_KEU = [{ judul: 'Bendahara', peran: 'bendahara' as const }, { judul: 'Kepala Sekolah', peran: 'kepala_sekolah' as const }]
 
@@ -40,7 +42,7 @@ function Bingkai({ jenis, akhiran, orientasi, children }: { jenis: string; akhir
   const k = useKeuangan(id!)
   if (p.isLoading || k.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
   if (!p.data || !k.data) return <GalatMuat teks="Data tidak bisa dimuat." />
-  const d = { proyek: p.data.proyek, pejabat: p.data.pejabat, k: k.data }
+  const d = { proyek: p.data.proyek, pejabat: p.data.pejabat, k: { ...k.data, transaksi: denganNomor(k.data.transaksi) } }
   return <HalamanA4 orientasi={orientasi} namaFile={namaFileDokumen(jenis, d.proyek.nama_sekolah, akhiran)}>{children(d)}</HalamanA4>
 }
 
@@ -95,6 +97,12 @@ export function pejabatBank(pejabat: PejabatProyek[]) {
   }
 }
 
+/** Tanda tangan lembar Excel buku: sama dengan TTD_KEU di cetakan. */
+const ttdExcel = (pejabat: PejabatProyek[], kabupaten: string | null, tanggal: string) => ({
+  tempatTanggal: [kabupaten, formatTanggal(tanggal)].filter(Boolean).join(', '),
+  kolom: TTD_KEU.map((x) => { const o = pejabat.find((y) => y.peran === x.peran); return { judul: x.judul, nama: o?.nama ?? '', nip: o?.nip ?? '' } }),
+})
+
 const JUDUL_BUKU: Record<string, string> = { bku: 'BUKU KAS UMUM', tunai: 'BUKU PEMBANTU KAS TUNAI', bank: 'BUKU BANK', pajak: 'BUKU PEMBANTU PAJAK' }
 
 export function HalamanCetakBuku() {
@@ -128,7 +136,7 @@ export function HalamanCetakBuku() {
           <div>
             <div className="no-print flex justify-end mb-2">
               <button type="button" className="btn btn-sm" onClick={async () => {
-                const buf = await bukuKeExcel({ judul: JUDUL_BUKU[jenis!], periode: namaBulan(bulan!), sekolah: d.proyek.nama_sekolah, npsn: d.proyek.npsn, buku })
+                const buf = await bukuKeExcel({ judul: JUDUL_BUKU[jenis!], periode: namaBulan(bulan!), sekolah: d.proyek.nama_sekolah, npsn: d.proyek.npsn, buku, ttd: ttdExcel(d.pejabat, d.proyek.kabupaten, sampai) })
                 unduhBuffer(buf, namaFileDokumen(JUDUL_BUKU[jenis!], d.proyek.nama_sekolah, bulan).replace(/\.pdf$/, '.xlsx'))
               }}>Unduh Excel</button>
             </div>
@@ -150,34 +158,67 @@ export function HalamanCetakBuku() {
   )
 }
 
+/** Surat perjanjian untuk pengeluaran di atas Rp50 juta. Bukti bayarnya tetap kuitansi, jadi alamat lama untuk nilai lebih kecil diarahkan ke sana. */
 export function HalamanCetakBukti() {
-  const { trxId } = useParams()
+  const { id, trxId } = useParams()
   return (
-    <Bingkai jenis="Bukti Pembayaran" akhiran={trxId?.slice(0, 8)}>
+    <Bingkai jenis="Surat Perintah Kerja" akhiran={trxId?.slice(0, 8)}>
       {(d) => {
         const t = d.k.transaksi.find((x) => x.id === trxId)
         if (!t) return <p>Transaksi tidak ditemukan.</p>
-        const jb = jenisBukti(t.nominal)
-        const pajak = d.k.pajak.filter((p) => p.transaksi_id === t.id)
-        const judul = jb === 'nota' ? 'NOTA' : jb === 'kwitansi' ? 'KWITANSI' : 'SURAT PERINTAH KERJA (SPK)'
+        if (!butuhSpk(t.nominal)) return <Navigate to={`/proyek/${id}/keuangan/cetak/kuitansi/${t.id}`} replace />
         return (
           <div>
             <KopSekolah proyek={d.proyek} />
-            <JudulDok teks={judul} />
-            {t.nomor_bukti && <p className="dok-tengah">Nomor: {t.nomor_bukti}</p>}
+            <JudulDok teks="SURAT PERINTAH KERJA (SPK)" />
+            {t.nomor_bukti && <p className="dok-tengah">Nomor kuitansi: {t.nomor_bukti}</p>}
             <table className="dok-identitas"><tbody>
-              <tr><td>{jb === 'spk' ? 'Pemberi kerja' : 'Sudah terima dari'}</td><td>:</td><td>P2SP {d.proyek.nama_sekolah}</td></tr>
-              <tr><td>{jb === 'spk' ? 'Penyedia' : 'Penerima'}</td><td>:</td><td>{t.penerima || '……………………'}</td></tr>
-              <tr><td>Uang sejumlah</td><td>:</td><td><strong>{rp(t.nominal)}</strong></td></tr>
+              <tr><td>Pemberi kerja</td><td>:</td><td>P2SP {d.proyek.nama_sekolah}</td></tr>
+              <tr><td>Penyedia</td><td>:</td><td>{t.penerima || '……………………'}</td></tr>
+              <tr><td>Nilai pekerjaan</td><td>:</td><td><strong>{rp(t.nominal)}</strong></td></tr>
               <tr><td>Terbilang</td><td>:</td><td><em>{terbilang(t.nominal)}</em></td></tr>
-              <tr><td>Untuk pembayaran</td><td>:</td><td>{t.uraian}</td></tr>
-              {pajak.map((p) => <tr key={p.id}><td>{LABEL_PAJAK[p.jenis]} dipungut</td><td>:</td><td>{rp(p.nominal)}</td></tr>)}
+              <tr><td>Pekerjaan</td><td>:</td><td>{t.uraian}</td></tr>
             </tbody></table>
-            {jb === 'spk' && <p>Penyedia wajib menyelesaikan pekerjaan/pengadaan di atas sesuai spesifikasi dan jadwal yang disepakati, serta menyerahkan hasilnya dengan berita acara serah terima.</p>}
+            <p>Penyedia wajib menyelesaikan pekerjaan/pengadaan di atas sesuai spesifikasi dan jadwal yang disepakati, serta menyerahkan hasilnya dengan berita acara serah terima.</p>
             <div className="dok-penutup">
               <BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} tanggal={t.tanggal}
-                kolom={[{ judul: 'Bendahara', peran: 'bendahara' }, { judul: jb === 'spk' ? 'Penyedia' : 'Penerima', nama: t.penerima || undefined }, { judul: 'Ketua P2SP', peran: 'ketua_p2sp' }]} />
+                kolom={[{ judul: 'Bendahara', peran: 'bendahara' }, { judul: 'Penyedia', nama: t.penerima || undefined }, { judul: 'Ketua P2SP', peran: 'ketua_p2sp' }]} />
             </div>
+          </div>
+        )
+      }}
+    </Bingkai>
+  )
+}
+
+/** Lampiran kuitansi upah: siapa dibayar berapa untuk periode itu, dengan kolom tanda terima. */
+export function HalamanCetakDaftarUpah() {
+  const { trxId } = useParams()
+  return (
+    <Bingkai jenis="Daftar Pembayaran Upah" akhiran={trxId?.slice(0, 8)}>
+      {(d) => {
+        const b = d.k.bayarUpah.find((x) => x.transaksi_id === trxId)
+        const t = d.k.transaksi.find((x) => x.id === trxId)
+        if (!b || !t) return <p>Pembayaran upah tidak ditemukan.</p>
+        const r = rekapUpah(d.k.pekerja, d.k.hariKerja, b.dari, b.sampai)
+        return (
+          <div>
+            <KopSekolah proyek={d.proyek} />
+            <JudulDok teks="DAFTAR PEMBAYARAN UPAH TENAGA KERJA HARIAN" />
+            <table className="dok-identitas"><tbody>
+              <tr><td>Hari kerja</td><td>:</td><td>{formatTanggal(b.dari)} s.d. {formatTanggal(b.sampai)}</td></tr>
+              <tr><td>Dibayar</td><td>:</td><td>{formatTanggal(t.tanggal)}</td></tr>
+              <tr><td>Nomor bukti</td><td>:</td><td>{t.nomor_bukti}</td></tr>
+            </tbody></table>
+            <table className="dok-tabel">
+              <thead><tr><th>No</th><th>Nama</th><th>Jenis</th><th>Hari kerja</th><th>Upah/hari (Rp)</th><th>Jumlah (Rp)</th><th>Tanda tangan</th></tr></thead>
+              <tbody>
+                {r.baris.map((x, n) => <tr key={x.id}><td className="dok-tengah">{n + 1}</td><td>{x.nama}</td><td>{LABEL_TENAGA[x.jenis]}</td><td className="num">{x.hari.toLocaleString('id-ID')}</td><td className="num">{angkaRupiah(x.upah_harian)}</td><td className="num">{angkaRupiah(x.upah)}</td><td style={{ height: '9mm' }}>{n + 1}.</td></tr>)}
+                <tr className="dok-total"><td colSpan={5}>Jumlah</td><td className="num">{angkaRupiah(r.total)}</td><td /></tr>
+              </tbody>
+            </table>
+            <p className="dok-terbilang">Terbilang: <em>{terbilang(r.total)}</em></p>
+            <div className="dok-penutup"><BlokTandaTangan kolom={TTD_KEU} pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} tanggal={t.tanggal} /></div>
           </div>
         )
       }}
@@ -250,6 +291,8 @@ export function HalamanCetakUpah() {
     <Bingkai jenis="Laporan Upah" akhiran={bulan}>
       {(d) => {
         const r = rekapUpah(d.k.pekerja, d.k.hariKerja, dari, sampai)
+        const bayar = d.k.bayarUpah.filter((b) => b.dari <= sampai && b.sampai >= dari)
+          .flatMap((b) => { const t = d.k.transaksi.find((x) => x.id === b.transaksi_id); return t ? [{ b, t }] : [] }).sort((x, y) => x.b.dari.localeCompare(y.b.dari))
         return (
           <div>
             <KopSekolah proyek={d.proyek} />
@@ -266,6 +309,13 @@ export function HalamanCetakUpah() {
               <thead><tr>{JENIS_TENAGA.map((j) => <th key={j}>{LABEL_TENAGA[j]}</th>)}</tr></thead>
               <tbody><tr>{JENIS_TENAGA.map((j) => <td key={j} className="num">{r.hok[j].toLocaleString('id-ID')}</td>)}</tr></tbody>
             </table>
+            {bayar.length > 0 && <>
+              <p className="dok-subjudul">Pembayaran di buku kas</p>
+              <table className="dok-tabel">
+                <thead><tr><th>No. bukti</th><th>Hari kerja</th><th>Tanggal bayar</th><th>Jumlah (Rp)</th></tr></thead>
+                <tbody>{bayar.map(({ b, t }) => <tr key={b.id}><td>{t.nomor_bukti}</td><td className="dok-tengah">{formatTanggal(b.dari)} s.d. {formatTanggal(b.sampai)}</td><td className="dok-tengah">{formatTanggal(t.tanggal)}</td><td className="num">{angkaRupiah(t.nominal)}</td></tr>)}</tbody>
+              </table>
+            </>}
             <div className="dok-penutup"><BlokTandaTangan kolom={TTD_KEU} pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} tanggal={sampai} /></div>
           </div>
         )
@@ -314,7 +364,7 @@ export function HalamanCetakMaterial() {
                 </table>
                 <p style={{ fontSize: '9pt' }}>*) BPB : Buku Penerimaan Barang</p>
                 <div className="dok-penutup">
-                  <BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} kolom={[
+                  <BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} tanggal={b.baris[b.baris.length - 1]?.tanggal} kolom={[
                     { judul: `Kepala ${d.proyek.nama_sekolah}`, peran: 'kepala_sekolah', pengantar: 'Mengetahui,' },
                     { judul: 'Pelaksana', peran: 'pelaksana' },
                     { judul: 'Sekretaris/Logistik', peran: 'sekretaris' },
@@ -329,27 +379,21 @@ export function HalamanCetakMaterial() {
   )
 }
 
-/** Laporan pengeluaran sesuai anggaran: anggaran RAB per jenis vs realisasi transaksi per kategori. */
+const persen = (a: number, b: number) => (b > 0 ? `${(Math.round((a / b) * 1000) / 10).toLocaleString('id-ID')}%` : '—')
+
+/** Laporan pengeluaran sesuai anggaran: nilai kontrak akhir (RAB + CCO disetujui + PPN) per komponen vs realisasi buku kas. */
 export function HalamanCetakAnggaran() {
   const { id } = useParams()
   const r = useRab(id!)
+  const c = useCco(id!)
   return (
     <Bingkai jenis="Laporan Pengeluaran Sesuai Anggaran">
       {(d) => {
-        if (!r.data) return <p>RAB belum termuat.</p>
-        const grup = kelompokKebutuhan(kebutuhanSumberDaya(keBarisRab(r.data.item, r.data.komponen)))
-        const anggaran = new Map(grup.map((g) => [g.jenis, Number(g.subtotal)]))
-        const keluar = (k: KategoriTrx) => d.k.transaksi.filter((t) => t.jenis === 'keluar' && t.kategori === k).reduce((s, t) => s + t.nominal, 0)
-        const baris: [string, number, number][] = [
-          ['Bahan/material', anggaran.get('bahan') ?? 0, keluar('bahan')],
-          ['Upah tenaga', anggaran.get('upah') ?? 0, keluar('upah')],
-          ['Sewa alat', anggaran.get('alat') ?? 0, keluar('alat')],
-          ['Transport P2SP', 0, keluar('transport')],
-          ['Operasional & lainnya', 0, keluar('operasional') + keluar('lainnya')],
-        ]
-        const tA = baris.reduce((s, b) => s + b[1], 0)
-        const tR = baris.reduce((s, b) => s + b[2], 0)
-        const masuk = d.k.transaksi.filter((t) => t.jenis === 'masuk').reduce((s, t) => s + t.nominal, 0)
+        if (!r.data || !c.data) return <p>RAB belum termuat.</p>
+        const baris = anggaranPerKomponen(r.data, c.data, d.k.transaksi)
+        const tA = baris.reduce((s, b) => s + b.anggaran, 0)
+        const tR = baris.reduce((s, b) => s + b.realisasi, 0)
+        const kas = rekapLpj(d.k.transaksi, d.k.pajak, hariIniIso())
         return (
           <div>
             <KopSekolah proyek={d.proyek} />
@@ -357,12 +401,13 @@ export function HalamanCetakAnggaran() {
             <table className="dok-tabel">
               <thead><tr><th>No</th><th>Komponen</th><th>Anggaran RAB (Rp)</th><th>Realisasi (Rp)</th><th>Sisa (Rp)</th><th>%</th></tr></thead>
               <tbody>
-                {baris.map(([n, a, re], i) => <tr key={n}><td className="dok-tengah">{i + 1}</td><td>{n}</td><td className="num">{a ? angkaRupiah(a) : '—'}</td><td className="num">{angkaRupiah(re)}</td><td className="num">{a ? angkaRupiah(a - re) : '—'}</td><td className="num">{a ? `${Math.round((re / a) * 1000) / 10}%` : '—'}</td></tr>)}
-                <tr className="dok-total"><td colSpan={2}>Jumlah</td><td className="num">{angkaRupiah(tA)}</td><td className="num">{angkaRupiah(tR)}</td><td className="num">{angkaRupiah(tA - tR)}</td><td className="num">{tA ? `${Math.round((tR / tA) * 1000) / 10}%` : '—'}</td></tr>
+                {baris.map((b, i) => <tr key={b.kunci}><td className="dok-tengah">{i + 1}</td><td>{b.label}</td><td className="num">{angkaRupiah(b.anggaran)}</td><td className="num">{angkaRupiah(b.realisasi)}</td><td className="num">{angkaRupiah(b.anggaran - b.realisasi)}</td><td className="num">{persen(b.realisasi, b.anggaran)}</td></tr>)}
+                <tr className="dok-total"><td colSpan={2}>Jumlah</td><td className="num">{angkaRupiah(tA)}</td><td className="num">{angkaRupiah(tR)}</td><td className="num">{angkaRupiah(tA - tR)}</td><td className="num">{persen(tR, tA)}</td></tr>
               </tbody>
             </table>
-            <p>Dana diterima {rp(masuk)} dari nilai bantuan {rp(d.proyek.nilai_bantuan)}. Sisa dana di rekening dan kas: {rp(masuk - tR)}.</p>
-            <div className="dok-penutup"><BlokTandaTangan kolom={TTD_KEU} pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} /></div>
+            <p>Anggaran adalah nilai RAB termasuk perubahan pekerjaan (CCO) yang disetujui{baris.some((b) => b.kunci === 'ppn') && ' dan PPN; PPN sudah termasuk di dalam nominal belanja sehingga realisasinya tidak ditulis terpisah'}.</p>
+            <p>Dana diterima {rp(kas.masuk)} dari nilai bantuan {rp(d.proyek.nilai_bantuan)}. Sisa dana bantuan: {rp(kas.sisaDana)}.{kas.pajak.belum > 0 && ` Saldo Buku Kas Umum ${rp(kas.saldoBku)}, termasuk pajak yang belum disetor ${rp(kas.pajak.belum)}.`}</p>
+            <div className="dok-penutup"><BlokTandaTangan kolom={TTD_KEU} pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} tanggal={hariIniIso()} /></div>
           </div>
         )
       }}
@@ -412,6 +457,9 @@ export function HalamanCetakKeuanganHub() {
   const selesai = pr.tanggal_mulai && pr.durasi_hari ? tanggalSelesai(pr.tanggal_mulai, pr.durasi_hari) : tgl[tgl.length - 1]
   const daftar = mulai && selesai ? daftarBulan(mulai.slice(0, 7) + '-01', [selesai, tgl[tgl.length - 1] ?? selesai].sort()[1]) : []
   const b = bulan || daftar[0] || ''
+  const transaksi = denganNomor(k.data.transaksi)
+  const tutup = ditutupSampai(k.data.tutup)
+  const kurang = b ? periksaBulan(k.data, b).filter((c) => !c.beres).length : 0
   const dasar = `/proyek/${id}/keuangan/cetak`
   return (
     <section className="space-y-4">
@@ -427,6 +475,13 @@ export function HalamanCetakKeuanganHub() {
           </select>
         </div>
         {b && (
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            <span className={`badge ${kurang ? 'warn' : 'ok'}`}>{kurang ? `${kurang} hal belum lengkap` : 'Lengkap'}</span>
+            <span className={`badge ${tutup && akhirBulan(b) <= tutup ? 'ok' : 'info'}`}>{tutup && akhirBulan(b) <= tutup ? 'Buku ditutup' : 'Buku belum ditutup'}</span>
+            <Link className="btn btn-sm btn-ghost" to={`/proyek/${id}/keuangan?tab=tutup`}>Lihat kelengkapan</Link>
+          </p>
+        )}
+        {b && (
           <div className="flex flex-wrap gap-2">
             <Link className="btn btn-sm" to={`${dasar}/buku/bku/${b}`}>BKU</Link>
             <Link className="btn btn-sm" to={`${dasar}/buku/tunai/${b}`}>Buku kas tunai</Link>
@@ -434,12 +489,13 @@ export function HalamanCetakKeuanganHub() {
             <Link className="btn btn-sm" to={`${dasar}/buku/pajak/${b}`}>Buku pajak</Link>
             <button type="button" className="btn btn-sm" onClick={async () => {
               const buf = await bukuBankKeExcel({
-                bulan: daftar.map((x) => ({ bulan: x, buku: bukuBank(k.data!.transaksi, `${x}-01`, akhirBulan(x)) })),
+                bulan: daftar.map((x) => ({ bulan: x, buku: bukuBank(transaksi, `${x}-01`, akhirBulan(x)) })),
                 pejabat: pejabatBank(p.data!.pejabat), jabatanKepala: `Kepala ${pr.nama_sekolah}`,
               })
               unduhBuffer(buf, namaFileDokumen('Buku Bank', pr.nama_sekolah).replace(/\.pdf$/, '.xlsx'))
             }}>Buku bank semua bulan (Excel)</button>
             <Link className="btn btn-sm" to={`${dasar}/upah/${b}`}>Upah &amp; HOK</Link>
+            <Link className="btn btn-sm" to={`${dasar}/semua-kuitansi/${b}`}>Semua kuitansi bulan ini</Link>
           </div>
         )}
       </div>

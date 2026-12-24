@@ -9,15 +9,15 @@ import { supabase } from '../../lib/supabase'
 import { ambilRab } from '../ahsp-rab/api-rab'
 import { tahapRab } from '../ahsp-rab/status-rab-core'
 import { ambilCco } from '../cco/api-cco'
-import { ambilTransaksi } from '../keuangan/api-keuangan'
+import { ambilPajak, ambilTransaksi } from '../keuangan/api-keuangan'
 import { ambilPengawasan } from '../pengawasan/api-pengawasan'
 import { formatPersen, hariIniIso, ringkasProgres, volumeKontrak } from '../pengawasan/ringkas'
 import { arusKas, peringatanProyek, progresPerMenu, statusDokumen } from './dashboard-core'
 import { tanggalSelesai } from '../proyek/proyek-core'
 
 async function ambilRingkasan(p: Proyek) {
-  const [rab, pg, transaksi, cco, foto] = await Promise.all([
-    ambilRab(p.id), ambilPengawasan(p.id), ambilTransaksi(p.id), ambilCco(p.id),
+  const [rab, pg, transaksi, pajak, cco, foto] = await Promise.all([
+    ambilRab(p.id), ambilPengawasan(p.id), ambilTransaksi(p.id), ambilPajak(p.id), ambilCco(p.id),
     ambilSemua<{ tahap: string; diambil_pada: string | null }>((a, z) => supabase.from('foto').select('tahap, diambil_pada').eq('proyek_id', p.id).order('id').range(a, z)),
   ])
   const ring = ringkasProgres(rab, pg, p, hariIniIso(), volumeKontrak(cco.cco, cco.item))
@@ -33,7 +33,7 @@ async function ambilRingkasan(p: Proyek) {
     harianTerakhir: pg.harian.map((h) => h.tanggal).filter((t) => t <= hariIni).sort().pop() ?? null,
     fotoTerakhir: foto.map((f) => String(f.diambil_pada ?? '').slice(0, 10)).filter((t) => t && t <= hariIni).sort().pop() ?? null,
   })]
-  return { ring, dok, kas: arusKas(transaksi), peringatan, perMenu: progresPerMenu(rab.menu, ring.item), tanggalHarian: pg.harian.map((h) => h.tanggal) }
+  return { ring, dok, kas: arusKas(transaksi, pajak), peringatan, perMenu: progresPerMenu(rab.menu, ring.item), tanggalHarian: pg.harian.map((h) => h.tanggal) }
 }
 
 /** Satu ringkasan = belasan permintaan; dibatasi supaya halaman depan dengan puluhan sekolah tidak menyumbat koneksi HP. */

@@ -7,7 +7,9 @@ test('realisasi dokumen menghitung persentase dokumen kunci yang sudah ada', () 
 })
 
 test('arus kas: pindah buku tidak dihitung masuk atau keluar', () => {
-  expect(arusKas([{ jenis: 'masuk', nominal: 100 }, { jenis: 'pindah', nominal: 50 }, { jenis: 'keluar', nominal: 30 }])).toEqual({ masuk: 100, keluar: 30, saldo: 70 })
+  expect(arusKas([{ jenis: 'masuk', nominal: 100 }, { jenis: 'pindah', nominal: 50 }, { jenis: 'keluar', nominal: 30 }])).toEqual({ masuk: 100, keluar: 30, titipanPajak: 0, saldo: 70 })
+  // Pajak yang dipungut masih ada di kas sampai disetor, sama dengan saldo BKU
+  expect(arusKas([{ jenis: 'masuk', nominal: 100 }], [{ nominal: 7, disetor_pada: null }, { nominal: 9, disetor_pada: '2026-08-01' }]).saldo).toBe(107)
 })
 
 test('peringatan proyek: terlambat dari kurva S, beberapa hari tanpa laporan atau foto baru, hanya saat proyek berjalan', async () => {
@@ -51,7 +53,7 @@ test('pengeluaran per kategori, terbesar dulu', async () => {
 
 test('perlu perhatian admin: dana masuk belum ada, pajak belum disetor, pengeluaran tanpa nomor bukti, saldo minus', async () => {
   const { perhatianAdmin } = await import('./dashboard-core')
-  expect(perhatianAdmin({ transaksi: [T('2026-08-01', 'keluar', 50, 'bahan', '')], pajak: [{ disetor_pada: null }, { disetor_pada: '2026-08-10' }] }))
+  expect(perhatianAdmin({ transaksi: [T('2026-08-01', 'keluar', 50, 'bahan', '')], pajak: [{ nominal: 1, disetor_pada: null }, { nominal: 1, disetor_pada: '2026-08-10' }] }))
     .toEqual(['Dana masuk belum tercatat', 'Saldo kas minus', '1 pajak belum disetor', '1 pengeluaran tanpa nomor bukti'])
   expect(perhatianAdmin({ transaksi: [T('2026-08-01', 'masuk', 100)], pajak: [] })).toEqual([])
 })
