@@ -13,6 +13,7 @@ import { gantiModeDemo, useJabatanSaya, type ModeDemo } from '../modules/tim/api
 import { useIntip } from './intip'
 import { usePanduanNyala } from './panduan'
 import { pindahProyek, proyekDariPath } from './nav-core'
+import { PilihTema } from './PilihTema'
 import { bacaTema, pasangTema, type Tema } from './tema'
 
 const ikon = { size: 16, strokeWidth: 1.75, 'aria-hidden': true } as const
@@ -70,7 +71,10 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
         <div className="flex items-center justify-between gap-2" style={kecil ? { flexDirection: 'column' } : undefined}>
           <NavLink to="/" onClick={onTutup} className="flex items-center gap-2.5 min-w-0" aria-label="Ke daftar proyek">
             <span className="w-9 h-9 rounded-xl overflow-hidden shrink-0 border inline-flex items-center justify-center" style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-surface-solid)' }}>
-              <img src="/ikon.svg" alt="" className="w-7 h-7" />
+              <svg viewBox="0 0 64 64" className="w-7 h-7" fill="none" aria-hidden="true">
+                <rect width="64" height="64" rx="14" fill="var(--accent-primary)" />
+                <path d="M14 50h36M20 50V28l12-9 12 9v22M27 50V38h10v12" stroke="var(--accent-on)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </span>
             <span className="sidebar-label min-w-0">
               <span className="block text-xs font-bold truncate">Revitalisasi Sekolah</span>
@@ -145,6 +149,7 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
             <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>{labelPeran({ teamLeader: tl, jabatan })}</p>
           </div>
         )}
+        <PilihTema />
         <button type="button" className="sidebar-item" title={lawan === 'dark' ? 'Mode gelap' : 'Mode terang'}
           onClick={() => { pasangTema(lawan); setTema(lawan) }}>
           {lawan === 'dark' ? <Moon {...ikon} /> : <Sun {...ikon} />}

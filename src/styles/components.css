@@ -576,6 +576,9 @@
   .popover-pilihan:focus-visible { outline: 2px solid var(--accent-line); outline-offset: -2px; }
   .popover-pilihan:disabled { opacity: .5; cursor: not-allowed; }
   .popover-pilihan.btn-danger { color: var(--danger); }
+  /* Contoh warna di pilihan tema: tiap contoh memakai palet temanya sendiri lewat data-palet */
+  .contoh-tema { display: inline-flex; flex-shrink: 0; overflow: hidden; border: 1px solid var(--border-control); border-radius: var(--radius-control); }
+  .contoh-tema > span { width: 14px; height: 20px; }
 
   /* Pita status: garis tebal di kiri, teks, lalu tombol */
   .pita-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: 12px var(--space-4); border: 1px solid var(--border-subtle); border-left: 4px solid var(--accent-strong); border-radius: var(--radius-card); background: var(--bg-surface-solid); }
