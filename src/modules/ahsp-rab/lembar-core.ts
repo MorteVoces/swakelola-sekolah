@@ -403,8 +403,6 @@ export function pindahBaris(l: Lembar, id: string, arah: -1 | 1): Ubahan | null 
 }
 
 // ---------- Tempel dari Excel ----------
-export type KolomTempel = 'uraian' | 'satuan' | 'volume'
-const URUT_KOLOM: KolomTempel[] = ['uraian', 'satuan', 'volume']
 const ROMAWI = /^[IVX]+$/
 const NOMOR = /^(\d+([.,]\d+)*|[A-Za-z]|[IVX]+)[.)]?$/
 const angkaTempel = (t: string) => { const d = parseDesKetik(t.trim()); return d === null || d < 0n ? null : keTeksDb(bulatkan(d, 4)) }
@@ -431,33 +429,27 @@ export function bacaPapanKlip(teks: string): string[][] {
 /**
  * Tempel banyak baris. Di baris kosong (`id` null) tiap baris Excel menjadi baris RAB baru: kolom nomor di depan
  * dikenali (I = judul, A = sub judul, angka = item) dan baris tanpa satuan dan volume dianggap judul. Di baris yang sudah
- * ada (`id`), isinya menimpa item ke bawah mulai dari kolom aktif. Kolom harga diabaikan: harga satuan selalu dari analisa.
+ * ada (`id`), uraian dan satuannya menimpa item ke bawah;
+ * volumenya tidak, karena volume diubah di backup volume. Kolom harga diabaikan: harga satuan selalu dari analisa.
  * `setelah` = tempat baris kosong yang disisipkan; null = paling bawah.
  */
-export function tempel(l: Lembar, id: string | null, kolom: KolomTempel, sel: string[][], setelah: string | null = null): (Ubahan & { baris: number; dilewati: number }) | null {
+export function tempel(l: Lembar, id: string | null, sel: string[][], setelah: string | null = null): (Ubahan & { baris: number; dilewati: number; volumeLama?: boolean }) | null {
   if (!sel.length) return null
   let dilewati = 0
   if (id !== null) {
     let i = cari(l, id)
     if (i < 0) return null
-    const awal = URUT_KOLOM.indexOf(kolom)
     const baru = [...l]
     let n = 0
     for (const r of sel) {
       while (baru[i]?.jenis === 'judul') i++
       const b = baru[i]
       if (b?.jenis !== 'item') { dilewati++; continue }
-      const u: Partial<BarisItem> = {}
-      r.forEach((v, j) => {
-        const k = URUT_KOLOM[awal + j]
-        if (k === 'uraian' && v) u.uraian = v
-        if (k === 'satuan' && v && b.ahsp_id === null) u.satuan = v
-        if (k === 'volume' && v) { const a = angkaTempel(v); if (a === null) dilewati++; else u.volume = a }
-      })
-      baru[i++] = { ...b, ...u }
+      const [uraian, satuan] = r
+      baru[i++] = { ...b, ...(uraian ? { uraian } : {}), ...(satuan && b.ahsp_id === null ? { satuan } : {}) }
       n++
     }
-    return { ...rapikan(baru, cari(l, id)), baris: n, dilewati }
+    return { ...rapikan(baru, cari(l, id)), baris: n, dilewati, volumeLama: sel.some((r) => !!r[2]) }
   }
   const bernomor = sel.every((r) => r.length > 1 && (r[0] === '' || NOMOR.test(r[0]))) && sel.some((r) => r[0] !== '')
   const adaRincian = sel.some((r) => r.slice(bernomor ? 2 : 1).some(Boolean))

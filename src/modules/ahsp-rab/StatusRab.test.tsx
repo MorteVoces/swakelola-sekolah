@@ -56,7 +56,7 @@ test('perencana meminta dicek: konfirmasi menyebut nilai kontrak, lalu RAB hanya
   expect(screen.getByText(/Dikirim 23 Desember 2026/)).toBeInTheDocument()
   tanpaTombol('Volume Pasang plafon gypsum', 'Kembalikan dengan catatan', 'Minta dicek', 'Impor Excel')
   await userEvent.click(tombol('Tarik kembali'))
-  expect(await screen.findByRole('button', { name: 'Volume Pasang plafon gypsum' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Uraian Pasang plafon gypsum' })).toBeInTheDocument()
 })
 
 test('batal konfirmasi tidak mengirim', async () => {

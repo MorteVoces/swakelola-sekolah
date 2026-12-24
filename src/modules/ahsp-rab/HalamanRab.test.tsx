@@ -79,39 +79,24 @@ describe('tabel', () => {
     expect(await screen.findByText('A.4.4')).toBeInTheDocument()
   })
 
-  test('volume diketik di sel: "12,5" tersimpan 12.5, titik dari keypad HP dibaca desimal, lebih dari 4 desimal dibulatkan', async () => {
-    await tampil()
-    for (const [teks, simpan] of [['12,5', '12.5'], ['2.125', '2.125'], ['0,12345', '0.1235']]) {
-      await ketik('Volume Pasang plafon gypsum', `${teks}{Enter}`)
-      await waitFor(() => expect(isi('Pasang plafon gypsum')!.volume).toBe(simpan))
-    }
-  })
-
-  test('angka tak terbaca ditolak dengan pesan di sel; Esc membatalkan', async () => {
-    await tampil()
-    await ketik('Volume Pasang plafon gypsum', '12,5,1{Enter}')
-    expect(screen.getByText('Angka tidak terbaca')).toBeInTheDocument()
-    await userEvent.keyboard('{Escape}')
-    expect(tombol('Volume Pasang plafon gypsum')).toHaveTextContent('20,00')
-    expect(log('simpanLembarRab')).toHaveLength(0)
-  })
-
   test('panah berpindah sel, mengetik langsung mengganti isi sel', async () => {
     await tampil()
     tombol('Uraian Pasang plafon gypsum').focus()
     await userEvent.keyboard('{ArrowRight}')
-    expect(tombol('Volume Pasang plafon gypsum')).toHaveFocus()
-    await userEvent.keyboard('30{Enter}')
-    await waitFor(() => expect(isi('Pasang plafon gypsum')!.volume).toBe('30'))
+    expect(screen.getByRole('link', { name: 'Volume Pasang plafon gypsum dari backup volume' })).toHaveFocus()
+    await userEvent.keyboard('3')
+    expect(screen.getByText(/Volume diisi di backup volume/)).toBeInTheDocument()
+    await userEvent.keyboard('{ArrowLeft}Plafon baru{Enter}')
+    await waitFor(() => expect(isi('Plafon baru')).toMatchObject({ id: 'i1', volume: '20' }))
   })
 
-  test('baris kosong di bawah: ketik uraian lalu Enter menambah item, siap mengetik lagi; Tab pindah ke volume', async () => {
+  test('baris kosong di bawah: ketik uraian lalu Enter menambah item, siap mengetik lagi; Tab pindah ke harga satuan', async () => {
     await tampil()
     await userEvent.type(screen.getByLabelText('Uraian baris baru'), 'List plafon{Enter}')
     expect(screen.getByLabelText('Uraian baris baru')).toHaveFocus()
     await waitFor(() => expect(isi('List plafon')).toMatchObject({ menu_id: 'm1', kelompok: 'Pekerjaan plafon', ahsp_id: null, harga_manual: 0, volume: '0' }))
     await userEvent.type(screen.getByLabelText('Uraian baris baru'), 'Cat plafon{Tab}')
-    expect(tombol('Volume Cat plafon')).toHaveFocus()
+    expect(tombol('Harga satuan Cat plafon')).toHaveFocus()
     expect(within(screen.getByRole('row', { name: 'Cat plafon' })).getByText('Pilih analisa')).toBeInTheDocument()
   })
 
@@ -144,33 +129,32 @@ describe('tabel', () => {
     await waitFor(() => expect(S.sim.item).toHaveLength(1))
   })
 
-  test('Ctrl+Z mengembalikan volume lama', async () => {
+  test('Ctrl+Z mengembalikan uraian lama', async () => {
     await tampil()
-    await ketik('Volume Pasang plafon gypsum', '25{Enter}')
-    await waitFor(() => expect(isi('Pasang plafon gypsum')!.volume).toBe('25'))
-    tombol('Uraian Pasang plafon gypsum').focus()
+    await ketik('Uraian Pasang plafon gypsum', 'Plafon PVC{Enter}')
+    await waitFor(() => expect(isi('Plafon PVC')).toBeDefined())
+    tombol('Uraian Plafon PVC').focus()
     await userEvent.keyboard('{Control>}z{/Control}')
-    await waitFor(() => expect(isi('Pasang plafon gypsum')!.volume).toBe('20'))
+    await waitFor(() => expect(isi('Pasang plafon gypsum')).toBeDefined())
   })
 
   test('gagal menyimpan: ketikan tetap di layar dan bisa disimpan lagi', async () => {
     await tampil()
     const api = await import('./api-rab')
     vi.spyOn(api, 'simpanLembarRab').mockRejectedValueOnce(new Error('Sinyal putus'))
-    await ketik('Volume Pasang plafon gypsum', '25{Enter}')
+    await ketik('Uraian Pasang plafon gypsum', 'Plafon PVC{Enter}')
     expect(await screen.findByText('Sinyal putus')).toBeInTheDocument()
-    expect(tombol('Volume Pasang plafon gypsum')).toHaveTextContent('25,00')
+    expect(tombol('Uraian Plafon PVC')).toHaveTextContent('Plafon PVC')
     expect(tombol('Minta dicek')).toBeDisabled()
     await userEvent.click(tombol('Coba simpan lagi'))
-    await waitFor(() => expect(isi('Pasang plafon gypsum')!.volume).toBe('25'))
+    await waitFor(() => expect(isi('Plafon PVC')).toBeDefined())
     expect(screen.queryByText('Sinyal putus')).toBeNull()
   })
 
-  test('volume dari backup volume tidak bisa diketik dan menaut ke backup', async () => {
-    backup.data = [{ id: 's1', proyek_id: 'p1', rab_item_id: 'i1', jenis: 'rencana', urutan: 1, label: '', qty: 1, p: 5, l: 4, t: null, koef: null }]
+  test('volume tidak bisa diketik di RAB; selnya menaut ke pekerjaan itu di backup volume', async () => {
     await tampil()
     expect(screen.queryByRole('button', { name: 'Volume Pasang plafon gypsum' })).toBeNull()
-    expect(screen.getByRole('link', { name: 'Volume Pasang plafon gypsum dari backup volume' })).toHaveAttribute('href', '/proyek/p1/rab/backup')
+    expect(screen.getByRole('link', { name: 'Volume Pasang plafon gypsum dari backup volume' })).toHaveAttribute('href', '/proyek/p1/rab/backup?tab=m1#i1')
   })
 })
 

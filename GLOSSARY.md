@@ -62,6 +62,12 @@ Harga jadi untuk satu satuan pekerjaan, hasil hitungan **Analisa** dengan **Harg
 **Lumpsum (Ls)**:
 **Item** tanpa **Analisa** yang harganya diketik di **RAB**. Tidak masuk pustaka Custom.
 
+**Backup volume**:
+Perhitungan asal volume tiap **Item**, per bangunan. Satu-satunya tempat mengubah volume **RAB**.
+
+**Deviasi**:
+Selisih volume terpasang di lapangan dengan volume **RAB**. Hanya tampil di halaman pengawas.
+
 **TKDN**:
 Persen komponen dalam negeri, diisi per **Harga dasar** atau per **Item** lumpsum. Hanya informasi; tidak mengubah harga. Kosong berarti belum diisi, bukan 0.
 

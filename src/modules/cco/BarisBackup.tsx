@@ -1,20 +1,22 @@
 // Satu pekerjaan di tabel Backup volume, bergaya lembar Excel: tiap hitungan satu baris (nama, perhitungan, koefisien besi, hasil),
-// sedangkan uraian, satuan, volume, deviasi, dan keterangan menyatu setinggi semua barisnya.
+// sedangkan uraian, satuan, volume, dan keterangan menyatu setinggi semua barisnya.
 import { useState } from 'react'
 import { ChevronDown, Plus, Trash2 } from 'lucide-react'
 import { bacaAngka } from '../../lib/angka-ketik'
 import { satuanTampil } from '../../lib/format'
-import { BARIS_KOSONG, deviasiBackup, hitungBaris, hitungSemuaBaris, KOEFISIEN_BESI, namaBerikut, type BarisHitung } from './backup-core'
+import { BARIS_KOSONG, hitungBaris, hitungSemuaBaris, KOEFISIEN_BESI, namaBerikut, type BarisHitung } from './backup-core'
 
 const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 3 })
 const teksKoef = (n: number) => String(n).replace('.', ',')
 const IKON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
 
-export function BarisBackup({ uraian, satuan, volumeRab, baris, bolehUbah, proses, keterangan, onUbah, onKeterangan }: {
+export function BarisBackup({ nomor, uraian, satuan, baris, fokus, bolehUbah, proses, keterangan, onUbah, onKeterangan }: {
+  nomor: string
   uraian: string
   satuan: string
-  volumeRab: number
   baris: BarisHitung[]
+  /** Dibuka dari sel volumenya di RAB: langsung siap diketik. */
+  fokus: boolean
   bolehUbah: boolean
   proses: boolean
   /** undefined = kolom keterangan tidak ditampilkan. */
@@ -27,8 +29,6 @@ export function BarisBackup({ uraian, satuan, volumeRab, baris, bolehUbah, prose
   const isi = baris.length ? baris : [BARIS_KOSONG]
   const ubah = (n: number, x: Partial<BarisHitung>) => onUbah(isi.map((b, j) => (j === n ? { ...b, ...x } : b)))
   const total = hitungSemuaBaris(baris)
-  const volume = total.nilai ?? volumeRab
-  const dev = deviasiBackup(volumeRab, volume)
   const s = satuanTampil(satuan)
   const bukanKg = !!satuan.trim() && satuan.trim().toLowerCase() !== 'kg'
   const gabung = isi.length
@@ -40,6 +40,7 @@ export function BarisBackup({ uraian, satuan, volumeRab, baris, bolehUbah, prose
     const besi = KOEFISIEN_BESI.find((x) => x.koef === koef)
     return (
       <tr key={n} aria-label={n === 0 ? uraian : `Baris ${n + 1} ${uraian}`}>
+        {n === 0 && <td rowSpan={gabung}>{nomor}</td>}
         {n === 0 && <td rowSpan={gabung} className="kiri" style={{ overflowWrap: 'anywhere' }}>{uraian}</td>}
         <td className="p-0">
           {bolehUbah
@@ -51,7 +52,7 @@ export function BarisBackup({ uraian, satuan, volumeRab, baris, bolehUbah, prose
             <>
               <div className="flex items-center">
                 <input aria-label={`Perhitungan ${nama}`} className="sel sel-isian kiri min-w-0 flex-1" inputMode="decimal" placeholder={n === 0 ? 'Contoh: 6,97 × 8,12' : undefined}
-                  value={b.rumus} aria-invalid={!!h.galatRumus || undefined} autoFocus={barisBaru === n} disabled={proses} onChange={(e) => ubah(n, { rumus: e.target.value })} />
+                  value={b.rumus} aria-invalid={!!h.galatRumus || undefined} autoFocus={barisBaru === n || (fokus && n === 0)} disabled={proses} onChange={(e) => ubah(n, { rumus: e.target.value })} />
                 {n === 0 ? (
                   <button type="button" className="btn btn-sm btn-icon btn-ghost shrink-0" aria-label={`Tambah baris perhitungan ${uraian}`} title="Tambah baris perhitungan" disabled={proses}
                     onClick={() => { setBarisBaru(isi.length); onUbah([...isi, { ...BARIS_KOSONG, nama: namaBerikut(isi) }]) }}><Plus {...IKON} /></button>
@@ -91,11 +92,9 @@ export function BarisBackup({ uraian, satuan, volumeRab, baris, bolehUbah, prose
         {n === 0 && (
           <>
             <td rowSpan={gabung}>{s}</td>
-            <td rowSpan={gabung}>{fmt(volumeRab)}</td>
-            <td rowSpan={gabung} data-testid="vol-backup" className={total.nilai === null ? undefined : 'font-semibold'}>
-              {fmt(volume)}{total.nilai === null && <span className="sel-ket block">dari RAB</span>}
+            <td rowSpan={gabung} data-testid="vol-backup" className="font-semibold">
+              {total.salah ? <span className="belum-diisi">Periksa</span> : total.nilai === null ? <span className="belum-diisi">Belum diisi</span> : fmt(total.nilai)}
             </td>
-            <td rowSpan={gabung} style={dev === 0 ? { color: 'var(--text-muted)' } : { color: dev > 0 ? 'var(--success)' : 'var(--warning)', fontWeight: 600 }}>{dev > 0 ? '+' : ''}{fmt(dev)}</td>
             {keterangan !== undefined && (
               <td rowSpan={gabung} className="p-0 kiri">
                 {bolehUbah

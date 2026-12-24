@@ -157,6 +157,22 @@ export function barisDariSegmen(segmen: (Segmen & { label?: string; rumus?: stri
   ).filter(barisTerisi)
 }
 
+/**
+ * Baris perhitungan satu item RAB. Volume yang datang dari impor atau tempelan Excel belum punya perhitungan;
+ * angkanya dipakai sebagai baris pertama supaya semua volume terbaca dan diubah di backup volume.
+ */
+export function barisRencana(segmen: Parameters<typeof barisDariSegmen>[0], volume: number): BarisHitung[] {
+  const baris = barisDariSegmen(segmen)
+  if (baris.length === 1 && baris[0].rumus === '0' && baris[0].koef === null) return []
+  return baris.length || !volume ? baris : [{ ...BARIS_KOSONG, rumus: angkaId(volume) }]
+}
+
+/** Segmen yang disimpan; dikosongkan = 0, karena database membiarkan volume lama bila tidak ada segmen. */
+export function segmenRencana(baris: BarisHitung[]) {
+  const s = segmenDariBaris(baris)
+  return s.length ? s : segmenDariBaris([{ ...BARIS_KOSONG, rumus: '0' }])
+}
+
 /** Teks satu baris untuk dibaca dan dicetak: "(12 × 4,5 + 3) m × 0,617 kg/m". */
 export function teksBaris(b: BarisHitung): string {
   if (b.koef === null) return b.rumus

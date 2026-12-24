@@ -12,21 +12,26 @@ import { hurufMenu, LABEL_KATEGORI } from './rab-tabel-core'
 const IKON = { 'aria-hidden': true, strokeWidth: 1.75, size: 15 } as const
 type Aksi = 'tambah' | 'duplikat' | 'nama' | 'samakan' | 'kiri' | 'kanan' | 'hapus'
 
-export function TabBangunan({ lembar, aktif, bolehUbah, kategoriBaru, kurang, dariBackup, onPilih, onUbah, onUrungkan, children }: {
+const KOSONG = new Set<string>()
+const abaikan = () => undefined
+
+export function TabBangunan({ lembar, aktif, bolehUbah = false, kategoriBaru = true, kurang, ketKurang = 'item belum ada analisa', dariBackup = KOSONG, onPilih, onUbah = abaikan, onUrungkan = abaikan, children }: {
   lembar: Lembar
   /** Id bangunan yang dibuka; null bila yang dibuka tab lain (Rekap, RPD). */
   aktif: string | null
-  bolehUbah: boolean
+  /** false = tab hanya untuk berpindah bangunan. */
+  bolehUbah?: boolean
   /** false = database belum mengenal kategori Management dan Sanitasi. */
-  kategoriBaru: boolean
-  /** Banyaknya item tanpa analisa per bangunan. */
+  kategoriBaru?: boolean
+  /** Banyaknya item yang belum lengkap per bangunan, dan keterangannya. */
   kurang: Map<string, number>
-  dariBackup: Set<string>
+  ketKurang?: string
+  dariBackup?: Set<string>
   onPilih: (id: string | null) => void
-  onUbah: (u: Ubahan) => void
-  onUrungkan: () => void
+  onUbah?: (u: Ubahan) => void
+  onUrungkan?: () => void
   /** Tab gabungan di sebelah kanan (Rekap, RPD). */
-  children: ReactNode
+  children?: ReactNode
 }) {
   const toast = useToast()
   const bangunan = daftarBangunan(lembar)
@@ -85,7 +90,7 @@ export function TabBangunan({ lembar, aktif, bolehUbah, kategoriBaru, kurang, da
               <span key={b.id} role="presentation" className={`tab-berisi${buka ? ' is-active' : ''}`} onContextMenu={(e) => { if (bolehUbah) { e.preventDefault(); setMenu({ id: b.id, jangkar: e.currentTarget }) } }}>
                 <button ref={buka ? tabAktif : undefined} type="button" role="tab" aria-selected={buka} className={`tab-garis${buka ? ' is-active' : ''}`} title={LABEL_KATEGORI[b.kategori]} onClick={() => onPilih(b.id)}>
                   <span className="tab-huruf">{hurufMenu(i)}</span> {b.nama}
-                  {n > 0 && <span className="tab-titik" title={`${n} item belum ada analisa`}><span className="sr-only">, {n} item belum ada analisa</span></span>}
+                  {n > 0 && <span className="tab-titik" title={`${n} ${ketKurang}`}><span className="sr-only">, {n} {ketKurang}</span></span>}
                 </button>
                 {buka && bolehUbah && (
                   <button type="button" className="tab-menu" aria-label={`Menu ${b.nama}`} aria-haspopup="menu" aria-expanded={menu?.id === b.id} onClick={(e) => setMenu({ id: b.id, jangkar: e.currentTarget })}><EllipsisVertical {...IKON} /></button>
@@ -96,7 +101,7 @@ export function TabBangunan({ lembar, aktif, bolehUbah, kategoriBaru, kurang, da
         </div>
         {bolehUbah && <button type="button" className={bangunan.length ? 'tab-tambah' : 'btn btn-sm btn-primary my-2'} aria-label="Tambah bangunan" title="Tambah bangunan" onClick={() => setDialog({ jenis: 'tambah' })}><Plus {...IKON} />{!bangunan.length && ' Tambah bangunan'}</button>}
       </div>
-      <div role="tablist" aria-label="Gabungan" className="tab-gabungan">{children}</div>
+      {children && <div role="tablist" aria-label="Gabungan" className="tab-gabungan">{children}</div>}
 
       {menu && iMenu >= 0 && (
         <MenuTab jangkar={menu.jangkar} nama={bangunan[iMenu].nama} pertama={iMenu === 0} terakhir={iMenu === bangunan.length - 1} adaLain={bangunan.length > 1}

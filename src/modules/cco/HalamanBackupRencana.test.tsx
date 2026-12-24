@@ -22,7 +22,7 @@ const tampil = (jabatan = ['perencana']) => {
   ;(useJabatan as Mock).mockReturnValue(jabatan)
   return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/proyek/p1/rab/backup']}><Routes><Route path="/proyek/:id/rab/backup" element={<HalamanBackupRencana />} /></Routes></MemoryRouter></QueryClientProvider>)
 }
-beforeEach(() => { vi.clearAllMocks(); segmen.data = []; rab.proyek.status_rab = 'draf' })
+beforeEach(() => { vi.clearAllMocks(); segmen.data = []; item.volume = '0'; rab.proyek.status_rab = 'draf' })
 
 test('tanpa foto dan tanpa segmen: tiap item punya satu kolom Perhitungan', () => {
   tampil()
@@ -51,7 +51,7 @@ test('rumus tak terbaca ditandai dan tidak disimpan', async () => {
   expect(screen.getByRole('alert')).toHaveTextContent(/belum benar/)
 })
 
-test('mengosongkan rumus menghapus perhitungan (volume kembali diketik di RAB)', async () => {
+test('mengosongkan rumus membuat volume di RAB menjadi 0', async () => {
   ;(api.simpanBackup as Mock).mockResolvedValue(undefined)
   segmen.data = [{ id: 's1', rab_item_id: item.id, jenis: 'rencana', urutan: 1, label: '', qty: 20, p: null, l: null, t: null, koef: null, rumus: '4 × 5' }]
   tampil()
@@ -59,7 +59,7 @@ test('mengosongkan rumus menghapus perhitungan (volume kembali diketik di RAB)',
   expect(r).toHaveValue('4 × 5')
   await userEvent.clear(r)
   await userEvent.click(screen.getByRole('button', { name: /Simpan perubahan/ }))
-  expect(api.simpanBackup).toHaveBeenCalledWith('p1', item.id, 'rencana', [])
+  expect(api.simpanBackup).toHaveBeenCalledWith('p1', item.id, 'rencana', [{ label: 'B1', rumus: '0', qty: 0, p: null, l: null, t: null, koef: null }])
 })
 
 test('data lama per segmen tampil sebagai satu baris rumus per segmen', () => {
@@ -169,4 +169,36 @@ test('keterangan: disimpan sendiri tanpa menyentuh hitungan; kolomnya tidak tamp
     expect(api.simpanKeteranganVolume).toHaveBeenCalledWith('p1', item.id, 'Ukur dari as ke as, kurangi pintu')
     expect(api.simpanBackup).not.toHaveBeenCalled()
   } finally { delete i.keterangan_volume }
+})
+
+test('volume dari impor Excel tampil sebagai perhitungan awal dan belum dianggap perubahan; tidak ada kolom deviasi', () => {
+  item.volume = '12.5'
+  tampil()
+  expect(screen.getByLabelText(`Perhitungan ${item.uraian}`)).toHaveValue('12,5')
+  expect(screen.getByTestId('vol-backup')).toHaveTextContent('12,5')
+  expect(screen.getByRole('button', { name: /Simpan perubahan/ })).toBeDisabled()
+  expect(screen.queryByRole('columnheader', { name: /Deviasi|Volume RAB/ })).toBeNull()
+})
+
+test('tab per bangunan seperti RAB: berpindah tab tidak menghilangkan ketikan, tersimpan sekaligus', async () => {
+  ;(api.simpanBackup as Mock).mockResolvedValue(undefined)
+  rab.menu.push({ ...rab.menu[0], id: 'm2', urutan: 2, nama: 'Toilet' })
+  rab.item.push({ ...item, id: 'i9', menu_id: 'm2', uraian: 'Pasang kloset', kelompok: 'Pekerjaan sanitair' } as unknown as typeof item)
+  try {
+    tampil()
+    await userEvent.type(screen.getByLabelText(`Perhitungan ${item.uraian}`), '2')
+    await userEvent.click(screen.getByRole('tab', { name: /Toilet/ }))
+    expect(screen.queryByLabelText(`Perhitungan ${item.uraian}`)).toBeNull()
+    expect(screen.getByRole('row', { name: /Pekerjaan sanitair/ })).toHaveTextContent('I')
+    await userEvent.type(screen.getByLabelText('Perhitungan Pasang kloset'), 'x')
+    await userEvent.click(screen.getByRole('tab', { name: /Ruang Kelas/ }))
+    expect(screen.getByLabelText(`Perhitungan ${item.uraian}`)).toHaveValue('2')
+    // Isian yang salah di tab lain: tabnya dibuka
+    await userEvent.click(screen.getByRole('button', { name: /Simpan perubahan \(2 item\)/ }))
+    const salah = screen.getByLabelText('Perhitungan Pasang kloset')
+    await userEvent.clear(salah)
+    await userEvent.type(salah, '3')
+    await userEvent.click(screen.getByRole('button', { name: /Simpan perubahan \(2 item\)/ }))
+    expect(api.simpanBackup).toHaveBeenCalledTimes(2)
+  } finally { rab.menu.pop(); rab.item.pop() }
 })

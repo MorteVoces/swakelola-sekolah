@@ -1,16 +1,19 @@
 // Backup volume RAB (Perencana): kolom "Perhitungan" per item, diketik seperti rumus Excel (6,97 × 8,12 + 0,232 × 3,335),
 // bisa beberapa baris dan bisa memakai koefisien besi. Begitu disimpan, volume item RAB = jumlah semua barisnya. Tanpa foto.
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
+import { usePenjagaKeluar } from '../../lib/penjaga-keluar'
 import { useRab } from '../ahsp-rab/api-rab'
+import { daftarBangunan, isiBangunan, keLembar, susunTampilan } from '../ahsp-rab/lembar-core'
+import { TabBangunan } from '../ahsp-rab/TabBangunan'
 import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { segmenPerItem, simpanBackup, simpanKeteranganVolume, useBackup } from './api-backup'
-import { barisDariSegmen, barisTerisi, hitungSemuaBaris, segmenDariBaris, type BarisHitung } from './backup-core'
+import { barisRencana, barisTerisi, hitungSemuaBaris, segmenRencana, type BarisHitung } from './backup-core'
 import { BarisBackup } from './BarisBackup'
 
 /** Isi yang berarti saja, supaya menambah baris kosong tidak dianggap perubahan. */
@@ -30,16 +33,20 @@ export function HalamanBackupRencana() {
   const boleh = (bisa({ teamLeader: tl, jabatan }, 'kelola_rab') || tl) && rabDraf
   const [draf, setDraf] = useState<Record<string, BarisHitung[]>>({})
   const [drafKet, setDrafKet] = useState<Record<string, string>>({})
+  const [sp, setSp] = useSearchParams()
+  /** Item yang sel volumenya diklik di RAB. */
+  const fokus = useLocation().hash.slice(1)
   const [proses, setProses] = useState(false)
   const [pesan, setPesan] = useState<{ ok: boolean; teks: string } | null>(null)
   const server = useMemo(() => segmenPerItem(qB.data ?? [], 'rencana'), [qB.data])
+  usePenjagaKeluar(Object.keys(draf).length + Object.keys(drafKet).length > 0)
 
   if (qP.isLoading || qR.isLoading || qB.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat backup volume" />
   if (!qP.data || !qR.data) return <GalatMuat teks="Backup volume tidak bisa dimuat." />
 
-  const barisServer = (itemId: string) => barisDariSegmen(server.get(itemId) ?? [])
-  const barisItem = (itemId: string) => draf[itemId] ?? barisServer(itemId)
   const items = qR.data.item
+  const barisServer = (itemId: string) => barisRencana(server.get(itemId) ?? [], Number(items.find((i) => i.id === itemId)?.volume ?? 0))
+  const barisItem = (itemId: string) => draf[itemId] ?? barisServer(itemId)
   const ketServer = (itemId: string) => items.find((i) => i.id === itemId)?.keterangan_volume ?? ''
   const barisKotor = Object.keys(draf).filter((k) => sidik(draf[k]) !== sidik(barisServer(k)))
   const ketKotor = Object.keys(drafKet).filter((k) => drafKet[k].trim() !== ketServer(k))
@@ -47,11 +54,13 @@ export function HalamanBackupRencana() {
   // Kolom keterangan baru muncul setelah database punya kolomnya.
   const adaKet = items.some((i) => i.keterangan_volume !== undefined)
   const sudah = items.filter((i) => barisItem(i.id).some(barisTerisi)).length
+  const keTab = (b: string | null) => setSp(b ? { tab: b } : {}, { replace: true })
 
   async function simpan() {
     const salah = barisKotor.find((k) => hitungSemuaBaris(draf[k]).salah)
     if (salah) {
       const it = items.find((i) => i.id === salah)
+      if (it) keTab(it.menu_id)
       setPesan({ ok: false, teks: `Perhitungan "${it?.uraian ?? ''}" belum benar. Periksa isian yang ditandai.` })
       return
     }
@@ -68,7 +77,7 @@ export function HalamanBackupRencana() {
       for (const itemId of kotor) {
         const baris = kirim.get(itemId)
         const ket = kirimKet.get(itemId)
-        if (baris) await simpanBackup(proyekId, itemId, 'rencana', segmenDariBaris(baris))
+        if (baris) await simpanBackup(proyekId, itemId, 'rencana', segmenRencana(baris))
         if (ket !== undefined) await simpanKeteranganVolume(proyekId, itemId, ket.trim())
         ok++
       }
@@ -84,13 +93,21 @@ export function HalamanBackupRencana() {
     } finally { setProses(false) }
   }
 
-  const menu = [...qR.data.menu].sort((a, b) => a.urutan - b.urutan)
+  const lembar = keLembar(qR.data)
+  const bangunan = daftarBangunan(lembar)
+  const diminta = sp.get('tab') ?? items.find((i) => i.id === fokus)?.menu_id
+  const dibuka = bangunan.find((b) => b.id === diminta) ?? bangunan[0]
+  const tampil = dibuka ? susunTampilan(isiBangunan(lembar, dibuka.id), new Map()).slice(1) : []
+  const terisi = (itemId: string) => barisItem(itemId).some(barisTerisi)
+  const kurang = new Map<string, number>()
+  for (const i of items) if (!terisi(i.id)) kurang.set(i.menu_id, (kurang.get(i.menu_id) ?? 0) + 1)
+  const kolom = adaKet ? 9 : 8
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold mr-auto">Backup volume RAB</h1>
-        <p className="form-ket w-full order-last">Digunakan untuk: menghitung volume tiap item RAB dengan rumus, seperti lembar perhitungan volume di Excel.</p>
-        <Link to={`/proyek/${proyekId}/rab`} className="btn btn-sm">Ke RAB</Link>
+        <p className="form-ket w-full order-last">Digunakan untuk: mengisi volume semua pekerjaan di RAB, dengan rumus seperti lembar perhitungan volume di Excel.</p>
+        <Link to={`/proyek/${proyekId}/rab${dibuka ? `?tab=${dibuka.id}` : ''}`} onClick={(e) => { if (kotor.length && !window.confirm(`Volume ${kotor.length} item belum disimpan. Tinggalkan halaman ini?`)) e.preventDefault() }} className="btn btn-sm">Ke RAB</Link>
         {boleh && (
           <button type="button" className="btn btn-primary btn-sm" disabled={!kotor.length || proses} onClick={() => void simpan()}>
             {proses ? 'Menyimpan…' : `Simpan perubahan (${kotor.length} item)`}
@@ -103,39 +120,50 @@ export function HalamanBackupRencana() {
           <li>Ketik perhitungan dengan angka, + − × : dan kurung, mis. <span className="num">6,97 × 8,12 + 0,232 × 3,335</span>.</li>
           <li>Tombol + menambah baris di bawahnya; semua baris dijumlahkan. Nama baris terisi otomatis dan bisa diganti, mis. L1 atau P1.</li>
           <li>Untuk besi, isi panjang total dalam meter, lalu pilih ukuran besi atau ketik koefisiennya. Hasilnya dalam kg.</li>
-          <li>Begitu disimpan, volume item RAB mengikuti hasilnya. Kosongkan bila volume diketik langsung di RAB.</li>
+          <li>Volume di RAB selalu diambil dari halaman ini setelah disimpan. Angka dari impor atau tempelan Excel tampil sebagai perhitungan awal dan bisa diganti rumus.</li>
         </ul>
       </details>
       {!rabDraf && <p className="list-row text-sm" role="status">{qR.data.proyek.status_rab === 'draf' ? 'RAB sedang menunggu dicek; backup volume hanya bisa dilihat. Tarik kembali RAB di halaman RAB untuk mengubahnya.' : 'RAB sudah terkunci; backup volume hanya bisa dilihat. Buka kunci RAB dulu untuk mengubahnya.'}</p>}
-      <p className="text-sm num text-left"><strong>{sudah}</strong> dari {items.length} pekerjaan sudah dihitung</p>
+      <p className="text-sm num text-left"><strong>{sudah}</strong> dari {items.length} pekerjaan sudah ada volumenya</p>
       {pesan && <p className={pesan.ok ? 'text-sm' : 'field-error'} role={pesan.ok ? 'status' : 'alert'}>{pesan.teks}</p>}
-      <div className="card overflow-x-auto p-0">
-        <table className="tabel tabel-rupiah lembar-backup" style={{ minWidth: adaKet ? 1100 : 940 }} aria-label="Tabel backup volume">
-          <thead>
-            <tr>
-              <th className="kiri">Uraian pekerjaan</th>
-              <th style={{ width: 84 }}>Nama</th>
-              <th className="kiri" style={{ width: '19%' }}>Perhitungan</th>
-              <th style={{ width: 104 }}>Koef. besi (kg/m)</th>
-              <th style={{ width: 84 }}>Hasil</th>
-              <th style={{ width: 62 }}>Satuan</th>
-              <th style={{ width: 74 }}>Volume RAB</th>
-              <th style={{ width: 80 }}>Volume backup</th>
-              <th style={{ width: 80 }}>Deviasi</th>
-              {adaKet && <th className="kiri" style={{ width: '14%' }}>Keterangan</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {menu.map((m) => [
-              <tr key={m.id} className="baris-ruang"><td colSpan={adaKet ? 10 : 9} className="kiri">{m.nama}</td></tr>,
-              ...items.filter((i) => i.menu_id === m.id).sort((a, b) => a.urutan - b.urutan).map((i) => (
-                <BarisBackup key={i.id} uraian={i.uraian} satuan={i.satuan} volumeRab={Number(i.volume)} baris={barisItem(i.id)} bolehUbah={boleh} proses={proses}
-                  keterangan={adaKet ? drafKet[i.id] ?? ketServer(i.id) : undefined}
-                  onUbah={(b) => setDraf({ ...draf, [i.id]: b })} onKeterangan={(t) => setDrafKet({ ...drafKet, [i.id]: t })} />
-              )),
-            ])}
-          </tbody>
-        </table>
+      <div className="card panel">
+        <TabBangunan lembar={lembar} aktif={dibuka?.id ?? null} kurang={kurang} ketKurang="item belum ada volume" onPilih={keTab} />
+        {!tampil.length ? (
+          <div className="panel-isi">
+            <p className="font-semibold">Belum ada pekerjaan{dibuka && ` di ${dibuka.nama}`}.</p>
+            <p className="text-sm">Bangunan dan pekerjaan ditambahkan di halaman RAB, lalu volumenya diisi di sini.</p>
+          </div>
+        ) : (
+          <div className="lembar-gulir">
+            <table className="tabel tabel-rupiah lembar-backup" style={{ minWidth: adaKet ? 1000 : 840 }} aria-label="Tabel backup volume">
+              <thead>
+                <tr>
+                  <th style={{ width: 52 }}>No</th>
+                  <th className="kiri">Uraian pekerjaan</th>
+                  <th style={{ width: 84 }}>Nama</th>
+                  <th className="kiri" style={{ width: '22%' }}>Perhitungan</th>
+                  <th style={{ width: 104 }}>Koef. besi (kg/m)</th>
+                  <th style={{ width: 84 }}>Hasil</th>
+                  <th style={{ width: 70 }}>Satuan</th>
+                  <th style={{ width: 96 }}>Volume</th>
+                  {adaKet && <th className="kiri" style={{ width: '16%' }}>Keterangan</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {tampil.map(({ baris: b, nomor }) => (b.jenis !== 'item' ? (
+                  <tr key={b.id} className="baris-judul" data-tingkat={b.jenis === 'judul' ? b.tingkat : 1}>
+                    <td>{nomor}</td>
+                    <th scope="row" colSpan={kolom - 1} className="kiri"><div style={{ paddingLeft: b.jenis === 'judul' ? `${(b.tingkat - 1) * 1.25}rem` : undefined }}>{b.nama}</div></th>
+                  </tr>
+                ) : (
+                  <BarisBackup key={b.id} nomor={nomor} uraian={b.uraian} satuan={b.satuan} baris={barisItem(b.id)} fokus={b.id === fokus} bolehUbah={boleh} proses={proses}
+                    keterangan={adaKet ? drafKet[b.id] ?? ketServer(b.id) : undefined}
+                    onUbah={(x) => setDraf({ ...draf, [b.id]: x })} onKeterangan={(t) => setDrafKet({ ...drafKet, [b.id]: t })} />
+                )))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </section>
   )

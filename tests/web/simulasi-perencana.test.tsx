@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
 import { ToastProvider } from '../../src/layout/Toast'
 import { HalamanRab } from '../../src/modules/ahsp-rab/HalamanRab'
+import { HalamanBackupRencana } from '../../src/modules/cco/HalamanBackupRencana'
 import { HalamanJadwal } from '../../src/modules/pengawasan/HalamanJadwal'
 import { S, simBaru } from './sim-server'
 
@@ -15,7 +16,7 @@ vi.mock('../../src/modules/pengawasan/api-pengawasan', async (asli) => ({ ...(aw
 vi.mock('../../src/modules/pengawasan/api-jadwal', async () => (await import('./sim-server')).apiJadwal)
 vi.mock('../../src/modules/proyek/api', async () => (await import('./sim-server')).apiProyek)
 vi.mock('../../src/modules/cco/api-cco', async () => ({ useCco: (await import('./sim-server')).apiLain.useCco }))
-vi.mock('../../src/modules/cco/api-backup', async (asli) => ({ ...(await asli<object>()), useBackup: (await import('./sim-server')).apiLain.useBackup }))
+vi.mock('../../src/modules/cco/api-backup', async (asli) => ({ ...(await asli<object>()), ...(await import('./sim-server')).apiBackup }))
 vi.mock('../../src/modules/tim/useJabatan', async () => ({ useJabatan: (await import('./sim-server')).apiLain.useJabatan }))
 vi.mock('../../src/modules/tim/api', async () => ({ useAnggotaKantor: (await import('./sim-server')).apiLain.useAnggotaKantor }))
 vi.mock('../../src/auth/useSesi', async () => ({ useSesi: (await import('./sim-server')).apiLain.useSesi }))
@@ -26,6 +27,7 @@ const buka = (url: string) => render(
       <ToastProvider>
         <Routes>
           <Route path="/proyek/:id/rab" element={<HalamanRab />} />
+          <Route path="/proyek/:id/rab/backup" element={<HalamanBackupRencana />} />
           <Route path="/proyek/:id/jadwal" element={<HalamanJadwal />} />
         </Routes>
       </ToastProvider>
@@ -40,11 +42,16 @@ test('perencana: RAB kosong → tambah bangunan, ketik pekerjaan → analisa res
   const tombol = (name: string | RegExp) => screen.getByRole('button', { name })
   const item = (uraian: string) => S.sim.item.find((i) => i.uraian === uraian)
   const barisBaru = () => screen.getByLabelText('Uraian baris baru')
+  /** Lewat sel volume di RAB ke backup volume, simpan, lalu kembali ke RAB. */
   const isiVolume = async (nama: string, v: string) => {
-    await userEvent.click(tombol(`Volume ${nama}`))
-    const e = screen.getByRole('textbox', { name: `Volume ${nama}` })
-    await userEvent.clear(e)
+    await userEvent.click(screen.getByRole('link', { name: `Volume ${nama} dari backup volume` }))
+    const e = await screen.findByLabelText(`Perhitungan ${nama}`)
+    expect(e).toHaveFocus()
     await userEvent.type(e, v)
+    await userEvent.click(tombol(/Simpan perubahan \(1 item\)/))
+    await screen.findByText('1 item tersimpan.')
+    await userEvent.click(screen.getByRole('link', { name: 'Ke RAB' }))
+    await screen.findByRole('heading', { name: 'Rencana Anggaran Biaya' })
   }
   buka('/proyek/p1/rab')
   // 1. Proyek kosong: tambah bangunan lewat popup, lalu pekerjaan diketik di baris kosongnya
@@ -60,7 +67,7 @@ test('perencana: RAB kosong → tambah bangunan, ketik pekerjaan → analisa res
   await userEvent.click(tombol(/Analisa resmi/))
   await userEvent.type(within(screen.getByRole('dialog', { name: 'Pilih analisa' })).getByRole('combobox'), 'plafon')
   await userEvent.click(screen.getByRole('option', { name: /Pasang plafon gypsum/ }))
-  await isiVolume('Pasang plafon kelas', '20{Enter}')
+  await isiVolume('Pasang plafon kelas', '5 × 4')
   await waitFor(() => expect(item('Pasang plafon kelas')).toMatchObject({ ahsp_id: 'aPlafon', satuan: 'm2', volume: '20' }))
   // 3. Pekerjaan tanpa analisa di daftar: buat analisa baru dari kosong
   await userEvent.type(barisBaru(), 'Lisplang GRC{Enter}')
@@ -75,9 +82,8 @@ test('perencana: RAB kosong → tambah bangunan, ketik pekerjaan → analisa res
   await userEvent.click(within(d).getByRole('button', { name: 'Simpan dan pakai di RAB' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(S.sim.ahsp.find((a) => a.kode === 'ATP-0001')?.pustaka_id).toBe('pCustom')
-  // 4. Volume di sel: Esc membatalkan, Enter menyimpan
-  await isiVolume('Lisplang GRC', '99{Escape}')
-  await isiVolume('Lisplang GRC', '36{Enter}')
+  // 4. Volume pekerjaan kedua
+  await isiVolume('Lisplang GRC', '36')
   await waitFor(() => expect(item('Lisplang GRC')).toMatchObject({ volume: '36', satuan: 'm1' }))
   // 5. Rekap: 20 m2 × 72.250 + 36 m1 × 29.000 = 1.445.000 + 1.044.000
   await userEvent.click(screen.getByRole('tab', { name: /^Rekap/ }))

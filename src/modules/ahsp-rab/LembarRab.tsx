@@ -11,11 +11,11 @@ import { useToast } from '../../layout/Toast'
 import type { HasilRab } from './ahsp-core'
 import { susunAnalisa } from './analisa-core'
 import type { AhspLengkap } from './api-pustaka'
-import { bulatkan, desDb, formatDesTetap, keTeksDb, parseDesKetik } from './desimal'
+import { desDb, formatDesTetap } from './desimal'
 import { JendelaAnalisa } from './JendelaAnalisa'
 import {
   bacaPapanKlip, hapusBaris, isiBangunan, isiBlok, jadikan, namaBaris, nomorBaru, pindahBaris, susunTampilan, tambahBaris, tanpaAnalisa, tempel, satuanLumpsum, ujungJudul, ubahItem, ubahNama,
-  type BarisItem, type BarisTampil, type JenisPilihan, type KolomTempel, type Lembar, type Ubahan,
+  type BarisItem, type BarisTampil, type JenisPilihan, type Lembar,
 } from './lembar-core'
 import { JENIS, MenuBaris, type AksiBaris } from './MenuBaris'
 import { PilihAnalisa, type SumberAnalisa } from './PilihAnalisa'
@@ -32,7 +32,6 @@ const akhirJudul = (idJudul: string) => `+${idJudul}`
 const sel = (id: string, k: Kolom) => `${id}|${k}`
 const IKON = { 'aria-hidden': true, strokeWidth: 1.75, size: 15 } as const
 type Arah = 'atas' | 'bawah' | 'kiri' | 'kanan'
-const volumeKetik = (teks: string) => { const v = parseDesKetik(teks); return v === null || v < 0n ? null : keTeksDb(bulatkan(v, 4)) }
 
 export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semuaAhsp, ahsp, sumber, daerah, tahun, pustakaAcuan, tampilKode }: {
   hidup: LembarRabHidup
@@ -40,7 +39,7 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
   bangunan: string
   hasil: HasilRab
   bolehUbah: boolean
-  /** Item yang volumenya dihitung dari backup volume (tidak diketik langsung). */
+  /** Item yang punya perhitungan di backup volume; ikut terhapus bila itemnya dihapus. */
   dariBackup: Set<string>
   /** Semua analisa kantor (untuk menampilkan kode) dan yang boleh dipilih di proyek ini. */
   semuaAhsp: AhspLengkap[]
@@ -54,7 +53,7 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
   const { lembar, tampil: data, terapkan, urungkan } = hidup
   const toast = useToast()
   const proyekId = data.proyek.id
-  const [edit, setEdit] = useState<{ id: string; kolom: 'uraian' | 'volume'; awal?: string } | null>(null)
+  const [edit, setEdit] = useState<{ id: string; awal?: string } | null>(null)
   const [sisip, setSisip] = useState<string | null>(null)
   const [menu, setMenu] = useState<string | null>(null)
   const [pilih, setPilih] = useState<string | null>(null)
@@ -111,18 +110,11 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
     return i >= xs.length ? sel(BAWAH, 'uraian') : null
   }
 
-  /** Simpan isi sel; mengembalikan pesan galat bila tidak terbaca. */
-  const simpanSel = (id: string, kolom: 'uraian' | 'volume', teks: string, arah: Arah | null): string | null => {
-    let u: Ubahan | null = null
-    if (kolom === 'volume') {
-      const v = volumeKetik(teks)
-      if (v === null) return 'Angka tidak terbaca'
-      u = ubahItem(lembar, id, { volume: v })
-    } else u = ubahNama(lembar, id, teks)
+  const simpanUraian = (id: string, teks: string, arah: Arah | null) => {
+    const u = ubahNama(lembar, id, teks)
     if (u) terapkan(u)
     setEdit(null)
-    if (arah) { const idKini = u?.fokus ?? id; fokus(tetangga(u?.lembar ?? lembar, idKini, kolom, arah) ?? sel(idKini, kolom)) }
-    return null
+    if (arah) { const idKini = u?.fokus ?? id; fokus(tetangga(u?.lembar ?? lembar, idKini, 'uraian', arah) ?? sel(idKini, 'uraian')) }
   }
   /** `arah` null = keluar dari baris kosong: tersimpan tanpa merebut fokus. */
   const tambah = (setelah: string | null, teks: string, arah: 'bawah' | 'kanan' | null, jenis: JenisPilihan) => {
@@ -130,7 +122,7 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
     if (!u) return
     terapkan(u)
     if (!arah) { setSisip(null); return }
-    if (arah === 'kanan' && u.lembar.find((b) => b.id === u.fokus)?.jenis === 'item') { setSisip(null); fokus(sel(u.fokus!, 'volume')) }
+    if (arah === 'kanan' && u.lembar.find((b) => b.id === u.fokus)?.jenis === 'item') { setSisip(null); fokus(sel(u.fokus!, 'harga')) }
     else lanjut(u.lembar, u.fokus!)
   }
   /** Siap mengetik tepat di bawah baris `id`: di baris kosong judulnya bila itu baris terakhir, selain itu disisipkan. */
@@ -140,22 +132,17 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
     fokus(sel(kosong ?? 'sisip', 'uraian'))
   }
   /** true = ditangani sebagai tempelan banyak sel. */
-  const tempelkan = (e: ClipboardEvent, id: string | null, kolom: KolomTempel, setelah: string | null = null): boolean => {
+  const tempelkan = (e: ClipboardEvent, id: string | null, setelah: string | null = null): boolean => {
     const klip = bacaPapanKlip(e.clipboardData.getData('text/plain'))
     if (!klip.length || (klip.length === 1 && klip[0].length === 1 && e.target instanceof HTMLInputElement)) return false
     e.preventDefault()
     if (!bolehUbah) return true
-    const lindungi = kolom === 'volume' && id !== null ? klip.length : 0
-    if (lindungi && isi.slice(isi.findIndex((b) => b.id === id)).filter((b) => b.jenis === 'item').slice(0, klip.length).some((b) => dariBackup.has(b.id))) {
-      toast.tampilkan({ teks: 'Sebagian volume berasal dari backup volume, jadi tidak bisa ditimpa di sini', durasi: 5000 })
-      return true
-    }
-    const t = tempel(lembar, id, kolom, klip, setelah)
+    const t = tempel(lembar, id, klip, setelah)
     if (!t) return true
     terapkan(t)
     setEdit(null)
     setSisip(null)
-    toast.tampilkan({ teks: `${t.baris} baris ditempel${t.dilewati ? `, ${t.dilewati} isian tidak terbaca` : ''}`, aksi: { label: 'Urungkan', jalankan: () => urungRef.current() }, durasi: 5000 })
+    toast.tampilkan({ teks: `${t.baris} baris ditempel${t.dilewati ? `, ${t.dilewati} isian tidak terbaca` : ''}${t.volumeLama ? '. Volume pekerjaan yang sudah ada tidak diganti, ubah di backup volume' : ''}`, aksi: { label: 'Urungkan', jalankan: () => urungRef.current() }, durasi: 5000 })
     return true
   }
   // Toast memanggil versi terbaru, bukan versi saat toast dibuat
@@ -195,9 +182,12 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
   const tombolSel = (id: string, kolom: Kolom) => (e: KeyboardEvent<HTMLElement>) => {
     const arah = ({ ArrowUp: 'atas', ArrowDown: 'bawah', ArrowLeft: 'kiri', ArrowRight: 'kanan' } as Record<string, Arah>)[e.key]
     if (arah) { e.preventDefault(); const t = tetangga(lembar, id, kolom, arah); if (t) fokus(t); return }
-    if (!bolehUbah || (kolom !== 'uraian' && kolom !== 'volume') || (kolom === 'volume' && dariBackup.has(id))) return
-    if (e.key === 'F2') { e.preventDefault(); setEdit({ id, kolom }) }
-    else if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); setEdit({ id, kolom, awal: e.key }) }
+    if (!bolehUbah) return
+    const huruf = e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey
+    if (kolom === 'volume' && huruf) { e.preventDefault(); toast.tampilkan({ teks: 'Volume diisi di backup volume. Tekan Enter untuk membukanya.', durasi: 4000 }) }
+    if (kolom !== 'uraian') return
+    if (e.key === 'F2') { e.preventDefault(); setEdit({ id }) }
+    else if (huruf) { e.preventDefault(); setEdit({ id, awal: e.key }) }
   }
   const tombolTabel = (e: KeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !(e.target instanceof HTMLInputElement && e.target.value)) { e.preventDefault(); if (bolehUbah) urungkan() }
@@ -206,7 +196,7 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
   const barisKosong = (kunci: string, setelah: string | null, judul?: string) => (
     <BarisKosong key={kunci} kode={tampilKode} tkdn={!!tkdn} pasang={pasang(sel(kunci, 'uraian'))} label={kunci === 'sisip' ? 'baris sisipan' : judul ? `baris baru di ${judul}` : 'baris baru'} sela={!!judul}
       isi={isi} setelah={setelah} placeholder={judul ? `Tambah item di ${judul}` : 'Ketik pekerjaan berikutnya'}
-      onTambah={(t, arah, jenis) => tambah(setelah, t, arah, jenis)} onTempel={(e) => tempelkan(e, null, 'uraian', setelah)}
+      onTambah={(t, arah, jenis) => tambah(setelah, t, arah, jenis)} onTempel={(e) => tempelkan(e, null, setelah)}
       onPindah={(arah) => { const t = kunci === 'sisip' ? (arah === 'atas' ? sel(setelah!, 'uraian') : null) : tetangga(lembar, kunci, 'uraian', arah); if (t) fokus(t) }}
       onBatal={kunci === 'sisip' ? () => { setSisip(null); fokus(sel(setelah!, 'uraian')) } : undefined}
       onTinggal={kunci === 'sisip' ? () => setSisip(null) : undefined} />
@@ -235,13 +225,13 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
         ) : <span className="sel">{t.nomor}</span>}
       </td>
     )
-    const selUraian = (isi: string, tambahan?: ReactNode) => (edit?.id === b.id && edit.kolom === 'uraian' ? (
+    const selUraian = (isi: string, tambahan?: ReactNode) => (edit?.id === b.id ? (
       <IsianSel label={`Uraian ${nama}`} nilai={edit.awal ?? isi} pilihSemua={edit.awal === undefined}
-        onSimpan={(v, arah) => simpanSel(b.id, 'uraian', v, arah)} onBatal={() => { setEdit(null); fokus(sel(b.id, 'uraian')) }}
-        onTempel={(e) => (b.jenis === 'item' ? tempelkan(e, b.id, 'uraian') : false)} />
+        onSimpan={(v, arah) => simpanUraian(b.id, v, arah)} onBatal={() => { setEdit(null); fokus(sel(b.id, 'uraian')) }}
+        onTempel={(e) => (b.jenis === 'item' ? tempelkan(e, b.id) : false)} />
     ) : bolehUbah ? (
-      <button type="button" ref={pasang(sel(b.id, 'uraian'))} className="sel kiri" aria-label={`Uraian ${nama}`} onClick={() => setEdit({ id: b.id, kolom: 'uraian' })} onKeyDown={tombolSel(b.id, 'uraian')}
-        onPaste={(e) => { if (b.jenis === 'item') tempelkan(e, b.id, 'uraian') }}>{isi}{tambahan}</button>
+      <button type="button" ref={pasang(sel(b.id, 'uraian'))} className="sel kiri" aria-label={`Uraian ${nama}`} onClick={() => setEdit({ id: b.id })} onKeyDown={tombolSel(b.id, 'uraian')}
+        onPaste={(e) => { if (b.jenis === 'item') tempelkan(e, b.id) }}>{isi}{tambahan}</button>
     ) : <span className="sel kiri">{isi}{tambahan}</span>)
 
     if (b.jenis === 'judul') {
@@ -274,17 +264,8 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
         </td>
         <td>{satuanTampil(b.satuan)}</td>
         <td className="p-0">
-          {dariBackup.has(b.id) ? (
-            <Link ref={pasang(sel(b.id, 'volume'))} to={`/proyek/${proyekId}/rab/backup`} className="sel" aria-label={`Volume ${b.uraian} dari backup volume`}
-              title="Volume dihitung dari backup volume; ubah di sana" onKeyDown={tombolSel(b.id, 'volume')}><span>{vol}</span><span className="sel-ket">dari backup</span></Link>
-          ) : edit?.id === b.id && edit.kolom === 'volume' ? (
-            <IsianSel label={`Volume ${b.uraian}`} angka nilai={edit.awal ?? (vol === '0,00' ? '' : vol.replace(/\./g, ''))} pilihSemua={edit.awal === undefined}
-              onSimpan={(v, arah) => (v.trim() ? simpanSel(b.id, 'volume', v, arah) : simpanSel(b.id, 'volume', '0', arah))} onBatal={() => { setEdit(null); fokus(sel(b.id, 'volume')) }}
-              onTempel={(e) => tempelkan(e, b.id, 'volume')} />
-          ) : bolehUbah ? (
-            <button type="button" ref={pasang(sel(b.id, 'volume'))} className="sel" aria-label={`Volume ${b.uraian}`} onClick={() => setEdit({ id: b.id, kolom: 'volume' })}
-              onKeyDown={tombolSel(b.id, 'volume')} onPaste={(e) => { tempelkan(e, b.id, 'volume') }}>{vol}</button>
-          ) : <span className="sel">{vol}</span>}
+          <Link ref={pasang(sel(b.id, 'volume'))} to={`/proyek/${proyekId}/rab/backup?tab=${bangunan}#${b.id}`} className="sel" aria-label={`Volume ${b.uraian} dari backup volume`}
+            title="Volume diisi di backup volume, klik untuk membukanya" onKeyDown={tombolSel(b.id, 'volume')}>{vol}</Link>
         </td>
         <td className="p-0">
           {bolehUbah || b.ahsp_id ? (
@@ -310,7 +291,7 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
   const pakaiLs = (id: string, harga: number, persen: string | null) => {
     setPilih(null)
     const b = barisId(id)
-    const u = ubahItem(lembar, id, { ahsp_id: null, satuan: b?.jenis === 'item' && satuanLumpsum(b.satuan) ? b.satuan : 'Ls', harga_manual: harga, ...(tkdn ? { tkdn_persen: persen } : {}) })
+    const u = ubahItem(lembar, id, { ahsp_id: null, satuan: b?.jenis === 'item' && satuanLumpsum(b.satuan) ? b.satuan : 'Ls', harga_manual: harga, ...(b?.jenis === 'item' && desDb(b.volume) === 0n && !dariBackup.has(id) ? { volume: '1' } : {}), ...(tkdn ? { tkdn_persen: persen } : {}) })
     if (u) terapkan(u)
     fokus(sel(id, 'harga'))
   }
@@ -400,27 +381,21 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
 
 /** Isian di dalam sel: Enter turun, Tab ke kanan, Esc batal; keluar sel menyimpan. */
 function IsianSel(p: {
-  label: string; nilai: string; angka?: boolean; pilihSemua: boolean
-  onSimpan: (teks: string, arah: Arah | null) => string | null; onBatal: () => void; onTempel: (e: ClipboardEvent) => boolean
+  label: string; nilai: string; pilihSemua: boolean
+  onSimpan: (teks: string, arah: Arah | null) => void; onBatal: () => void; onTempel: (e: ClipboardEvent) => boolean
 }) {
   const [teks, setTeks] = useState(p.nilai)
-  const [galat, setGalat] = useState<string | null>(null)
   const ref = useRef<HTMLInputElement>(null)
   const selesai = useRef(false)
-  const toast = useToast()
   const awal = useRef(p.pilihSemua)
   useLayoutEffect(() => { ref.current?.focus(); if (awal.current) ref.current?.select() }, [])
   const kirim = (arah: Arah | null) => {
     if (selesai.current) return
     selesai.current = true
-    const g = p.onSimpan(teks, arah)
-    if (!g) return
-    if (arah) { selesai.current = false; setGalat(g) } else { toast.tampilkan({ teks: `${g}, perubahan dibatalkan`, durasi: 4000 }); p.onBatal() }
+    p.onSimpan(teks, arah)
   }
   return (
-    <>
-      <input ref={ref} className={`sel sel-isian${p.angka ? '' : ' kiri'}`} aria-label={p.label} inputMode={p.angka ? 'decimal' : undefined} autoComplete="off" value={teks} aria-invalid={!!galat}
-        onChange={(e) => { setTeks(e.target.value); setGalat(null) }} onBlur={() => kirim(null)}
+      <input ref={ref} className="sel sel-isian kiri" aria-label={p.label} autoComplete="off" value={teks} onChange={(e) => setTeks(e.target.value)} onBlur={() => kirim(null)}
         onPaste={(e) => { if (p.onTempel(e)) selesai.current = true }}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return
@@ -428,8 +403,6 @@ function IsianSel(p: {
           if (arah) { e.preventDefault(); kirim(arah) }
           if (e.key === 'Escape') { e.preventDefault(); selesai.current = true; p.onBatal() }
         }} />
-      {galat && <span className="field-error block px-2 pb-1" role="alert">{galat}</span>}
-    </>
   )
 }
 

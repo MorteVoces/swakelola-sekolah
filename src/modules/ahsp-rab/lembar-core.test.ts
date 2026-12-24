@@ -109,27 +109,28 @@ test('nomor dan jumlah harga tiap tingkat', () => {
 })
 
 test('tempel di baris sisipan masuk tepat di bawah baris itu', () => {
-  expect(teks(tempel(L, null, 'uraian', [['Baru 1'], ['Baru 2']], 'i1')!.lembar).slice(2, 6)).toEqual(['Pasang bata', 'Baru 1', 'Baru 2', 'Plester dinding'])
+  expect(teks(tempel(L, null, [['Baru 1'], ['Baru 2']], 'i1')!.lembar).slice(2, 6)).toEqual(['Pasang bata', 'Baru 1', 'Baru 2', 'Plester dinding'])
 })
 
 test('tempel dari Excel di baris kosong: nomor dikenali, baris tanpa satuan dan volume jadi judul, harga diabaikan', () => {
   const sel = bacaPapanKlip('I\tPekerjaan plafon\t\t\t\r\nA\tRuang tengah\r\n1\tPasang plafon\tm2\t48,5\t72.500\r\n2\t"Lisplang ""GRC"""\t36\tm1\r\n')
-  const u = tempel(L, null, 'uraian', sel)!
+  const u = tempel(L, null, sel)!
   expect(teks(u.lembar).slice(-4)).toEqual(['# Pekerjaan plafon', '## Ruang tengah', 'Pasang plafon', 'Lisplang "GRC"'])
   expect(u.lembar.slice(-2)).toMatchObject([{ satuan: 'm2', volume: '48.5', harga_manual: 0 }, { satuan: 'm1', volume: '36' }])
   expect(u).toMatchObject({ baris: 4, dilewati: 0 })
 })
 
-test('tempel satu kolom nama = semua item; tempel volume menimpa item ke bawah melewati judul', () => {
-  expect(teks(tempel(L, null, 'uraian', bacaPapanKlip('Saklar\nStop kontak'))!.lembar).slice(-2)).toEqual(['Saklar', 'Stop kontak'])
-  const v = tempel(L, 'i2', 'volume', [['5'], ['6,5'], ['x'], ['9']])!
-  const vol = (i: string) => (v.lembar.find((b) => b.id === i) as { volume: string }).volume
-  expect([vol('i1'), vol('i2'), vol('i3'), vol('i4')]).toEqual(['1', '5', '6.5', '1'])
-  expect(v.dilewati).toBe(2)
+test('tempel satu kolom nama = semua item; menempel di item yang ada mengganti uraian, volumenya tetap', () => {
+  expect(teks(tempel(L, null, bacaPapanKlip('Saklar\nStop kontak'))!.lembar).slice(-2)).toEqual(['Saklar', 'Stop kontak'])
+  const v = tempel(L, 'i2', [['Bata ringan', 'm2', '5'], ['Plester halus', '', '6,5'], ['Lebih', '', '']])!
+  const item = (i: string) => v.lembar.find((b) => b.id === i)
+  expect(item('i2')).toMatchObject({ uraian: 'Bata ringan', volume: '1' })
+  expect(item('i3')).toMatchObject({ uraian: 'Plester halus', volume: '1' })
+  expect(v).toMatchObject({ dilewati: 1, volumeLama: true })
 })
 
 test('tempel ke RAB kosong selalu punya ruang', () => {
-  expect(teks(tempel([], null, 'uraian', [['Pasang bata', 'm2', '3']])!.lembar)).toEqual(['[Pekerjaan]', '# Pekerjaan dinding', 'Pasang bata'])
+  expect(teks(tempel([], null, [['Pasang bata', 'm2', '3']])!.lembar)).toEqual(['[Pekerjaan]', '# Pekerjaan dinding', 'Pasang bata'])
 })
 
 describe('menambah di akhir isi judul', () => {
@@ -166,7 +167,7 @@ describe('menambah di akhir isi judul', () => {
 
   test('tempelan berisi item lalu judul: item masuk judul itu, judulnya tidak merebut isi lain', () => {
     const l = tambahBaris(L, id(L, '# Pekerjaan listrik'), 'Panel')!.lembar
-    const u = tempel(l, null, 'uraian', [['Saklar', 'bh', '2'], ['Pekerjaan atap', '', ''], ['Genteng', 'm2', '10']], id(l, 'Panel'))!
+    const u = tempel(l, null, [['Saklar', 'bh', '2'], ['Pekerjaan atap', '', ''], ['Genteng', 'm2', '10']], id(l, 'Panel'))!
     expect(teks(u.lembar).slice(4, 11)).toEqual(['# Pekerjaan listrik', 'Panel', 'Saklar', '## Instalasi', 'Kabel', '# Pekerjaan atap', 'Genteng'])
   })
 })

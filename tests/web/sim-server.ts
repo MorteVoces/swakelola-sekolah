@@ -23,6 +23,7 @@ export interface Sim {
   alat: Obj[]
   kegiatan: Obj[]
   logistik: Obj[]
+  backup: Obj[]
   log: { fn: string; arg: unknown }[]
 }
 
@@ -53,7 +54,7 @@ export function simBaru(o: Partial<Sim> = {}): Sim {
       { id: 'aPlafon', kantor_id: 'k1', pustaka_id: 'pJabar', kode: 'A.4.4', uraian: 'Pasang plafon gypsum', satuan: 'm2',
         komponen: [{ sumber_daya_id: 'sPekerja', koefisien: '0.1' }, { sumber_daya_id: 'sTukang', koefisien: '0.2' }, { sumber_daya_id: 'sGypsum', koefisien: '0.35' }] },
     ],
-    jadwal: [], revisi: [], harian: [], tenaga: [], alat: [], kegiatan: [], logistik: [], log: [],
+    jadwal: [], revisi: [], harian: [], tenaga: [], alat: [], kegiatan: [], logistik: [], backup: [], log: [],
     ...o,
   }
 }
@@ -200,6 +201,16 @@ export const apiJadwal = {
 // ---------- Lain-lain ----------
 export const apiProyek = {
   useProyek: (p: string) => useQuery({ queryKey: ['proyek', p], queryFn: async () => ({ proyek: salin(S.sim.proyek), pejabat: [] }) }),
+}
+/** simpan_backup: segmen diganti, volume item RAB mengikuti jumlahnya. */
+export const apiBackup = {
+  useBackup: (p: string) => useQuery({ queryKey: ['backup', p], queryFn: async () => salin(S.sim.backup) }),
+  simpanBackup: async (_p: string, itemId: string, jenis: string, segmen: Obj[]) => {
+    rabTerbuka()
+    await catat('simpanBackup', segmen)
+    S.sim.backup = [...S.sim.backup.filter((x) => x.rab_item_id !== itemId), ...segmen.map((x, n) => ({ ...x, id: `${itemId}-${n}`, rab_item_id: itemId, jenis, urutan: n + 1 }))]
+    if (segmen.length) S.sim.item.find((i) => i.id === itemId)!.volume = String(segmen.reduce((j, x) => j + Number(x.qty) * Number(x.koef ?? 1), 0))
+  },
 }
 export const apiLain = {
   useCco: () => ({ isLoading: false, data: { cco: [], item: [] } }),
