@@ -158,3 +158,15 @@ test('laporan pendahuluan: sekolah dengan beberapa bangunan dicetak per bangunan
     expect(within(sek).getByRole('img', { name: 'Gedung B · Tampak kiri' })).toBeInTheDocument()
   } finally { eks.data = [{ bangunan: 'Bangunan 1', sisi: 'depan', foto_id: 'f1' }] }
 })
+
+test('mingguan fasilitator bisa dipecah: ringkasan saja, atau satu laporan harian saja', () => {
+  const pola = '/proyek/:id/cetak/mingguan/:minggu/fasilitator'
+  const { unmount } = tampil('/proyek/p1/cetak/mingguan/1/fasilitator?bagian=ringkasan', pola, <HalamanCetakMingguanFasilitator />)
+  expect(screen.getByText(/LAPORAN MINGGUAN FASILITATOR/)).toBeInTheDocument()
+  expect(screen.queryByText(/LAPORAN HARIAN/)).toBeNull()
+  unmount()
+  tampil('/proyek/p1/cetak/mingguan/1/fasilitator?harian=2026-08-05', pola, <HalamanCetakMingguanFasilitator />)
+  expect(screen.queryByText(/LAPORAN MINGGUAN FASILITATOR/)).toBeNull()
+  expect(screen.getByText(/LAPORAN HARIAN/)).toBeInTheDocument()
+  expect(screen.getByText('Pasangan bata: 25 m2')).toBeInTheDocument()
+})

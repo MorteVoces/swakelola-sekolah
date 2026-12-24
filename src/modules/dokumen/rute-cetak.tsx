@@ -7,6 +7,7 @@ import { HalamanPapanNama } from './PapanNama'
 import { HalamanCetakKebutuhan, HalamanCetakRab } from './CetakRab'
 import { HalamanCetakBulanan, HalamanCetakHarian, HalamanCetakKurvaS, HalamanCetakMc0, HalamanCetakMingguan, HalamanCetakMingguanFasilitator, HalamanCetakPendahuluan } from './CetakPengawasan'
 import { HalamanCetakAkhir100, HalamanCetakCco, HalamanCetakKemajuan50 } from './CetakLanjutan'
+import { HalamanCetakDaftarIsi, HalamanCetakFoto, HalamanCetakPengantar, HalamanCetakPengesahan, HalamanCetakRekapBahan, HalamanCetakSampul } from './CetakPelengkap'
 import { HalamanCetakBast, HalamanCetakKemajuanSekolah, HalamanCetakKuitansi, HalamanCetakPendahuluanSekolah } from '../dokumen-sekolah/CetakSekolah'
 import { HalamanCetakAktual, HalamanCetakAnggaran, HalamanCetakBuku, HalamanCetakBukti, HalamanCetakDanaMasuk, HalamanCetakMaterial, HalamanCetakTransport, HalamanCetakUpah } from './CetakKeuangan'
 
@@ -21,6 +22,12 @@ export const RUTE_DOKUMEN: { pola: string; el: ReactElement }[] = [
   { pola: '/proyek/:id/cetak/rab', el: <HalamanCetakRab /> },
   { pola: '/proyek/:id/cetak/kebutuhan', el: <HalamanCetakKebutuhan /> },
   { pola: '/proyek/:id/cetak/papan-nama', el: <HalamanPapanNama /> },
+  { pola: '/proyek/:id/cetak/sampul/:jenis/:periode', el: <HalamanCetakSampul /> },
+  { pola: '/proyek/:id/cetak/pengantar/:jenis/:periode', el: <HalamanCetakPengantar /> },
+  { pola: '/proyek/:id/cetak/pengesahan', el: <HalamanCetakPengesahan /> },
+  { pola: '/proyek/:id/cetak/daftar-isi', el: <HalamanCetakDaftarIsi /> },
+  { pola: '/proyek/:id/cetak/rekap-bahan/:jenis/:periode', el: <HalamanCetakRekapBahan /> },
+  { pola: '/proyek/:id/cetak/foto/:jenis/:periode', el: <HalamanCetakFoto /> },
   { pola: '/proyek/:id/cetak/harian/:tanggal', el: <HalamanCetakHarian /> },
   { pola: '/proyek/:id/cetak/mingguan/:minggu', el: <HalamanCetakMingguan /> },
   { pola: '/proyek/:id/cetak/mingguan/:minggu/fasilitator', el: <HalamanCetakMingguanFasilitator /> },

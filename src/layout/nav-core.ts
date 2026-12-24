@@ -231,6 +231,8 @@ const LABEL_CETAK: Record<string, string> = {
   rab: 'RAB', boq: 'BOQ', rpd: 'RPD', 'rpd-mingguan': 'RPD mingguan', rks: 'RKS', kerusakan: 'Analisis kerusakan', 'kurva-s': 'Kurva S',
   harian: 'Laporan harian', mingguan: 'Laporan mingguan', mc0: 'MC 0%', cco: 'CCO', backup: 'Backup volume', kebutuhan: 'Kebutuhan material',
   logistik: 'Logistik', sekolah: 'Dokumen sekolah', bundel: 'Bundel laporan',
+  sampul: 'Sampul', pengantar: 'Surat pengantar', pengesahan: 'Lembar pengesahan', 'daftar-isi': 'Daftar isi',
+  'rekap-bahan': 'Rekap bahan dan alat', foto: 'Dokumentasi foto',
 }
 const judul = (s: string) => { const t = decodeURIComponent(s).replace(/-/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1) }
 

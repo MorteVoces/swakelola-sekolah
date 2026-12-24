@@ -90,7 +90,7 @@ export function HalamanCetakKuitansi() {
   const d = susunKuitansi({ proyek: p.data.proyek, pejabat: p.data.pejabat, nomorBuku: nomorBuku(t, k.data.transaksi), trx: t })
   const nama = namaFileDokumen('Kuitansi', p.data.proyek.nama_sekolah, d.nomorBuku)
   return (
-    <HalamanA4 namaFile={nama}>
+    <HalamanA4 polos namaFile={nama}>
       <TombolExcel buat={async () => ({ buf: await kuitansiKeExcel([d]), nama: xlsx(nama) })} />
       <LembarKuitansi k={d} />
     </HalamanA4>

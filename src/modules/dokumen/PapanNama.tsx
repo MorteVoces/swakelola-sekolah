@@ -80,7 +80,7 @@ export function HalamanPapanNama() {
   if (!q.data) return <p className="list-row text-sm" role="alert">Proyek tidak ditemukan.</p>
   const { proyek } = q.data
   return (
-    <HalamanA4 orientasi="landscape" namaFile={namaFileDokumen('Papan Nama Proyek', proyek.nama_sekolah)}>
+    <HalamanA4 polos orientasi="landscape" namaFile={namaFileDokumen('Papan Nama Proyek', proyek.nama_sekolah)}>
       <PapanNamaIsi proyek={proyek} menu={rab.data?.menu} />
     </HalamanA4>
   )

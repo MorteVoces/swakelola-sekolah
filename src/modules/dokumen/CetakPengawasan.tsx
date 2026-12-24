@@ -227,7 +227,12 @@ function FotoMenuMinggu({ d, sampai }: { d: Data; sampai: string }) {
 
 export function HalamanCetakMingguanFasilitator() {
   const { minggu } = useParams()
+  const [q] = useSearchParams()
   const m = Number(minggu)
+  // Halaman Cetak memecahnya jadi lembar sendiri: ringkasan minggu, lalu satu lembar per laporan harian. Tanpa pilihan = lengkap.
+  const hanyaTanggal = q.get('harian')
+  const ringkasan = !hanyaTanggal
+  const denganHarian = q.get('bagian') !== 'ringkasan'
   return (
     <Bingkai jenis="Laporan Mingguan Fasilitator" akhiran={`Minggu ${m}`}>
       {(d) => {
@@ -240,6 +245,7 @@ export function HalamanCetakMingguanFasilitator() {
         const urutKat = ['persiapan', 'bangun_baru', 'rehabilitasi', 'sanitasi', 'perabot', 'management'] as const
         return (
           <div>
+            {ringkasan && <>
             <p className="dok-judul">PROGRAM REVITALISASI SATUAN PENDIDIKAN {d.proyek.jenjang === 'SD' ? 'SEKOLAH DASAR ' : ''}TAHUN {d.proyek.tahun_anggaran}<br />LAPORAN MINGGUAN FASILITATOR</p>
             <table className="dok-identitas"><tbody>
               <tr><td>Nama Sekolah</td><td>:</td><td>{d.proyek.nama_sekolah}</td><td>Fasilitator</td><td>:</td><td>{d.pengawas ?? '……………………'}</td></tr>
@@ -269,13 +275,14 @@ export function HalamanCetakMingguanFasilitator() {
               <BlokTandaTangan pejabat={d.pejabat} lokasi={d.proyek.kabupaten ?? undefined} tanggal={rg.selesai}
                 kolom={[{ judul: 'Mengetahui, Kepala Sekolah', peran: 'kepala_sekolah' }, { judul: 'Fasilitator', nama: d.pengawas }]} />
             </div>
-            {lap.map((h) => {
+            </>}
+            {denganHarian && lap.filter((h) => !hanyaTanggal || h.tanggal === hanyaTanggal).map((h) => {
               const t = rekapTenaga([d.pg.tenaga.filter((x) => x.laporan_id === h.id)])
               const alat = d.pg.alat.filter((a) => a.laporan_id === h.id)
               const mat = d.pg.material.filter((x) => x.laporan_id === h.id)
               const keg = d.pg.kegiatan.filter((k) => k.laporan_id === h.id)
               return (
-                <div key={h.id} className="dok-halaman-baru">
+                <div key={h.id} className={ringkasan ? 'dok-halaman-baru' : undefined}>
                   <p className="dok-judul">LAPORAN HARIAN<br />PROGRAM REVITALISASI SATUAN PENDIDIKAN TAHUN {d.proyek.tahun_anggaran}</p>
                   <table className="dok-identitas"><tbody>
                     <tr><td>Nama Sekolah</td><td>:</td><td>{d.proyek.nama_sekolah}</td><td>Hari</td><td>:</td><td>{hariDari(h.tanggal)}</td></tr>
@@ -440,10 +447,13 @@ export function HalamanCetakKurvaS() {
   const { id } = useParams()
   const [q] = useSearchParams()
   const klasik = q.get('templat') === 'klasik'
+  // Laporan minggu/bulan lama: realisasi berhenti di akhir periodenya, bukan di minggu berjalan.
+  const sampai = q.get('sampai')
+  const batas = sampai && sampai < hariIniIso() ? sampai : hariIniIso()
   return (
     <Bingkai jenis={klasik ? 'Jadwal Pelaksanaan' : 'Kurva S'} orientasi="landscape">
       {(d) => {
-        const ring = ringkasDasar(d.rab, d.pg, d.proyek, hariIniIso(), d.kontrak)
+        const ring = ringkasDasar(d.rab, d.pg, d.proyek, batas, d.kontrak)
         const pilih = (
           <div className="no-print flex gap-2 mb-2">
             <Link to={`/proyek/${id}/cetak/kurva-s`} className={`seg-btn${klasik ? '' : ' is-active'}`}>Templat standar</Link>
