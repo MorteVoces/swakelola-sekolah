@@ -34,7 +34,9 @@ export interface LokasiDokumen { dokumen: string; lembar: string }
 
 const JENIS: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
   [/^cetak\/(rab|boq|rpd|rpd-mingguan|rks|papan-nama)$/, (m) => `rencana-${m[1]}`],
-  [/^cetak\/kerusakan$/, 'kerusakan'],
+  // Form lama memakai jenis 'kerusakan' (susunan TTD yang sudah tersimpan); form baru susunannya lain
+  [/^cetak\/kerusakan-lama$/, 'kerusakan'],
+  [/^cetak\/kerusakan(\/[^/]+)?$/, 'rencana-kerusakan'],
   [/^cetak\/(kurva-s|kebutuhan)$/, (m) => `umum-${m[1]}`],
   [/^cetak\/sampul\/perencanaan\//, 'rencana-sampul'],
   [/^cetak\/(sampul|pengantar|rekap-bahan|foto)\//, (m) => `lapangan-${m[1]}`],
@@ -54,7 +56,7 @@ export function lokasiDokumen(pathname: string): LokasiDokumen | null {
   if (!p) return null
   for (const [pola, jenis] of JENIS) {
     const m = p.match(pola)
-    if (m) return { dokumen: typeof jenis === 'string' ? jenis : jenis(m), lembar: p.replace(/^cetak\//, '').slice(0, 160) }
+    if (m) return { dokumen: typeof jenis === 'string' ? jenis : jenis(m), lembar: p.replace(/^cetak\//, '').replace(/^kerusakan(-lama|\/.+)$/, 'kerusakan').slice(0, 160) }
   }
   return null
 }

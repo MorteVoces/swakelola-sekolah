@@ -2,7 +2,8 @@
 import type { ReactElement } from 'react'
 import { HalamanCetakPbj } from './CetakPbj'
 import { HalamanCetakLpj } from './CetakLpj'
-import { HalamanCetakBoq, HalamanCetakKerusakan, HalamanCetakRks, HalamanCetakRpd, HalamanCetakRpdMingguan } from './CetakPerencanaan'
+import { HalamanCetakBoq, HalamanCetakKerusakanLama, HalamanCetakRks, HalamanCetakRpd, HalamanCetakRpdMingguan } from './CetakPerencanaan'
+import { HalamanCetakKerusakan } from './CetakKerusakan'
 import { HalamanPapanNama } from './PapanNama'
 import { HalamanCetakKebutuhan, HalamanCetakRab } from './CetakRab'
 import { HalamanCetakBulanan, HalamanCetakHarian, HalamanCetakKurvaS, HalamanCetakMc0, HalamanCetakMingguan, HalamanCetakMingguanFasilitator, HalamanCetakPendahuluan } from './CetakPengawasan'
@@ -19,6 +20,8 @@ export const RUTE_DOKUMEN: { pola: string; el: ReactElement }[] = [
   { pola: '/proyek/:id/cetak/rpd-mingguan', el: <HalamanCetakRpdMingguan /> },
   { pola: '/proyek/:id/cetak/rks', el: <HalamanCetakRks /> },
   { pola: '/proyek/:id/cetak/kerusakan', el: <HalamanCetakKerusakan /> },
+  { pola: '/proyek/:id/cetak/kerusakan/:formId', el: <HalamanCetakKerusakan /> },
+  { pola: '/proyek/:id/cetak/kerusakan-lama', el: <HalamanCetakKerusakanLama /> },
   { pola: '/proyek/:id/cetak/rab', el: <HalamanCetakRab /> },
   { pola: '/proyek/:id/cetak/kebutuhan', el: <HalamanCetakKebutuhan /> },
   { pola: '/proyek/:id/cetak/papan-nama', el: <HalamanPapanNama /> },

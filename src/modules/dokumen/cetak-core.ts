@@ -83,7 +83,7 @@ export function mingguDalamBulan(tanggalMulai: string, jumlah: number, bulan: st
 }
 
 /** Lembar satu tab, urut cetak. Tab berperiode kosong bila periodenya belum ada. */
-export function dokumenTab(tab: TabCetak, p: Periode, o: { kerusakan?: boolean } = {}): DokCetak[] {
+export function dokumenTab(tab: TabCetak, p: Periode, o: { kerusakan?: { id: string; label: string }[]; kerusakanLama?: boolean } = {}): DokCetak[] {
   switch (tab) {
     case 'perencanaan': return [
       ...susun('Dokumen', [
@@ -93,7 +93,8 @@ export function dokumenTab(tab: TabCetak, p: Periode, o: { kerusakan?: boolean }
         ['kurva-s', 'Kurva S rencana (standar)', 'cetak/kurva-s'], ['kurva-s-klasik', 'Jadwal pelaksanaan (kurva S klasik)', 'cetak/kurva-s?templat=klasik'],
       ]),
       ...susun('Pelengkap', [
-        ...(o.kerusakan ? [['kerusakan', 'Penilaian kerusakan bangunan', 'cetak/kerusakan'] as Isi] : []),
+        ...(o.kerusakan ?? []).map((f): Isi => ['kerusakan', 'Penilaian kerusakan bangunan', `cetak/kerusakan/${f.id}`, { id: `kerusakan-${f.id}`, judul: `Penilaian kerusakan ${f.label}` }]),
+        ...(o.kerusakanLama ? [['kerusakan-lama', 'Penilaian kerusakan (form lama)', 'cetak/kerusakan-lama'] as Isi] : []),
         ['papan-nama', 'Papan nama', 'cetak/papan-nama'],
       ]),
     ]

@@ -388,6 +388,13 @@
     --ink: #000000;
     --ink-line: #000000;
     --paper-shade: #F1F5F9;
+    /* Formulir penilaian kerusakan (dokumen cetak): warna sel mengikuti Excel */
+    --kertas-isian: #FFF2CC;
+    --kertas-hitung: #D9D9D9;
+    --kertas-sorot: #FFFF00;
+    --kertas-berat: #FFAFAF;
+    --kertas-sedang: #FFE699;
+    --kertas-ringan: #C6E0B4;
     /* Jadwal pelaksanaan klasik (dokumen cetak) */
     --jadwal-batang: #CBD5E1;
     --kurva-rencana: #1D4ED8;

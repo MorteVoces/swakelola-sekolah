@@ -31,7 +31,7 @@
   .sampul-logo { max-width: 34mm; max-height: 34mm; object-fit: contain; margin: 8mm auto 0; }
   .sampul-judul { font-size: 26pt; font-weight: 700; line-height: 1.15; }
   .sampul-sub { font-size: 14pt; font-weight: 700; margin-top: 3mm; }
-  .halaman-a4.landscape figure > svg { max-height: 88mm; }
+  .halaman-a4.landscape figure > svg { max-height: 72mm; }
   .dok-tabel + p { margin-top: 2mm; }
   .halaman-a4.landscape .sampul { min-height: 175mm; }
   /* Live edit: teks yang bisa diketik di kertas dan blok Atur TTD (tombolnya tidak tercetak) */
@@ -67,6 +67,7 @@
   .ttd { margin-top: 10mm; break-inside: avoid; }
   .dok-penutup { break-inside: avoid; }
   .dok-halaman-baru { break-before: page; page-break-before: always; margin-top: 10mm; }
+  .dok-halaman-baru:has(> .fk) { margin-top: 0; }
   .ttd-tempat { text-align: right; margin-bottom: 4mm; }
   /* Baris jabatan, ruang, nama sejajar antarkolom walau jabatannya dua baris */
   .ttd-kolom { display: grid; column-gap: 8mm; text-align: center; }
@@ -93,6 +94,39 @@
   .dok-grup td, .dok-sub td, .dok-total td { font-weight: 700; }
   .dok-subgrup td { font-weight: 600; font-style: italic; }
   .dok-terbilang { margin-top: 3mm; font-size: 10pt; }
+
+  /* Formulir penilaian kerusakan: satu lembar A4 potret, susunan dan warna sel mengikuti Excel */
+  .fk { font-size: 6pt; line-height: 1.2; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .fk .dok-judul { text-align: left; font-size: 9pt; margin: 0 0 1.5mm; }
+  .fk table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .fk-identitas { margin-bottom: 2mm; }
+  .fk-identitas td { height: 3.6mm; padding: 0 1mm; vertical-align: middle; }
+  .fk-identitas td:first-child { padding-left: 0; }
+  .fk-isi { background: var(--kertas-isian); }
+  .fk-hitung { background: var(--kertas-hitung); }
+  .fk-tabel { font-size: 5.2pt; }
+  .fk-tabel th, .fk-tabel td { border: 1px solid var(--ink-line); padding: .2mm .4mm; text-align: center; vertical-align: middle; }
+  .fk-tabel th { font-size: 4.2pt; padding: .2mm; }
+  .fk-tabel tbody tr { height: 6.2mm; }
+  .fk-tabel .kiri { text-align: left; }
+  .fk-tabel td.fk-kecil { font-size: 4.6pt; padding: 0; }
+  .fk-tabel th.fk-kecil { font-size: 3.9pt; padding: 0; }
+  .fk-tabel .fk-nomor th { height: 2.6mm; font-weight: 400; font-style: italic; padding: .2mm 0; font-size: 4.4pt; }
+  .fk-tabel tfoot td { height: 7mm; font-weight: 700; font-size: 6pt; }
+  .fk-kesimpulan { display: grid; grid-template-columns: 1fr 26mm; width: 86mm; margin: 2mm 0 2mm auto; border: 1.5px solid var(--ink-line); font-weight: 700; }
+  .fk-kesimpulan > * { padding: 1.2mm; display: flex; align-items: center; justify-content: flex-end; text-align: right; }
+  .fk-kesimpulan > :last-child { justify-content: center; text-align: center; font-size: 10pt; border-left: 1.5px solid var(--ink-line); }
+  .fk-bawah { display: grid; grid-template-columns: 1fr 44mm; gap: 8mm; }
+  .fk-sketsa { border: 1px solid var(--ink-line); height: 72mm; padding: 1.5mm; display: flex; flex-direction: column; }
+  .fk-sketsa p { font-weight: 700; text-decoration: underline; }
+  .fk-sketsa img { flex: 1; min-height: 0; width: 100%; object-fit: contain; margin-top: 1mm; }
+  .fk-batas { border: 1.5px solid var(--ink-line); padding: 1mm; margin-bottom: 2mm; }
+  .fk-batas dl { display: grid; grid-template-columns: 1fr 1fr; margin: 0; }
+  .fk-batas dd { margin: 0; }
+  .ttd-tumpuk { text-align: center; break-inside: avoid; }
+  .ttd-tumpuk > div { margin-top: 1.5mm; }
+  /* Tiga tanda tangan ke bawah: ruangnya kira-kira 40% dari blok biasa */
+  .ttd-tumpuk .ttd-ruang { height: calc(var(--ttd-ruang, 22mm) * .4); }
 
   .papan-nama { border: 2px solid var(--ink-line); min-height: 170mm; display: flex; flex-direction: column; }
   .papan-kepala { text-align: center; font-weight: 700; padding: 6mm; border-bottom: 2px solid var(--ink-line); }

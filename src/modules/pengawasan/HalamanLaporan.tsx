@@ -15,6 +15,7 @@ import { namaFileDokumen } from '../dokumen/nama-file'
 import { IsiBundel } from '../dokumen/HalamanBundel'
 import { PanelDokumenSekolah } from '../dokumen-sekolah/PanelDokumenSekolah'
 import { useKerusakan } from '../perencanaan/api-kerusakan'
+import { useFormKerusakan } from '../perencanaan/api-form-kerusakan'
 import { useProyek } from '../proyek/api'
 import { tanggalSelesai } from '../proyek/proyek-core'
 import { useJabatan } from '../tim/useJabatan'
@@ -47,6 +48,7 @@ export function HalamanLaporan() {
   const qG = usePengawasan(proyekId)
   const qC = useCco(proyekId)
   const qK = useKerusakan(proyekId)
+  const qF = useFormKerusakan(proyekId)
   const [tabPilih, setTab] = useState<TabCetak | null>(null)
   const [minggu, setMinggu] = useState<number[] | null>(null)
   const [bulan, setBulan] = useState('')
@@ -78,7 +80,7 @@ export function HalamanLaporan() {
     jumlahMinggu: n,
     harian: harian.map((h) => h.tanggal),
   }
-  const dok = tab ? dokumenTab(tab, periode, { kerusakan: (qK.data?.length ?? 0) > 0 }) : []
+  const dok = tab ? dokumenTab(tab, periode, { kerusakan: (qF.data ?? []).map((f) => ({ id: f.id, label: `${f.identitas.nama_bangunan || 'bangunan'} lantai ${f.lantai}` })), kerusakanLama: (qK.data?.length ?? 0) > 0 }) : []
   const pilihan = pilihanBundel(dok)
   const kunciPilihan = pilihan.flatMap((g) => g.pilihan.map((x) => x.kunci))
   const lembar = tab ? lembarTerpilih(tab, dok, centang) : []

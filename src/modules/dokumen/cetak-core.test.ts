@@ -13,9 +13,9 @@ test('tab cetak per peran: perencana Perencanaan; pengawas Harian/Mingguan/Bulan
 })
 
 test('dokumen per tab memakai periode terpilih; kerusakan opsional; CCO per nomor', () => {
-  const pr = dokumenTab('perencanaan', periode, { kerusakan: false })
+  const pr = dokumenTab('perencanaan', periode, {})
   expect(pr.map((d) => d.path)).toEqual(['cetak/sampul/perencanaan/semua', 'cetak/rab', 'cetak/boq', 'cetak/rks', 'cetak/rpd', 'cetak/rpd-mingguan', 'cetak/kurva-s', 'cetak/kurva-s?templat=klasik', 'cetak/papan-nama'])
-  expect(dokumenTab('perencanaan', periode, { kerusakan: true }).map((d) => d.path)).toContain('cetak/kerusakan')
+  expect(dokumenTab('perencanaan', periode, { kerusakan: [{ id: 'f1', label: 'Gedung B lantai 1' }], kerusakanLama: true }).map((d) => d.path)).toEqual(expect.arrayContaining(['cetak/kerusakan/f1', 'cetak/kerusakan-lama']))
   expect(dokumenTab('harian', periode).map((d) => d.path)).toEqual(['cetak/harian/2026-08-03', 'cetak/foto/harian/2026-08-03'])
   expect(dokumenTab('harian', { ...periode, tanggal: '' })).toEqual([])
   expect(dokumenTab('keuangan', periode).map((d) => d.path)).toEqual([

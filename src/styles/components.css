@@ -538,6 +538,38 @@
   @media (max-width: 767px) { .sel-jenis { min-height: 44px; } }
   @media (hover: hover) { .is-sela:not(:hover, :focus-within) .sel-jenis:not(.is-active) { opacity: 0; } }
   .tabel-isian td { vertical-align: middle; }
+  /* Formulir penilaian kerusakan: sel kuning bisa diisi, sel redup dihitung (seperti Excel) */
+  .tabel.tabel-kerusakan { min-width: 100%; font-size: 12px; }
+  .tabel.tabel-kerusakan th { font-size: 11px; padding: 4px; text-align: center; vertical-align: middle; }
+  .tabel.tabel-kerusakan thead { position: sticky; top: 0; z-index: 2; }
+  .tabel.tabel-kerusakan td { padding: 4px; vertical-align: middle; }
+  .tabel.tabel-kerusakan .kolom-komponen { position: sticky; left: 0; z-index: 1; min-width: 92px; text-align: left; }
+  .tabel.tabel-kerusakan tbody .kolom-komponen { background: var(--bg-surface-solid); color: var(--text-primary); font-size: 12px; border-right-color: var(--border-subtle); border-bottom: 1px solid var(--border-subtle); }
+  .tabel-kerusakan .kolom-ket { min-width: 84px; }
+  .tabel-kerusakan .kolom-aman { min-width: 98px; }
+  .tabel.tabel-kerusakan tfoot .kanan { text-align: right; }
+  .tabel.tabel-kerusakan td.sel-kuning, .tabel.tabel-kerusakan tbody tr:hover td.sel-kuning { padding: 0; background: var(--warning-bg); }
+  .tabel.tabel-kerusakan td.sel-hitung, .tabel.tabel-kerusakan tbody tr:hover td.sel-hitung { background: var(--bg-canvas); }
+  .sel-ketik { width: 100%; min-width: 40px; height: 38px; padding: 0 2px; border: 0; background: transparent; color: inherit; font: inherit; text-align: center; font-variant-numeric: tabular-nums; }
+  .sel-ketik:hover:not(:disabled) { background: var(--bg-hover); }
+  .sel-ketik:focus { outline: 2px solid var(--accent-line); outline-offset: -2px; background: var(--bg-surface-solid); }
+  .sel-ketik:disabled { cursor: not-allowed; }
+  .sel-ketik[aria-invalid="true"] { outline: 2px solid var(--danger); outline-offset: -2px; }
+  .sel-kalimat { text-align: left; text-overflow: ellipsis; cursor: pointer; }
+  .sel-kalimat option { background: var(--bg-surface-solid); color: var(--text-primary); }
+  .isian-akhiran { position: relative; display: block; }
+  .isian-akhiran .sel-ketik { padding-right: 11px; }
+  .isian-akhiran > span { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); font-size: 10px; color: var(--text-secondary); pointer-events: none; }
+  .input-rapat { padding: 2px 4px; min-height: 0; }
+  .teks-ok { color: var(--success); font-weight: 600; }
+  .teks-warn { color: var(--warning); font-weight: 600; }
+  .teks-bad { color: var(--danger); font-weight: 600; }
+  .pilihan-kondisi { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); cursor: pointer; font-size: 14px; }
+  .pilihan-kondisi:hover { background: var(--bg-hover); }
+  .pilihan-kondisi:focus-within { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+  .pilihan-kondisi.is-active { border-color: var(--accent-line); background: var(--bg-table-head); }
+  .catatan-janggal { padding: 8px 12px; border: 1px solid var(--mild-border); border-radius: var(--radius-control); background: var(--warning-bg); }
+  .sketsa-denah { max-width: 100%; max-height: 420px; object-fit: contain; }
   /* Backup volume: beberapa baris hitungan per pekerjaan */
   .lembar-backup { width: 100%; table-layout: fixed; font-size: 14px; }
   .lembar-backup td, .tabel.lembar-backup tbody tr:hover td { vertical-align: middle; }

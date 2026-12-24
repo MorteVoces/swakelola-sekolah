@@ -188,7 +188,7 @@ const HALAMAN_INDUK = ['rab', 'analisa', 'kebutuhan', 'jadwal', 'kerusakan', 'ha
 
 /** Halaman cetak satu modul → halaman modul itu di proyek lain (cetak/harian/… → harian). */
 const INDUK_CETAK: Record<string, string> = {
-  harian: 'harian', rab: 'rab', kebutuhan: 'kebutuhan', boq: 'rab', rpd: 'rab', rks: 'rab', kerusakan: 'kerusakan',
+  harian: 'harian', rab: 'rab', kebutuhan: 'kebutuhan', boq: 'rab', rpd: 'rab', rks: 'rab', kerusakan: 'kerusakan', 'kerusakan-lama': 'kerusakan',
   'kurva-s': 'jadwal', 'rpd-mingguan': 'rab', mc0: 'mc0', cco: 'cco', logistik: 'logistik',
 }
 
@@ -228,7 +228,7 @@ const LABEL_HALAMAN: Record<string, string> = {
   logistik: 'Logistik', kebutuhan: 'Kebutuhan material & HOK', laporan: 'Cetak', dokumen: 'Dokumen', riwayat: 'Riwayat',
 }
 const LABEL_CETAK: Record<string, string> = {
-  rab: 'RAB', boq: 'BOQ', rpd: 'RPD', 'rpd-mingguan': 'RPD mingguan', rks: 'RKS', kerusakan: 'Analisis kerusakan', 'kurva-s': 'Kurva S',
+  rab: 'RAB', boq: 'BOQ', rpd: 'RPD', 'rpd-mingguan': 'RPD mingguan', rks: 'RKS', kerusakan: 'Analisis kerusakan', 'kerusakan-lama': 'Analisis kerusakan (form lama)', 'kurva-s': 'Kurva S',
   harian: 'Laporan harian', mingguan: 'Laporan mingguan', mc0: 'MC 0%', cco: 'CCO', backup: 'Backup volume', kebutuhan: 'Kebutuhan material',
   logistik: 'Logistik', sekolah: 'Dokumen sekolah', bundel: 'Bundel laporan',
   sampul: 'Sampul', pengantar: 'Surat pengantar', pengesahan: 'Lembar pengesahan', 'daftar-isi': 'Daftar isi',

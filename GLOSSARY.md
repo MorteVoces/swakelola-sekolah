@@ -90,3 +90,7 @@ _Avoid_: Addendum
 **Menu bawah**:
 Deretan tombol pindah halaman di bagian bawah layar proyek.
 _Avoid_: Dock
+
+**Form kerusakan**:
+Formulir penilaian kerusakan satu lantai bangunan: 16 komponen berbobot yang menghasilkan kesimpulan rusak ringan, sedang, atau berat. Bangunan dua lantai punya dua form.
+_Avoid_: Analisa kerusakan per gedung

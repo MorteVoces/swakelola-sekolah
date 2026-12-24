@@ -13,6 +13,8 @@ interface Props {
   tanggal?: string
   /** Pembeda bila satu dokumen punya beberapa blok dengan penanda tangan berbeda. */
   bagian?: string
+  /** Kolom disusun ke bawah, ringkas, tanpa koma: formulir penilaian kerusakan. */
+  tumpuk?: boolean
 }
 
 /** Blok tanda tangan dokumen. Di halaman cetak susunannya mengikuti Atur TTD jenis dokumen itu. */
@@ -42,8 +44,27 @@ function BlokTerhubung(p: Props) {
   )
 }
 
-function Blok({ kolom, pejabat, tempat, ukuran }: Pick<Props, 'kolom' | 'pejabat'> & { tempat: ReactNode; ukuran?: UkuranTtd }) {
+function Blok({ kolom, pejabat, tempat, ukuran, tumpuk }: Pick<Props, 'kolom' | 'pejabat' | 'tumpuk'> & { tempat: ReactNode; ukuran?: UkuranTtd }) {
   const gaya = { '--ttd-ruang': `${ukuran?.ruang ?? UKURAN_BAWAAN.ruang}mm`, fontSize: ukuran?.teks && ukuran.teks !== 100 ? `${ukuran.teks / 100}em` : undefined } as CSSProperties
+  if (tumpuk) return (
+    <div className="ttd-tumpuk" style={gaya}>
+      {tempat && <p>{tempat}</p>}
+      {kolom.map((k, i) => {
+        const p = k.peran ? pejabat.find((x) => x.peran === k.peran) : undefined
+        const nama = p?.nama ?? k.nama
+        const nip = p?.nip ?? k.nip
+        return (
+          <div key={i}>
+            {k.pengantar && <p><strong>{k.pengantar}</strong></p>}
+            <p>{k.judul}</p>
+            <div className="ttd-ruang" data-sig-spacer />
+            <p>({nama || '.............................................'})</p>
+            {nip && <p>NIP. {nip}</p>}
+          </div>
+        )
+      })}
+    </div>
+  )
   return (
     <div className="ttd" style={gaya}>
       {tempat && <p className="ttd-tempat">{tempat}</p>}

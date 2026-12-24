@@ -230,8 +230,8 @@ function kelompokSistem(k: KomponenRusak[]) {
 }
 const p2 = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 2 })
 
-/** Formulir Penilaian Kerusakan Bangunan (format PUPR): tahap 1 visual, tahap 2 volume per tingkat kerusakan. */
-export function HalamanCetakKerusakan() {
+/** Formulir kerusakan format lama (11 komponen, satu per bangunan). Formulir baru ada di CetakKerusakan.tsx. */
+export function HalamanCetakKerusakanLama() {
   const { id } = useParams()
   const qK = useKerusakan(id!)
   const qT = usePenugasan(id!)
