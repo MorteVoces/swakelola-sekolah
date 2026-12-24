@@ -1,4 +1,4 @@
-import { daftarMingguHarian, kelengkapanHarian } from './harian-core'
+import { daftarMingguHarian, kelengkapanHarian , hariBelumLengkap, rekapBulan, semingguDari, statusHari } from './harian-core'
 
 test('daftar minggu: periode, hari terisi, rencana/realisasi kumulatif, deviasi, status', () => {
   const m = daftarMingguHarian({
@@ -25,4 +25,26 @@ test('status minggu ini untuk pengawas: minggu berjalan dan apakah sudah ada lap
   expect(statusMingguIni({ tanggalMulai: null, durasiHari: 120, hariIni: '2027-02-15', tanggalLaporan: [] })).toBeNull()
   expect(statusMingguIni({ tanggalMulai: '2027-03-01', durasiHari: 120, hariIni: '2027-02-15', tanggalLaporan: [] })).toBeNull()
   expect(statusMingguIni({ tanggalMulai: '2027-01-04', durasiHari: 14, hariIni: '2027-03-15', tanggalLaporan: [] })?.minggu).toBe(2)
+})
+
+test('pita minggu: tujuh hari minggu proyek dengan statusnya; Minggu dan hari ini tidak ditagih', () => {
+  // 3 Agustus 2026 = Senin
+  const t = semingguDari('2026-08-12', '2026-08-03')
+  expect(t[0]).toBe('2026-08-10')
+  expect(t[6]).toBe('2026-08-16')
+  expect(semingguDari('2026-08-01', null)[0]).toBe('2026-07-27')
+  const s = statusHari(t, { hariIni: '2026-08-13', mulai: '2026-08-03', kelengkapan: new Map([
+    ['2026-08-10', { lengkap: true, kurang: [] }], ['2026-08-11', { lengkap: false, kurang: ['foto' as const] }],
+  ]) })
+  expect(s.map((x) => x.teks)).toEqual(['Lengkap', 'Belum foto', 'Belum lapor', 'Hari ini', 'Belum tiba', 'Belum tiba', 'Belum tiba'])
+  expect(hariBelumLengkap(s)).toBe(2)
+  const lalu = statusHari(t, { hariIni: '2026-08-20', mulai: '2026-08-03', kelengkapan: new Map() })
+  expect(lalu[6].teks).toBe('Libur')
+  expect(hariBelumLengkap(lalu)).toBe(6)
+})
+
+test('riwayat per bulan menjumlahkan laporan, orang, dan foto', () => {
+  expect(rekapBulan([
+    { tanggal: '2026-08-31', orang: 4, keg: 1, foto: 2 }, { tanggal: '2026-09-01', orang: 5, keg: 1, foto: 0 }, { tanggal: '2026-09-02', orang: 6, keg: 1, foto: 3 },
+  ])).toEqual([{ bulan: '2026-09', laporan: 2, orang: 11, foto: 3 }, { bulan: '2026-08', laporan: 1, orang: 4, foto: 2 }])
 })

@@ -21,3 +21,13 @@ export function grupMinggu<T extends FotoTgl & { id: string }>(foto: T[], mulai:
   return [...per].sort((a, b) => b[0] - a[0])
     .map(([minggu, xs]) => ({ minggu, foto: xs.sort((a, b) => tanggalFoto(b).localeCompare(tanggalFoto(a)) || b.id.localeCompare(a.id)) }))
 }
+
+const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+/** 2026-12-24 → "24 Des". */
+export const tanggalSingkat = (iso: string) => `${Number(iso.slice(8, 10))} ${BULAN[Number(iso.slice(5, 7)) - 1]}`
+
+/** Dokumen yang memakai foto: laporan harian tanggalnya (bila laporannya ada) dan backup volume item. Kosong = belum dipakai. */
+export function pemakaianFoto(f: FotoTgl & { rab_item_id: string | null }, tanggalLaporan: ReadonlySet<string>): string[] {
+  const t = tanggalFoto(f)
+  return [...(tanggalLaporan.has(t) ? [`Harian ${tanggalSingkat(t)}`] : []), ...(f.rab_item_id ? ['Backup volume'] : [])]
+}

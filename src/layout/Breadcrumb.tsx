@@ -6,11 +6,11 @@ import { useDaftarProyek } from '../modules/proyek/api'
 import { jejakNav, proyekDariPath } from './nav-core'
 
 export function Breadcrumb() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const id = proyekDariPath(pathname)
   const q = useDaftarProyek()
   const nama = q.data?.find((p) => p.id === id)?.nama_sekolah ?? 'Proyek'
-  const jejak = jejakNav(pathname, nama)
+  const jejak = jejakNav(pathname + search, nama)
   if (!jejak.length) return null
   return (
     <nav aria-label="Breadcrumb" className={`breadcrumb no-print${jejak.length <= 3 ? ' breadcrumb-pendek' : ''}`}>

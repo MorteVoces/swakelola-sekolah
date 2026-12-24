@@ -9,6 +9,8 @@ export interface TagFoto {
   tahap: TahapFoto
   arah: number | null
   keterangan: string
+  /** Laporan harian yang memakai foto, bila bukan tanggal diambil. */
+  tanggal_laporan?: string | null
 }
 
 export interface ItemAntrean {

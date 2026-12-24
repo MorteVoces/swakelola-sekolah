@@ -206,10 +206,11 @@ export function pindahProyek(path: string, idBaru: string): string {
 }
 
 /** Judul tab peramban: halaman, sekolah, lalu nama aplikasi, supaya banyak tab bisa dibedakan. */
-export function judulTab(path: string, namaProyek: string | undefined): string {
+export function judulTab(alamat: string, namaProyek: string | undefined): string {
+  const [path] = alamat.split('?')
   const APP = 'Revitalisasi Sekolah'
   if (proyekDariPath(path)) {
-    const jejak = jejakNav(path, namaProyek ?? 'Proyek')
+    const jejak = jejakNav(alamat, namaProyek ?? 'Proyek')
     const halaman = jejak.length > 2 ? jejak.slice(2).map((j) => j.label).reverse().join(', ') : 'Dashboard'
     return [halaman, namaProyek, APP].filter(Boolean).join(' · ')
   }
@@ -234,7 +235,8 @@ const LABEL_CETAK: Record<string, string> = {
 const judul = (s: string) => { const t = decodeURIComponent(s).replace(/-/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1) }
 
 /** Breadcrumb halaman proyek: Semua proyek › nama proyek › halaman › sub-halaman. Di luar proyek kosong. */
-export function jejakNav(path: string, namaProyek: string): Jejak[] {
+export function jejakNav(alamat: string, namaProyek: string): Jejak[] {
+  const [path] = alamat.split('?')
   const id = proyekDariPath(path)
   if (!id) return []
   const d = `/proyek/${id}`
@@ -246,9 +248,10 @@ export function jejakNav(path: string, namaProyek: string): Jejak[] {
     const induk: Jejak = { label: 'Cetak', ke: `${d}/laporan` }
     return b ? [...awal, induk, { label: LABEL_CETAK[b] ?? judul(b) }] : [...awal, { label: 'Cetak' }]
   }
-  const label = LABEL_HALAMAN[a] ?? judul(a)
+  const mingguan = tabAktif(alamat) === 'mingguan'
+  const label = mingguan ? 'Laporan mingguan' : LABEL_HALAMAN[a] ?? judul(a)
   if (!b) return [...awal, { label }]
-  const induk: Jejak = { label, ke: `${d}/${a}` }
+  const induk: Jejak = { label, ke: `${d}/${a}${mingguan ? '?mode=mingguan' : ''}` }
   const anak = a === 'rab' && b === 'backup' ? 'Backup volume rencana'
     : a === 'harian' && b === 'minggu' ? `Minggu ${c ?? ''}`.trim()
     : a === 'galeri' && b === 'peta' ? 'Peta foto'

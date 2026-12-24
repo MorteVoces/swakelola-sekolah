@@ -46,7 +46,7 @@ function Riwayat({ proyekId, boleh }: { proyekId: string; boleh: boolean }) {
       <div className="flex flex-wrap items-start gap-2">
         <div className="mr-auto">
           <h2 className="font-semibold">Riwayat laporan harian</h2>
-          <Ket>Lima laporan terakhir; buka Laporan di menu bawah untuk semua laporan</Ket>
+          <Ket>Lima laporan terakhir; buka Harian di menu bawah untuk semua laporan</Ket>
         </div>
         {boleh && <Link to={`/proyek/${proyekId}/harian?isi=hari-ini`} className="btn btn-primary">Laporan baru</Link>}
       </div>
@@ -56,7 +56,7 @@ function Riwayat({ proyekId, boleh }: { proyekId: string; boleh: boolean }) {
             <thead><tr><th>Tanggal</th><th>Tenaga</th><th>Cuaca pagi</th><th>Catatan</th></tr></thead>
             <tbody>{urut.map((h) => (
               <tr key={h.id}>
-                <td><Link to={`/proyek/${proyekId}/harian`} className="font-medium">{formatTanggal(h.tanggal)}</Link></td>
+                <td><Link to={`/proyek/${proyekId}/harian?tanggal=${h.tanggal}`} className="font-medium">{formatTanggal(h.tanggal)}</Link></td>
                 <td className="num">{tenaga(h.id)} orang</td>
                 <td>{h.cuaca_pagi ? LABEL_CUACA[h.cuaca_pagi] : '-'}</td>
                 <td style={{ overflowWrap: 'anywhere' }}>{h.catatan || '-'}</td>

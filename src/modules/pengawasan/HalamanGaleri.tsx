@@ -7,7 +7,8 @@ import { useRab } from '../ahsp-rab/api-rab'
 import { useAnggotaKantor } from '../tim/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
-import { ambilBerkas, buangDariAntrean, cobaLagi, daftarAntrean, EVENT_BERUBAH, type ItemAntrean } from './antrean-foto'
+import { buangDariAntrean, cobaLagi, type ItemAntrean } from './antrean-foto'
+import { GambarLokal, useAntreanProyek } from './AntreanProyek'
 import { hapusFoto, ubahTag, useFoto, useUrlTanda } from './api-foto'
 import { DetailFoto } from './DetailFoto'
 import { belumDitag, KATEGORI_FOTO, kategoriFoto, LABEL_TAHAP, saringFoto, URUTAN_TAHAP, type FilterGaleri } from './foto-core'
@@ -15,6 +16,7 @@ import { Dialog } from '../../layout/Dialog'
 import type { StateFoto } from '../../layout/Dock'
 import { FormUnggah } from './FormUnggah'
 import { GaleriPintar } from './GaleriPintar'
+import { PilihFile } from './PilihFile'
 import { useFotoGrup } from './api-galeri'
 import { useProyek } from '../proyek/api'
 import { jumlahMinggu } from './progres-core'
@@ -22,53 +24,6 @@ import { jumlahMinggu } from './progres-core'
 type Tampilan = 'grup' | 'semua' | 'kategori'
 const KUNCI_TAMPILAN = 'rs-galeri-tampilan'
 const bacaTampilan = (): Tampilan => { try { const v = localStorage.getItem(KUNCI_TAMPILAN); return v === 'semua' || v === 'kategori' ? v : 'grup' } catch { return 'grup' } }
-
-function useAntreanProyek(proyekId: string): ItemAntrean[] {
-  const [xs, setXs] = useState<ItemAntrean[]>([])
-  useEffect(() => {
-    let hidup = true
-    const muat = () => void daftarAntrean(proyekId).then((r) => hidup && setXs(r)).catch(() => undefined)
-    muat()
-    window.addEventListener(EVENT_BERUBAH, muat)
-    return () => {
-      hidup = false
-      window.removeEventListener(EVENT_BERUBAH, muat)
-    }
-  }, [proyekId])
-  return xs
-}
-
-function GambarLokal({ id, alt }: { id: string; alt: string }) {
-  const [src, setSrc] = useState<string | null>(null)
-  useEffect(() => {
-    let u: string | null = null
-    let hidup = true
-    void ambilBerkas(id).then((b) => {
-      if (!hidup || !b) return
-      u = URL.createObjectURL(b.thumb)
-      setSrc(u)
-    })
-    return () => {
-      hidup = false
-      if (u) URL.revokeObjectURL(u)
-    }
-  }, [id])
-  return src ? <img src={src} alt={alt} className="aspect-square w-full rounded object-cover" /> : null
-}
-
-function PilihFile({ label, sumber, utama, onPilih }: { label: string; sumber: SumberFoto; utama: boolean; onPilih: (f: File[], s: SumberFoto) => void }) {
-  return (
-    <label className={`btn ${utama ? 'btn-primary' : ''} cursor-pointer focus-within:ring-2`}>
-      {label}
-      <input type="file" accept="image/*" multiple className="sr-only" {...(sumber === 'kamera' ? { capture: 'environment' } : {})}
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? [])
-          e.target.value = ''
-          if (files.length) onPilih(files, sumber)
-        }} />
-    </label>
-  )
-}
 
 export function HalamanGaleri() {
   const proyekId = useParams().id!

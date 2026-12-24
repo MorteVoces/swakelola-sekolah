@@ -13,7 +13,7 @@ import { useLayarHp } from './useLayarHp'
 const KUNCI_SIDEBAR = 'rs-sidebar-kecil'
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const proyekId = proyekDariPath(pathname)
   const hp = useLayarHp()
   const [laci, setLaci] = useState(false)
@@ -32,7 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [laciTerbuka])
   const utama = useRef<HTMLElement>(null)
   const namaProyek = useDaftarProyek().data?.find((p) => p.id === proyekId)?.nama_sekolah
-  useEffect(() => { document.title = judulTab(pathname, namaProyek) }, [pathname, namaProyek])
+  useEffect(() => { document.title = judulTab(pathname + search, namaProyek) }, [pathname, search, namaProyek])
   // Pindah halaman: fokus ikut ke isi halaman baru, kecuali halaman itu sudah memfokuskan isiannya sendiri
   const pathLama = useRef(pathname)
   useEffect(() => {
