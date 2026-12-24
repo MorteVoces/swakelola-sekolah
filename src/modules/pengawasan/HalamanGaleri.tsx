@@ -18,6 +18,7 @@ import { FormUnggah } from './FormUnggah'
 import { GaleriPintar } from './GaleriPintar'
 import { PilihFile } from './PilihFile'
 import { useFotoGrup } from './api-galeri'
+import { usePengawasan } from './api-pengawasan'
 import { useProyek } from '../proyek/api'
 import { jumlahMinggu } from './progres-core'
 
@@ -50,6 +51,8 @@ export function HalamanGaleri() {
   }, [dariDock, lokasi.pathname, navigate])
   const setTampilan = (t: Tampilan) => { setTampilanState(t); try { localStorage.setItem(KUNCI_TAMPILAN, t) } catch { /* abaikan */ } }
   const proyek = useProyek(proyekId).data?.proyek
+  const harian = usePengawasan(proyekId).data?.harian
+  const tanggalLaporan = useMemo(() => harian && new Set(harian.map((h) => h.tanggal)), [harian])
   const grupFoto = useFotoGrup(proyekId).data ?? { grup: [], isi: [] }
 
   const tl = !!pengguna?.team_leader
@@ -134,39 +137,41 @@ export function HalamanGaleri() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div>
-          <label className="label" htmlFor="filter-kategori">Filter kategori</label>
-          <select id="filter-kategori" className="input" value={filter.kategori ?? 'semua'}
-            onChange={(e) => setFilter({ ...filter, kategori: e.target.value as FilterGaleri['kategori'] })}>
-            <option value="semua">Semua kategori</option>
-            {KATEGORI_FOTO.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="label" htmlFor="filter-tahap">Filter tahap</label>
-          <select id="filter-tahap" className="input" value={filter.tahap}
-            onChange={(e) => setFilter({ ...filter, tahap: e.target.value as FilterGaleri['tahap'] })}>
-            <option value="semua">Semua tahap</option>
-            {URUTAN_TAHAP.map((t) => <option key={t} value={t}>{LABEL_TAHAP[t]}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="label" htmlFor="filter-menu">Filter ruang</label>
-          <select id="filter-menu" className="input" value={filter.menuId}
-            onChange={(e) => setFilter({ ...filter, menuId: e.target.value })}>
-            <option value="semua">Semua ruang</option>
-            <option value="umum">Umum (tanpa ruang)</option>
-            {menu.map((m) => <option key={m.id} value={m.id}>{m.nama}</option>)}
-          </select>
-        </div>
-      </div>
-
       <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Tampilan galeri">
         {([['grup', 'Per grup'], ['semua', 'Semua foto'], ['kategori', 'Per kategori']] as const).map(([k, t]) => (
           <button key={k} type="button" aria-pressed={tampilan === k} className={`seg-btn${tampilan === k ? ' is-active' : ''}`} onClick={() => setTampilan(k)}>{t}</button>
         ))}
       </div>
+      <details open={!modePulau || undefined}>
+        <summary className="cursor-pointer text-sm font-semibold">Saring foto</summary>
+        <div className="flex flex-wrap items-end gap-3 pt-2">
+          <div>
+            <label className="label" htmlFor="filter-kategori">Filter kategori</label>
+            <select id="filter-kategori" className="input" value={filter.kategori ?? 'semua'}
+              onChange={(e) => setFilter({ ...filter, kategori: e.target.value as FilterGaleri['kategori'] })}>
+              <option value="semua">Semua kategori</option>
+              {KATEGORI_FOTO.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="filter-tahap">Filter tahap</label>
+            <select id="filter-tahap" className="input" value={filter.tahap}
+              onChange={(e) => setFilter({ ...filter, tahap: e.target.value as FilterGaleri['tahap'] })}>
+              <option value="semua">Semua tahap</option>
+              {URUTAN_TAHAP.map((t) => <option key={t} value={t}>{LABEL_TAHAP[t]}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="filter-menu">Filter ruang</label>
+            <select id="filter-menu" className="input" value={filter.menuId}
+              onChange={(e) => setFilter({ ...filter, menuId: e.target.value })}>
+              <option value="semua">Semua ruang</option>
+              <option value="umum">Umum (tanpa ruang)</option>
+              {menu.map((m) => <option key={m.id} value={m.id}>{m.nama}</option>)}
+            </select>
+          </div>
+        </div>
+      </details>
 
       {qFoto.isLoading ? (
         <div className="card h-40 animate-pulse" aria-label="Memuat foto" />
@@ -179,7 +184,7 @@ export function HalamanGaleri() {
             </section>
           )}
           <GaleriPintar proyekId={proyekId} foto={tampil} url={url} mulai={proyek?.tanggal_mulai ?? null} nMinggu={jumlahMinggu(proyek?.durasi_hari ?? 120)}
-            menu={menu} item={item} grup={grupFoto} boleh={bolehUnggah} tampilan={tampilan}
+            menu={menu} item={item} grup={grupFoto} tanggalLaporan={tanggalLaporan} boleh={bolehUnggah} tampilan={tampilan}
             label={(f) => label(f.tahap, f.menu_id, f.keterangan)} onBuka={setBuka} />
         </div>
       ) : modePulau ? (

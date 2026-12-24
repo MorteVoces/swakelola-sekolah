@@ -15,12 +15,12 @@ const F = (id: string, tanggal: string, keterangan: string): Foto => ({
 const FOTO = [F('f1', '2026-08-04', 'Bongkar plafon'), F('f2', '2026-08-05', 'Rangka atap'), F('f3', '2026-08-12', 'Pasang genteng')]
 const GRUP = { grup: [{ id: 'g1', proyek_id: 'p1', nama: 'Atap', dibuat_pada: '' }], isi: [{ grup_id: 'g1', foto_id: 'f2' }] }
 
-function tampil(o: { boleh?: boolean; tampilan?: 'grup' | 'semua' } = {}) {
+function tampil(o: { boleh?: boolean; tampilan?: 'grup' | 'semua'; tanggalLaporan?: Set<string> } = {}) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <GaleriPintar proyekId="p1" foto={FOTO} url={new Map(FOTO.map((f) => [f.path_thumb, `https://cdn/${f.id}`]))} mulai="2026-08-03" nMinggu={4}
         menu={[{ id: 'm1', nama: 'Ruang kelas 1', urutan: 1 }]} item={[{ id: 'i1', menu_id: 'm1', uraian: 'Pasang rangka atap' }]}
-        grup={GRUP} boleh={o.boleh ?? true} tampilan={o.tampilan ?? 'grup'} label={(f) => f.keterangan} onBuka={vi.fn()} />
+        grup={GRUP} tanggalLaporan={o.tanggalLaporan} boleh={o.boleh ?? true} tampilan={o.tampilan ?? 'grup'} label={(f) => f.keterangan} onBuka={vi.fn()} />
     </QueryClientProvider>,
   )
 }
@@ -91,14 +91,14 @@ test('kirim ke laporan mingguan: pilih minggu lalu hari dalam minggu itu', async
   await waitFor(() => expect(api.aturTanggalLaporan).toHaveBeenCalledWith(['f1'], '2026-08-17'))
 })
 
-test('kirim ke backup data: foto ditandai item pekerjaan (ruang ikut item)', async () => {
+test('kirim ke backup volume: foto ditandai item pekerjaan (ruang ikut item)', async () => {
   ;(api.aturItemFoto as Mock).mockResolvedValue(undefined)
   tampil()
   // foto yang ada di dua grup tampil dua kali; mencentang salah satunya memilih foto yang sama
   await userEvent.click(within(screen.getByRole('region', { name: 'Minggu ke-1' })).getByRole('checkbox', { name: 'Pilih foto Rangka atap' }))
   expect(within(screen.getByRole('region', { name: 'Atap' })).getByRole('checkbox', { name: 'Pilih foto Rangka atap' })).toBeChecked()
-  await userEvent.click(within(screen.getByRole('region', { name: 'Foto terpilih' })).getByRole('button', { name: 'Ke backup data' }))
-  const dlg = screen.getByRole('dialog', { name: 'Kirim 1 foto ke backup data' })
+  await userEvent.click(within(screen.getByRole('region', { name: 'Foto terpilih' })).getByRole('button', { name: 'Ke backup volume' }))
+  const dlg = screen.getByRole('dialog', { name: 'Kirim 1 foto ke backup volume' })
   await userEvent.selectOptions(within(dlg).getByLabelText('Item pekerjaan'), 'i1')
   await userEvent.click(within(dlg).getByRole('button', { name: 'Kirim' }))
   await waitFor(() => expect(api.aturItemFoto).toHaveBeenCalledWith(['f2'], 'i1', 'm1'))
@@ -125,4 +125,25 @@ test('semua foto: satu daftar rata, terbaru dulu', () => {
   tampil({ tampilan: 'semua' })
   const r = screen.getByRole('region', { name: 'Semua foto' })
   expect(within(r).getAllByRole('img').map((i) => i.getAttribute('alt'))).toEqual(['Pasang genteng', 'Rangka atap', 'Bongkar plafon'])
+})
+
+test('foto yang belum masuk laporan mana pun dikelompokkan paling atas; tiap foto menampilkan pemakaiannya', async () => {
+  tampil({ tanggalLaporan: new Set(['2026-08-04']) })
+  const nav = screen.getByRole('navigation', { name: 'Grup foto' })
+  expect(within(nav).getByRole('button', { name: 'Minggu ke-1 (1)' })).toBeInTheDocument()
+  expect(within(nav).queryByRole('button', { name: /Minggu ke-2/ })).toBeNull()
+  expect(screen.getAllByRole('region')[0]).toHaveAccessibleName('Belum dipakai')
+  expect(within(screen.getByRole('region', { name: 'Minggu ke-1' })).getByText('Harian 4 Agu')).toBeInTheDocument()
+  await userEvent.click(within(nav).getByRole('button', { name: 'Belum dipakai (2)' }))
+  expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Belum dipakai'])
+  expect(screen.getAllByRole('img').map((i) => i.getAttribute('alt'))).toEqual(['Pasang genteng', 'Rangka atap'])
+})
+
+test('grup baru bisa dibuat dulu tanpa memilih foto', async () => {
+  ;(api.buatGrup as Mock).mockResolvedValue('g2')
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: '+ Grup baru' }))
+  await userEvent.type(screen.getByLabelText('Nama grup'), 'Genteng')
+  await userEvent.click(screen.getByRole('button', { name: 'Buat grup' }))
+  await waitFor(() => expect(api.buatGrup).toHaveBeenCalledWith('p1', 'Genteng'))
 })

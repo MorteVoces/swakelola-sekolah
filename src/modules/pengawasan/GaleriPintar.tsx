@@ -1,12 +1,12 @@
 // Smart Gallery ala RumpakaSupervisor: panel samping berisi grup (minggu proyek, grup sendiri) dan tujuan kirim; foto
-// bisa dipilih banyak atau diseret ke laporan harian, laporan mingguan, grup, atau backup data.
+// bisa dipilih banyak atau diseret ke laporan harian, laporan mingguan, grup, atau backup volume.
 import { useState, type DragEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Foto } from '../../lib/db-types'
 import { formatTanggal } from '../../lib/format'
 import { Dialog } from '../../layout/Dialog'
 import { aturItemFoto, aturTanggalLaporan, buatGrup, keluarGrup, masukGrup, type FotoGrup, type FotoGrupIsi } from './api-galeri'
-import { grupMinggu, tanggalFoto } from './galeri-grup-core'
+import { grupMinggu, pemakaianFoto, tanggalFoto } from './galeri-grup-core'
 import { rentangMinggu } from './progres-core'
 import { hariIniIso } from './ringkas'
 
@@ -23,17 +23,23 @@ export function GaleriPintar(p: {
   item: { id: string; menu_id: string; uraian: string }[]
   grup: { grup: FotoGrup[]; isi: FotoGrupIsi[] }
   boleh: boolean
+  /** Tanggal yang sudah punya laporan harian; kosong = pemakaian foto belum diketahui (masih dimuat). */
+  tanggalLaporan?: ReadonlySet<string>
   tampilan: 'grup' | 'semua'
   label: (f: Foto) => string
   onBuka: (f: Foto) => void
 }) {
   const qc = useQueryClient()
   const [pilih, setPilih] = useState<Set<string>>(new Set())
-  const [fokus, setFokus] = useState<{ jenis: 'minggu'; n: number } | { jenis: 'grup'; id: string } | null>(null)
+  const [fokus, setFokus] = useState<{ jenis: 'minggu'; n: number } | { jenis: 'grup'; id: string } | { jenis: 'belum' } | null>(null)
   const [seret, setSeret] = useState<string[] | null>(null)
   const [tujuan, setTujuan] = useState<(Tujuan & { ids: string[] }) | null>(null)
   const [pesan, setPesan] = useState<{ ok: boolean; teks: string } | null>(null)
-  const perMinggu = grupMinggu(p.foto, p.mulai)
+  const [grupBaru, setGrupBaru] = useState(false)
+  const dipakai = (f: Foto) => (p.tanggalLaporan ? pemakaianFoto(f, p.tanggalLaporan) : null)
+  const belum = p.foto.filter((f) => dipakai(f)?.length === 0).sort((a, b) => tanggalFoto(b).localeCompare(tanggalFoto(a)) || b.dibuat_pada.localeCompare(a.dibuat_pada))
+  // Foto yang belum dipakai punya kelompok sendiri di atas, jadi tidak diulang di minggunya
+  const perMinggu = grupMinggu(p.foto.filter((f) => dipakai(f)?.length !== 0), p.mulai)
   const isiGrup = (id: string) => p.foto.filter((f) => p.grup.isi.some((x) => x.grup_id === id && x.foto_id === f.id))
   const namaMinggu = (n: number) => (n === 0 ? (p.mulai ? 'Sebelum mulai' : 'Tanpa minggu') : `Minggu ke-${n}`)
   const segarkan = () => Promise.all([qc.invalidateQueries({ queryKey: ['foto', p.proyekId] }), qc.invalidateQueries({ queryKey: ['foto-grup', p.proyekId] })])
@@ -57,6 +63,7 @@ export function GaleriPintar(p: {
     const teks = p.label(f)
     const src = p.url?.get(f.path_thumb)
     const dipilih = pilih.has(f.id)
+    const pakai = dipakai(f)
     return (
       <li key={f.id} className="relative" draggable={p.boleh ? true : undefined} onDragStart={(e) => mulaiSeret(e, f.id)} onDragEnd={() => setSeret(null)}
         style={dipilih ? { outline: '2px solid var(--accent-primary)', borderRadius: 6 } : undefined}>
@@ -65,6 +72,7 @@ export function GaleriPintar(p: {
             : <div className="aspect-square w-full animate-pulse rounded" style={{ background: 'var(--bg-hover)' }} />}
           <span className="mt-1 block truncate text-xs" style={{ color: 'var(--text-secondary)' }}>{teks || 'Tanpa keterangan'}</span>
           <span className="block text-xs num" style={{ color: 'var(--text-secondary)' }}>{formatTanggal(tanggalFoto(f))}{f.tanggal_laporan && ' (dipindah)'}</span>
+          {pakai && <span className={`badge ${pakai.length ? 'ok' : ''}`} title={pakai.join(', ') || undefined}>{pakai.length ? pakai[0] : 'Belum dipakai'}{pakai.length > 1 && ` +${pakai.length - 1}`}</span>}
         </button>
         {p.boleh && (
           <input type="checkbox" className="absolute left-1 top-1 h-6 w-6" aria-label={`Pilih foto ${teks}`} checked={dipilih} onChange={(e) => alih([f.id], e.target.checked)} />
@@ -83,7 +91,7 @@ export function GaleriPintar(p: {
         )}
       </div>
       {xs.length ? <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6">{xs.map(ubin)}</ul>
-        : <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada foto. Seret foto ke grup ini di panel samping.</p>}
+        : <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{kunci === 'belum' ? 'Semua foto sudah dipakai di laporan.' : 'Belum ada foto. Seret foto ke grup ini di panel samping.'}</p>}
     </section>
   )
 
@@ -98,12 +106,14 @@ export function GaleriPintar(p: {
     <div className="grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)] items-start">
       <nav className="card space-y-1 lg:sticky lg:top-4" aria-label="Grup foto">
         {tombolNav(`Semua foto (${p.foto.length})`, !fokus, () => setFokus(null))}
+        {p.tanggalLaporan && tombolNav(`Belum dipakai (${belum.length})`, fokus?.jenis === 'belum', () => setFokus({ jenis: 'belum' }))}
         {perMinggu.map((m) => tombolNav(`${namaMinggu(m.minggu)} (${m.foto.length})`, fokus?.jenis === 'minggu' && fokus.n === m.minggu,
           () => setFokus({ jenis: 'minggu', n: m.minggu }),
           target((ids) => setTujuan(m.minggu > 0 ? { jenis: 'mingguan', minggu: m.minggu, ids } : { jenis: 'harian', ids }))))}
         {p.grup.grup.length > 0 && <p className="label pt-2">Grup sendiri</p>}
         {p.grup.grup.map((g) => tombolNav(`${g.nama} (${isiGrup(g.id).length})`, fokus?.jenis === 'grup' && fokus.id === g.id, () => setFokus({ jenis: 'grup', id: g.id }),
           target((ids) => void jalankan(() => masukGrup(p.proyekId, g.id, ids), `${ids.length} foto masuk grup ${g.nama}.`))))}
+        {p.boleh && tombolNav('+ Grup baru', false, () => setGrupBaru(true))}
         {p.boleh && (
           <>
             <p className="label pt-2">Kirim foto ke sini</p>
@@ -111,7 +121,7 @@ export function GaleriPintar(p: {
             {tombolNav('Harian…', false, () => setTujuan({ jenis: 'harian', ids: terpilih }), { disabled: !terpilih.length && !seret, ...target((ids) => setTujuan({ jenis: 'harian', ids })) })}
             {tombolNav('Mingguan…', false, () => setTujuan({ jenis: 'mingguan', ids: terpilih }), { disabled: !terpilih.length && !seret, ...target((ids) => setTujuan({ jenis: 'mingguan', ids })) })}
             {tombolNav('Grup…', false, () => setTujuan({ jenis: 'grup', ids: terpilih }), { disabled: !terpilih.length && !seret, ...target((ids) => setTujuan({ jenis: 'grup', ids })) })}
-            {tombolNav('Backup data…', false, () => setTujuan({ jenis: 'backup', ids: terpilih }), { disabled: !terpilih.length && !seret, ...target((ids) => setTujuan({ jenis: 'backup', ids })) })}
+            {tombolNav('Backup volume…', false, () => setTujuan({ jenis: 'backup', ids: terpilih }), { disabled: !terpilih.length && !seret, ...target((ids) => setTujuan({ jenis: 'backup', ids })) })}
           </>
         )}
       </nav>
@@ -124,7 +134,7 @@ export function GaleriPintar(p: {
             <button type="button" className="btn btn-sm" onClick={() => setTujuan({ jenis: 'harian', ids: terpilih })}>Ke laporan harian</button>
             <button type="button" className="btn btn-sm" onClick={() => setTujuan({ jenis: 'mingguan', ids: terpilih })}>Ke laporan mingguan</button>
             <button type="button" className="btn btn-sm" onClick={() => setTujuan({ jenis: 'grup', ids: terpilih })}>Ke grup</button>
-            <button type="button" className="btn btn-sm" onClick={() => setTujuan({ jenis: 'backup', ids: terpilih })}>Ke backup data</button>
+            <button type="button" className="btn btn-sm" onClick={() => setTujuan({ jenis: 'backup', ids: terpilih })}>Ke backup volume</button>
             {grupAktif && <button type="button" className="btn btn-sm btn-ghost" onClick={() => void jalankan(() => keluarGrup(grupAktif.id, terpilih), `${terpilih.length} foto dikeluarkan dari ${grupAktif.nama}.`)}>Keluarkan dari {grupAktif.nama}</button>}
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPilih(new Set())}>Batal pilih</button>
           </section>
@@ -133,8 +143,9 @@ export function GaleriPintar(p: {
           ? kelompok('Semua foto', null, [...p.foto].sort((a, b) => tanggalFoto(b).localeCompare(tanggalFoto(a)) || b.dibuat_pada.localeCompare(a.dibuat_pada)), 'semua')
           : (
             <>
+              {(fokus ? fokus.jenis === 'belum' : belum.length > 0) && kelompok('Belum dipakai', 'belum masuk laporan mana pun', belum, 'belum')}
               {grupTampil.map((g) => kelompok(g.nama, 'grup sendiri', isiGrup(g.id), `g-${g.id}`))}
-              {fokus?.jenis !== 'grup' && mingguTampil.map((m) => {
+              {mingguTampil.map((m) => {
                 const r = m.minggu > 0 && p.mulai ? rentangMinggu(p.mulai, m.minggu) : null
                 return kelompok(namaMinggu(m.minggu), r ? `${formatTanggal(r.mulai)} – ${formatTanggal(r.selesai)}` : null, m.foto, `m-${m.minggu}`)
               })}
@@ -143,8 +154,24 @@ export function GaleriPintar(p: {
           )}
       </div>
 
+      {grupBaru && <DialogGrupBaru onTutup={() => setGrupBaru(false)} onSimpan={(nama) => { setGrupBaru(false); void jalankan(() => buatGrup(p.proyekId, nama), `Grup ${nama} dibuat.`) }} />}
       {tujuan && <DialogTujuan {...p} tujuan={tujuan} onTutup={() => setTujuan(null)} jalankan={jalankan} />}
     </div>
+  )
+}
+
+function DialogGrupBaru({ onTutup, onSimpan }: { onTutup: () => void; onSimpan: (nama: string) => void }) {
+  const [nama, setNama] = useState('')
+  const [galat, setGalat] = useState(false)
+  return (
+    <Dialog judul="Grup baru" lebar="max-w-md" onTutup={onTutup}>
+      <form className="space-y-3" noValidate onSubmit={(e) => { e.preventDefault(); if (nama.trim()) onSimpan(nama.trim()); else setGalat(true) }}>
+        <div><label className="label" htmlFor="gb-nama">Nama grup</label>
+          <input id="gb-nama" className="input" maxLength={60} placeholder="Mis. Rangka atap" value={nama} aria-invalid={galat || undefined} onChange={(e) => { setNama(e.target.value); setGalat(false) }} />
+          {galat && <p className="field-error">Nama grup wajib diisi</p>}</div>
+        <div className="flex justify-end gap-2"><button type="button" className="btn" onClick={onTutup}>Batal</button><button type="submit" className="btn btn-primary">Buat grup</button></div>
+      </form>
+    </Dialog>
   )
 }
 
@@ -216,7 +243,7 @@ function DialogTujuan(p: {
       void p.jalankan(async () => { const id = grupId || await buatGrup(p.proyekId, namaBaru); await masukGrup(p.proyekId, id, ids) }, `${n} foto masuk grup ${nama}.`)
     }
   } else {
-    judul = `Kirim ${n} foto ke backup data`
+    judul = `Kirim ${n} foto ke backup volume`
     const menuUrut = [...p.menu].sort((a, b) => a.urutan - b.urutan)
     isi = (
       <>
@@ -227,13 +254,13 @@ function DialogTujuan(p: {
               <optgroup key={m.id} label={m.nama}>{p.item.filter((i) => i.menu_id === m.id).map((i) => <option key={i.id} value={i.id}>{i.uraian}</option>)}</optgroup>
             ))}
           </select></div>
-        <p className="form-ket">Foto menjadi bukti backup data (realisasi) item itu; ruang foto ikut ruang item.</p>
+        <p className="form-ket">Foto menjadi bukti backup volume (realisasi) item itu; ruang foto ikut ruang item.</p>
       </>
     )
     kirim = () => {
       const it = p.item.find((i) => i.id === itemId)
       if (!it) return setGalat('Pilih item pekerjaan')
-      void p.jalankan(() => aturItemFoto(ids, it.id, it.menu_id), `${n} foto masuk backup data ${it.uraian}.`)
+      void p.jalankan(() => aturItemFoto(ids, it.id, it.menu_id), `${n} foto masuk backup volume ${it.uraian}.`)
     }
   }
   return (

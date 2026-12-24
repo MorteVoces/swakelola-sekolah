@@ -29,6 +29,7 @@ vi.mock('../ahsp-rab/api-rab', () => ({
 }))
 vi.mock('../tim/api', () => ({ useAnggotaKantor: () => ({ data: [{ id: 'u1', nama: 'Budi' }] }) }))
 vi.mock('./api-galeri', () => ({ useFotoGrup: () => ({ data: { grup: [], isi: [] } }), buatGrup: vi.fn(), hapusGrup: vi.fn(), masukGrup: vi.fn(), keluarGrup: vi.fn(), aturTanggalLaporan: vi.fn(), aturItemFoto: vi.fn() }))
+vi.mock('./api-pengawasan', () => ({ usePengawasan: () => ({ data: undefined }) }))
 vi.mock('../proyek/api', () => ({ useProyek: () => ({ data: { proyek: { id: 'p1', tanggal_mulai: '2026-08-03', durasi_hari: 60 } } }) }))
 vi.mock('../tim/useJabatan', () => ({ useJabatan: vi.fn() }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: vi.fn() }))
