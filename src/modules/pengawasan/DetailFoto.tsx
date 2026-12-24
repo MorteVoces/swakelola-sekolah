@@ -16,7 +16,7 @@ function waktu(iso: string | null): string {
 }
 
 /** Laporan yang memakai foto; pemakaian tambahan bisa dilepas satu per satu. */
-function DipakaiDi({ foto, item, tanggalLaporan, bolehUbah }: { foto: Foto; item: Pick<RabItem, 'id' | 'uraian'>[]; tanggalLaporan: ReadonlySet<string>; bolehUbah: boolean }) {
+function DipakaiDi({ foto, item, tanggalLaporan, bolehUbah, onAsal }: { onAsal?: () => void; foto: Foto; item: Pick<RabItem, 'id' | 'uraian'>[]; tanggalLaporan: ReadonlySet<string>; bolehUbah: boolean }) {
   const uraian = (id: string) => `Backup volume: ${item.find((i) => i.id === id)?.uraian ?? 'item pekerjaan'}`
   const utama = [
     ...(tanggalLaporan.has(tanggalFoto(foto)) ? [`Laporan harian ${formatTanggal(tanggalFoto(foto))}`] : []),
@@ -28,7 +28,10 @@ function DipakaiDi({ foto, item, tanggalLaporan, bolehUbah }: { foto: Foto; item
       <h3 className="font-semibold">Dipakai di</h3>
       {!utama.length && !tambahan.length && <p style={{ color: 'var(--text-secondary)' }}>Belum dipakai di laporan mana pun.</p>}
       <ul>
-        {utama.map((t) => <li key={t} className="py-1">{t}</li>)}
+        {utama.map((t, i) => (
+          <li key={t} className="flex flex-wrap items-center gap-2 py-1"><span className="mr-auto">{t}</span>
+            {bolehUbah && i === 0 && foto.tanggal_laporan && t.startsWith('Laporan harian') && onAsal && <button type="button" className="btn btn-sm btn-ghost" onClick={onAsal}>Kembali ke tanggal diambil</button>}</li>
+        ))}
         {tambahan.map(({ k, teks }) => (
           <li key={k.id} className="flex flex-wrap items-center gap-2 py-1"><span className="mr-auto">{teks}</span>
             {bolehUbah && <LepasPakai proyekId={foto.proyek_id} foto={foto} cocok={(x) => x.id === k.id} kelas="" />}</li>
@@ -38,7 +41,7 @@ function DipakaiDi({ foto, item, tanggalLaporan, bolehUbah }: { foto: Foto; item
   )
 }
 
-export function DetailFoto({ foto, menu, item, namaPengunggah, bolehUbah, bolehHapus, onSimpan, onHapus, onTutup, tanggalLaporan }: {
+export function DetailFoto({ foto, menu, item, namaPengunggah, bolehUbah, bolehHapus, onSimpan, onHapus, onTutup, tanggalLaporan, onAsal }: {
   foto: Foto
   menu: RabMenu[]
   item: Pick<RabItem, 'id' | 'menu_id' | 'uraian'>[]
@@ -50,6 +53,8 @@ export function DetailFoto({ foto, menu, item, namaPengunggah, bolehUbah, bolehH
   onTutup: () => void
   /** Tanggal yang punya laporan harian; kosong = belum dimuat, pemakaian tidak ditampilkan. */
   tanggalLaporan?: ReadonlySet<string>
+  /** Kembalikan foto yang pernah dipindah ke tanggal aslinya. */
+  onAsal?: () => Promise<void>
 }) {
   const url = useUrlTanda([foto.path]).data?.get(foto.path)
   const [tag, setTag] = useState<TagFoto>({
@@ -120,7 +125,7 @@ export function DetailFoto({ foto, menu, item, namaPengunggah, bolehUbah, bolehH
           </div>
           <div><dt className="inline" style={{ color: 'var(--text-secondary)' }}>Diunggah: </dt><dd className="inline">{namaPengunggah ? `${namaPengunggah}, ` : ''}{waktu(foto.dibuat_pada)}</dd></div>
         </dl>
-        {tanggalLaporan && <DipakaiDi foto={foto} item={item} tanggalLaporan={tanggalLaporan} bolehUbah={bolehUbah} />}
+        {tanggalLaporan && <DipakaiDi foto={foto} item={item} tanggalLaporan={tanggalLaporan} bolehUbah={bolehUbah} onAsal={onAsal && (() => void jalankan(onAsal))} />}
         {bolehUbah && <IsianTag awalan="detail" nilai={tag} ubah={setTag} menu={menu} item={item} />}
         {galat && <p className="field-error" role="alert">{galat}</p>}
         {(bolehUbah || bolehHapus) && (

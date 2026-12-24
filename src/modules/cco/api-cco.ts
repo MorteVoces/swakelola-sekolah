@@ -30,9 +30,9 @@ export const useCco = (proyekId: string) => useQuery({ queryKey: ['cco', proyekI
 
 /** Isian CCO yang disimpan; `foto` = semua id foto lampiran, tidak dikirim = foto lama dibiarkan. */
 export type CcoSimpan = Omit<Cco, 'id' | 'status'> & { id?: string; status: 'draf' | 'usulan'; foto?: string[] }
-/** CCO beserta item dan fotonya dalam satu transaksi database (simpan_cco). */
-export async function simpanCco(c: CcoSimpan, item: Omit<CcoItem, 'id' | 'cco_id' | 'proyek_id'>[]) {
-  cek(await supabase.rpc('simpan_cco', { p: { ...c, item } }))
+/** CCO beserta item dan fotonya dalam satu transaksi database (simpan_cco); mengembalikan id CCO. */
+export async function simpanCco(c: CcoSimpan, item: Omit<CcoItem, 'id' | 'cco_id' | 'proyek_id'>[]): Promise<string> {
+  return cek(await supabase.rpc('simpan_cco', { p: { ...c, item } })) as string
 }
 export async function setujuiCco(id: string) {
   const r = await supabase.from('cco').update({ status: 'disetujui' }).eq('id', id).select('id')

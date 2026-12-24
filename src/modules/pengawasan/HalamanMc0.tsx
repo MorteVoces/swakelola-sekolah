@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { satuanTampil } from '../../lib/format'
+import { formatTanggal, satuanTampil } from '../../lib/format'
 import { usePenjagaKeluar } from '../../lib/penjaga-keluar'
 import { GalatMuat } from '../../layout/GalatMuat'
 import { useLayarHp } from '../../layout/useLayarHp'
@@ -110,15 +110,7 @@ function FormMc0({ proyekId, boleh, rab, pg, segarkan }: {
         <h1 className="text-lg font-semibold mr-auto">MC 0%</h1>
         <Link to={`/proyek/${proyekId}/cetak/mc0`} className="btn btn-sm">Cetak berita acara</Link>
       </div>
-      <p className="form-ket">Digunakan untuk: mencatat ukur ulang volume di lapangan sebelum pekerjaan dimulai. Selisih dengan RAB menjadi dasar CCO bila perlu.</p>
-      <div className="card grid gap-3 sm:grid-cols-[11rem_16rem_minmax(0,1fr)]">
-        <div><label className="label" htmlFor="mc-tanggal">Tanggal MC</label>
-          <input id="mc-tanggal" type="date" className="input" readOnly={!boleh} value={tanggal} onChange={(e) => setTanggal(e.target.value)} /></div>
-        <div><label className="label" htmlFor="mc-nomor">Nomor berita acara</label>
-          <input id="mc-nomor" className="input" readOnly={!boleh} value={nomor} onChange={(e) => setNomor(e.target.value)} /></div>
-        <div><label className="label" htmlFor="mc-notulen">Notulen rapat MC</label>
-          <textarea id="mc-notulen" className="input" rows={2} readOnly={!boleh} value={notulen} onChange={(e) => setNotulen(e.target.value)} /></div>
-      </div>
+      <p className="form-ket">Digunakan untuk: mengukur ulang volume sebelum pekerjaan dimulai. Ubah hanya yang hasil ukurnya beda dari RAB.</p>
       <div className="card panel">
         <TabBangunan lembar={lembar} aktif={dibuka?.id ?? null} kurang={beda} ketKurang="item beda dari RAB" onPilih={setTab} />
         <div className="bilah-alat">
@@ -127,7 +119,6 @@ function FormMc0({ proyekId, boleh, rab, pg, segarkan }: {
               <button key={t} type="button" aria-pressed={bedaSaja === k} className={`seg-btn${bedaSaja === k ? ' is-active' : ''}`} style={hp ? { height: 40 } : undefined} onClick={() => setBedaSaja(k)}>{t}</button>
             ))}
           </div>
-          {boleh && <p style={{ color: 'var(--text-secondary)' }}>Semua sudah terisi sama dengan RAB. Ubah hanya yang hasil ukurnya beda.</p>}
         </div>
         {!tampil.length ? <p className="panel-isi text-sm">{!rab.item.length ? 'RAB belum berisi item.' : bedaSaja ? `Volume ${dibuka?.nama ?? ''} sama semua dengan RAB.` : 'Belum ada pekerjaan di bangunan ini.'}</p>
           : hp ? (
@@ -164,6 +155,17 @@ function FormMc0({ proyekId, boleh, rab, pg, segarkan }: {
             </div>
           )}
       </div>
+      <details className="card">
+        <summary className="cursor-pointer font-semibold">Data berita acara <span className="font-normal text-sm" style={{ color: 'var(--text-secondary)' }}>{[tanggal && formatTanggal(tanggal), nomor].filter(Boolean).join(' · ')}</span></summary>
+        <div className="grid gap-3 pt-3 sm:grid-cols-[11rem_16rem_minmax(0,1fr)]">
+        <div><label className="label" htmlFor="mc-tanggal">Tanggal MC</label>
+          <input id="mc-tanggal" type="date" className="input" readOnly={!boleh} value={tanggal} onChange={(e) => setTanggal(e.target.value)} /></div>
+        <div><label className="label" htmlFor="mc-nomor">Nomor berita acara</label>
+          <input id="mc-nomor" className="input" readOnly={!boleh} value={nomor} onChange={(e) => setNomor(e.target.value)} /></div>
+        <div><label className="label" htmlFor="mc-notulen">Notulen rapat MC</label>
+          <textarea id="mc-notulen" className="input" rows={2} readOnly={!boleh} value={notulen} onChange={(e) => setNotulen(e.target.value)} /></div>
+      </div>
+      </details>
       <div className="bar-simpan">
         <p className="text-sm mr-auto" role="status" aria-label="Ringkasan MC 0%">
           <strong className="num">{r.bertambah}</strong> bertambah · <strong className="num">{r.berkurang}</strong> berkurang · <strong className="num">{r.sama}</strong> sama

@@ -18,7 +18,7 @@ import type { StateFoto } from '../../layout/Dock'
 import { FormUnggah } from './FormUnggah'
 import { GaleriPintar } from './GaleriPintar'
 import { PilihFile } from './PilihFile'
-import { useFotoGrup } from './api-galeri'
+import { aturTanggalLaporan, useFotoGrup } from './api-galeri'
 import { usePengawasan } from './api-pengawasan'
 import { useProyek } from '../proyek/api'
 import { useCco } from '../cco/api-cco'
@@ -242,7 +242,7 @@ export function HalamanGaleri() {
       )}
 
       {buka && (
-        <DetailFoto foto={semua.find((f) => f.id === buka.id) ?? buka} tanggalLaporan={tanggalLaporan} menu={menu} item={item}
+        <DetailFoto foto={semua.find((f) => f.id === buka.id) ?? buka} tanggalLaporan={tanggalLaporan} onAsal={async () => { await aturTanggalLaporan([buka.id], null); await segarkan() }} menu={menu} item={item}
           namaPengunggah={anggota.find((a) => a.id === buka.dibuat_oleh)?.nama ?? null}
           bolehUbah={bolehUnggah}
           bolehHapus={tl || (bolehUnggah && buka.dibuat_oleh === pengguna?.id)}
