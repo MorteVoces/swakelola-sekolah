@@ -14,7 +14,8 @@ test('tab dock yang aktif mengikuti halaman', () => {
   expect([t('/kerusakan'), t('/cetak/kerusakan')]).toEqual(['kerusakan', 'kerusakan'])
   expect([t('/analisa'), t('/analisa/pus1')]).toEqual(['analisa', 'analisa'])
   expect([t('/jadwal'), t('/cetak/kurva-s')]).toEqual(['kurva', 'kurva'])
-  expect([t('/harian'), t('/harian/minggu/3'), t('/galeri'), t('/galeri/peta'), t('/cetak/harian/2026-09-01')]).toEqual(['laporan', 'laporan', 'laporan', 'laporan', 'laporan'])
+  expect([t('/harian'), t('/harian/minggu/3'), t('/galeri'), t('/galeri/peta'), t('/cetak/harian/2026-09-01')]).toEqual(['harian', 'mingguan', 'galeri', 'galeri', 'harian'])
+  expect([t('/harian?mode=mingguan'), t('/harian?mode=harian'), t('/harian?isi=hari-ini')]).toEqual(['mingguan', 'harian', 'harian'])
   expect([t('/mc0'), t('/cco'), t('/backup'), t('/cetak/cco/c1'), t('/cetak/mc0')]).toEqual(['kontrak', 'kontrak', 'kontrak', 'kontrak', 'kontrak'])
   expect([t('/keuangan'), t('/keuangan/cetak'), t('/kebutuhan'), t('/cetak/kebutuhan')]).toEqual(['keuangan', 'keuangan', 'keuangan', 'keuangan'])
   expect([t('/pbj'), t('/pbj/x'), t('/logistik'), t('/cetak/logistik')]).toEqual(['pbj', 'pbj', 'logistik', 'logistik'])
@@ -42,7 +43,7 @@ test('susunan per peran: perencana, pengawas, admin melihat pekerjaannya sendiri
   expect(pr[1]).toEqual({ tab: 'rab', label: 'RAB', ke: '/proyek/p1/rab' })
   expect(pr[2]).toEqual({ tab: 'backup', label: 'Backup volume', pendek: 'Volume', ke: '/proyek/p1/rab/backup' })
   expect(menuDock('p1', { teamLeader: false, jabatan: ['perencana'] }).find((x) => x.label === 'Kerusakan')?.ke).toBe('/proyek/p1/kerusakan')
-  expect(label({ teamLeader: false, jabatan: ['pengawas'] })).toEqual(['Dashboard', 'Laporan', 'Kontrak', 'Cetak'])
+  expect(label({ teamLeader: false, jabatan: ['pengawas'] })).toEqual(['Dashboard', 'Harian', 'Mingguan', 'Galeri', 'Kontrak', 'Cetak'])
   const kontrak = menuDock('p1', { teamLeader: false, jabatan: ['pengawas'] }).find((x) => x.label === 'Kontrak')!
   expect(kontrak.sub?.map((s) => s.label)).toEqual(['MC 0%', 'Backup volume', 'CCO / adendum', 'Revisi jadwal'])
   expect(label({ teamLeader: false, jabatan: ['admin'] })).toEqual(['Dashboard', 'Keuangan', 'PBJ', 'Logistik', 'Cetak'])
@@ -74,13 +75,13 @@ test('grup aktif bila salah satu isinya halaman sekarang', () => {
   expect(tabDockAktif(keu, tabAktif('/proyek/p1/rab'))).toBe(false)
 })
 
-test('tombol + hanya untuk pengawas: isi minggu ini, isi harian hari ini, unggah foto', () => {
+test('tombol + hanya untuk pengawas: ambil foto, isi harian hari ini, isi minggu ini', () => {
   expect(aksiCepat({ teamLeader: false, jabatan: ['pengawas'] }, 'p1', 3)).toEqual([
-    { label: 'Isi laporan minggu ini', ke: '/proyek/p1/harian/minggu/3' },
+    { label: 'Ambil foto', ke: '/proyek/p1/galeri', kamera: true },
     { label: 'Isi harian hari ini', ke: '/proyek/p1/harian?isi=hari-ini' },
-    { label: 'Unggah foto', ke: '/proyek/p1/galeri?unggah=1' },
+    { label: 'Isi minggu ini', ke: '/proyek/p1/harian/minggu/3' },
   ])
-  expect(aksiCepat({ teamLeader: false, jabatan: ['pengawas'] }, 'p1', null)?.map((a) => a.label)).toEqual(['Isi harian hari ini', 'Unggah foto'])
+  expect(aksiCepat({ teamLeader: false, jabatan: ['pengawas'] }, 'p1', null)?.map((a) => a.label)).toEqual(['Ambil foto', 'Isi harian hari ini'])
   expect(aksiCepat({ teamLeader: false, jabatan: ['perencana', 'pengawas'] }, 'p1', 2)).toHaveLength(3)
   expect(aksiCepat({ teamLeader: false, jabatan: ['perencana'] }, 'p1', 2)).toBeNull()
   expect(aksiCepat({ teamLeader: false, jabatan: ['admin'] }, 'p1', 2)).toBeNull()

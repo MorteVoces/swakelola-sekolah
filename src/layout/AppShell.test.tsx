@@ -101,7 +101,7 @@ test('pengawas hanya melihat menunya; intip menampilkan menu peran lain bertanda
   sesi.tl = false
   tampil('/proyek/p1')
   const dock = screen.getByRole('navigation', { name: 'Menu proyek' })
-  expect(within(dock).getByRole('button', { name: 'Laporan' })).toBeInTheDocument()
+  expect(within(dock).getByRole('link', { name: 'Harian' })).toBeInTheDocument()
   expect(within(dock).getByRole('button', { name: 'Kontrak' })).toBeInTheDocument()
   expect(within(dock).queryByRole('button', { name: 'Keuangan' })).toBeNull()
   expect(within(dock).queryByRole('button', { name: 'RAB' })).toBeNull()

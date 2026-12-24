@@ -1,7 +1,7 @@
 // Navigasi ala RumpakaSupervisor: tab dock bawah per proyek, tab aktif dari rute, aksi tombol + per jabatan.
 import type { Jabatan } from '../lib/db-types'
 
-export type TabDock = 'dashboard' | 'rab' | 'backup' | 'kerusakan' | 'analisa' | 'kurva' | 'laporan' | 'kontrak' | 'keuangan' | 'pbj' | 'logistik' | 'cetak'
+export type TabDock = 'dashboard' | 'rab' | 'backup' | 'kerusakan' | 'analisa' | 'kurva' | 'laporan' | 'harian' | 'mingguan' | 'galeri' | 'kontrak' | 'keuangan' | 'pbj' | 'logistik' | 'cetak'
 /** lihatSaja: tampil hanya karena "intip pekerjaan peran lain" (bukan jabatan sendiri). */
 export interface SubDock { label: string; ket?: string; ke: string; lihatSaja?: boolean }
 /** pendek: label di dock HP bila label lengkapnya tidak muat. */
@@ -13,7 +13,9 @@ export function proyekDariPath(path: string): string | null {
   return m && m[1] !== 'baru' ? m[1] : null
 }
 
-export function tabAktif(path: string): TabDock | null {
+/** `alamat` = path, boleh dengan query: daftar minggu tinggal di /harian?mode=mingguan. */
+export function tabAktif(alamat: string): TabDock | null {
+  const [path, kueri = ''] = alamat.split('?')
   const id = proyekDariPath(path)
   if (!id) return null
   const s = path.slice(`/proyek/${id}`.length) || '/'
@@ -23,7 +25,9 @@ export function tabAktif(path: string): TabDock | null {
   if (/^\/kerusakan\b|^\/cetak\/kerusakan\b/.test(s)) return 'kerusakan'
   if (/^\/rab\/backup\b/.test(s)) return 'backup'
   if (/^\/rab\b|^\/cetak\/(rab|boq|rpd|rpd-mingguan|rks)\b/.test(s)) return 'rab'
-  if (/^\/(harian|galeri)\b|^\/cetak\/harian\b/.test(s)) return 'laporan'
+  if (/^\/galeri\b/.test(s)) return 'galeri'
+  if (/^\/harian\/minggu\b/.test(s) || (/^\/harian\b/.test(s) && new URLSearchParams(kueri).get('mode') === 'mingguan')) return 'mingguan'
+  if (/^\/harian\b|^\/cetak\/harian\b/.test(s)) return 'harian'
   if (/^\/(mc0|cco|backup)\b|^\/cetak\/(mc0|cco|backup)\b/.test(s)) return 'kontrak'
   if (/^\/pbj\b/.test(s)) return 'pbj'
   if (/^\/logistik\b|^\/cetak\/logistik\b/.test(s)) return 'logistik'
@@ -62,7 +66,8 @@ function menuGabungan(id: string): TabDef[] {
     ] },
     { tab: 'backup', label: 'Backup volume', pendek: 'Volume', ke: `${d}/rab/backup`, milik: 'perencana' },
     { tab: 'laporan', label: 'Laporan', ke: `${d}/harian`, sub: [
-      { label: 'Harian / Mingguan', ket: 'isi progres lapangan', ke: `${d}/harian`, milik: 'pengawas' },
+      { label: 'Harian', ket: 'progres per tanggal', ke: `${d}/harian`, milik: 'pengawas' },
+      { label: 'Mingguan', ket: 'progres per minggu', ke: `${d}/harian?mode=mingguan`, milik: 'pengawas' },
       { label: 'Galeri foto', ke: `${d}/galeri`, milik: 'pengawas' },
     ] },
     { tab: 'kontrak', label: 'Kontrak', ke: `${d}/mc0`, sub: [
@@ -94,11 +99,10 @@ function menuPeran(id: string, j: Jabatan): ItemDock[] | null {
     { tab: 'kerusakan', label: 'Kerusakan', pendek: 'Rusak', ke: `${d}/kerusakan` },
     { tab: 'kurva', label: 'Kurva S', ke: `${d}/jadwal` },
     cetak]
-  if (j === 'pengawas') return [dash,
-    { tab: 'laporan', label: 'Laporan', ke: `${d}/harian`, sub: [
-      { label: 'Harian / Mingguan', ket: 'isi progres lapangan', ke: `${d}/harian` },
-      { label: 'Galeri foto', ke: `${d}/galeri` },
-    ] },
+  if (j === 'pengawas') return [{ ...dash, pendek: 'Dasbor' },
+    { tab: 'harian', label: 'Harian', ke: `${d}/harian` },
+    { tab: 'mingguan', label: 'Mingguan', ke: `${d}/harian?mode=mingguan` },
+    { tab: 'galeri', label: 'Galeri', ke: `${d}/galeri` },
     { tab: 'kontrak', label: 'Kontrak', ke: `${d}/mc0`, sub: [
       { label: 'MC 0%', ke: `${d}/mc0` },
       { label: 'Backup volume', ket: 'ukuran lapangan per segmen', ke: `${d}/backup` },
@@ -166,14 +170,17 @@ export function geserDock(menu: ItemDock[], tab: TabDock, arah: -1 | 1, urutan: 
   return [...t, ...urutan.filter((x) => !t.includes(x))]
 }
 
+/** kamera: langsung membuka kamera; hasilnya dibawa ke galeri untuk diberi keterangan. */
+export interface AksiCepat { label: string; ke: string; kamera?: boolean }
+
 /** Tombol + hanya untuk pengawas (pekerjaan lapangan yang berulang); peran lain tanpa tombol +. */
-export function aksiCepat(o: { teamLeader: boolean; jabatan: Jabatan[] }, id: string, mingguSekarang: number | null = null): { label: string; ke: string }[] | null {
+export function aksiCepat(o: { teamLeader: boolean; jabatan: Jabatan[] }, id: string, mingguSekarang: number | null = null): AksiCepat[] | null {
   if (!o.jabatan.includes('pengawas')) return null
   const d = `/proyek/${id}`
   return [
-    ...(mingguSekarang ? [{ label: 'Isi laporan minggu ini', ke: `${d}/harian/minggu/${mingguSekarang}` }] : []),
+    { label: 'Ambil foto', ke: `${d}/galeri`, kamera: true },
     { label: 'Isi harian hari ini', ke: `${d}/harian?isi=hari-ini` },
-    { label: 'Unggah foto', ke: `${d}/galeri?unggah=1` },
+    ...(mingguSekarang ? [{ label: 'Isi minggu ini', ke: `${d}/harian/minggu/${mingguSekarang}` }] : []),
   ]
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSesi } from '../../auth/useSesi'
 import type { Foto, SumberFoto, TahapFoto } from '../../lib/db-types'
@@ -12,6 +12,7 @@ import { hapusFoto, ubahTag, useFoto, useUrlTanda } from './api-foto'
 import { DetailFoto } from './DetailFoto'
 import { belumDitag, KATEGORI_FOTO, kategoriFoto, LABEL_TAHAP, saringFoto, URUTAN_TAHAP, type FilterGaleri } from './foto-core'
 import { Dialog } from '../../layout/Dialog'
+import type { StateFoto } from '../../layout/Dock'
 import { FormUnggah } from './FormUnggah'
 import { GaleriPintar } from './GaleriPintar'
 import { useFotoGrup } from './api-galeri'
@@ -83,6 +84,15 @@ export function HalamanGaleri() {
   const [pilihan, setPilihan] = useState<{ files: File[]; sumber: SumberFoto } | null>(null)
   const [buka, setBuka] = useState<Foto | null>(null)
   const [tampilan, setTampilanState] = useState<Tampilan>(bacaTampilan)
+  // Foto dari tombol + di dock: langsung ke formulir unggah
+  const lokasi = useLocation()
+  const navigate = useNavigate()
+  const dariDock = (lokasi.state as StateFoto | null)?.foto
+  useEffect(() => {
+    if (!dariDock?.length) return
+    setPilihan({ files: dariDock, sumber: 'kamera' })
+    navigate(lokasi.pathname, { replace: true, state: null })
+  }, [dariDock, lokasi.pathname, navigate])
   const setTampilan = (t: Tampilan) => { setTampilanState(t); try { localStorage.setItem(KUNCI_TAMPILAN, t) } catch { /* abaikan */ } }
   const proyek = useProyek(proyekId).data?.proyek
   const grupFoto = useFotoGrup(proyekId).data ?? { grup: [], isi: [] }
