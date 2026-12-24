@@ -1,7 +1,9 @@
 import { aksiAda } from '../../layout/MenuAksi'
+import { tanya } from '../../layout/Tanya'
 import { PilihBaris } from '../../layout/PilihBaris'
 import { ringkasHasil, satuPerSatu } from '../../layout/pilih-baris-core'
 import { useState } from 'react'
+import { usePenjagaKeluar } from '../../lib/penjaga-keluar'
 import { GalatMuat } from '../../layout/GalatMuat'
 import { useLayarHp } from '../../layout/useLayarHp'
 import { InputRupiah } from '../../layout/InputRupiah'
@@ -9,12 +11,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSesi } from '../../auth/useSesi'
 import { angkaRupiah, satuanTampil, formatRupiah, formatTanggal, parseRupiah } from '../../lib/format'
+import { hitungRab } from '../ahsp-rab/ahsp-core'
 import { useRab } from '../ahsp-rab/api-rab'
+import { keBarisRab } from '../ahsp-rab/rab-data'
 import { PilihSatuan } from '../ahsp-rab/PilihSatuan'
 import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
-import { hariIniIso, ringkasProgres, volumeKontrak } from '../pengawasan/ringkas'
+import { hariIniIso, itemPelaksanaan, ringkasProgres, volumeItem, volumeKontrak } from '../pengawasan/ringkas'
 import { hapusCco, setujuiCco, simpanCco, useCco, type Cco, type CcoItem } from './api-cco'
 import { cekPagu, nilaiCco } from './cco-core'
 import { segmenPerItem, useBackup } from './api-backup'
@@ -44,7 +48,6 @@ export function HalamanCco() {
   if (!qP.data || !qR.data || !qC.data) return <GalatMuat teks="CCO tidak bisa dimuat." />
   const proyek = qP.data.proyek
   const ring = ringkasProgres(qR.data, { harian: [], kegiatan: [], jadwal: [] }, proyek, hariIniIso())
-  const hargaItem = new Map(ring.item.map((i) => [i.id, i.jumlah !== null && i.volume > 0 ? Math.round(Number(i.jumlah) / i.volume) : 0]))
   const segarkan = () => qc.invalidateQueries({ queryKey: ['cco', proyekId] })
   /** true bila berhasil; form hanya ditutup saat berhasil supaya isian tidak hilang. */
   const jalankan = async (f: () => Promise<unknown>) => {
@@ -52,6 +55,9 @@ export function HalamanCco() {
     try { await f(); await segarkan(); return true } catch (e) { setGalat(e instanceof Error ? e.message : 'Gagal'); return false }
   }
   const kontrak = volumeKontrak(qC.data.cco, qC.data.item)
+  // Pekerjaan baru dari CCO sebelumnya bisa diubah lagi lewat CCO berikutnya
+  const itemKontrak = itemPelaksanaan(qR.data, kontrak)
+  const hargaItem = new Map(hitungRab(keBarisRab(itemKontrak, qR.data.komponen)).baris.map((h) => [h.id, Number(h.hargaSatuan ?? 0n)]))
   const backup = segmenPerItem(qB.data ?? [], 'realisasi')
   const aktif = qC.data.cco.some((c) => c.status === 'disetujui')
   // Nilai kontrak berjalan = RAB + selisih semua CCO yang sudah disetujui (selain yang sedang diubah)
@@ -61,12 +67,12 @@ export function HalamanCco() {
   const ccoPer = new Map(qC.data.cco.map((c) => [c.id, c]))
   const nilaiPer = (id: string) => nilaiCco(qC.data!.item.filter((x) => x.cco_id === id))
   const bisaHapus = (c: Cco) => c.status === 'usulan' && boleh
-  const setujui = (c: Cco) => { if (window.confirm('Setujui CCO ini? Setelah disetujui tidak bisa diubah.')) void jalankan(() => setujuiCco(c.id)) }
-  const hapus = (c: Cco) => { if (window.confirm('Hapus usulan CCO ini?')) void jalankan(() => hapusCco(c.id)) }
+  const setujui = async (c: Cco) => { if (await tanya('Setujui CCO ini? Setelah disetujui tidak bisa diubah.')) void jalankan(() => setujuiCco(c.id)) }
+  const hapus = async (c: Cco) => { if (await tanya('Hapus usulan CCO ini?')) void jalankan(() => hapusCco(c.id)) }
   const hapusBanyak = async (ids: string[]) => {
     const bisa = ids.filter((id) => bisaHapus(ccoPer.get(id)!))
     const lewat = ids.length - bisa.length
-    if (!window.confirm(`Hapus ${bisa.length} usulan CCO?${lewat ? ` ${lewat} CCO yang sudah disetujui dilewati.` : ''}`)) return
+    if (!await tanya(`Hapus ${bisa.length} usulan CCO?${lewat ? ` ${lewat} CCO yang sudah disetujui dilewati.` : ''}`)) return
     const h = await satuPerSatu(bisa, hapusCco)
     await segarkan()
     setGalat(h.gagal.length ? ringkasHasil(h, 'usulan CCO') : null)
@@ -79,7 +85,7 @@ export function HalamanCco() {
       </div>
       <p className="form-ket">Digunakan untuk: mengusulkan perubahan volume atau pekerjaan setelah RAB dikunci; Team Leader yang menyetujui.</p>
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-        Volume baru bisa diambil dari <Link to={`/proyek/${proyekId}/backup`} className="underline">Backup volume</Link>. CCO yang disetujui terkunci dan volume &amp; bobotnya langsung dipakai di dashboard, kurva S, dan laporan.
+        Volume baru bisa diambil dari <Link to={`/proyek/${proyekId}/backup`} className="underline">Backup volume</Link>. CCO yang disetujui terkunci. Volume, nilai, dan bobotnya langsung dipakai di dashboard, kurva S, dan laporan; pekerjaan baru ikut muncul di laporan harian dan jadwal.
       </p>
       {aktif && <p><span className="badge ok">Volume &amp; bobot CCO aktif</span></p>}
       {galat && <p className="field-error" role="alert">{galat}</p>}
@@ -87,8 +93,8 @@ export function HalamanCco() {
       {ubah && (
         <FormCco proyekId={proyekId} awal={ubah === 'baru' ? null : ubah} item={ubah === 'baru' ? [] : qC.data.item.filter((x) => x.cco_id === ubah.id)}
           menu={qR.data.menu}
-          rab={[...qR.data.item].sort((a, b) => a.urutan - b.urutan).map((i) => {
-            const vk = kontrak.get(i.id) ?? Number(i.volume)
+          rab={[...itemKontrak].sort((a, b) => a.urutan - b.urutan).map((i) => {
+            const vk = volumeItem(i, kontrak)
             const segs = backup.get(i.id) ?? []
             return { id: i.id, menu_id: i.menu_id, uraian: i.uraian, satuan: i.satuan, volume: vk, asli: Number(i.volume), harga: hargaItem.get(i.id) ?? 0, backup: segs.length ? volumeBackup(vk, segs).volume : null }
           })}
@@ -130,7 +136,7 @@ export function HalamanCco() {
   )
 }
 
-type BarisBaru = { kunci: number; uraian: string; satuan: string; volume: string; harga: string }
+type BarisBaru = { kunci: number; uraian: string; satuan: string; volume: string; harga: string; menuId: string }
 interface ItemTabel { id: string; menu_id: string; uraian: string; satuan: string; volume: number; asli: number; harga: number; backup: number | null }
 const teksVol = (n: number) => String(Math.round(n * 1e4) / 1e4).replace('.', ',')
 /** NaN bila kosong/tidak terbaca (dibedakan lewat salahVol). */
@@ -158,7 +164,7 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
     return [r.id, teksVol(ada ? ada.volume_menjadi : r.volume)]
   })))
   const [baru, setBaru] = useState<BarisBaru[]>(() => item.filter((x) => !x.rab_item_id).map((x) => ({
-    kunci: ++k, uraian: x.uraian, satuan: x.satuan, volume: teksVol(x.volume_menjadi), harga: String(x.harga_satuan) })))
+    kunci: ++k, uraian: x.uraian, satuan: x.satuan, volume: teksVol(x.volume_menjadi), harga: String(x.harga_satuan), menuId: x.menu_id ?? '' })))
   const [semua, setSemua] = useState(false)
   /** Item yang sudah diketik tetap tampil walau angkanya sempat sama dengan kontrak. */
   const [disentuh, setDisentuh] = useState<ReadonlySet<string>>(new Set())
@@ -166,6 +172,10 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
   const [info, setInfo] = useState<string | null>(null)
   const hp = useLayarHp()
   const [galat, setGalat] = useState<string | null>(null)
+
+  const isian = JSON.stringify([nomor, tanggal, alasan, vol, baru.map(({ kunci: _, ...b }) => b)])
+  const [isianAwal] = useState(isian)
+  usePenjagaKeluar(isian !== isianAwal)
 
   const volCco = (r: ItemTabel) => { const v = keVol(vol[r.id] ?? ''); return Number.isFinite(v) && v >= 0 ? v : r.volume }
   const hargaBaru = (b: BarisBaru) => parseRupiah(b.harga) ?? Math.round(keVol(b.harga) || 0)
@@ -183,16 +193,18 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
     const salah = rab.find((r) => salahVol(vol[r.id] ?? ''))
     if (salah) return setGalat(`Volume CCO "${salah.uraian}" belum benar`)
     if (baru.some((b) => !b.uraian.trim() || !b.satuan.trim() || salahVol(b.volume))) return setGalat('Pekerjaan baru perlu uraian, satuan, dan volume')
+    if (baru.some((b) => !b.menuId)) return setGalat('Pilih bangunan untuk setiap pekerjaan baru')
     const berubah = rab.filter((r) => Math.abs(volCco(r) - r.volume) > 1e-9)
     if (!berubah.length && !baru.length) return setGalat('Belum ada volume yang berubah')
     setProses(true)
     await onSimpan({ id: awal?.id, proyek_id: proyekId, nomor: nomor.trim(), tanggal, alasan: alasan.trim() }, [
       ...berubah.map((r) => ({ rab_item_id: r.id, uraian: r.uraian, satuan: r.satuan, volume_semula: r.volume, volume_menjadi: volCco(r), harga_satuan: r.harga })),
-      ...baru.map((b) => ({ rab_item_id: null, uraian: b.uraian.trim(), satuan: b.satuan.trim(), volume_semula: 0, volume_menjadi: keVol(b.volume), harga_satuan: hargaBaru(b) })),
+      ...baru.map((b) => ({ rab_item_id: null, uraian: b.uraian.trim(), satuan: b.satuan.trim(), volume_semula: 0, volume_menjadi: keVol(b.volume), harga_satuan: hargaBaru(b), menu_id: b.menuId })),
     ])
     setProses(false)
   }
 
+  const menuBaru = [...menu].sort((a, b) => a.urutan - b.urutan)
   const namaMenu = new Map(menu.map((m) => [m.id, m.nama]))
   const urutanMenu = new Map(menu.map((m) => [m.id, m.urutan]))
   const berubah = (r: ItemTabel) => salahVol(vol[r.id] ?? '') || Math.abs(volCco(r) - r.volume) > 1e-9
@@ -203,9 +215,9 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
     setVol({ ...vol, ...Object.fromEntries(bedaUkur.map((r) => [r.id, teksVol(r.backup!)])) })
     setInfo(bedaUkur.some((r) => Math.abs(r.backup! - r.volume) > 1e-9) ? null : 'Semua hasil ukur di Backup volume sama dengan kontrak.')
   }
-  const hapusBaru = (i: number) => {
+  const hapusBaru = async (i: number) => {
     const b = baru[i]
-    if ((b.uraian.trim() || b.volume.trim() || b.harga.trim()) && !window.confirm(`Hapus "${b.uraian.trim() || `pekerjaan baru ${i + 1}`}" dari usulan?`)) return
+    if ((b.uraian.trim() || b.volume.trim() || b.harga.trim()) && !await tanya(`Hapus "${b.uraian.trim() || `pekerjaan baru ${i + 1}`}" dari usulan?`)) return
     setBaru(baru.filter((_, j) => j !== i))
   }
   const hitung = (r: ItemTabel) => {
@@ -228,10 +240,16 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
   }
   const isianBaru = (b: BarisBaru, i: number) => ({
     uraian: <input aria-label={`Uraian pekerjaan baru ${i + 1}`} className="input" placeholder="Uraian pekerjaan" value={b.uraian} onChange={(e) => setBarisBaru(i, { uraian: e.target.value })} />,
+    bangunan: (
+      <select aria-label={`Bangunan pekerjaan baru ${i + 1}`} className="input" value={b.menuId} onChange={(e) => setBarisBaru(i, { menuId: e.target.value })}>
+        <option value="">Pilih bangunan</option>
+        {menuBaru.map((m) => <option key={m.id} value={m.id}>{m.nama}</option>)}
+      </select>
+    ),
     satuan: <PilihSatuan jenis="pekerjaan" aria-label={`Satuan pekerjaan baru ${i + 1}`} value={b.satuan} onChange={(v) => setBarisBaru(i, { satuan: v })} />,
     volume: <input aria-label={`Volume pekerjaan baru ${i + 1}`} className={`input ${hp ? 'num' : 'text-center'}`} inputMode="decimal" value={b.volume} onChange={(e) => setBarisBaru(i, { volume: e.target.value })} />,
     harga: <InputRupiah tanpaRp aria-label={`Harga satuan pekerjaan baru ${i + 1}`} value={b.harga} onChange={(e) => setBarisBaru(i, { harga: e.target.value })} />,
-    hapus: <button type="button" className="btn btn-icon btn-ghost btn-danger" aria-label={`Hapus pekerjaan baru ${i + 1}`} onClick={() => hapusBaru(i)}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" /></button>,
+    hapus: <button type="button" className="btn btn-icon btn-ghost btn-danger" aria-label={`Hapus pekerjaan baru ${i + 1}`} onClick={() => void hapusBaru(i)}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" /></button>,
     jumlah: Math.round((keVol(b.volume) || 0) * hargaBaru(b)),
   })
   const kosong = !tampil.length && !baru.length
@@ -247,7 +265,7 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
         <div className="bilah-alat">
           <h2 className="font-semibold mr-auto">Item yang berubah <span className="badge num">{jumlahBerubah} item</span></h2>
           <button type="button" className="btn btn-sm" disabled={!bedaUkur.length} title={bedaUkur.length ? undefined : 'Belum ada ukuran di Backup volume'} onClick={ambilBackup}>Ambil dari Backup volume</button>
-          <button type="button" className="btn btn-sm" onClick={() => setBaru([...baru, { kunci: ++k, uraian: '', satuan: '', volume: '', harga: '' }])}><Plus size={14} strokeWidth={1.75} aria-hidden="true" /> Pekerjaan baru</button>
+          <button type="button" className="btn btn-sm" onClick={() => setBaru([...baru, { kunci: ++k, uraian: '', satuan: '', volume: '', harga: '', menuId: menuBaru.length === 1 ? menuBaru[0].id : '' }])}><Plus size={14} strokeWidth={1.75} aria-hidden="true" /> Pekerjaan baru</button>
           {jumlahBerubah > baru.length && <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setVol(Object.fromEntries(rab.map((r) => [r.id, teksVol(r.volume)]))); setDisentuh(new Set()) }}>Kembalikan ke kontrak</button>}
           <label className="inline-flex items-center gap-2 min-h-[40px]"><input type="checkbox" checked={semua} onChange={(e) => setSemua(e.target.checked)} /> Tampilkan semua item</label>
         </div>
@@ -273,6 +291,7 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
               <li key={b.kunci} className="kartu-item is-isi space-y-2 p-3">
                 <div className="flex items-center gap-2"><span className="badge ok mr-auto">Baru</span>{x.hapus}</div>
                 <div><span className="label" aria-hidden="true">Uraian</span>{x.uraian}</div>
+                <div><span className="label" aria-hidden="true">Bangunan</span>{x.bangunan}</div>
                 <div className="grid grid-cols-2 gap-2"><div><span className="label" aria-hidden="true">Satuan</span>{x.satuan}</div><div><span className="label" aria-hidden="true">Volume</span>{x.volume}</div></div>
                 <div><span className="label" aria-hidden="true">Harga satuan (Rp)</span>{x.harga}</div>
                 <p className="text-sm">Jumlah (Rp) <strong className="num">+{angkaRupiah(x.jumlah)}</strong></p>
@@ -300,7 +319,7 @@ function FormCco({ proyekId, awal, item, menu, rab, totalRab, nilaiBantuan, onBa
                 {baru.length > 0 && <tr className="baris-ruang"><td colSpan={9} className="kiri">Pekerjaan baru</td></tr>}
                 {baru.map((b, i) => { const x = isianBaru(b, i); return (
                   <tr key={b.kunci}>
-                    <td className="p-1"><div className="space-y-1">{x.uraian}{x.satuan}</div></td>
+                    <td className="p-1"><div className="space-y-1">{x.uraian}{x.bangunan}{x.satuan}</div></td>
                     <td>0</td><td>–</td><td className="p-1">{x.volume}</td><td className="p-1">{x.harga}</td>
                     <td className="kanan">{angkaRupiah(0)}</td><td className="kanan">{angkaRupiah(x.jumlah)}</td><td className="kanan">+{angkaRupiah(x.jumlah)}</td>
                     <td><span className="badge ok">Baru</span>{x.hapus}</td>

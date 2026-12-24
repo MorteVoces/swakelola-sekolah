@@ -119,8 +119,9 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
         </KartuAngka>
         <KartuAngka judul="Deviasi progres" Ikon={Activity}>
           {!r ? <Kerangka /> : <>
+            {r.mingguSekarang === 0 ? <><Besar>–</Besar><span className="badge">{proyek.tanggal_mulai ? 'Belum mulai' : 'Tanggal mulai belum diisi'}</span></> : <>
             <Besar warna={telat ? 'var(--danger)' : 'var(--success)'}>{tanda(r.deviasi)}</Besar>
-            <span className={`badge ${r.deviasi < -5 ? 'bad' : telat ? 'warn' : 'ok'}`}>{telat ? 'Terlambat dari jadwal' : 'Sesuai / lebih cepat dari jadwal'}</span>
+            <span className={`badge ${r.deviasi < -5 ? 'bad' : telat ? 'warn' : 'ok'}`}>{telat ? 'Terlambat dari jadwal' : 'Sesuai / lebih cepat dari jadwal'}</span></>}
           </>}
         </KartuAngka>
         <KartuAngka judul="Log pengawasan" Ikon={Users}>
@@ -170,8 +171,8 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
 
       {(q.data?.perMenu?.length ?? 0) > 1 && (
         <div className="card space-y-2">
-          <h2 className="font-semibold text-lg">Progres per ruang</h2>
-          <GrafikBatang judul="Progres per ruang" maks={100} kategori={q.data!.perMenu.map((m) => m.nama)} format={formatPersen}
+          <h2 className="font-semibold text-lg">Progres per bangunan</h2>
+          <GrafikBatang judul="Progres per bangunan" maks={100} kategori={q.data!.perMenu.map((m) => m.nama)} format={formatPersen}
             seri={[{ nama: 'Realisasi', nilai: q.data!.perMenu.map((m) => m.progres), warna: 'banding' }]} />
         </div>
       )}

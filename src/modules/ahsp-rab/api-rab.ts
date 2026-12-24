@@ -21,7 +21,10 @@ export interface DataRab {
   proyek: { id: string; nama_sekolah: string; status_rab: StatusRab; nilai_bantuan?: number; tahun_anggaran?: number; rab_diajukan_pada?: string | null; rab_catatan?: string | null }
   pengaturan: RabPengaturan | null
   menu: RabMenu[]
+  /** Pekerjaan RAB awal. */
   item: RabItem[]
+  /** Pekerjaan baru dari CCO yang disetujui; hanya untuk pelaksanaan (lihat itemPelaksanaan). Tidak ada di cache versi lama. */
+  itemCco?: RabItem[]
   komponen: RabKomponen[]
 }
 
@@ -37,12 +40,13 @@ export async function ambilRab(proyekId: string): Promise<DataRab> {
   ])
   const proyek = cek(p) as DataRab['proyek']
   // O&P yang berlaku: nilai AHSP terkini selama draf, nilai beku di rab_item setelah RAB disahkan.
-  const item: RabItem[] = i.map(({ ahsp, ...x }) => ({ ...x, overhead_persen: proyek.status_rab === 'draf' ? (ahsp?.overhead_persen ?? 0) : (x.overhead_persen ?? 0) }))
+  const semua: RabItem[] = i.map(({ ahsp, ...x }) => ({ ...x, overhead_persen: proyek.status_rab === 'draf' ? (ahsp?.overhead_persen ?? 0) : (x.overhead_persen ?? 0) }))
   return {
     proyek,
     pengaturan: cek(g) as RabPengaturan | null,
     menu: cek(m) as RabMenu[],
-    item,
+    item: semua.filter((x) => !x.cco_item_id),
+    itemCco: semua.filter((x) => x.cco_item_id),
     komponen: k,
   }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSesi } from '../../auth/useSesi'
@@ -58,7 +59,7 @@ export function HalamanGaleri() {
   const tl = !!pengguna?.team_leader
   const bolehUnggah = bisa({ teamLeader: tl, jabatan }, 'unggah_foto')
   const menu = rab?.menu ?? []
-  const item = rab?.item ?? []
+  const item = rab ? [...rab.item, ...(rab.itemCco ?? [])] : []
   const namaMenu = new Map(menu.map((m) => [m.id, m.nama]))
   const semua = qFoto.data ?? []
   const tampil = useMemo(() => saringFoto(semua, filter), [semua, filter])
@@ -101,7 +102,7 @@ export function HalamanGaleri() {
           <div className="flex gap-1">
             <button type="button" className="btn btn-sm" onClick={() => void cobaLagi(a.id)}>Coba lagi</button>
             <button type="button" className="btn btn-sm btn-ghost"
-              onClick={() => { if (window.confirm('Buang foto ini dari antrean? Foto belum terkirim dan akan hilang.')) void buangDariAntrean(a.id) }}>Buang</button>
+              onClick={async () => { if (await tanya('Buang foto ini dari antrean? Foto belum terkirim dan akan hilang.')) void buangDariAntrean(a.id) }}>Buang</button>
           </div>
         </div>
       )}

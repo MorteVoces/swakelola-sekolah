@@ -1,6 +1,7 @@
 // Daftar proyek ala RumpakaSupervisor "Daftar Proyek Pengawasan": satu kartu besar berisi judul, angka portofolio,
 // pencarian & saringan, lalu kartu proyek.
 import { useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { GalatMuat } from '../../layout/GalatMuat'
@@ -10,7 +11,7 @@ import { KartuRingkasanProyek, useRingkasanSemua } from '../dashboard/RingkasanP
 import { KartuStorage } from '../pengawasan/KartuStorage'
 import { GrafikBatang } from '../../lib/GrafikBatang'
 import { formatPersen, hariIniIso } from '../pengawasan/ringkas'
-import { useDaftarProyek } from './api'
+import { arsipkanProyek, useDaftarProyek } from './api'
 import { SekolahSaya } from './SekolahSaya'
 import { usePenugasanSaya } from '../tim/useJabatan'
 import { bolehBuatProyek } from '../tim/akses-core'
@@ -24,12 +25,21 @@ function Angka({ judul, children }: { judul: string; children: ReactNode }) {
   )
 }
 
+const Menunggu = () => <p className="text-sm" role="status" style={{ color: 'var(--text-secondary)' }}>Memuat…</p>
+
 export function DaftarProyek() {
   const { pengguna } = useSesi()
   const q = useDaftarProyek()
   const tl = !!pengguna?.team_leader
-  const semua = q.data ?? []
-  const ringkas = useRingkasanSemua(semua)
+  const semua = (q.data ?? []).filter((p) => !p.diarsipkan_pada)
+  const arsip = (q.data ?? []).filter((p) => p.diarsipkan_pada)
+  const { ringkas, memuat } = useRingkasanSemua(semua)
+  const qc = useQueryClient()
+  const [galatArsip, setGalatArsip] = useState<string | null>(null)
+  const kembalikan = async (id: string) => {
+    setGalatArsip(null)
+    try { await arsipkanProyek(id, false); await qc.invalidateQueries({ queryKey: ['proyek'] }) } catch (e) { setGalatArsip(e instanceof Error ? e.message : 'Gagal mengembalikan') }
+  }
   const penugasan = usePenugasanSaya()
   const bolehBuat = bolehBuatProyek(tl, penugasan)
   const diawasi = tl ? [] : semua.filter((p) => penugasan.get(p.id)?.includes('pengawas'))
@@ -64,13 +74,15 @@ export function DaftarProyek() {
         <div className="grid gap-3 sm:gap-4 grid-cols-2 xl:grid-cols-4">
           <Angka judul="Total paket proyek"><p className="num font-semibold text-left angka-sedang">{semua.length} proyek</p></Angka>
           <Angka judul="Total nilai kontrak"><p className="num font-semibold text-left angka-sedang">{formatRupiah(semua.reduce((s, p) => s + Number(p.nilai_bantuan), 0))}</p></Angka>
-          <Angka judul="Rata-rata realisasi fisik"><p className="num font-semibold text-left angka-sedang" style={{ color: 'var(--accent-primary)' }}>{formatPersen(rata)}</p></Angka>
+          <Angka judul="Rata-rata realisasi fisik">{memuat ? <Menunggu />
+            : siap.length === 0 ? <p className="text-sm">Tidak bisa dimuat</p>
+            : <><p className="num font-semibold text-left angka-sedang" style={{ color: 'var(--accent-primary)' }}>{formatPersen(rata)}</p>{siap.length < semua.length && <p className="form-ket">dari {siap.length} proyek yang berhasil dimuat</p>}</>}</Angka>
           <Angka judul="Status portofolio">
-            <span className={`badge ${perhatian ? 'warn' : 'ok'}`}>{perhatian ? `${perhatian} perlu perhatian` : 'Semua terpantau'}</span>
+            {memuat ? <Menunggu /> : <span className={`badge ${perhatian || siap.length < semua.length ? 'warn' : 'ok'}`}>{perhatian ? `${perhatian} perlu perhatian` : siap.length < semua.length ? `${semua.length - siap.length} tidak bisa dimuat` : 'Semua terpantau'}</span>}
           </Angka>
         </div>
       )}
-      {siap.length > 0 && (() => {
+      {!memuat && siap.length > 0 && (() => {
         const ada = semua.filter((p) => ringkas.has(p.id))
         return (
           <div className="card space-y-2">
@@ -101,17 +113,31 @@ export function DaftarProyek() {
       {q.isError && (
         <GalatMuat teks={`Gagal memuat proyek: ${(q.error as Error).message}`} />
       )}
-      {q.data && q.data.length === 0 && (
+      {q.data && semua.length === 0 && (
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-          {tl ? 'Belum ada proyek. Buat proyek pertama untuk mulai.' : 'Belum ada proyek yang ditugaskan kepada Anda.'}
+          {arsip.length ? 'Semua proyek sudah diarsipkan.' : tl ? 'Belum ada proyek. Buat proyek pertama untuk mulai.' : 'Belum ada proyek yang ditugaskan kepada Anda.'}
         </p>
       )}
-      {saring === 'perhatian' && ringkas.size < semua.length
+      {saring === 'perhatian' && memuat
         ? <p className="text-sm" role="status" style={{ color: 'var(--text-secondary)' }}>Memuat ringkasan proyek…</p>
         : semua.length > 0 && tampil.length === 0 && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Tidak ada proyek yang cocok.</p>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {tampil.map((p) => <KartuRingkasanProyek key={p.id} proyek={p} />)}
       </div>
+      {arsip.length > 0 && (
+        <details className="card">
+          <summary className="font-semibold cursor-pointer">Arsip ({arsip.length})</summary>
+          <ul className="space-y-2 pt-3">
+            {arsip.map((p) => (
+              <li key={p.id} className="list-row flex flex-wrap items-center gap-2">
+                <Link to={`/proyek/${p.id}`} className="mr-auto min-w-0 underline">{p.nama_sekolah}</Link>
+                {tl && <button type="button" className="btn btn-sm" aria-label={`Kembalikan ${p.nama_sekolah}`} onClick={() => void kembalikan(p.id)}>Kembalikan</button>}
+              </li>
+            ))}
+          </ul>
+          {galatArsip && <p className="field-error" role="alert">{galatArsip}</p>}
+        </details>
+      )}
     </section>
   )
 }

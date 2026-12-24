@@ -1,6 +1,7 @@
 // Lembar ukuran lapangan satu item: satu baris satu segmen (Jumlah × Panjang × Lebar × Tinggi × Koefisien). Di bawah selalu
 // ada satu baris kosong seperti di Excel; begitu diketik, baris itu jadi segmen baru. Di HP tiap segmen jadi kartu.
 import type { KeyboardEvent } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { Trash2 } from 'lucide-react'
 import { bacaAngka } from '../../lib/angka-ketik'
 import { satuanTampil } from '../../lib/format'
@@ -37,8 +38,8 @@ export function LembarUkur({ item, segmen, boleh, proses, hp, onUbah }: {
     // Baris kosong terisi: nama dan jumlah dilengkapi sendiri supaya cukup mengetik ukurannya
     if (v) onUbah([...segmen, { ...KOSONG, label: k === 'label' ? '' : `Segmen ${n + 1}`, qty: k === 'label' || k === 'qty' ? '' : '1', [k]: v }])
   }
-  const hapus = (ids: string[], kosongkan: () => void) => {
-    if (ids.length > 1 && !window.confirm(`Hapus ${ids.length} segmen? Baru berlaku setelah disimpan.`)) return
+  const hapus = async (ids: string[], kosongkan: () => void) => {
+    if (ids.length > 1 && !await tanya(`Hapus ${ids.length} segmen? Baru berlaku setelah disimpan.`)) return
     kosongkan()
     const buang = new Set(ids.map(Number))
     onUbah(segmen.filter((_, n) => !buang.has(n)))

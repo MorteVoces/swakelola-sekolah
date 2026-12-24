@@ -1,24 +1,28 @@
 // Rantai PBJ per pembelian: daftar paket + editor tujuh langkah (perencanaan s.d. bukti bayar).
 import { useMemo, useState, type ReactNode } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { InputRupiah } from '../../layout/InputRupiah'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { izinkanPindah, usePenjagaKeluar } from '../../lib/penjaga-keluar'
 import { useSesi } from '../../auth/useSesi'
-import { formatRupiah, formatTanggal, rupiahKetik } from '../../lib/format'
+import { formatRupiah, formatTanggal, rupiahKetik, satuanTampil } from '../../lib/format'
 import { kebutuhanSumberDaya } from '../ahsp-rab/ahsp-core'
 import { useRab } from '../ahsp-rab/api-rab'
 import { PilihSatuan } from '../ahsp-rab/PilihSatuan'
 import { SKALA } from '../ahsp-rab/desimal'
 import { keBarisRab } from '../ahsp-rab/rab-data'
-import { useKeuangan } from '../keuangan/api-keuangan'
-import { jenisBukti } from '../keuangan/keuangan-core'
+import { simpanTransaksi, tambahMaterialBanyak, useKeuangan, type DataKeuangan } from '../keuangan/api-keuangan'
+import { jenisBukti, kekuranganSaldo, LABEL_KATEGORI_TRX, type Kas, type KategoriTrx } from '../keuangan/keuangan-core'
+import { nomorBukuBaru } from '../keuangan/kuitansi-core'
+import { nomorBpbBerikut } from '../logistik/logistik-core'
 import { hariIniIso } from '../pengawasan/ringkas'
 import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { hapusPbj, simpanPbj, usePbj } from './api-pbj'
 import {
-  hargaAkhir, langkahPbj, pbjKosong, penyediaTermurah, totalNego, totalPenawaran, validasiPbj,
+  barangUntukLogistik, hargaAkhir, langkahPbj, pbjKosong, penyediaTermurah, totalNego, totalPenawaran, validasiPbj,
   type KunciLangkah, type Pbj, type PbjItem,
 } from './pbj-core'
 
@@ -113,20 +117,31 @@ function EditorPbj({ proyekId, pbjId }: { proyekId: string; pbjId: string }) {
   const qR = useRab(proyekId)
   const qK = useKeuangan(proyekId)
   const boleh = useBolehPbj(proyekId)
+  // Paket baru dibuat sekali: id yang berganti akan memasang ulang form dan menghapus isiannya
+  const [kosong] = useState(() => pbjKosong(proyekId, hariIniIso()))
   if (q.isLoading || qP.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat PBJ" />
   const ada = q.data?.find((x) => x.id === pbjId)
   if (pbjId !== 'baru' && !ada) return <p className="list-row text-sm" role="alert">Paket PBJ tidak ditemukan.</p>
-  const awal = ada ?? { ...pbjKosong(proyekId, hariIniIso()), lokasi_serah: qP.data?.proyek.nama_sekolah ?? '' }
-  return <FormPbj key={awal.id} awal={awal} baru={!ada} boleh={boleh} rab={qR.data} trx={qK.data?.transaksi ?? []} />
+  const awal = ada ?? { ...kosong, lokasi_serah: qP.data?.proyek.nama_sekolah ?? '' }
+  return <FormPbj key={awal.id} awal={awal} baru={!ada} boleh={boleh} rab={qR.data} keu={qK.data} />
 }
 
 type Rab = ReturnType<typeof useRab>['data']
 
-function FormPbj({ awal, baru, boleh, rab, trx }: { awal: Pbj; baru: boolean; boleh: boolean; rab: Rab; trx: { id: string; tanggal: string; uraian: string; nominal: number; jenis: string; penerima: string }[] }) {
+function FormPbj({ awal, baru, boleh, rab, keu }: { awal: Pbj; baru: boolean; boleh: boolean; rab: Rab; keu: DataKeuangan | undefined }) {
+  const trx = keu?.transaksi ?? []
+  const material = keu?.material ?? []
   const qc = useQueryClient()
   const nav = useNavigate()
   const [p, setP] = useState<Pbj>(awal)
   const [galat, setGalat] = useState<string[]>([])
+  const [tersimpan, setTersimpan] = useState(() => JSON.stringify(awal))
+  usePenjagaKeluar(boleh && JSON.stringify(p) !== tersimpan)
+  const [bayar, setBayar] = useState({ tanggal: awal.tanggal_bast ?? hariIniIso(), kas: 'bank' as Kas, kategori: 'bahan' as KategoriTrx })
+  // Id tetap selama form terbuka: ketuk dua kali / kirim ulang setelah galat tidak menggandakan transaksi
+  const [idBayar] = useState(() => crypto.randomUUID() as string)
+  /** Barang yang tidak ikut dimasukkan ke Logistik (mis. jasa). */
+  const [lewati, setLewati] = useState<ReadonlySet<string>>(new Set())
   const [proses, setProses] = useState(false)
   const [pesan, setPesan] = useState<string | null>(null)
   const dasar = `/proyek/${p.proyek_id}/pbj/${p.id}/cetak`
@@ -153,15 +168,22 @@ function FormPbj({ awal, baru, boleh, rab, trx }: { awal: Pbj; baru: boolean; bo
   const dibayar = trx.find((t) => t.id === p.transaksi_id)
   const dis = !boleh
 
-  async function simpan() {
-    const g = validasiPbj(p)
+  /** Simpan paket, didahului/diikuti langkah lain bila ada; semuanya berhenti di kesalahan pertama. */
+  async function simpan(o: { paket?: Pbj; sebelum?: () => Promise<unknown>; sesudah?: () => Promise<unknown>; teks?: string } = {}) {
+    const paket = o.paket ?? p
+    const g = validasiPbj(paket)
     setGalat(g); setPesan(null)
     if (g.length) return
     setProses(true)
     try {
-      await simpanPbj(p)
+      if (o.sebelum) { await o.sebelum(); await qc.invalidateQueries({ queryKey: ['keuangan', p.proyek_id] }) }
+      if (o.paket) setP(paket)
+      await simpanPbj(paket)
+      setTersimpan(JSON.stringify(paket))
+      if (o.sesudah) { await o.sesudah(); await qc.invalidateQueries({ queryKey: ['keuangan', p.proyek_id] }) }
       await qc.invalidateQueries({ queryKey: ['pbj', p.proyek_id] })
-      setPesan('Tersimpan.')
+      setPesan(o.teks ?? 'Tersimpan.')
+      if (baru) izinkanPindah()
       if (baru) nav(`/proyek/${p.proyek_id}/pbj/${p.id}`, { replace: true })
     } catch (e) {
       setGalat([e instanceof Error ? e.message : 'Gagal menyimpan'])
@@ -169,11 +191,35 @@ function FormPbj({ awal, baru, boleh, rab, trx }: { awal: Pbj; baru: boolean; bo
       setProses(false)
     }
   }
+  async function catatBayar() {
+    if (nego === null || !keu) return
+    const penyedia = p.penyedia.find((s) => s.id === p.penyedia_terpilih)?.nama.trim() ?? ''
+    const t = {
+      id: idBayar, tanggal: bayar.tanggal, uraian: `Pembelian ${p.kategori.trim()}`, jenis: 'keluar' as const, kas: bayar.kas, ke_kas: null,
+      kategori: bayar.kategori, nominal: nego, penerima: penyedia, nomor_bukti: nomorBukuBaru(trx, bayar.tanggal),
+      kode_rekening: '', kode_kegiatan: '', penerima_wakil: '', penerima_jabatan: '',
+    }
+    const kurang = kekuranganSaldo(trx, keu.pajak, t)
+    if (kurang > 0 && !await tanya(`Saldo ${bayar.kas === 'bank' ? 'bank' : 'kas tunai'} kurang ${rp(kurang)}. Tetap catat? Periksa dulu apakah kasnya sudah benar atau ada dana masuk dan pindah buku yang belum dicatat.`, { ya: 'Tetap catat' })) return
+    await simpan({ paket: { ...p, transaksi_id: idBayar }, sebelum: () => simpanTransaksi({ ...t, proyek_id: p.proyek_id, pajak: [] }), teks: 'Pembayaran tercatat di Keuangan dan ditautkan ke paket ini.' })
+  }
+  const untukLogistik = barangUntukLogistik(p, material)
+  const pilihLogistik = untukLogistik.belum.filter((i) => !lewati.has(i.id))
+  async function kirimLogistik() {
+    const bpb = Number(nomorBpbBerikut(material))
+    const toko = p.penyedia.find((s) => s.id === p.penyedia_terpilih)?.nama.trim()
+    const rows = pilihLogistik.map((i, n) => ({
+      proyek_id: p.proyek_id, pbj_id: p.id, tanggal: p.tanggal_bast ?? p.tanggal_pemeriksaan ?? hariIniIso(), nama: i.nama.trim(), satuan: i.satuan.trim(),
+      jenis: 'masuk' as const, volume: i.jumlah, keterangan: [toko && `Dari ${toko}`, `PBJ ${p.kategori.trim()}`].filter(Boolean).join(', '), nomor_bpb: String(bpb + n),
+    }))
+    await simpan({ sesudah: () => tambahMaterialBanyak(rows), teks: `${rows.length} barang masuk ke Logistik.` })
+  }
   async function hapus() {
-    if (!window.confirm(`Hapus paket PBJ "${p.kategori}" beserta semua isiannya? Tindakan ini tidak bisa dibatalkan.`)) return
+    if (!await tanya(`Hapus paket PBJ "${p.kategori}" beserta semua isiannya? Tindakan ini tidak bisa dibatalkan.`)) return
     try {
       await hapusPbj(p.id)
       await qc.invalidateQueries({ queryKey: ['pbj', p.proyek_id] })
+      izinkanPindah()
       nav(`/proyek/${p.proyek_id}/pbj`)
     } catch (e) {
       setGalat([e instanceof Error ? e.message : 'Gagal menghapus'])
@@ -347,6 +393,19 @@ function FormPbj({ awal, baru, boleh, rab, trx }: { awal: Pbj; baru: boolean; bo
 
       <Bagian judul="6. Berita acara serah terima" cetak={cetak('bast')} selesai={sel('bast')}>
         <Bidang id="bast-tanggal" label="Tanggal serah terima"><input id="bast-tanggal" type="date" className="input sm:w-56" disabled={dis} value={p.tanggal_bast ?? ''} onChange={(e) => ubah({ tanggal_bast: e.target.value || null })} /></Bidang>
+        {untukLogistik.sudah > 0 && <p className="text-sm"><span className="badge ok">{untukLogistik.sudah} barang sudah masuk Logistik</span> <Link to={`/proyek/${p.proyek_id}/logistik`} className="underline">Buka Logistik</Link></p>}
+        {boleh && keu && p.tanggal_bast && untukLogistik.belum.length > 0 && (
+          <fieldset className="grup-form space-y-2">
+            <legend className="label">Barang yang masuk ke Logistik</legend>
+            {untukLogistik.belum.map((i) => (
+              <label key={i.id} className="flex items-center gap-2 text-sm min-h-[40px]">
+                <input type="checkbox" checked={!lewati.has(i.id)} onChange={() => setLewati((s) => { const b = new Set(s); if (!b.delete(i.id)) b.add(i.id); return b })} />
+                <span>{i.nama} · <span className="num">{teksAngka(i.jumlah)}</span> {satuanTampil(i.satuan)}</span>
+              </label>
+            ))}
+            <button type="button" className="btn btn-sm" disabled={proses || !pilihLogistik.length} onClick={() => void kirimLogistik()}>Masukkan ke Logistik</button>
+          </fieldset>
+        )}
       </Bagian>
 
       <Bagian judul="7. Bukti pembayaran" cetak={dibayar ? `/proyek/${p.proyek_id}/keuangan/cetak/bukti/${dibayar.id}` : undefined} selesai={sel('bayar')}>
@@ -359,7 +418,22 @@ function FormPbj({ awal, baru, boleh, rab, trx }: { awal: Pbj; baru: boolean; bo
         {dibayar && nego !== null && dibayar.nominal !== nego && (
           <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Nominal transaksi {rp(dibayar.nominal)} berbeda dengan hasil negosiasi {rp(nego)}.</p>
         )}
-        <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Catat pembayarannya dulu di Keuangan › Transaksi, lalu pilih di sini.</p>
+        {boleh && keu && !p.transaksi_id && (nego === null
+          ? <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Isi hasil negosiasi dulu supaya pembayarannya bisa dicatat dari sini, atau pilih transaksi yang sudah ada di Keuangan.</p>
+          : (
+            <fieldset className="grup-form space-y-2">
+              <legend className="label">Belum ada di Keuangan? Catat dari sini</legend>
+              <div className="grid gap-3 grid-cols-2 sm:grid-cols-3">
+                <Bidang id="by-tanggal" label="Tanggal bayar"><input id="by-tanggal" type="date" className="input" value={bayar.tanggal} onChange={(e) => setBayar({ ...bayar, tanggal: e.target.value })} /></Bidang>
+                <Bidang id="by-kas" label="Dari kas"><select id="by-kas" className="input" value={bayar.kas} onChange={(e) => setBayar({ ...bayar, kas: e.target.value as Kas })}><option value="bank">Bank</option><option value="tunai">Tunai</option></select></Bidang>
+                <Bidang id="by-kategori" label="Kategori"><select id="by-kategori" className="input" value={bayar.kategori} onChange={(e) => setBayar({ ...bayar, kategori: e.target.value as KategoriTrx })}>
+                  {(['bahan', 'alat', 'operasional', 'lainnya'] as KategoriTrx[]).map((k) => <option key={k} value={k}>{LABEL_KATEGORI_TRX[k]}</option>)}
+                </select></Bidang>
+              </div>
+              <button type="button" className="btn btn-sm" disabled={proses || !bayar.tanggal} onClick={() => void catatBayar()}>Catat {rp(nego)} ke Keuangan</button>
+              <p className="form-ket">Pajak dan kode rekening kuitansinya dilengkapi di Keuangan.</p>
+            </fieldset>
+          ))}
       </Bagian>
 
       {galat.length > 0 && <ul className="field-error" role="alert">{galat.map((g) => <li key={g}>{g}</li>)}</ul>}

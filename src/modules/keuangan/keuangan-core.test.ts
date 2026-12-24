@@ -1,4 +1,4 @@
-import { bukuBank, bukuKas, bukuPajak, jenisBukti, rekapLpj, rekapUpah, saldoMaterial, sisaPlafon, type Trx } from './keuangan-core'
+import { bukuBank, bukuKas, bukuPajak, jenisBukti, kekuranganSaldo, rekapLpj, rekapUpah, saldoMaterial, saringTrx, SARINGAN_KOSONG, sisaPlafon, type Trx } from './keuangan-core'
 
 const t = (o: Partial<Trx>): Trx => ({ id: 'x', tanggal: '2026-08-01', uraian: '', jenis: 'keluar', kas: 'tunai', ke_kas: null, kategori: 'bahan', nominal: 0, penerima: '', nomor_bukti: '', ...o })
 
@@ -108,4 +108,29 @@ test('buku bank format klien: hanya mutasi rekening, tanpa baris diterima/diseto
   expect(bank.baris.map((b) => b.uraian)).toEqual(['Besi'])
   expect(bank.saldoAwal).toBe(190_000_000)
   expect(bank.saldoAkhir).toBe(175_000_000)
+})
+
+describe('kekuranganSaldo', () => {
+  const t = (id: string, tanggal: string, jenis: Trx['jenis'], nominal: number, x: Partial<Trx> = {}): Trx =>
+    ({ id, tanggal, uraian: id, jenis, kas: 'bank', ke_kas: null, kategori: 'lainnya', nominal, penerima: '', nomor_bukti: '', ...x })
+  const isi = [t('m1', '2026-08-01', 'masuk', 100), t('k1', '2026-08-10', 'keluar', 60), t('m2', '2026-08-20', 'masuk', 500)]
+  test('cukup, kurang, dan tanggal mundur yang membuat hari sesudahnya minus', () => {
+    expect(kekuranganSaldo(isi, [], t('b', '2026-08-25', 'keluar', 540))).toBe(0)
+    expect(kekuranganSaldo(isi, [], t('b', '2026-08-25', 'keluar', 541))).toBe(1)
+    expect(kekuranganSaldo(isi, [], t('b', '2026-08-05', 'keluar', 50))).toBe(10)
+    expect(kekuranganSaldo(isi, [], t('b', '2026-08-05', 'keluar', 5, { kas: 'tunai' }))).toBe(5)
+    expect(kekuranganSaldo(isi, [], t('b', '2026-08-05', 'masuk', 5))).toBe(0)
+  })
+  test('mengubah transaksi tidak menghitung nominal lamanya; pajak dipungut menambah saldo sampai disetor', () => {
+    expect(kekuranganSaldo(isi, [], t('k1', '2026-08-10', 'keluar', 100))).toBe(0)
+    expect(kekuranganSaldo(isi, [], t('k1', '2026-08-10', 'keluar', 105), [{ jenis: 'pph22', nominal: 5, disetor_pada: null }])).toBe(0)
+    expect(kekuranganSaldo(isi, [], t('p', '2026-08-12', 'pindah', 41, { ke_kas: 'tunai' }))).toBe(1)
+  })
+})
+
+test('saringTrx: kata di uraian/toko/nomor, nominal, bulan, kategori, dan kas (termasuk tujuan pindah buku)', () => {
+  const b = { uraian: 'Semen 40 zak', penerima: 'TB Maju', nomor_bukti: 'BNU 1', kategori: 'bahan' as const, kas: 'bank' as const, ke_kas: null, tanggal: '2026-08-03', nominal: 2_600_000 }
+  const c = { ...b, uraian: 'Tarik tunai', penerima: '', kategori: 'pindah_buku' as const, ke_kas: 'tunai' as const, tanggal: '2026-09-01', nominal: 500_000 }
+  const n = (s: Partial<typeof SARINGAN_KOSONG>) => saringTrx([b, c], { ...SARINGAN_KOSONG, ...s }).length
+  expect([n({}), n({ cari: 'maju' }), n({ cari: '2.600.000' }), n({ bulan: '2026-09' }), n({ kategori: 'bahan' }), n({ kas: 'tunai' }), n({ kas: 'bank' })]).toEqual([2, 1, 1, 1, 1, 1, 2])
 })

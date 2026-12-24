@@ -1,6 +1,7 @@
 // Kurva S rencana ala Rumpaka: perencana menyusun (usulan otomatis + klik minggu / isi persen) lalu mengesahkan;
 // setelah sah, perubahan lewat revisi jadwal yang diajukan pengawas dan diputus Team Leader.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight } from 'lucide-react'
@@ -23,7 +24,7 @@ import { GridJadwal } from './GridJadwal'
 import { dariBaru, itemTanpaJadwal, keBaru, perubahanRevisi, sidikJadwal, usulanJadwal } from './jadwal-core'
 import { KurvaS } from './KurvaS'
 import { kurvaRencana } from './progres-core'
-import { formatPersen, hariIniIso, ringkasProgres, volumeKontrak, type Ringkasan } from './ringkas'
+import { formatPersen, hariIniIso, itemPelaksanaan, ringkasProgres, volumeKontrak, type Ringkasan } from './ringkas'
 
 export function HalamanJadwal() {
   const { id } = useParams()
@@ -35,11 +36,14 @@ export function HalamanJadwal() {
   // Data dari cache (mis. disimpan di HP) yang sedang dimuat ulang belum boleh dipakai: usulan otomatis dan simpan
   // otomatis di atas jadwal lama bisa menimpa jadwal yang sudah diatur orang lain.
   const basi = (q: { isFetching?: boolean; isFetchedAfterMount?: boolean }) => !!q.isFetching && !q.isFetchedAfterMount
-  if (qP.isLoading || qR.isLoading || qG.isLoading || basi(qG) || basi(qP)) return <div className="card animate-pulse h-40" aria-label="Memuat kurva S" />
+  if (qP.isLoading || qR.isLoading || qG.isLoading || qC.isLoading || basi(qG) || basi(qP)) return <div className="card animate-pulse h-40" aria-label="Memuat kurva S" />
   if (!qP.data || !qR.data || !qG.data) return <GalatMuat teks="Kurva S tidak bisa dimuat." />
   const proyek = qP.data.proyek
-  const r = ringkasProgres(qR.data, qG.data, proyek, hariIniIso(), qC.data ? volumeKontrak(qC.data.cco, qC.data.item) : undefined)
-  return <IsiJadwal key={proyek.status_jadwal ?? 'draf'} proyek={proyek} rab={qR.data} pg={qG.data} r={r} />
+  const kontrak = qC.data ? volumeKontrak(qC.data.cco, qC.data.item) : undefined
+  const r = ringkasProgres(qR.data, qG.data, proyek, hariIniIso(), kontrak)
+  // Pekerjaan baru dari CCO ikut dijadwalkan
+  const rab = { ...qR.data, item: itemPelaksanaan(qR.data, kontrak) }
+  return <IsiJadwal key={proyek.status_jadwal ?? 'draf'} proyek={proyek} rab={rab} pg={qG.data} r={r} />
 }
 
 function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: DataPengawasan; r: Ringkasan }) {
@@ -120,8 +124,8 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
     setProses(true)
     try { await f(); await segarkan(); return true } catch (e) { setGalat(e instanceof Error ? e.message : 'Gagal menyimpan'); return false } finally { setProses(false) }
   }
-  const susunUlang = () => {
-    if (kerja.length && !window.confirm('Susun ulang akan mengganti jadwal yang sudah diatur. Lanjut?')) return
+  const susunUlang = async () => {
+    if (kerja.length && !await tanya('Susun ulang akan mengganti jadwal yang sudah diatur. Lanjut?')) return
     setKerja(usulan())
     setUsulanBaru(true)
   }
@@ -130,7 +134,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
       setGalat('Perubahan terakhir belum tersimpan. Periksa sinyal, tunggu tersimpan, lalu kunci lagi.')
       return
     }
-    if (!window.confirm('Kunci kurva S rencana? Sebelum pekerjaan lapangan mulai, perencana masih bisa membuka kuncinya. Sesudahnya perubahan hanya lewat revisi yang diajukan pengawas dan disetujui Team Leader.')) return
+    if (!await tanya('Kunci kurva S rencana? Sebelum pekerjaan lapangan mulai, perencana masih bisa membuka kuncinya. Sesudahnya perubahan hanya lewat revisi yang diajukan pengawas dan disetujui Team Leader.')) return
     await jalankan(() => sahkanJadwal(proyekId))
   }
   const kirimRevisi = async () => {
@@ -154,17 +158,17 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
 
       {!draf && (
         <PitaKunci jenis="jadwal" lapanganMulai={lapanganMulai} bolehBuka={tl || (perencana && !lapanganMulai)}
-          onBukaKunci={() => { if (window.confirm('Buka kunci kurva S? Status kembali ke Draf dan perencana bisa mengubah jadwal langsung.')) void jalankan(() => bukaKunciJadwal(proyekId)) }} />
+          onBukaKunci={async () => { if (await tanya('Buka kunci kurva S? Status kembali ke Draf dan perencana bisa mengubah jadwal langsung.')) void jalankan(() => bukaKunciJadwal(proyekId)) }} />
       )}
 
       {!tl && usulanRevisi.filter((v) => v.dibuat_oleh === pengguna?.id).map((v) => <KartuRevisi key={v.id} v={v} pengaju="Anda" proses={proses}
         ubah={perubahanRevisi(server, v.isi).map((u) => ({ ...u, uraian: rab.item.find((i) => i.id === u.rab_item_id)?.uraian ?? 'Item terhapus' }))}
-        onTarik={() => { if (window.confirm(`Tarik usulan revisi jadwal #${v.nomor}?`)) void jalankan(() => tarikRevisiJadwal(v.id)) }} />)}
+        onTarik={async () => { if (await tanya(`Tarik usulan revisi jadwal #${v.nomor}?`)) void jalankan(() => tarikRevisiJadwal(v.id)) }} />)}
 
       {tl && usulanRevisi.map((v) => <KartuRevisi key={v.id} v={v} pengaju={anggota.find((a) => a.id === v.dibuat_oleh)?.nama ?? 'Pengawas'} proses={proses}
         ubah={perubahanRevisi(server, v.isi).map((u) => ({ ...u, uraian: rab.item.find((i) => i.id === u.rab_item_id)?.uraian ?? 'Item terhapus' }))}
-        onSetujui={() => { if (window.confirm(`Setujui revisi jadwal #${v.nomor}? Jadwal sekarang diganti isi revisi.`)) void jalankan(() => setujuiRevisiJadwal(v.id)) }}
-        onTolak={() => { if (window.confirm(`Tolak revisi jadwal #${v.nomor}?`)) void jalankan(() => tolakRevisiJadwal(v.id)) }} />)}
+        onSetujui={async () => { if (await tanya(`Setujui revisi jadwal #${v.nomor}? Jadwal sekarang diganti isi revisi.`)) void jalankan(() => setujuiRevisiJadwal(v.id)) }}
+        onTolak={async () => { if (await tanya(`Tolak revisi jadwal #${v.nomor}?`)) void jalankan(() => tolakRevisiJadwal(v.id)) }} />)}
 
       {usulanBaru && bisaUbah && (
         <p className="list-row text-sm" role="status">Usulan otomatis dari RAB: persiapan di minggu 1, mebeler di dua minggu terakhir, Management sepanjang pekerjaan, pekerjaan lain berurutan sesuai bobot. Klik sel untuk menggeser.</p>
@@ -224,7 +228,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
             {galatAlasan && <p className="field-error">{galatAlasan}</p>}
           </div>
           <div className="flex gap-2 justify-end">
-            <button type="button" className="btn" onClick={() => { if (window.confirm('Buang usulan revisi ini?')) { setRevisi(null); setAlasan(''); setGalatAlasan(null) } }}>Batal</button>
+            <button type="button" className="btn" onClick={async () => { if (await tanya('Buang usulan revisi ini?')) { setRevisi(null); setAlasan(''); setGalatAlasan(null) } }}>Batal</button>
             <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void kirimRevisi()}>Kirim ke Team Leader</button>
           </div>
         </section>

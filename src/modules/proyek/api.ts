@@ -32,6 +32,13 @@ export async function simpanProyek(i: ProyekInput, id?: string): Promise<string>
   return hasil as string
 }
 
+/** Arsip hanya menyembunyikan proyek dari daftar; tidak ada data yang dihapus. */
+export async function arsipkanProyek(id: string, arsip: boolean): Promise<void> {
+  const { data, error } = await supabase.from('proyek').update({ diarsipkan_pada: arsip ? new Date().toISOString() : null }).eq('id', id).select('id')
+  if (error) throw new Error(error.message)
+  if (!data?.length) throw new Error('Tidak tersimpan: hanya Team Leader yang bisa mengarsipkan proyek')
+}
+
 export function keProyekInput(p: Proyek, pejabat: PejabatProyek[]): ProyekInput {
   const i = proyekInputKosong()
   for (const j of pejabat) i.pejabat[j.peran] = { nama: j.nama, nip: j.nip ?? '' }

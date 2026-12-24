@@ -1,6 +1,7 @@
 // Ubah satu sumber daya: nama, kategori, dan satuan; gabungkan yang dobel; hapus yang tidak dipakai.
 // Isi kumpulan resmi mengikuti dokumennya, jadi di sana hanya kategorinya yang bisa diubah.
 import { useState } from 'react'
+import { tanya } from '../../layout/Tanya'
 import type { SumberDaya } from '../../lib/db-types'
 import { angkaRupiah, satuanTampil } from '../../lib/format'
 import { Dialog } from '../../layout/Dialog'
@@ -61,8 +62,8 @@ export function DialogMaterial(p: {
     ...(p.resmi ? {} : { nama: rapikanNama(nama), satuan: satuan.trim() }),
     ...(kategori !== kategoriAwal ? { kategori: kategori.trim() } : {}),
   }), `${rapikanNama(nama)} tersimpan`)
-  const hapus = () => {
-    if (window.confirm(`Hapus ${sd.nama} beserta harga dasarnya di semua daerah dan tahun?`)) void jalankan(() => hapusSumberDaya(sd.id), `${sd.nama} dihapus`)
+  const hapus = async () => {
+    if (await tanya(`Hapus ${sd.nama} beserta harga dasarnya di semua daerah dan tahun?`)) void jalankan(() => hapusSumberDaya(sd.id), `${sd.nama} dihapus`)
   }
 
   return (

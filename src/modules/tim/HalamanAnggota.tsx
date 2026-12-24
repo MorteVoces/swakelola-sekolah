@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSesi } from '../../auth/useSesi'
-import { setAktif, tambahAnggota, useAnggotaKantor } from './api'
+import { Dialog } from '../../layout/Dialog'
+import type { Pengguna } from '../../lib/db-types'
+import { aturSandi, setAktif, tambahAnggota, useAnggotaKantor } from './api'
 
 export function HalamanAnggota() {
   const { pengguna } = useSesi()
@@ -13,6 +16,7 @@ export function HalamanAnggota() {
   const [proses, setProses] = useState(false)
   const [galat, setGalat] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
+  const [reset, setReset] = useState<Pengguna | null>(null)
 
   if (!pengguna?.team_leader) return <p className="text-sm">Hanya Team Leader yang bisa mengelola anggota.</p>
 
@@ -36,8 +40,8 @@ export function HalamanAnggota() {
   }
 
   async function ubahAktif(id: string, namaOrang: string, aktif: boolean) {
-    const tanya = aktif ? `Aktifkan lagi ${namaOrang}?` : `Nonaktifkan ${namaOrang}? Ia tidak bisa membuka proyek apa pun sampai diaktifkan lagi.`
-    if (!window.confirm(tanya)) return
+    const pesan = aktif ? `Aktifkan lagi ${namaOrang}?` : `Nonaktifkan ${namaOrang}? Ia tidak bisa membuka proyek apa pun sampai diaktifkan lagi.`
+    if (!await tanya(pesan, { ya: aktif ? 'Aktifkan' : 'Nonaktifkan', bahaya: !aktif })) return
     try {
       await setAktif(id, aktif)
       await qc.invalidateQueries({ queryKey: ['anggota'] })
@@ -76,14 +80,46 @@ export function HalamanAnggota() {
             {o.team_leader && <span className="badge info">Team Leader</span>}
             {!o.aktif && <span className="badge bad">Nonaktif</span>}
             {o.id !== pengguna.id && (
-              <button type="button" className={`btn btn-sm ml-auto${o.aktif ? ' btn-danger' : ''}`}
+              <span className="ml-auto flex flex-wrap gap-2">
+              {!o.team_leader && <button type="button" className="btn btn-sm" aria-label={`Atur kata sandi ${o.nama}`} onClick={() => { setInfo(null); setGalat(null); setReset(o) }}>Atur kata sandi</button>}
+              <button type="button" className={`btn btn-sm${o.aktif ? ' btn-danger' : ''}`}
                 onClick={() => void ubahAktif(o.id, o.nama, !o.aktif)}>
                 {o.aktif ? 'Nonaktifkan' : 'Aktifkan'}
               </button>
+              </span>
             )}
           </div>
         ))}
       </div>
+      {reset && <DialogSandi orang={reset} onTutup={() => setReset(null)} onSelesai={() => { setInfo(`Kata sandi ${reset.nama} sudah diganti. Sampaikan kata sandi sementaranya, lalu minta ia menggantinya sendiri.`); setReset(null) }} />}
     </section>
+  )
+}
+
+/** Kata sandi sementara baru untuk anggota yang lupa. */
+function DialogSandi({ orang, onTutup, onSelesai }: { orang: Pengguna; onTutup: () => void; onSelesai: () => void }) {
+  const [sandi, setSandi] = useState('')
+  const [galat, setGalat] = useState<string | null>(null)
+  const [proses, setProses] = useState(false)
+  async function kirim(e: FormEvent) {
+    e.preventDefault()
+    if (sandi.length < 8) return setGalat('Minimal 8 karakter')
+    setGalat(null); setProses(true)
+    try { await aturSandi(orang.id, sandi); onSelesai() }
+    catch (err) { setGalat(err instanceof Error ? err.message : 'Gagal mengatur kata sandi') }
+    finally { setProses(false) }
+  }
+  return (
+    <Dialog judul={`Atur kata sandi ${orang.nama}`} lebar="max-w-md" onTutup={onTutup}>
+      <form onSubmit={kirim} className="space-y-3" noValidate>
+        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Kata sandi lama langsung tidak berlaku. Pekerjaan dan datanya tidak berubah.</p>
+        <div>
+          <label className="label" htmlFor="reset-sandi">Kata sandi sementara baru</label>
+          <input id="reset-sandi" className="input" autoComplete="new-password" value={sandi} aria-invalid={!!galat || undefined} onChange={(e) => setSandi(e.target.value)} />
+          {galat && <p className="field-error" role="alert">{galat}</p>}
+        </div>
+        <div className="flex justify-end"><button type="submit" className="btn btn-primary" disabled={proses}>{proses ? 'Menyimpan…' : 'Simpan kata sandi'}</button></div>
+      </form>
+    </Dialog>
   )
 }

@@ -1,6 +1,7 @@
 // Tab "Harga dasar" di halaman Analisa: harga upah, material, dan alat per daerah/tahun, dikelompokkan per kategori
 // (seperti lembar Daftar Harga Bahan/Upah Excel tim). Baris bisa digeser ke kategori lain; yang belum rapi diberi tanda.
 import { Fragment, useMemo, useState, type DragEvent } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { InputRupiah } from '../../layout/InputRupiah'
 import { PilihSatuan } from './PilihSatuan'
 import { GripVertical, Pencil, Plus } from 'lucide-react'
@@ -97,7 +98,7 @@ export function TabMaterialUpah(p: {
     const bisa = xs.filter((s) => !dipakai.has(s.id))
     const lewat = xs.length - bisa.length
     if (!bisa.length) return
-    if (!window.confirm(`Hapus ${xs.length === 1 ? xs[0].nama : `${bisa.length} item`} beserta harga dasarnya di semua daerah dan tahun?${lewat ? ` ${lewat} item lain dilewati karena masih dipakai di analisa.` : ''}`)) return
+    if (!await tanya(`Hapus ${xs.length === 1 ? xs[0].nama : `${bisa.length} item`} beserta harga dasarnya di semua daerah dan tahun?${lewat ? ` ${lewat} item lain dilewati karena masih dipakai di analisa.` : ''}`)) return
     setGalat(null)
     const h = await satuPerSatu(bisa, (s) => hapusSumberDaya(s.id))
     if (h.gagal.length) setGalat(ringkasHasil(h, 'item'))

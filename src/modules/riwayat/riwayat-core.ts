@@ -28,7 +28,7 @@ const LABEL_KOLOM: Record<string, string> = {
   harga_manual: 'Harga', nama_sekolah: 'Nama sekolah', tanggal_survei: 'Tanggal survei', kondisi_eksisting: 'Kondisi eksisting',
   nomor_bukti: 'Nomor bukti', nomor_bpb: 'Nomor BPB', minggu_mulai: 'Minggu mulai', minggu_selesai: 'Minggu selesai',
   cuaca_pagi: 'Cuaca pagi', cuaca_siang: 'Cuaca siang', cuaca_sore: 'Cuaca sore', cuaca_malam: 'Cuaca malam', jam_kerja_siang: 'Jam kerja siang', jam_kerja_malam: 'Jam kerja malam', rencana_besok: 'Rencana kerja besok', tanggal_laporan: 'Tanggal laporan', nilai_bantuan: 'Nilai kontrak', tanggal_mulai: 'Tanggal mulai',
-  durasi_hari: 'Durasi (hari)', menu_id: 'Ruang', rab_catatan: 'Catatan RAB', rab_item_id: 'Item RAB', persen_perencanaan: 'Biaya perencanaan (%)',
+  durasi_hari: 'Durasi (hari)', menu_id: 'Ruang', diarsipkan_pada: 'Diarsipkan', rab_catatan: 'Catatan RAB', rab_item_id: 'Item RAB', persen_perencanaan: 'Biaya perencanaan (%)',
   persen_pengawasan: 'Biaya pengawasan (%)', persen_pengelolaan: 'Biaya pengelolaan (%)',
 }
 const rapikan = (s: string) => { const t = s.replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1) }
@@ -37,7 +37,7 @@ export const labelKolom = (k: string) => LABEL_KOLOM[k] ?? rapikan(k)
 
 /** Kolom sistem: tidak ditampilkan dan tidak pernah ditulis ulang saat urungkan. */
 const SISTEM = new Set(['id', 'proyek_id', 'kantor_id', 'dibuat_oleh', 'dibuat_pada', 'diubah_oleh', 'diubah_pada', 'path', 'path_thumb',
-  'status_rab', 'status_jadwal', 'rab_diajukan_pada', 'rab_diajukan_oleh', 'judul_draf', 'disahkan_oleh', 'disahkan_pada', 'status', 'disetujui_oleh', 'disetujui_pada', 'overhead_persen'])
+  'status_rab', 'status_jadwal', 'rab_diajukan_pada', 'rab_diajukan_oleh', 'judul_draf', 'disahkan_oleh', 'disahkan_pada', 'status', 'cco_item_id', 'pbj_id', 'disetujui_oleh', 'disetujui_pada', 'overhead_persen'])
 
 function teks(v: unknown): string {
   if (v === null || v === undefined || v === '') return '—'

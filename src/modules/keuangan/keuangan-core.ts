@@ -188,3 +188,28 @@ export function rekapLpj(trx: Trx[], pajak: Pajak[], sampai: string) {
   })
   return { masuk, keluar, perKategori, saldoBank, saldoTunai, saldoBku, sisaDana: saldoBku - (dipungut - disetor), pajak: { dipungut, disetor, belum: dipungut - disetor }, perBulan }
 }
+
+/**
+ * Kekurangan saldo (rupiah) di kas asal bila transaksi ini dicatat; 0 = cukup. Dihitung sejak tanggal transaksi, jadi
+ * pengeluaran bertanggal mundur yang membuat hari sesudahnya minus juga ketahuan.
+ */
+export function kekuranganSaldo(trx: Trx[], pajak: Pajak[], baru: Pick<Trx, 'id' | 'tanggal' | 'jenis' | 'kas' | 'ke_kas' | 'nominal'>, pajakBaru: Omit<Pajak, 'id' | 'transaksi_id'>[] = []): number {
+  if (baru.jenis === 'masuk') return 0
+  const daftar = [...trx.filter((t) => t.id !== baru.id), { uraian: '', kategori: 'lainnya' as const, penerima: '', nomor_bukti: '', ...baru }]
+  const pj = [...pajak.filter((p) => p.transaksi_id !== baru.id), ...pajakBaru.map((p, i) => ({ ...p, id: `baru-${i}`, transaksi_id: baru.id }))]
+  // Saldo akhir tiap hari; urutan di dalam hari yang sama tidak bermakna
+  const akhirHari = new Map(bukuKas(daftar, baru.kas, baru.tanggal, '9999-12-31', pj).baris.map((b) => [b.tanggal, b.saldo]))
+  return Math.max(0, -Math.min(0, ...akhirHari.values()))
+}
+
+export interface SaringanTrx { cari: string; bulan: string; kategori: KategoriTrx | ''; kas: Kas | '' }
+export const SARINGAN_KOSONG: SaringanTrx = { cari: '', bulan: '', kategori: '', kas: '' }
+
+/** Cari di uraian, penerima, nomor bukti, dan nominal; bulan berbentuk "2026-08". */
+export function saringTrx<T extends Pick<Trx, 'tanggal' | 'uraian' | 'penerima' | 'nomor_bukti' | 'nominal' | 'kategori' | 'kas' | 'ke_kas'>>(trx: T[], s: SaringanTrx): T[] {
+  const kata = s.cari.trim().toLowerCase()
+  const digit = /^[\d.\s]+$/.test(kata) ? kata.replace(/\D/g, '') : ''
+  return trx.filter((t) =>
+    (!s.bulan || t.tanggal.startsWith(s.bulan)) && (!s.kategori || t.kategori === s.kategori) && (!s.kas || t.kas === s.kas || t.ke_kas === s.kas)
+    && (!kata || `${t.uraian} ${t.penerima} ${t.nomor_bukti}`.toLowerCase().includes(kata) || (!!digit && String(t.nominal).includes(digit))))
+}

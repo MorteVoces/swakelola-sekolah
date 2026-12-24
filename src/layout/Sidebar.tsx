@@ -2,7 +2,7 @@
 // Di laptop bisa dilipat jadi ikon; di HP jadi laci yang dibuka dari tombol menu.
 import { useState, type Ref } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { BookOpen, ChevronLeft, ChevronRight, Eye, FolderKanban, FolderOpen, FolderPlus, History, Images, Lightbulb, LogOut, Moon, Settings, Sun, Users, X } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, Eye, FolderKanban, FolderOpen, FolderPlus, History, Images, Lightbulb, KeyRound, LogOut, Moon, Settings, Sun, Users, X } from 'lucide-react'
 import { useSesi } from '../auth/useSesi'
 import { ChipAntrean } from '../modules/pengawasan/ChipAntrean'
 import { useAntreanHarian } from '../modules/pengawasan/HalamanHarian'
@@ -36,7 +36,7 @@ export function PemilihProyek({ className, label = 'Ganti proyek' }: { className
     <select aria-label={label} className={`input ${className ?? ''}`} style={{ fontWeight: 600 }} value={id}
       onChange={(e) => navigate(pindahProyek(pathname, e.target.value))}>
       {!q.data?.some((p) => p.id === id) && <option value={id}>Memuat…</option>}
-      {q.data?.map((p) => <option key={p.id} value={p.id}>{p.nama_sekolah}</option>)}
+      {q.data?.filter((p) => !p.diarsipkan_pada || p.id === id).map((p) => <option key={p.id} value={p.id}>{p.nama_sekolah}</option>)}
     </select>
   )
 }
@@ -155,6 +155,7 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
           {lawan === 'dark' ? <Moon {...ikon} /> : <Sun {...ikon} />}
           <span className="sidebar-label">{lawan === 'dark' ? 'Mode gelap' : 'Mode terang'}</span>
         </button>
+        <Item ke="/ganti-sandi" label="Ganti kata sandi" Ikon={KeyRound} onPilih={onTutup} />
         <button type="button" className="sidebar-item" title="Keluar" onClick={() => void keluar()}>
           <LogOut {...ikon} /><span className="sidebar-label">Keluar</span>
         </button>

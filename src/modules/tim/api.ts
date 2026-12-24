@@ -32,10 +32,10 @@ export async function setJabatan(proyekId: string, penggunaId: string, jabatan: 
   }
 }
 
-export async function tambahAnggota(i: { email: string; nama: string; passwordSementara: string }): Promise<void> {
-  const { error } = await supabase.functions.invoke('tambah-anggota', { body: i })
+async function panggil(fungsi: string, body: Record<string, string>, gagal: string): Promise<void> {
+  const { error } = await supabase.functions.invoke(fungsi, { body })
   if (error) {
-    let pesan = 'Gagal menambah anggota'
+    let pesan = gagal
     const ctx = (error as { context?: Response }).context
     if (ctx && typeof ctx.json === 'function') {
       const b = (await ctx.json().catch(() => null)) as { pesan?: string } | null
@@ -44,6 +44,10 @@ export async function tambahAnggota(i: { email: string; nama: string; passwordSe
     throw new Error(pesan)
   }
 }
+
+export const tambahAnggota = (i: { email: string; nama: string; passwordSementara: string }) => panggil('tambah-anggota', i, 'Gagal menambah anggota')
+/** Kata sandi sementara baru untuk anggota yang lupa (khusus Team Leader). */
+export const aturSandi = (penggunaId: string, sandi: string) => panggil('atur-sandi', { penggunaId, sandi }, 'Gagal mengatur kata sandi')
 
 export async function setAktif(penggunaId: string, aktif: boolean): Promise<void> {
   const { error } = await supabase.from('pengguna').update({ aktif }).eq('id', penggunaId)

@@ -98,7 +98,7 @@ export function GaleriPintar(p: {
   const grupTampil = p.grup.grup.filter((g) => !fokus || (fokus.jenis === 'grup' && fokus.id === g.id))
   const mingguTampil = perMinggu.filter((m) => !fokus || (fokus.jenis === 'minggu' && fokus.n === m.minggu))
   const tombolNav = (teks: string, aktif: boolean, onClick: () => void, extra: object = {}) => (
-    <button type="button" className={`btn btn-sm justify-start ${aktif ? '' : 'btn-ghost'}`} aria-pressed={aktif} onClick={onClick} {...extra}>{teks}</button>
+    <button key={teks.replace(/ \(\d+\)$/, '')} type="button" className={`btn btn-sm justify-start ${aktif ? '' : 'btn-ghost'}`} aria-pressed={aktif} onClick={onClick} {...extra}>{teks}</button>
   )
   const grupAktif = fokus?.jenis === 'grup' ? p.grup.grup.find((g) => g.id === fokus.id) : undefined
 

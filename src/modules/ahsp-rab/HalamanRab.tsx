@@ -1,5 +1,6 @@
 // Halaman RAB: kepala (status, impor, ekspor, minta dicek), pita status, lalu tab per bangunan, Rekap, dan RPD.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Undo2 } from 'lucide-react'
@@ -133,7 +134,7 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
   })
   const minta = async () => {
     const ok = await denganNilaiTerbaru(async (n) => {
-      if (!window.confirm(`Minta pengawas mengecek RAB ini? Nilai kontraknya ${formatRupiah(n)}. RAB tidak bisa diubah selama dicek, tapi bisa ditarik kembali.`)) return false
+      if (!await tanya(`Minta pengawas mengecek RAB ini? Nilai kontraknya ${formatRupiah(n)}. RAB tidak bisa diubah selama dicek, tapi bisa ditarik kembali.`)) return false
       await ajukanRab(proyekId, n)
       return true
     })
@@ -141,14 +142,14 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
   }
   const kunci = async () => {
     const ok = await denganNilaiTerbaru(async (n) => {
-      if (!window.confirm(`Kunci RAB dengan nilai kontrak ${formatRupiah(n)} (${adaPpn ? 'termasuk' : 'tanpa'} PPN, dibulatkan)? Koefisien dan harga dibekukan. Sebelum pekerjaan lapangan mulai, perencana masih bisa membuka kuncinya.`)) return false
+      if (!await tanya(`Kunci RAB dengan nilai kontrak ${formatRupiah(n)} (${adaPpn ? 'termasuk' : 'tanpa'} PPN, dibulatkan)? Koefisien dan harga dibekukan. Sebelum pekerjaan lapangan mulai, perencana masih bisa membuka kuncinya.`)) return false
       await sahkanRab(proyekId, n)
       return true
     })
     if (ok && berhasil.current) panduan('rab-disahkan', proyekId)
   }
-  const buka = () => {
-    if (window.confirm(`Buka kunci RAB? Status kembali ke Draf dan harga mengikuti harga dasar terbaru.${lapanganMulai ? '' : ' Kurva S ikut terbuka.'}`)) void jalankan(() => bukaKembaliRab(proyekId))
+  const buka = async () => {
+    if (await tanya(`Buka kunci RAB? Status kembali ke Draf dan harga mengikuti harga dasar terbaru.${lapanganMulai ? '' : ' Kurva S ikut terbuka.'}`)) void jalankan(() => bukaKembaliRab(proyekId))
   }
   const keTab = (t: string | null) => setSp((x) => { const y = new URLSearchParams(x); if (t) y.set('tab', t); else y.delete('tab'); return y }, { replace: true })
   const gantiKode = () => { const v = !tampilKode; setTampilKode(v); try { localStorage.setItem(KUNCI_KODE, v ? '1' : '0') } catch { /* tetap berlaku di halaman ini */ } }
@@ -175,7 +176,7 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
       {hidup.galat && (
         <div className="pita-status is-perhatian" role="alert">
           <div className="grow min-w-0"><p className="font-semibold">Perubahan terakhir belum tersimpan</p><p className="text-sm">{hidup.galat}</p></div>
-          <button type="button" className="btn" onClick={() => { if (window.confirm('Buang perubahan yang belum tersimpan?')) hidup.buang() }}>Buang perubahan</button>
+          <button type="button" className="btn" onClick={async () => { if (await tanya('Buang perubahan yang belum tersimpan?')) hidup.buang() }}>Buang perubahan</button>
           <button type="button" className="btn btn-primary" onClick={() => void hidup.cobaLagi()}>Coba simpan lagi</button>
         </div>
       )}

@@ -65,6 +65,13 @@ export function statusHari(tanggal: string[], o: { hariIni: string; mulai: strin
     return { tanggal: t, jenis: 'kosong', teks: 'Belum lapor' }
   })
 }
+/** Alasan laporan baru di tanggal ini ditolak; null = boleh. Sama dengan penjagaan di database (jaga_tanggal_harian). */
+export function galatTanggal(t: string, o: { hariIni: string; mulai: string | null }): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return 'Tanggal wajib diisi'
+  if (t > o.hariIni) return 'Tanggal ini belum tiba'
+  if (o.mulai && t < o.mulai) return 'Tanggal ini sebelum proyek mulai'
+  return null
+}
 /** Hari yang masih perlu dilengkapi (hari ini baru ditagih besok, kecuali laporannya sudah dimulai). */
 export const hariBelumLengkap = (xs: StatusHari[]) => xs.filter((x) => x.jenis === 'kosong' || x.jenis === 'kurang').length
 

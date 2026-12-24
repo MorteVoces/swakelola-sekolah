@@ -42,7 +42,7 @@ export function PitaMinggu({ hari, aktif, hp, minggu, rencana, realisasi, devias
           {hari.map((h) => (
             <li key={h.tanggal}>
               <button type="button" className={`pita-hari${h.tanggal === aktif ? ' is-active' : ''}`} aria-current={h.tanggal === aktif ? 'date' : undefined}
-                aria-label={`${formatTanggal(h.tanggal)}: ${h.teks}`} onClick={() => onPilih(h.tanggal)}>
+                aria-label={`${formatTanggal(h.tanggal)}: ${h.teks}`} disabled={h.jenis === 'akan' || h.teks === 'Belum mulai'} onClick={() => onPilih(h.tanggal)}>
                 <span className="font-semibold num">{HARI[hariKe(h.tanggal)]} {Number(h.tanggal.slice(8))}</span>
                 <span className={`badge ${KELAS[h.jenis]}`}>{h.teks}</span>
               </button>

@@ -9,7 +9,10 @@ const cek = <T>(r: { data: T | null; error: { message: string } | null }): T => 
   return r.data as T
 }
 
-export interface MaterialMutasi { id: string; proyek_id: string; tanggal: string; nama: string; satuan: string; jenis: 'masuk' | 'keluar'; volume: number; keterangan: string; nomor_bpb: string }
+export interface MaterialMutasi { id: string; proyek_id: string; tanggal: string; nama: string; satuan: string; jenis: 'masuk' | 'keluar'; volume: number; keterangan: string; nomor_bpb: string
+  /** Paket PBJ asalnya, bila dimasukkan dari halaman PBJ. */
+  pbj_id?: string | null
+}
 export interface Transport { id: string; proyek_id: string; tanggal: string; kegiatan: string; nominal_per_orang: number }
 export interface TransportPenerima { id: string; transport_id: string; nama: string; jabatan: string }
 export interface Pelaksana { id: string; proyek_id: string; nama: string; plafon: number }
@@ -57,6 +60,9 @@ export async function ambilKeuangan(proyekId: string): Promise<DataKeuangan> {
   }
 }
 
+/** Transaksi saja, untuk ringkasan di daftar proyek. */
+export const ambilTransaksi = async (proyekId: string) => angka(await semua<Trx>('transaksi', proyekId), 'nominal')
+
 export const useKeuangan = (proyekId: string) => useQuery({ queryKey: ['keuangan', proyekId], queryFn: () => ambilKeuangan(proyekId) })
 
 /** Mutasi material Logistik saja (dibaca pengawas di laporan harian/mingguan tanpa memuat seluruh keuangan). */
@@ -88,6 +94,14 @@ const tambah = (tabel: string) => async (isi: Record<string, unknown>) => {
 }
 export const tambahPekerja = (p: { proyek_id: string; nama: string; jenis: JenisTenaga; upah_harian: number }) => tambah('pekerja')(p)
 export const tambahMaterial = (m: Omit<MaterialMutasi, 'id'>) => tambah('material_mutasi')({ ...m })
+/** Beberapa mutasi sekaligus (semua tersimpan atau tidak sama sekali). */
+export async function tambahMaterialBanyak(rows: Omit<MaterialMutasi, 'id'>[]) {
+  cek(await supabase.from('material_mutasi').insert(rows).select('id'))
+}
+export async function ubahMaterial(id: string, m: Omit<MaterialMutasi, 'id' | 'proyek_id' | 'pbj_id'>) {
+  const r = await supabase.from('material_mutasi').update(m).eq('id', id).select('id')
+  if (!cek<unknown[]>(r).length) throw new Error('Tidak tersimpan: mutasi sudah dihapus atau Anda tidak berhak')
+}
 export const tambahPelaksana = (p: Omit<Pelaksana, 'id'>) => tambah('pelaksana')({ ...p })
 export const tambahAktual = (a: Omit<Aktual, 'id'>) => tambah('pengeluaran_aktual')({ ...a })
 

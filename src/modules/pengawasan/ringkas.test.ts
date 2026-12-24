@@ -1,4 +1,4 @@
-import { formatPersen, ringkasProgres, volumeKontrak } from './ringkas'
+import { formatPersen, itemPelaksanaan, ringkasProgres, volumeKontrak } from './ringkas'
 
 const item = (id: string, volume: string, harga: number) => ({
   id, proyek_id: 'p', menu_id: 'm', urutan: 1, ahsp_id: null, uraian: id, satuan: 'm2', volume, harga_manual: harga, dibuat_oleh: null,
@@ -70,4 +70,29 @@ test('rekap per menu: biaya, bobot, progres menu dan bobot tercapai s.d. minggu 
     { menu: menu[0], biaya: 100, bobot: 10, progresLalu: 100, progresIni: 100, tercapaiLalu: 10, tercapaiIni: 10 },
     { menu: menu[1], biaya: 900, bobot: 90, progresLalu: 0, progresIni: 33.33, tercapaiLalu: 0, tercapaiIni: 30 },
   ])
+})
+
+test('pekerjaan baru dari CCO ikut dihitung: nilai dan bobot mengikuti kontrak setelah CCO', () => {
+  const pg = {
+    harian: [{ id: 'h1', proyek_id: 'p', tanggal: '2026-08-04', cuaca_pagi: null, cuaca_siang: null, cuaca_sore: null, catatan: '', kendala: '', dibuat_oleh: null }],
+    kegiatan: [{ laporan_id: 'h1', rab_item_id: 'baru', volume: '2' }], jadwal: [],
+  }
+  const rab = { item: [item('a', '10', 600), item('b', '4', 1000)], itemCco: [{ ...item('baru', '0', 500), cco_item_id: 'ci1' }], komponen: [] }
+  const proyek = { tanggal_mulai: '2026-08-03', durasi_hari: 14 }
+  const cco = [{ id: 'c1', tanggal: '2026-08-03', status: 'disetujui' as const }, { id: 'c2', tanggal: '2026-08-10', status: 'disetujui' as const }]
+  const isi = [
+    { id: 'x', cco_id: 'c1', rab_item_id: 'a', volume_menjadi: 5 },
+    { id: 'ci1', cco_id: 'c1', rab_item_id: null, volume_menjadi: 4 },
+    { id: 'y', cco_id: 'c2', rab_item_id: 'baru', volume_menjadi: 8 },
+  ]
+  const r = ringkasProgres(rab, pg, proyek, '2026-08-05', volumeKontrak(cco.slice(0, 1), isi))
+  // 5×600 + 4×1000 + 4×500 = 9.000
+  expect(r.total).toBe(9000n)
+  expect(r.item.map((i) => [i.id, i.volume, i.jumlah])).toEqual([['a', 5, 3000n], ['b', 4, 4000n], ['baru', 4, 2000n]])
+  expect(r.progresFisik).toBeCloseTo(11.11, 2)
+  // CCO berikutnya mengubah pekerjaan baru lewat baris pelaksanaannya
+  expect(ringkasProgres(rab, pg, proyek, '2026-08-05', volumeKontrak(cco, isi)).item[2].volume).toBe(8)
+  // Laporan sebelum CCO: pekerjaan baru belum ada
+  expect(itemPelaksanaan(rab, volumeKontrak([], isi)).map((i) => i.id)).toEqual(['a', 'b'])
+  expect(ringkasProgres(rab, pg, proyek, '2026-08-05').total).toBe(10000n)
 })

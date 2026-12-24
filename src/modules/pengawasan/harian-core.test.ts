@@ -1,4 +1,4 @@
-import { daftarMingguHarian, kelengkapanHarian , hariBelumLengkap, rekapBulan, semingguDari, statusHari } from './harian-core'
+import { galatTanggal, daftarMingguHarian, kelengkapanHarian , hariBelumLengkap, rekapBulan, semingguDari, statusHari } from './harian-core'
 
 test('daftar minggu: periode, hari terisi, rencana/realisasi kumulatif, deviasi, status', () => {
   const m = daftarMingguHarian({
@@ -47,4 +47,14 @@ test('riwayat per bulan menjumlahkan laporan, orang, dan foto', () => {
   expect(rekapBulan([
     { tanggal: '2026-08-31', orang: 4, keg: 1, foto: 2 }, { tanggal: '2026-09-01', orang: 5, keg: 1, foto: 0 }, { tanggal: '2026-09-02', orang: 6, keg: 1, foto: 3 },
   ])).toEqual([{ bulan: '2026-09', laporan: 2, orang: 11, foto: 3 }, { bulan: '2026-08', laporan: 1, orang: 4, foto: 2 }])
+})
+
+test('tanggal laporan: tidak boleh belum tiba atau sebelum proyek mulai', () => {
+  const o = { hariIni: '2026-08-12', mulai: '2026-08-03' }
+  expect(galatTanggal('2026-08-03', o)).toBeNull()
+  expect(galatTanggal('2026-08-12', o)).toBeNull()
+  expect(galatTanggal('2026-08-13', o)).toBe('Tanggal ini belum tiba')
+  expect(galatTanggal('2026-08-02', o)).toBe('Tanggal ini sebelum proyek mulai')
+  expect(galatTanggal('2020-01-01', { ...o, mulai: null })).toBeNull()
+  expect(galatTanggal('', o)).toBe('Tanggal wajib diisi')
 })

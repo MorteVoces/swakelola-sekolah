@@ -25,6 +25,7 @@ import {
   bacaAntreanHarian, LABEL_CUACA, simpanHarian, usePengawasan,
   type Cuaca, type DataPengawasan, type HarianKirim,
 } from './api-pengawasan'
+import { galatTanggal } from './harian-core'
 import { DaftarMinggu } from './DaftarMinggu'
 import { FormUnggah } from './FormUnggah'
 import { dariBaru, keBaru, porsiMingguan } from './jadwal-core'
@@ -102,18 +103,20 @@ export function IsiBanyakTanggal({ proyekId, sampai: hariIni }: { proyekId: stri
   const qR = useRab(proyekId)
   const qG = usePengawasan(proyekId)
   const qC = useCco(proyekId)
-  const [dari, setDari] = useState(() => geserTanggal(hariIni, -6))
+  const mulai = qP.data?.proyek.tanggal_mulai ?? null
+  const [dari, setDari] = useState(() => { const t = geserTanggal(hariIni, -6); return mulai && t < mulai && mulai <= hariIni ? mulai : t })
   const [sampai, setSampai] = useState(hariIni)
   if (!qP.data || !qR.data?.komponen || !qG.data) return <GalatMuat teks="Data proyek belum bisa dimuat." />
   const sah = [dari, sampai].every((t) => /^\d{4}-\d{2}-\d{2}$/.test(t))
   const n = sah ? Math.round((Date.parse(sampai) - Date.parse(dari)) / 86_400_000) + 1 : 0
-  const galat = !sah ? 'Pilih tanggal awal dan akhir' : n < 1 ? 'Tanggal akhir harus sesudah tanggal awal' : n > MAKS_HARI ? `Paling banyak ${MAKS_HARI} hari sekali isi` : sampai > hariIni ? 'Tanggal akhir belum tiba' : null
+  const galat = !sah ? 'Pilih tanggal awal dan akhir' : n < 1 ? 'Tanggal akhir harus sesudah tanggal awal' : n > MAKS_HARI ? `Paling banyak ${MAKS_HARI} hari sekali isi` : sampai > hariIni ? 'Tanggal akhir belum tiba'
+    : mulai && dari < mulai ? `Tanggal awal sebelum proyek mulai (${formatTanggal(mulai)})` : null
   return (
     <div className="space-y-4">
       <div className="card space-y-2">
         <p className="form-ket">Digunakan untuk: mengisi beberapa tanggal sekaligus. Volume dibagi rata ke hari kerja yang dipilih, lalu masuk ke laporan harian masing-masing.</p>
         <div className="flex flex-wrap items-end gap-2">
-          <div><label className="label" htmlFor="bt-dari">Dari tanggal</label><input id="bt-dari" type="date" className="input" value={dari} max={sampai} aria-invalid={!!galat || undefined} onChange={(e) => setDari(e.target.value)} /></div>
+          <div><label className="label" htmlFor="bt-dari">Dari tanggal</label><input id="bt-dari" type="date" className="input" value={dari} min={mulai ?? undefined} max={sampai} aria-invalid={!!galat || undefined} onChange={(e) => setDari(e.target.value)} /></div>
           <div><label className="label" htmlFor="bt-sampai">Sampai tanggal</label><input id="bt-sampai" type="date" className="input" value={sampai} max={hariIni} aria-invalid={!!galat || undefined} onChange={(e) => setSampai(e.target.value)} /></div>
         </div>
         {galat && <p className="field-error" role="alert">{galat}</p>}
@@ -148,6 +151,9 @@ function IsiMinggu({ proyek, rab, pg, minggu, tanggal: tanggalAwal, kontrak }: {
   const nMinggu = Math.max(jumlahMinggu(proyek.durasi_hari ?? 120), minggu ?? 1)
   const kunci = minggu ?? `${tanggal[0]}:${akhir}`
   const kata = minggu ? 'minggu ini' : 'rentang ini'
+  /** Hari yang belum punya laporan hanya bisa dipilih bila sudah tiba dan tidak sebelum proyek mulai. */
+  const bisaHari = (t: string) => ada.has(t) || !galatTanggal(t, { hariIni: hariIniIso(), mulai: proyek.tanggal_mulai })
+  const belumTiba = !tanggal.some((t) => t <= hariIniIso())
   const hp = useLayarHp()
   const r = ringkasProgres(rab, pg, proyek, akhir, kontrak)
 
@@ -182,7 +188,7 @@ function IsiMinggu({ proyek, rab, pg, minggu, tanggal: tanggalAwal, kontrak }: {
       cuaca[t] = l ? l.cuaca_siang ?? l.cuaca_pagi ?? null : 'cerah'
     }
     const volume: Draf['volume'] = {}
-    for (const i of rab.item) {
+    for (const i of r.item) {
       const v = ringkasItemMinggu({ itemId: i.id, kontrak: 0, kegiatan, tanggalMinggu: tanggal }).mingguIni
       if (v > 0) volume[i.id] = angkaIsian(v)
     }
@@ -195,7 +201,7 @@ function IsiMinggu({ proyek, rab, pg, minggu, tanggal: tanggalAwal, kontrak }: {
     const tiba = biasa.filter((t) => t <= hariIni)
     const denganHariIni = tanggal.filter((t) => hariKerja.includes(t) || (t === hariIni && hari(t) !== 'Min'))
     return {
-      hariKerja: minggu && hariKerja.length ? denganHariIni : tiba.length ? tiba : biasa,
+      hariKerja: minggu && hariKerja.length ? denganHariIni : tiba,
       volume, persen: {}, cuaca, tenaga,
       alat: (lapAlat?.alat ?? []).map((a) => ({ nama: a.nama, jumlah: String(a.jumlah) })),
     }
@@ -215,7 +221,7 @@ function IsiMinggu({ proyek, rab, pg, minggu, tanggal: tanggalAwal, kontrak }: {
   const [alatBaru, setAlatBaru] = useState('')
   const [foto, setFoto] = useState<{ files: File[]; sumber: SumberFoto } | null>(null)
   const kotor = boleh && JSON.stringify(draf) !== JSON.stringify(awal)
-  usePenjagaKeluar(kotor)
+  usePenjagaKeluar(kotor, { pindah: false })
   useEffect(() => { if (boleh) tulisDraf(proyekId, kunci, kotor ? draf : null) }, [boleh, draf, kotor, proyekId, kunci])
 
   const kontrakItem = (i: ItemProgres) => i.volume
@@ -239,7 +245,7 @@ function IsiMinggu({ proyek, rab, pg, minggu, tanggal: tanggalAwal, kontrak }: {
       const lama = (awal.volume[i.id] ?? '').trim()
       if (baru !== lama || !!draf.persen[i.id] !== !!awal.persen[i.id] || (kerjaBerubah && baru)) ubahItem.set(i.id, volumeKirim(i) ?? '0')
     }
-    const kerja = tanggal.filter((t) => draf.hariKerja.includes(t))
+    const kerja = tanggal.filter((t) => draf.hariKerja.includes(t) && bisaHari(t))
     const cuaca = new Map<string, Cuaca | null>()
     const tenaga = new Map<string, { jenis: JenisTenagaHarian; jumlah: number }[]>()
     for (const t of kerja) {
@@ -372,7 +378,7 @@ function IsiMinggu({ proyek, rab, pg, minggu, tanggal: tanggalAwal, kontrak }: {
   const lain = r.item.filter((i) => !diisi.has(i.id) && !dijadwal.has(i.id) && !selesai(i))
   const nTerisi = r.item.filter((i) => Number(volumeKirim(i) ?? 0) > 0).length
   const menu = [...rab.menu].sort((a, b) => a.urutan - b.urutan)
-  const kerja = tanggal.filter((t) => draf.hariKerja.includes(t))
+  const kerja = tanggal.filter((t) => draf.hariKerja.includes(t) && bisaHari(t))
   const masuk = logistik.filter((m) => m.jenis === 'masuk' && tanggal.includes(m.tanggal))
 
   const utama = (
@@ -395,6 +401,7 @@ function IsiMinggu({ proyek, rab, pg, minggu, tanggal: tanggalAwal, kontrak }: {
       )}
       {!boleh && <p className="list-row text-sm" role="status">Isi mingguan diisi Pengawas. Anda melihat saja.</p>}
       {pulih && <p className="list-row text-sm" role="status">Draf yang belum terkirim dipulihkan.</p>}
+      {boleh && belumTiba && <p className="list-row text-sm" role="status">Minggu ini belum tiba, jadi laporannya belum bisa diisi.</p>}
       {galat && <p className="field-error" role="alert">{galat}</p>}
 
       <div role="tablist" aria-label="Bagian isi mingguan" className="flex flex-wrap gap-2">
@@ -411,16 +418,16 @@ function IsiMinggu({ proyek, rab, pg, minggu, tanggal: tanggalAwal, kontrak }: {
             <span className="label">Hari kerja</span>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Hari kerja">
               {tanggal.map((t) => {
-                const on = draf.hariKerja.includes(t)
+                const on = draf.hariKerja.includes(t) && bisaHari(t)
                 return (
-                  <button key={t} type="button" className={`seg-btn${on ? ' is-active' : ''}`} aria-pressed={on} aria-label={`${hari(t)} ${formatTanggal(t)}`}
+                  <button key={t} type="button" className={`seg-btn${on ? ' is-active' : ''}`} aria-pressed={on} disabled={!bisaHari(t)} aria-label={`${hari(t)} ${formatTanggal(t)}`}
                     onClick={() => setDraf((d) => ({ ...d, hariKerja: on ? d.hariKerja.filter((x) => x !== t) : [...d.hariKerja, t].sort() }))}>
                     {hari(t)} {Number(t.slice(8))}
                   </button>
                 )
               })}
             </div>
-            {!kerja.length && <p className="field-error">Pilih minimal satu hari kerja supaya volume bisa dibagi</p>}
+            {!kerja.length && !belumTiba && <p className="field-error">Pilih minimal satu hari kerja supaya volume bisa dibagi</p>}
           </div>
           {sudah.length > 0 && <><h3 className="font-semibold">Sudah diisi {kata} ({sudah.length})</h3>{daftar(`Sudah diisi ${kata}`, sudah)}</>}
           <h3 className="font-semibold">Dijadwalkan, belum diisi ({terjadwal.length})</h3>
@@ -505,7 +512,7 @@ function IsiMinggu({ proyek, rab, pg, minggu, tanggal: tanggalAwal, kontrak }: {
           <p className="form-ket">Digunakan untuk: mengunggah foto pekerjaan {kata}. Tanggal foto dibaca dari kamera atau berkasnya.</p>
           {!boleh ? <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Foto diunggah Pengawas di Galeri.</p> : foto && pengguna ? (
             <FormUnggah proyekId={proyekId} penggunaId={pengguna.id} files={foto.files} sumber={foto.sumber} menu={rab.menu}
-              item={rab.item.map((i) => ({ id: i.id, menu_id: i.menu_id, uraian: i.uraian }))}
+              item={r.item.map((i) => ({ id: i.id, menu_id: i.menu_id, uraian: i.uraian }))}
               onSelesai={() => { setFoto(null); void qc.invalidateQueries({ queryKey: ['foto', proyekId] }) }} onBatal={() => setFoto(null)} />
           ) : (
             <div className="flex flex-wrap gap-2">

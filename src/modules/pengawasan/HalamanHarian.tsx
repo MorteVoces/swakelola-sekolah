@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { GalatMuat } from '../../layout/GalatMuat'
@@ -101,8 +102,8 @@ export function HalamanHarian() {
     setForm((f) => ({ tanggal, n: f.n + 1 }))
   }
 
-  function buangGagal(id: string, tanggal: string) {
-    if (!window.confirm(`Buang laporan ${formatTanggal(tanggal)} yang gagal terkirim? Isinya hanya ada di perangkat ini dan tidak bisa dikembalikan.`)) return
+  async function buangGagal(id: string, tanggal: string) {
+    if (!await tanya(`Buang laporan ${formatTanggal(tanggal)} yang gagal terkirim? Isinya hanya ada di perangkat ini dan tidak bisa dikembalikan.`)) return
     hapusGagalHarian(id)
     segarGagal((n) => n + 1)
   }
@@ -113,6 +114,8 @@ export function HalamanHarian() {
     foto: fotoPerTanggal.get(h.tanggal) ?? 0,
   })
   const riwayat = <RiwayatHarian proyekId={proyekId} mulai={proyek.tanggal_mulai} urut={urut} rekap={rekapHari} aktif={aktif} hariIni={hariIni} boleh={boleh} onBuka={buka} />
+  // Sama dengan penjagaan di database: laporan pertama menunggu RAB dikunci
+  const belumDikunci = qR.data?.proyek?.status_rab === 'draf' && !data.harian.length && !data.mc0 && !qC.data?.cco.length
   const minggu = proyek.tanggal_mulai && aktif >= proyek.tanggal_mulai ? mingguKe(proyek.tanggal_mulai, aktif) : null
   const rencana = minggu === null ? null : ring?.rencana[minggu - 1] ?? null
   const realisasi = minggu === null || aktif > hariIni ? null : ring?.realisasi[minggu - 1] ?? null
@@ -127,7 +130,7 @@ export function HalamanHarian() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold mr-auto">{mingguan ? 'Laporan mingguan' : 'Laporan harian'}</h1>
         {antre > 0 && <span className="badge warn" role="status">{antre} laporan menunggu sinyal</span>}
-        {!mingguan && boleh && (
+        {!mingguan && boleh && !belumDikunci && (
           <div className="flex gap-1" role="group" aria-label="Cara mengisi">
             {([[false, 'Satu tanggal'], [true, 'Banyak tanggal']] as const).map(([b, t]) => (
               <button key={t} type="button" aria-pressed={banyak === b} className={`seg-btn${banyak === b ? ' is-active' : ''}`} onClick={() => setBanyak(b)}>{t}</button>
@@ -145,12 +148,18 @@ export function HalamanHarian() {
         </div>
       ))}
 
-      {mingguan ? <DaftarMinggu proyekId={proyekId} boleh={boleh} /> : banyak && boleh ? <IsiBanyakTanggal proyekId={proyekId} sampai={hariIni} /> : (
+      {belumDikunci ? (
+        <div className="card space-y-2" role="status">
+          <p className="font-semibold">RAB belum dikunci</p>
+          <p className="text-sm">Laporan harian dan mingguan bisa diisi setelah RAB dikunci, supaya volume dan bobot pekerjaannya sudah pasti.</p>
+          <Link to={`/proyek/${proyekId}/rab`} className="btn btn-sm">Buka RAB</Link>
+        </div>
+      ) : mingguan ? <DaftarMinggu proyekId={proyekId} boleh={boleh} /> : banyak && boleh ? <IsiBanyakTanggal proyekId={proyekId} sampai={hariIni} /> : (
         <>
           {pita}
           <div className="grid gap-4 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_20rem] items-start">
             {boleh ? (
-              <FormHarian key={`${form.tanggal}-${form.salinDari ?? ''}-${form.n}`} proyekId={proyekId} namaProyek={proyek.nama_sekolah}
+              <FormHarian key={`${form.tanggal}-${form.salinDari ?? ''}-${form.n}`} proyekId={proyekId} namaProyek={proyek.nama_sekolah} mulaiProyek={proyek.tanggal_mulai}
                 tanggal={form.tanggal} salinDari={form.salinDari} data={data} logistik={logistik} item={itemHarian}
                 menu={(qR.data?.menu ?? []).map((m) => ({ id: m.id, nama: m.nama, urutan: m.urutan }))} pengunggah={pengguna?.id} riwayat={riwayat}
                 onGantiTanggal={setAktif} onSelesai={(h, t) => void selesai(h, t)} />

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { ambilSemua } from '../../lib/ambil-semua'
 import { supabase } from '../../lib/supabase'
 import type { Segmen } from './backup-core'
 
@@ -8,9 +9,11 @@ export interface SegmenDb extends Segmen { id: string; rab_item_id: string; jeni
 const nilai = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v))
 
 export async function ambilBackup(proyekId: string): Promise<SegmenDb[]> {
-  const r = await supabase.from('backup_segmen').select('id, rab_item_id, jenis, urutan, label, qty, p, l, t, koef, rumus').eq('proyek_id', proyekId).order('urutan')
-  if (r.error) throw new Error(r.error.message)
-  return ((r.data ?? []) as Record<string, unknown>[]).map((x) => ({
+  // Berhalaman: simpanBackup mengganti seluruh baris satu item, jadi daftar yang terpotong akan menghapus sisanya.
+  const rows = await ambilSemua<Record<string, unknown>>((a, z) =>
+    supabase.from('backup_segmen').select('id, rab_item_id, jenis, urutan, label, qty, p, l, t, koef, rumus').eq('proyek_id', proyekId)
+      .order('rab_item_id').order('jenis').order('urutan').order('id').range(a, z))
+  return rows.map((x) => ({
     id: String(x.id), rab_item_id: String(x.rab_item_id), jenis: x.jenis as JenisBackup, urutan: Number(x.urutan), label: String(x.label ?? ''),
     qty: nilai(x.qty), p: nilai(x.p), l: nilai(x.l), t: nilai(x.t), koef: nilai(x.koef), rumus: x.rumus == null ? null : String(x.rumus),
   }))

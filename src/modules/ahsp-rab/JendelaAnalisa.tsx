@@ -1,6 +1,7 @@
 // Jendela analisa harga satuan format A–F (A tenaga, B material, C alat, D, E overhead dan keuntungan, F): membuat analisa
 // custom tanpa meninggalkan RAB (disalin dari analisa yang mirip), atau membuat/mengubah analisa dari halaman Analisa.
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { InputRupiah } from '../../layout/InputRupiah'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
@@ -154,7 +155,7 @@ export function JendelaAnalisa(p: {
     if (baris.some((x) => x.sd?.id === sd.id)) { setDisentuh(true); setBaris((x) => x.filter((y) => y.kunci !== b.kunci)) }
     else ubahBaris(b.kunci, { sd, nama: sd.nama, satuan: sd.satuan, hargaTeks: '' })
   }
-  const tutup = () => { if (!terisi || window.confirm('Buang analisa yang sedang diisi?')) p.onTutup() }
+  const tutup = async () => { if (!terisi || await tanya('Buang analisa yang sedang diisi?')) p.onTutup() }
 
   async function simpan() {
     if (!siap || !custom) return
@@ -208,7 +209,7 @@ export function JendelaAnalisa(p: {
           <span className="badge info">Custom</span>
           <span className="mr-auto" style={{ color: 'var(--text-secondary)' }}>{salinan ? `Disalin dari ${salinan.kode} ${salinan.uraian}` : 'Mulai dari kosong'}</span>
           <button type="button" className="btn btn-sm" aria-expanded={cariContoh !== null} onClick={() => setCariContoh(cariContoh === null ? '' : null)}>{salinan ? 'Ganti contoh' : 'Salin dari contoh'}</button>
-          {salinan && <button type="button" className="btn btn-sm" onClick={() => { if (!disentuh || window.confirm('Buang isian analisa dan mulai dari kosong?')) mulaiKosong() }}>Mulai kosong</button>}
+          {salinan && <button type="button" className="btn btn-sm" onClick={async () => { if (!disentuh || await tanya('Buang isian analisa dan mulai dari kosong?')) mulaiKosong() }}>Mulai kosong</button>}
         </div>
       )}
       {cariContoh !== null && (
@@ -216,7 +217,7 @@ export function JendelaAnalisa(p: {
           <label className="label" htmlFor="an-contoh">Cari analisa untuk disalin</label>
           <input id="an-contoh" className="input" autoFocus autoComplete="off" value={cariContoh} onChange={(e) => setCariContoh(e.target.value)} />
           {(cariContoh.trim() ? cocokAhsp(p.contoh ?? [], cariContoh) : saranDariUraian(p.contoh ?? [], uraian)).map((a) => (
-            <button key={a.id} type="button" className="popover-pilihan" onClick={() => { if (!disentuh || window.confirm('Ganti isian analisa dengan contoh ini?')) { salin(a); setDisentuh(false) } }}>
+            <button key={a.id} type="button" className="popover-pilihan" onClick={async () => { if (!disentuh || await tanya('Ganti isian analisa dengan contoh ini?')) { salin(a); setDisentuh(false) } }}>
               <span className="grow">{a.uraian}</span><span className="popover-ket">{a.kode} / {satuanTampil(a.satuan)}</span>
             </button>
           ))}

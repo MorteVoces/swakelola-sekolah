@@ -1,6 +1,7 @@
 // Dokumen proyek: repositori berkas & gambar proyek (unggah banyak lewat popup, pindah kategori dengan seret), plus foto
 // eksterior per bangunan (tampak depan/belakang/kanan/kiri).
 import { useMemo, useState } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { GalatMuat } from '../../layout/GalatMuat'
@@ -196,7 +197,7 @@ export function HalamanDokumenProyek() {
   async function hapus(xs: BerkasProyek[]) {
     const bisa = xs.filter(bolehUbah)
     const lewat = xs.length - bisa.length
-    if (!window.confirm(xs.length === 1 ? `Hapus ${xs[0].nama}? Berkas tidak bisa dikembalikan.`
+    if (!await tanya(xs.length === 1 ? `Hapus ${xs[0].nama}? Berkas tidak bisa dikembalikan.`
       : `Hapus ${bisa.length} berkas? Berkas tidak bisa dikembalikan.${lewat ? ` ${lewat} berkas lain dilewati karena diunggah orang lain.` : ''}`)) return
     const h = await satuPerSatu(bisa, hapusBerkasProyek)
     if (h.gagal.length) setPesan([{ ok: false, teks: xs.length === 1 ? h.gagal[0].pesan : ringkasHasil(h, 'berkas') }])

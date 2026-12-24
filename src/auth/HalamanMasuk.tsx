@@ -68,6 +68,7 @@ export function HalamanMasuk() {
         <button type="submit" className="btn btn-primary w-full" disabled={proses || !online || !email || !sandi}>
           {proses ? 'Memproses…' : 'Masuk'}
         </button>
+        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Lupa kata sandi? Minta Team Leader memberi kata sandi sementara yang baru.</p>
       </form>
     </main>
   )

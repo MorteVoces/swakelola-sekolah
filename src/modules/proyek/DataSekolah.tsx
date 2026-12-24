@@ -1,6 +1,7 @@
 // Data sekolah: kartu Identitas, Alamat, Kontrak, dan tabel pejabat. Tiap kartu diubah dan disimpan sendiri;
 // yang belum lengkap ditandai supaya jelas apa yang masih kurang.
 import { useState, type FormEvent } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { PERAN_PEJABAT, type PeranPejabat } from '../../lib/db-types'
 import { formatRupiah, formatTanggal } from '../../lib/format'
 import { usePenjagaKeluar } from '../../lib/penjaga-keluar'
@@ -112,7 +113,7 @@ function FormKartu({ kartu, data, onSimpan, onTutup }: { kartu: KartuIsian; data
       </div>
       <div className="panel-kaki">
         <button type="button" className="btn ml-auto" disabled={s.proses}
-          onClick={() => { if (!berubah || window.confirm('Perubahan belum disimpan. Tutup form?')) onTutup() }}>Batal</button>
+          onClick={async () => { if (!berubah || await tanya('Perubahan belum disimpan. Tutup form?')) onTutup() }}>Batal</button>
         <button type="submit" className="btn btn-primary" disabled={s.proses}>{s.proses ? 'Menyimpan…' : 'Simpan'}</button>
       </div>
     </form>

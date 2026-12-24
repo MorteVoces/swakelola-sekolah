@@ -1,7 +1,7 @@
 // Data sekolah: identitas, alamat, kontrak, pejabat, kop surat (logo, instansi, kontak), dan tim. Tanda tangan pejabat basah.
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useSesi } from '../../auth/useSesi'
 import type { Proyek } from '../../lib/db-types'
 import { PanelPenugasan } from '../tim/PanelPenugasan'
@@ -10,7 +10,8 @@ import { useJabatan } from '../tim/useJabatan'
 import { GambarBerkas } from '../dokumen/GambarBerkas'
 import { JudulLipat, useLipat } from '../../layout/KartuLipat'
 import { DataSekolah, jumlahLengkap } from './DataSekolah'
-import { ambilProyek, keProyekInput, simpanProyek, useProyek } from './api'
+import { tanya } from '../../layout/Tanya'
+import { ambilProyek, arsipkanProyek, keProyekInput, simpanProyek, useProyek } from './api'
 import { gantiLogo, simpanKop } from './api-berkas'
 import { cekBerkasGambar, gabungKartu, type KartuData, type ProyekInput } from './proyek-core'
 
@@ -110,6 +111,29 @@ function PanelKop({ proyek, bisaUbah, segarkan }: { proyek: Proyek; bisaUbah: bo
   )
 }
 
+function PanelArsip({ proyek, segarkan }: { proyek: Proyek; segarkan: () => Promise<void> }) {
+  const navigate = useNavigate()
+  const [galat, setGalat] = useState<string | null>(null)
+  const arsip = !!proyek.diarsipkan_pada
+  const ubah = async () => {
+    if (!arsip && !await tanya(`Arsipkan ${proyek.nama_sekolah}? Proyek hilang dari daftar dan hitungan portofolio. Semua isinya tetap tersimpan dan bisa dikembalikan kapan saja.`)) return
+    setGalat(null)
+    try { await arsipkanProyek(proyek.id, !arsip); await segarkan(); if (!arsip) navigate('/') } catch (e) { setGalat(e instanceof Error ? e.message : 'Gagal menyimpan') }
+  }
+  return (
+    <section className="card space-y-2" aria-label="Arsip proyek">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="mr-auto min-w-0">
+          <h2 className="font-semibold">{arsip ? 'Proyek ini diarsipkan' : 'Arsipkan proyek'}</h2>
+          <p className="form-ket">{arsip ? 'Tidak tampil di daftar proyek. Isinya masih lengkap.' : 'Untuk proyek yang sudah selesai atau batal. Data tidak dihapus dan bisa dikembalikan dari daftar proyek.'}</p>
+        </div>
+        <button type="button" className="btn" onClick={() => void ubah()}>{arsip ? 'Kembalikan ke daftar' : 'Arsipkan'}</button>
+      </div>
+      {galat && <p className="field-error" role="alert">{galat}</p>}
+    </section>
+  )
+}
+
 export function HalamanInfoProyek() {
   const { id } = useParams()
   const { pengguna } = useSesi()
@@ -142,6 +166,7 @@ export function HalamanInfoProyek() {
       <DataSekolah data={data} bisaUbah={ubah} onSimpan={simpan} />
       <PanelKop proyek={proyek} bisaUbah={ubah} segarkan={segarkan} />
       <PanelPenugasan proyekId={proyek.id} bisaUbah={bisa(hak, 'atur_penugasan')} />
+      {hak.teamLeader && <PanelArsip proyek={proyek} segarkan={segarkan} />}
     </section>
   )
 }

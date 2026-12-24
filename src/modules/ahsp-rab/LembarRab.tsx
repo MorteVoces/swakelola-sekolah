@@ -3,6 +3,7 @@
 // No sebelum mengetik, dan bisa diganti nanti dari menu ⋮.
 // Aturan perubahan ada di lembar-core.ts, penyimpanan di useLembarRab.ts.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { ChevronDown, EllipsisVertical } from 'lucide-react'
@@ -157,7 +158,10 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
   useEffect(() => { urungRef.current = urungkan })
 
   const adaIsi = (b: BarisItem) => desDb(b.volume) !== 0n || b.ahsp_id !== null || !!b.harga_manual || dariBackup.has(b.id)
-  const aksiMenu = (id: string, a: AksiBaris) => {
+  /** Isi terbaru, dibaca setelah kotak konfirmasi ditutup. */
+  const lembarRef = useRef(lembar)
+  useEffect(() => { lembarRef.current = lembar })
+  const aksiMenu = async (id: string, a: AksiBaris) => {
     setMenu(null)
     const b = barisId(id)
     if (!b) return
@@ -167,8 +171,8 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
     if (a === 'hapus') {
       const n = isiBlok(lembar, id)
       const cadangan = b.jenis === 'item' && dariBackup.has(id) ? ' Hitungan backup volumenya ikut terhapus.' : ''
-      if (!window.confirm(n ? `Hapus "${nama}" beserta ${n} item di dalamnya?` : `Hapus "${nama}" dari RAB?${cadangan}`)) return
-      const u = hapusBaris(lembar, id)
+      if (!await tanya(n ? `Hapus "${nama}" beserta ${n} item di dalamnya?` : `Hapus "${nama}" dari RAB?${cadangan}`)) return
+      const u = hapusBaris(lembarRef.current, id)
       if (u) {
         terapkan(u)
         fokus(isiBangunan(u.lembar, bangunan).some((x) => x.jenis !== 'ruang' && x.id === u.fokus) ? sel(u.fokus!, 'uraian') : sel(BAWAH, 'uraian'))
@@ -181,17 +185,17 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
       if (u) { terapkan(u); fokus(sel(u.fokus ?? id, 'no')) }
       return
     }
-    if (b.jenis === 'item' && adaIsi(b) && !window.confirm(`Jadikan "${nama}" ${a.jadikan === 'sub' ? 'sub judul' : a.jadikan}? Volume dan analisanya dihapus.`)) return
-    const u = jadikan(lembar, id, a.jadikan)
+    if (b.jenis === 'item' && adaIsi(b) && !await tanya(`Jadikan "${nama}" ${a.jadikan === 'sub' ? 'sub judul' : a.jadikan}? Volume dan analisanya dihapus.`)) return
+    const u = jadikan(lembarRef.current, id, a.jadikan)
     if (u) { terapkan(u); fokus(u.fokus ? sel(u.fokus, 'uraian') : null) }
   }
 
-  const hapusTerpilih = (ids: string[]) => {
+  const hapusTerpilih = async (ids: string[]) => {
     const item = itemDalam(lembar, ids)
     const ikut = item.filter((id) => !ids.includes(id)).length
     const cadangan = item.some((id) => dariBackup.has(id)) ? ' Hitungan backup volumenya ikut terhapus.' : ''
-    if (!window.confirm(`Hapus ${ids.length} baris${ikut ? ` beserta ${ikut} item di dalamnya` : ''} dari RAB?${cadangan}`)) return
-    const u = hapusBanyakBaris(lembar, ids)
+    if (!await tanya(`Hapus ${ids.length} baris${ikut ? ` beserta ${ikut} item di dalamnya` : ''} dari RAB?${cadangan}`)) return
+    const u = hapusBanyakBaris(lembarRef.current, ids)
     if (!u) return
     terapkan(u)
     pilihan.kosongkan()

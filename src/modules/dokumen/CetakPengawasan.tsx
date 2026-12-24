@@ -16,7 +16,7 @@ import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { useFotoTanggal } from '../pengawasan/FotoTanggal'
 import { tanggalFoto } from '../pengawasan/galeri-grup-core'
 import { JENIS_TENAGA, JENIS_TENAGA_HARIAN, LABEL_TENAGA_HARIAN, mingguKe, rekapTenaga, rentangMinggu, type JenisTenaga } from '../pengawasan/progres-core'
-import { formatPersen, hariIniIso, num, rekapPerMenu, ringkasProgres as ringkasDasar, volumeKontrak, type Ringkasan } from '../pengawasan/ringkas'
+import { formatPersen, hariIniIso, itemPelaksanaan, num, rekapPerMenu, ringkasProgres as ringkasDasar, volumeKontrak, type Ringkasan } from '../pengawasan/ringkas'
 import { useCco } from '../cco/api-cco'
 import { useProyek } from '../proyek/api'
 import { tanggalSelesai } from '../proyek/proyek-core'
@@ -463,7 +463,7 @@ export function HalamanCetakKurvaS() {
         )
         if (klasik) {
           const perId = new Map(ring.item.map((i) => [i.id, i]))
-          const baris = susunHierarki(d.rab.menu, d.rab.item).flatMap((h) => h.kelompok.flatMap((k) => k.baris.map((it) => {
+          const baris = susunHierarki(d.rab.menu, itemPelaksanaan(d.rab, d.kontrak)).flatMap((h) => h.kelompok.flatMap((k) => k.baris.map((it) => {
             const r = perId.get(it.id)
             return { id: it.id, uraian: it.uraian, jumlah: Number(r?.jumlah ?? 0n), bobot: r?.bobot ?? 0, kelompok: `${h.menu.nama} · ${k.nama}` }
           })))

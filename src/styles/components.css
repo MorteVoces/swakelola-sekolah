@@ -827,3 +827,6 @@ body:has(.bar-simpan) { --naik-bilah: 72px; }
   .app-main .btn-icon { min-width: 40px; }
   .grup-form-kepala .form-ket { display: none; }
 }
+
+/* Teks sr-only (position: absolute) di dalam tabel yang digeser tidak ikut melebarkan halaman di HP */
+:where(.overflow-x-auto) { position: relative; }

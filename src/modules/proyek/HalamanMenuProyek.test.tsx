@@ -6,7 +6,7 @@ import { vi, type Mock } from 'vitest'
 import { HalamanMenuProyek } from './HalamanMenuProyek'
 import { HalamanInfoProyek } from './HalamanInfoProyek'
 import * as berkas from './api-berkas'
-import { simpanProyek } from './api'
+import { arsipkanProyek, simpanProyek } from './api'
 import { useSesi } from '../../auth/useSesi'
 
 const proyek = {
@@ -18,6 +18,7 @@ vi.mock('./api', async (asli) => ({
   ...(await asli<typeof import('./api')>()),
   ambilProyek: vi.fn(async () => ({ proyek: { ...proyek, provinsi: 'Diubah orang lain' }, pejabat: [{ id: 'j1', proyek_id: 'p1', peran: 'kepala_sekolah', nama: 'Hj. Nining', nip: null }] })),
   simpanProyek: vi.fn(async () => 'p1'),
+  arsipkanProyek: vi.fn(async () => undefined),
   useProyek: () => ({ isLoading: false, data: { proyek, pejabat: [{ id: 'j1', proyek_id: 'p1', peran: 'kepala_sekolah', nama: 'Hj. Nining', nip: null }] } }),
 }))
 const ringkasan = vi.hoisted(() => ({ data: undefined as unknown }))
@@ -137,7 +138,7 @@ test('grafik interaktif progres per menu di dashboard', () => {
     perMenu: [{ id: 'm1', nama: 'Ruang Kelas', progres: 75 }, { id: 'm2', nama: 'Toilet', progres: 0 }],
   }
   tampil(<HalamanMenuProyek />, '/proyek/p1', '/proyek/:id')
-  const g = screen.getByRole('figure', { name: 'Progres per ruang' })
+  const g = screen.getByRole('figure', { name: 'Progres per bangunan' })
   expect(within(g).getByRole('button', { name: 'Ruang Kelas: Realisasi 75%' })).toBeInTheDocument()
 })
 
@@ -168,4 +169,28 @@ test('Admin dengan Intip menyala bisa beralih ke ringkasan proyek (lihat saja)',
   await userEvent.click(screen.getByRole('button', { name: 'Ringkasan proyek' }))
   expect(screen.getByRole('heading', { name: 'Dashboard & Kurva-S' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Ringkasan admin' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('proyek yang belum mulai tidak disebut sesuai jadwal', () => {
+  ringkasan.data = {
+    ring: { rencana: [10, 20], realisasi: [0, 0], mingguSekarang: 0, rencanaSekarang: 0, progresFisik: 0, deviasi: 0, nMinggu: 2 },
+    dok: { persen: 0 }, kas: { masuk: 0, keluar: 0, saldo: 0 }, peringatan: [],
+  }
+  tampil(<HalamanMenuProyek />, '/proyek/p1', '/proyek/:id')
+  expect(screen.getByText('Belum mulai')).toBeInTheDocument()
+  expect(screen.queryByText('Sesuai / lebih cepat dari jadwal')).toBeNull()
+})
+
+test('mengarsipkan proyek: hanya Team Leader, setelah konfirmasi', async () => {
+  const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  tampil(<HalamanInfoProyek />, '/proyek/p1/info', '/proyek/:id/info')
+  await userEvent.click(screen.getByRole('button', { name: 'Arsipkan' }))
+  expect(arsipkanProyek).not.toHaveBeenCalled()
+  konfirmasi.mockReturnValue(true)
+  await userEvent.click(screen.getByRole('button', { name: 'Arsipkan' }))
+  await waitFor(() => expect(arsipkanProyek).toHaveBeenCalledWith('p1', true))
+  cleanup()
+  tampil(<HalamanInfoProyek />, '/proyek/p1/info', '/proyek/:id/info', false)
+  expect(screen.queryByRole('button', { name: 'Arsipkan' })).toBeNull()
+  konfirmasi.mockRestore()
 })

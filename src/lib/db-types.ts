@@ -29,6 +29,8 @@ export interface Pengguna {
 
 export interface Proyek {
   id: string
+  /** Terisi = diarsipkan: disembunyikan dari daftar proyek, isinya tetap. */
+  diarsipkan_pada?: string | null
   kantor_id: string
   nama_sekolah: string
   npsn: string
@@ -184,6 +186,8 @@ export interface RabItem {
   /** O&P (%) yang berlaku: dari AHSP selama draf, nilai beku setelah RAB disahkan (diisi ambilRab). */
   overhead_persen?: Numerik | null
   dibuat_oleh: string | null
+  /** Terisi = pekerjaan baru dari CCO yang disetujui, bukan bagian RAB awal. */
+  cco_item_id?: string | null
 }
 
 /** Baris view v_rab_komponen */

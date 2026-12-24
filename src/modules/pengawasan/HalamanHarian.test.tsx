@@ -165,3 +165,26 @@ test('laporan yang gagal terkirim baru dibuang setelah dikonfirmasi', async () =
   expect(screen.queryByText('Gagal terkirim')).toBeNull()
   tanya.mockRestore()
 })
+
+test('tanggal yang belum tiba atau sebelum proyek mulai ditolak di bawah field, hari di pita tidak bisa dipilih', async () => {
+  const { fireEvent } = await import('@testing-library/react')
+  tampil('/proyek/p1/harian')
+  const t = screen.getByLabelText(/^Tanggal/, { selector: 'input[type=date]' })
+  expect(t).toHaveValue('2026-08-12')
+  fireEvent.change(t, { target: { value: '2026-08-13' } })
+  expect(screen.getByText('Tanggal ini belum tiba')).toBeInTheDocument()
+  expect(t).toBeInvalid()
+  fireEvent.change(t, { target: { value: '2026-08-01' } })
+  expect(screen.getByText(/Tanggal ini sebelum proyek mulai/)).toBeInTheDocument()
+  fireEvent.change(t, { target: { value: '2026-08-10' } })
+  expect(t).toBeValid()
+  expect(t).toHaveValue('2026-08-10')
+})
+
+test('RAB yang belum dikunci: laporan belum bisa diisi, ada jalan ke RAB', () => {
+  rabUji.data = { item: [], proyek: { status_rab: 'draf' } }
+  tampil('/proyek/p1/harian')
+  expect(screen.getByText('RAB belum dikunci')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Buka RAB' })).toHaveAttribute('href', '/proyek/p1/rab')
+  expect(screen.queryByRole('button', { name: /Simpan/ })).toBeNull()
+})

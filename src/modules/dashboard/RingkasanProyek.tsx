@@ -3,25 +3,27 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import type { Proyek } from '../../lib/db-types'
 import { formatRupiah } from '../../lib/format'
+import { ambilSemua } from '../../lib/ambil-semua'
+import { antrePelan } from '../../lib/antre-pelan'
 import { supabase } from '../../lib/supabase'
 import { ambilRab } from '../ahsp-rab/api-rab'
 import { tahapRab } from '../ahsp-rab/status-rab-core'
 import { ambilCco } from '../cco/api-cco'
-import { ambilKeuangan } from '../keuangan/api-keuangan'
+import { ambilTransaksi } from '../keuangan/api-keuangan'
 import { ambilPengawasan } from '../pengawasan/api-pengawasan'
 import { formatPersen, hariIniIso, ringkasProgres, volumeKontrak } from '../pengawasan/ringkas'
 import { arusKas, peringatanProyek, progresPerMenu, statusDokumen } from './dashboard-core'
 import { tanggalSelesai } from '../proyek/proyek-core'
 
 async function ambilRingkasan(p: Proyek) {
-  const [rab, pg, keu, cco, foto] = await Promise.all([
-    ambilRab(p.id), ambilPengawasan(p.id), ambilKeuangan(p.id), ambilCco(p.id),
-    supabase.from('foto').select('tahap, diambil_pada').eq('proyek_id', p.id).then((r) => (r.data ?? []) as { tahap: string; diambil_pada: string | null }[]),
+  const [rab, pg, transaksi, cco, foto] = await Promise.all([
+    ambilRab(p.id), ambilPengawasan(p.id), ambilTransaksi(p.id), ambilCco(p.id),
+    ambilSemua<{ tahap: string; diambil_pada: string | null }>((a, z) => supabase.from('foto').select('tahap, diambil_pada').eq('proyek_id', p.id).order('id').range(a, z)),
   ])
   const ring = ringkasProgres(rab, pg, p, hariIniIso(), volumeKontrak(cco.cco, cco.item))
   const dok = statusDokumen({
     statusRab: p.status_rab, adaJadwal: pg.jadwal.length > 0, adaMc0: !!pg.mc0, jumlahHarian: pg.harian.length,
-    adaDanaMasuk: keu.transaksi.some((t) => t.jenis === 'masuk'), fotoTahap: [...new Set(foto.map((f) => f.tahap))],
+    adaDanaMasuk: transaksi.some((t) => t.jenis === 'masuk'), fotoTahap: [...new Set(foto.map((f) => f.tahap))],
     progresFisik: ring.progresFisik, ccoUsulan: cco.cco.filter((c) => c.status === 'usulan').length,
   })
   const hariIni = hariIniIso()
@@ -31,10 +33,12 @@ async function ambilRingkasan(p: Proyek) {
     harianTerakhir: pg.harian.map((h) => h.tanggal).filter((t) => t <= hariIni).sort().pop() ?? null,
     fotoTerakhir: foto.map((f) => String(f.diambil_pada ?? '').slice(0, 10)).filter((t) => t && t <= hariIni).sort().pop() ?? null,
   })]
-  return { ring, dok, kas: arusKas(keu.transaksi), peringatan, perMenu: progresPerMenu(rab.menu, ring.item), tanggalHarian: pg.harian.map((h) => h.tanggal) }
+  return { ring, dok, kas: arusKas(transaksi), peringatan, perMenu: progresPerMenu(rab.menu, ring.item), tanggalHarian: pg.harian.map((h) => h.tanggal) }
 }
 
-const opsiRingkasan = (p: Proyek) => ({ queryKey: ['ringkasan', p.id], queryFn: () => ambilRingkasan(p), staleTime: 60_000 })
+/** Satu ringkasan = belasan permintaan; dibatasi supaya halaman depan dengan puluhan sekolah tidak menyumbat koneksi HP. */
+const giliran = antrePelan(4)
+const opsiRingkasan = (p: Proyek) => ({ queryKey: ['ringkasan', p.id], queryFn: () => giliran(() => ambilRingkasan(p)), staleTime: 60_000, refetchOnWindowFocus: false })
 export const useRingkasanProyek = (p: Proyek) => useQuery(opsiRingkasan(p))
 
 function Batang({ persen, warna }: { persen: number; warna: string }) {
@@ -88,5 +92,9 @@ export function KartuRingkasanProyek({ proyek }: { proyek: Proyek }) {
 /** Ringkasan semua proyek (dipakai kartu angka & saringan daftar proyek). */
 export function useRingkasanSemua(proyek: Proyek[]) {
   const hasil = useQueries({ queries: proyek.map(opsiRingkasan) })
-  return new Map(proyek.flatMap((p, i) => (hasil[i]?.data ? [[p.id, hasil[i].data!] as const] : [])))
+  return {
+    ringkas: new Map(proyek.flatMap((p, i) => (hasil[i]?.data ? [[p.id, hasil[i].data!] as const] : []))),
+    /** Masih ada yang dimuat: angka gabungan belum boleh ditampilkan. */
+    memuat: hasil.some((h) => h.isPending),
+  }
 }

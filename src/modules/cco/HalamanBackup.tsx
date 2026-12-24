@@ -2,6 +2,7 @@
 // di kanan. Hasil ukur jadi usulan volume CCO; item yang belum diukur memakai volume kontrak.
 // Backup volume rencana (Perencana) ada di HalamanBackupRencana (kolom perhitungan berupa rumus).
 import { useMemo, useState } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft } from 'lucide-react'
@@ -15,7 +16,7 @@ import { useRab } from '../ahsp-rab/api-rab'
 import { daftarBangunan, isiBangunan, keLembar, susunTampilan } from '../ahsp-rab/lembar-core'
 import { TabBangunan } from '../ahsp-rab/TabBangunan'
 import { usePengawasan } from '../pengawasan/api-pengawasan'
-import { volumeKontrak } from '../pengawasan/ringkas'
+import { itemPelaksanaan, volumeItem, volumeKontrak } from '../pengawasan/ringkas'
 import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
@@ -59,14 +60,16 @@ export function HalamanBackup() {
   if (qP.isLoading || qR.isLoading || qB.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat backup volume" />
   if (!qP.data || !qR.data) return <GalatMuat teks="Backup volume tidak bisa dimuat." />
 
-  const items = qR.data.item
+  // Pekerjaan baru dari CCO juga diukur di lapangan
+  const items = itemPelaksanaan(qR.data, kontrak)
   const segmenItem = (id: string) => draf[id] ?? segmenServer(id)
-  const ukur = (i: { id: string; volume: string | number }) => {
-    const vk = kontrak.get(i.id) ?? Number(i.volume)
+  const itemPer = new Map(items.map((i) => [i.id, i]))
+  const ukur = (i: { id: string }) => {
+    const vk = volumeItem(itemPer.get(i.id)!, kontrak)
     const segs = segmenItem(i.id).filter(segmenBerisi).map(keSegmen)
     return { vk, hasil: volumeBackup(vk, segs), status: statusUkur(vk, segs) }
   }
-  const lembar = keLembar(qR.data)
+  const lembar = keLembar({ ...qR.data, item: items })
   const bangunan = daftarBangunan(lembar)
   const diminta = items.find((i) => i.id === sp.get('item'))
   const dibuka = bangunan.find((b) => b.id === (diminta?.menu_id ?? sp.get('tab'))) ?? bangunan[0]
@@ -148,8 +151,8 @@ export function HalamanBackup() {
             <p className="sel-ket">{dibuka?.nama} · volume kontrak <span className="num">{desimal(vk)}</span> {sat}</p>
           </div>
           {boleh && (
-            <button type="button" className="btn btn-sm" disabled={proses} onClick={() => {
-              if (segs.some(segmenBerisi) && !window.confirm('Ganti ukuran yang sudah diisi dengan ukuran dari RAB?')) return
+            <button type="button" className="btn btn-sm" disabled={proses} onClick={async () => {
+              if (segs.some(segmenBerisi) && !await tanya('Ganti ukuran yang sudah diisi dengan ukuran dari RAB?')) return
               setDraf({ ...draf, [aktif.id]: segmenDariRab(rencana.get(aktif.id) ?? [], vk).map(keDraf) })
             }}>Salin ukuran dari RAB</button>
           )}

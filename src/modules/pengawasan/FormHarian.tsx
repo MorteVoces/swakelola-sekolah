@@ -3,6 +3,7 @@
 // volume/persen hari ini per item RAB, dokumentasi foto, lalu Simpan / Simpan & kirim WA.
 // Tanggal baru terisi otomatis dari laporan sebelumnya; isian yang belum terkirim disimpan sebagai draf di HP.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { Link } from 'react-router-dom'
 import { GrupForm } from '../../layout/GrupForm'
 import { useLayarHp } from '../../layout/useLayarHp'
@@ -16,7 +17,8 @@ import {
 } from './harian-form-core'
 import { JENIS_TENAGA_HARIAN, LABEL_TENAGA_HARIAN, type JenisTenagaHarian } from './progres-core'
 import { RealisasiVolume } from './RealisasiVolume'
-import { formatPersen, num } from './ringkas'
+import { galatTanggal } from './harian-core'
+import { formatPersen, hariIniIso, num } from './ringkas'
 
 const CUACA: Cuaca[] = ['cerah', 'berawan', 'hujan', 'hujan_lebat']
 const WAKTU = [['cuaca_pagi', 'Pagi'], ['cuaca_siang', 'Siang'], ['cuaca_sore', 'Sore'], ['cuaca_malam', 'Malam']] as const
@@ -129,9 +131,11 @@ type TabHarian = 'progres' | 'detail' | 'foto' | 'riwayat'
 
 export type HasilHarian = 'terkirim' | 'antre' | 'dihapus'
 
-export function FormHarian({ proyekId, namaProyek, tanggal, salinDari, data, item, menu, logistik = [], pengunggah, riwayat, onGantiTanggal, onSelesai }: {
+export function FormHarian({ proyekId, namaProyek, mulaiProyek = null, tanggal, salinDari, data, item, menu, logistik = [], pengunggah, riwayat, onGantiTanggal, onSelesai }: {
   proyekId: string
   namaProyek: string
+  /** Tanggal mulai proyek; laporan sebelum tanggal ini ditolak. */
+  mulaiProyek?: string | null
   tanggal: string
   salinDari?: string
   data: DataPengawasan
@@ -171,7 +175,7 @@ export function FormHarian({ proyekId, namaProyek, tanggal, salinDari, data, ite
 
   // Draf di HP + jaga tutup tab selama ada isian yang belum terkirim.
   const kotor = potret(isi) !== dasar
-  usePenjagaKeluar(!proses && kotor)
+  usePenjagaKeluar(!proses && kotor, { pindah: false })
   const isiJson = JSON.stringify(isi)
   useEffect(() => {
     try {
@@ -182,6 +186,16 @@ export function FormHarian({ proyekId, namaProyek, tanggal, salinDari, data, ite
   const hapusDraf = (t = f.tanggal) => { try { localStorage.removeItem(kunciDraf(proyekId, t)) } catch { /* abaikan */ } }
 
   const tersimpan = data.harian.some((h) => h.id === f.id)
+  const hariIni = hariIniIso()
+  /** Tanggal yang diketik tapi tidak boleh dipakai; isian tetap milik tanggal terakhir yang sah. */
+  const [ketikTanggal, setKetikTanggal] = useState<string | null>(null)
+  // Laporan lama yang sudah tersimpan tetap bisa diperbaiki walau tanggalnya di luar batas
+  const salahTanggal = ketikTanggal !== null ? galatTanggal(ketikTanggal, { hariIni, mulai: mulaiProyek })
+    : tersimpan ? null : galatTanggal(f.tanggal, { hariIni, mulai: mulaiProyek })
+  const pilihTanggal = (t: string) => {
+    if (data.harian.some((h) => h.tanggal === t) || !galatTanggal(t, { hariIni, mulai: mulaiProyek })) { setKetikTanggal(null); gantiTanggal(t) }
+    else setKetikTanggal(t)
+  }
   const menuUrut = [...menu].sort((a, b) => a.urutan - b.urutan)
   const rows = useMemo(() => barisRealisasi(item, data.harian, data.kegiatan, f.id, f.tanggal), [item, data.harian, data.kegiatan, f.id, f.tanggal])
   const vNum = (id: string) => Number(angka(vol[id] ?? '') ?? 0)
@@ -211,15 +225,15 @@ export function FormHarian({ proyekId, namaProyek, tanggal, salinDari, data, ite
     }))
     setOtomatis(null)
   }
-  function buangDraf() {
-    if (!window.confirm(`Buang draf laporan ${formatTanggal(f.tanggal)}? Isian yang belum terkirim hilang dan tidak bisa dikembalikan.`)) return
+  async function buangDraf() {
+    if (!await tanya(`Buang draf laporan ${formatTanggal(f.tanggal)}? Isian yang belum terkirim hilang dan tidak bisa dikembalikan.`)) return
     const b = isiTanggal(proyekId, f.tanggal, data)
     hapusDraf(); setIsi(b.isi); setDasar(potret(b.isi)); setOtomatis(b.otomatis); setDipulihkan(false)
   }
 
   async function simpan(wa: boolean) {
     setGalat(null)
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.tanggal)) return setGalat('Tanggal wajib diisi')
+    if (salahTanggal) return setGalat(salahTanggal)
     if (status === 'sebagian' && !f.kendala.trim()) { setTab('detail'); return setGalat('Tulis alasan hambatan hari ini') }
     const salah = Object.entries(vol).filter(([, v]) => v.trim() && angka(v) === null)
     if (salah.length) setTab('progres')
@@ -259,7 +273,7 @@ export function FormHarian({ proyekId, namaProyek, tanggal, salinDari, data, ite
     }
   }
   async function hapus() {
-    if (!window.confirm(`Hapus laporan harian ${formatTanggal(f.tanggal)} beserta tenaga, alat, dan volume pekerjaannya? Tidak bisa dikembalikan.`)) return
+    if (!await tanya(`Hapus laporan harian ${formatTanggal(f.tanggal)} beserta tenaga, alat, dan volume pekerjaannya? Tidak bisa dikembalikan.`)) return
     setProses(true)
     try { await hapusHarian(f.id); hapusDraf(); onSelesai('dihapus', f.tanggal) }
     catch (e) { setGalat(e instanceof Error ? e.message : 'Gagal menghapus laporan') }
@@ -280,15 +294,17 @@ export function FormHarian({ proyekId, namaProyek, tanggal, salinDari, data, ite
           <div>
             <label className="label" htmlFor="hr-tanggal">Tanggal laporan</label>
             <div className="flex items-center gap-1">
-              <button type="button" className="btn btn-sm btn-icon" aria-label="Tanggal sebelumnya" onClick={() => gantiTanggal(geserTanggal(f.tanggal, -1))}>
+              <button type="button" className="btn btn-sm btn-icon" aria-label="Tanggal sebelumnya" disabled={!!mulaiProyek && f.tanggal <= mulaiProyek} onClick={() => pilihTanggal(geserTanggal(f.tanggal, -1))}>
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
               </button>
-              <input id="hr-tanggal" type="date" className="input" value={f.tanggal} onChange={(e) => gantiTanggal(e.target.value)} />
-              <button type="button" className="btn btn-sm btn-icon" aria-label="Tanggal berikutnya" onClick={() => gantiTanggal(geserTanggal(f.tanggal, 1))}>
+              <input id="hr-tanggal" type="date" className="input" value={ketikTanggal ?? f.tanggal} min={mulaiProyek ?? undefined} max={hariIni}
+                aria-invalid={!!salahTanggal || undefined} aria-describedby={salahTanggal ? 'hr-tanggal-galat' : undefined} onChange={(e) => pilihTanggal(e.target.value)} />
+              <button type="button" className="btn btn-sm btn-icon" aria-label="Tanggal berikutnya" disabled={f.tanggal >= hariIni} onClick={() => pilihTanggal(geserTanggal(f.tanggal, 1))}>
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
               </button>
             </div>
           </div>
+          {salahTanggal && <p id="hr-tanggal-galat" className="field-error w-full" role="alert">{salahTanggal}{mulaiProyek && salahTanggal.includes('sebelum') ? ` (${formatTanggal(mulaiProyek)})` : ''}</p>}
           {tersimpan ? <span className="badge ok">Laporan tersimpan</span> : <span className="badge">Laporan baru</span>}
         </div>
         {otomatis && (

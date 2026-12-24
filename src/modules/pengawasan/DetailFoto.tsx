@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { tanya } from '../../layout/Tanya'
 import type { Foto, RabItem, RabMenu } from '../../lib/db-types'
 import type { TagFoto } from './antrean-foto'
 import { useUrlTanda } from './api-foto'
@@ -100,7 +101,7 @@ export function DetailFoto({ foto, menu, item, namaPengunggah, bolehUbah, bolehH
             )}
             {bolehHapus && (
               <button type="button" className="btn ml-auto" disabled={proses}
-                onClick={() => { if (window.confirm('Hapus foto ini? Tindakan ini tidak bisa dibatalkan.')) void jalankan(onHapus) }}>Hapus foto</button>
+                onClick={async () => { if (await tanya('Hapus foto ini? Tindakan ini tidak bisa dibatalkan.')) void jalankan(onHapus) }}>Hapus foto</button>
             )}
           </div>
         )}

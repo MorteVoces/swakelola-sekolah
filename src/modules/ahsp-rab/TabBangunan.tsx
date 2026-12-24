@@ -1,6 +1,7 @@
 // Deretan tab bangunan di halaman RAB, seperti lembar di Excel: satu tab satu bangunan. Klik kanan atau tombol ⋮ di tab
 // aktif membuka menunya. Aturan perubahannya ada di lembar-core.ts.
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { EllipsisVertical, Plus } from 'lucide-react'
 import { KATEGORI_MENU, type KategoriMenu } from '../../lib/db-types'
 import { Dialog } from '../../layout/Dialog'
@@ -49,7 +50,7 @@ export function TabBangunan({ lembar, aktif, bolehUbah = false, kategoriBaru = t
     toast.tampilkan({ teks, aksi: { label: 'Urungkan', jalankan: () => urung.current() }, durasi: 6000 })
   }
   const catatanBackup = (id: string) => (isiBangunan(lembar, id).some((x) => dariBackup.has(x.id)) ? ' Hitungan backup volumenya ikut terhapus.' : '')
-  const jalankan = (a: Aksi, b: BarisRuang) => {
+  const jalankan = async (a: Aksi, b: BarisRuang) => {
     setMenu(null)
     if (a === 'tambah') return setDialog({ jenis: 'tambah' })
     if (a === 'nama' || a === 'samakan') return setDialog({ jenis: a, id: b.id })
@@ -64,7 +65,7 @@ export function TabBangunan({ lembar, aktif, bolehUbah = false, kategoriBaru = t
       return
     }
     const n = isiBlok(lembar, b.id)
-    if (!window.confirm(n ? `Hapus ${b.nama} beserta ${n} item di dalamnya?${catatanBackup(b.id)}` : `Hapus ${b.nama}?`)) return
+    if (!await tanya(n ? `Hapus ${b.nama} beserta ${n} item di dalamnya?${catatanBackup(b.id)}` : `Hapus ${b.nama}?`)) return
     const u = hapusBaris(lembar, b.id)
     const i = bangunan.findIndex((x) => x.id === b.id)
     if (u) berhasil(u, aktif === b.id ? (bangunan[i + 1] ?? bangunan[i - 1])?.id ?? null : aktif, `${b.nama} dihapus`)

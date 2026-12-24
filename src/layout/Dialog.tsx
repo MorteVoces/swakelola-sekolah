@@ -2,7 +2,12 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-export function Dialog({ judul, onTutup, lebar = 'max-w-3xl', children }: { judul: string; onTutup: () => void; lebar?: string; children: ReactNode }) {
+export function Dialog({ judul, onTutup, lebar = 'max-w-3xl', tanya = false, children }: {
+  judul: string; onTutup: () => void; lebar?: string
+  /** Kotak konfirmasi: tanpa tombol Tutup (isinya sudah punya Batal), tampil di atas dialog lain. */
+  tanya?: boolean
+  children: ReactNode
+}) {
   const kotak = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const sebelum = document.activeElement as HTMLElement | null
@@ -21,10 +26,10 @@ export function Dialog({ judul, onTutup, lebar = 'max-w-3xl', children }: { judu
   // Dirender di body: .card memakai backdrop-filter, yang mengurung elemen fixed di dalam kartu pemanggilnya.
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto p-4" style={{ background: 'var(--overlay)' }} onClick={(e) => { if (e.target === e.currentTarget) onTutup() }}>
-      <div ref={kotak} role="dialog" aria-modal="true" aria-label={judul} className={`card w-full ${lebar} space-y-3`} onKeyDown={tombol}>
+      <div ref={kotak} role={tanya ? 'alertdialog' : 'dialog'} aria-modal="true" aria-label={judul} className={`card w-full ${lebar} space-y-3`} onKeyDown={tombol}>
         <div className="flex items-center gap-2">
           <h2 className="font-semibold mr-auto">{judul}</h2>
-          <button type="button" className="btn btn-sm" onClick={onTutup}>Tutup</button>
+          {!tanya && <button type="button" className="btn btn-sm" onClick={onTutup}>Tutup</button>}
         </div>
         {children}
       </div>

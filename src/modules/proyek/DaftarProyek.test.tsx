@@ -1,5 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
 import { DaftarProyek } from './DaftarProyek'
@@ -10,17 +11,19 @@ vi.mock('../tim/useJabatan', () => ({ usePenugasanSaya: () => sesi.peta }))
 vi.mock('../pengawasan/KartuStorage', () => ({ KartuStorage: () => null }))
 const P = (id: string, nama: string, npsn: string, jenjang = 'SD', nilai = 300_000_000) =>
   ({ id, nama_sekolah: nama, npsn, jenjang, kabupaten: 'Kota Bogor', nilai_bantuan: nilai })
-vi.mock('./api', () => ({ useDaftarProyek: () => ({ isLoading: false, data: [
+const arsipkan = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
+vi.mock('./api', () => ({ arsipkanProyek: arsipkan, useDaftarProyek: () => ({ isLoading: false, data: [
+  { ...P('z', 'SD Negeri Arsip', '20210000', 'SD', 900_000_000), diarsipkan_pada: '2026-12-01T00:00:00Z' },
   P('a', 'SD Negeri Bantarjati 5', '20219105'), P('b', 'SD Negeri Cibuluh 1', '20219106'), P('c', 'SLB Negeri Bogor', '20219999', 'SLB', 400_000_000),
 ] }) }))
 const R = (progres: number, deviasi: number, peringatan: string[] = []) => ({ ring: { progresFisik: progres, deviasi, mingguSekarang: 3, rencanaSekarang: progres - deviasi }, dok: { persen: 50 }, kas: { masuk: 0, keluar: 0, saldo: 0 }, peringatan })
 const ringkasSemua = vi.hoisted(() => ({ lengkap: true }))
 vi.mock('../dashboard/RingkasanProyek', () => ({
-  useRingkasanSemua: () => new Map([['a', R(100, 0)], ...(ringkasSemua.lengkap ? [['b', R(40, -10.13, ['Terlambat 10,13%'])], ['c', R(10, 0)]] as const : [])]),
+  useRingkasanSemua: () => ({ memuat: !ringkasSemua.lengkap, ringkas: new Map([['a', R(100, 0)], ...(ringkasSemua.lengkap ? [['b', R(40, -10.13, ['Terlambat 10,13%'])], ['c', R(10, 0)]] as const : [])]) }),
   KartuRingkasanProyek: ({ proyek }: { proyek: { nama_sekolah: string } }) => <a href="#" className="list-row">{proyek.nama_sekolah}</a>,
 }))
 
-const tampil = () => render(<MemoryRouter><DaftarProyek /></MemoryRouter>)
+const tampil = () => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><DaftarProyek /></MemoryRouter></QueryClientProvider>)
 
 test('daftar proyek ala Rumpaka: satu kartu besar dengan judul, tombol proyek baru, dan empat kartu angka', () => {
   tampil()
@@ -93,4 +96,26 @@ test('perencana (bukan Team Leader) juga melihat tombol Proyek baru; pengawas sa
     tampil()
     expect(screen.queryByRole('link', { name: 'Proyek baru' })).toBeNull()
   } finally { sesi.tl = true; sesi.peta = new Map([['b', ['pengawas']], ['c', ['perencana']]]) }
+})
+
+test('angka gabungan menunggu semua proyek dimuat', () => {
+  ringkasSemua.lengkap = false
+  try {
+    tampil()
+    const angka = (judul: string) => screen.getByText(judul).closest('.card') as HTMLElement
+    expect(within(angka('Rata-rata realisasi fisik')).getByText('Memuat…')).toBeInTheDocument()
+    expect(within(angka('Status portofolio')).getByText('Memuat…')).toBeInTheDocument()
+    expect(screen.queryByRole('figure', { name: 'Realisasi pekerjaan per proyek' })).toBeNull()
+  } finally { ringkasSemua.lengkap = true }
+})
+
+test('proyek arsip terpisah dari daftar; hanya Team Leader yang bisa mengembalikan', async () => {
+  sesi.tl = true
+  tampil()
+  expect(screen.getByText('Arsip (1)')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Kembalikan SD Negeri Arsip', hidden: true }))
+  expect(arsipkan).toHaveBeenCalledWith('z', false)
+  cleanup()
+  sesi.tl = false
+  try { tampil(); expect(screen.queryByRole('button', { name: 'Kembalikan SD Negeri Arsip', hidden: true })).toBeNull() } finally { sesi.tl = true }
 })

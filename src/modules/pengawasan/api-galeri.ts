@@ -1,5 +1,6 @@
 // Smart Gallery: grup foto buatan sendiri dan pemindahan foto ke laporan harian / backup data.
 import { useQuery } from '@tanstack/react-query'
+import { ambilSemua } from '../../lib/ambil-semua'
 import { supabase } from '../../lib/supabase'
 
 export interface FotoGrup { id: string; proyek_id: string; nama: string; dibuat_pada: string }
@@ -10,11 +11,10 @@ export const useFotoGrup = (proyekId: string) => useQuery({
   queryFn: async () => {
     const [g, i] = await Promise.all([
       supabase.from('foto_grup').select('id, proyek_id, nama, dibuat_pada').eq('proyek_id', proyekId).order('dibuat_pada'),
-      supabase.from('foto_grup_isi').select('grup_id, foto_id').eq('proyek_id', proyekId),
+      ambilSemua<FotoGrupIsi>((a, z) => supabase.from('foto_grup_isi').select('grup_id, foto_id').eq('proyek_id', proyekId).order('grup_id').order('foto_id').range(a, z)),
     ])
     if (g.error) throw new Error(g.error.message)
-    if (i.error) throw new Error(i.error.message)
-    return { grup: (g.data ?? []) as FotoGrup[], isi: (i.data ?? []) as FotoGrupIsi[] }
+    return { grup: (g.data ?? []) as FotoGrup[], isi: i }
   },
 })
 

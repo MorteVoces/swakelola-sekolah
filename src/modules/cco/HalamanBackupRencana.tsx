@@ -1,6 +1,7 @@
 // Backup volume RAB (Perencana): kolom "Perhitungan" per item, diketik seperti rumus Excel (6,97 × 8,12 + 0,232 × 3,335),
 // bisa beberapa baris dan bisa memakai koefisien besi. Begitu disimpan, volume item RAB = jumlah semua barisnya. Tanpa foto.
 import { useMemo, useState } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { GalatMuat } from '../../layout/GalatMuat'
@@ -109,8 +110,8 @@ export function HalamanBackupRencana() {
   const isiHitung = (itemId: string) => { const b = barisItem(itemId); return b.length ? b : [BARIS_KOSONG] }
   const urut = tampil.flatMap(({ baris: b }) => (b.jenis === 'item' ? isiHitung(b.id).map((_, n) => `${b.id}|${n}`) : []))
   const pecah = (id: string) => { const [itemId, n] = id.split('|'); return { itemId, n: Number(n) } }
-  const hapusHitungan = (ids: string[], kosongkan: () => void) => {
-    if (ids.length > 1 && !window.confirm(`Hapus ${ids.length} baris perhitungan? Baru berlaku setelah disimpan.`)) return
+  const hapusHitungan = async (ids: string[], kosongkan: () => void) => {
+    if (ids.length > 1 && !await tanya(`Hapus ${ids.length} baris perhitungan? Baru berlaku setelah disimpan.`)) return
     kosongkan()
     const buang = new Set(ids)
     setDraf({ ...draf, ...Object.fromEntries([...new Set(ids.map((id) => pecah(id).itemId))].map((k) => [k, isiHitung(k).filter((_, n) => !buang.has(`${k}|${n}`))])) })
@@ -120,7 +121,7 @@ export function HalamanBackupRencana() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold mr-auto">Backup volume RAB</h1>
         <p className="form-ket w-full order-last">Digunakan untuk: mengisi volume semua pekerjaan di RAB, dengan rumus seperti lembar perhitungan volume di Excel.</p>
-        <Link to={`/proyek/${proyekId}/rab${dibuka ? `?tab=${dibuka.id}` : ''}`} onClick={(e) => { if (kotor.length && !window.confirm(`Volume ${kotor.length} item belum disimpan. Tinggalkan halaman ini?`)) e.preventDefault() }} className="btn btn-sm">Ke RAB</Link>
+        <Link to={`/proyek/${proyekId}/rab${dibuka ? `?tab=${dibuka.id}` : ''}`} className="btn btn-sm">Ke RAB</Link>
         {boleh && (
           <button type="button" className="btn btn-primary btn-sm" disabled={!kotor.length || proses} onClick={() => void simpan()}>
             {proses ? 'Menyimpan…' : `Simpan perubahan (${kotor.length} item)`}

@@ -10,6 +10,7 @@ vi.mock('./api', () => ({
   useAnggotaKantor: vi.fn(() => ({ data: [], isLoading: false, isError: false })),
   tambahAnggota: vi.fn(),
   setAktif: vi.fn(),
+  aturSandi: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('../../auth/useSesi', () => ({
   useSesi: () => ({ status: 'masuk', pengguna: { id: 'tl', team_leader: true, nama: 'TL' }, pesan: null, keluar: vi.fn() }),
@@ -42,4 +43,19 @@ test('pesan galat dari server ditampilkan', async () => {
   await u.type(screen.getByLabelText(/Kata sandi sementara/), 'rahasia123')
   await u.click(screen.getByRole('button', { name: 'Tambah anggota' }))
   expect(await screen.findByText('Email sudah terdaftar')).toBeInTheDocument()
+})
+
+test('Team Leader memberi kata sandi sementara baru; sesama Team Leader tidak bisa diatur', async () => {
+  ;(api.useAnggotaKantor as Mock).mockReturnValue({ isLoading: false, isError: false, data: [
+    { id: 'tl', nama: 'TL', email: 'tl@uji.id', team_leader: true, aktif: true }, { id: 'r', nama: 'Rina', email: 'r@uji.id', team_leader: false, aktif: true }] })
+  tampil()
+  expect(screen.queryByRole('button', { name: 'Atur kata sandi TL' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Atur kata sandi Rina' }))
+  await userEvent.type(screen.getByLabelText('Kata sandi sementara baru'), 'pendek')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan kata sandi' }))
+  expect(screen.getByText('Minimal 8 karakter')).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Kata sandi sementara baru'), '-jadi-panjang')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan kata sandi' }))
+  expect(api.aturSandi).toHaveBeenCalledWith('r', 'pendek-jadi-panjang')
+  expect(await screen.findByText(/Kata sandi Rina sudah diganti/)).toBeInTheDocument()
 })

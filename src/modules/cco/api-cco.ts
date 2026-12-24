@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { ambilSemua } from '../../lib/ambil-semua'
 import { supabase } from '../../lib/supabase'
 
 const cek = <T>(r: { data: T | null; error: { message: string } | null }): T => {
@@ -10,16 +11,18 @@ export interface Cco { id: string; proyek_id: string; nomor: string; tanggal: st
 export interface CcoItem {
   id: string; cco_id: string; proyek_id: string; rab_item_id: string | null; uraian: string; satuan: string
   volume_semula: number; volume_menjadi: number; harga_satuan: number
+  /** Bangunan tempat pekerjaan baru; kosong untuk perubahan volume item yang sudah ada. */
+  menu_id?: string | null
 }
 
 export async function ambilCco(proyekId: string): Promise<{ cco: Cco[]; item: CcoItem[] }> {
   const [c, i] = await Promise.all([
     supabase.from('cco').select('*').eq('proyek_id', proyekId).order('tanggal'),
-    supabase.from('cco_item').select('*').eq('proyek_id', proyekId).order('id'),
+    ambilSemua<CcoItem>((a, z) => supabase.from('cco_item').select('*').eq('proyek_id', proyekId).order('id').range(a, z)),
   ])
   return {
     cco: cek(c) as Cco[],
-    item: (cek(i) as CcoItem[]).map((x) => ({ ...x, volume_semula: Number(x.volume_semula), volume_menjadi: Number(x.volume_menjadi), harga_satuan: Number(x.harga_satuan) })),
+    item: i.map((x) => ({ ...x, volume_semula: Number(x.volume_semula), volume_menjadi: Number(x.volume_menjadi), harga_satuan: Number(x.harga_satuan) })),
   }
 }
 export const useCco = (proyekId: string) => useQuery({ queryKey: ['cco', proyekId], queryFn: () => ambilCco(proyekId) })

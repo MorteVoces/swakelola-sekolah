@@ -1,4 +1,5 @@
 import { aksiAda } from '../../layout/MenuAksi'
+import { tanya } from '../../layout/Tanya'
 import { PilihBaris } from '../../layout/PilihBaris'
 import { ringkasHasil, satuPerSatu } from '../../layout/pilih-baris-core'
 import { GalatMuat } from '../../layout/GalatMuat'
@@ -9,6 +10,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { usePanduan } from '../../layout/panduan'
+import { pindahMenghilangkanIsian, usePenjagaKeluar } from '../../lib/penjaga-keluar'
 import { useSesi } from '../../auth/useSesi'
 import { formatRupiah, formatTanggal, parseRupiah } from '../../lib/format'
 import { useProyek } from '../proyek/api'
@@ -21,7 +23,7 @@ import {
   tambahPekerja, tambahPelaksana, tambahTransport, useKeuangan, type DataKeuangan,
 } from './api-keuangan'
 import {
-  bukuKas, bukuPajak, jenisBukti, LABEL_KATEGORI_TRX, LABEL_PAJAK, sisaPlafon,
+  bukuKas, bukuPajak, jenisBukti, kekuranganSaldo, LABEL_KATEGORI_TRX, LABEL_PAJAK, SARINGAN_KOSONG, saringTrx, sisaPlafon,
   type JenisPajak, type JenisTrx, type Kas, type KategoriTrx,
 } from './keuangan-core'
 
@@ -63,6 +65,9 @@ export function HalamanKeuangan() {
       return false
     }
   }
+  const pilihTab = async (k: Tab) => {
+    if (k !== tab && (!pindahMenghilangkanIsian() || await tanya('Pindah tab? Isian yang belum disimpan akan hilang.', { ya: 'Pindah', bahaya: true }))) setTab(k)
+  }
   const tabs: [Tab, string][] = [['transaksi', 'Transaksi'], ['upah', 'Upah & HOK'], ['transport', 'Transport'],
     ...(boleh ? [['aktual', 'Aktual & plafon'] as [Tab, string]] : [])]
 
@@ -80,7 +85,7 @@ export function HalamanKeuangan() {
         <Kartu label="Pajak belum disetor" nilai={rp(pajak)} />
       </div>
       <div role="tablist" className="flex flex-wrap gap-2">
-        {tabs.map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={tab === k} className={`seg-btn${tab === k ? ' is-active' : ''}`} onClick={() => setTab(k)}>{l}</button>)}
+        {tabs.map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={tab === k} className={`seg-btn${tab === k ? ' is-active' : ''}`} onClick={() => void pilihTab(k)}>{l}</button>)}
       </div>
       {galat && <p className="field-error" role="alert">{galat}</p>}
       {tab === 'transaksi' && <TabTransaksi proyekId={proyekId} d={d} boleh={boleh} jalankan={jalankan} />}
@@ -109,8 +114,8 @@ type Jalankan = (f: () => Promise<unknown>) => Promise<boolean>
 
 /** Aksi hapus untuk baris yang dicentang, dipakai semua daftar di halaman ini. */
 const hapusBanyak = (sebutan: string, hapus: (id: string) => Promise<unknown>, jalankan: Jalankan) => (ids: string[]) => [{
-  label: 'Hapus', bahaya: true, jalankan: () => {
-    if (!window.confirm(`Hapus ${ids.length} ${sebutan}? Tidak bisa dikembalikan.`)) return
+  label: 'Hapus', bahaya: true, jalankan: async () => {
+    if (!await tanya(`Hapus ${ids.length} ${sebutan}? Tidak bisa dikembalikan.`)) return
     let hasil = ''
     void jalankan(async () => {
       const h = await satuPerSatu(ids, hapus)
@@ -120,17 +125,20 @@ const hapusBanyak = (sebutan: string, hapus: (id: string) => Promise<unknown>, j
     }).then(() => { if (hasil) void jalankan(() => Promise.reject(new Error(hasil))) })
   },
 }]
-const hapusSatu = (label: string, jalankan: () => void) => ({ label: 'Hapus', bahaya: true, jalankan: () => { if (window.confirm(`${label}?`)) jalankan() } })
+const hapusSatu = (label: string, jalankan: () => void) => ({ label: 'Hapus', bahaya: true, jalankan: async () => { if (await tanya(`${label}?`)) jalankan() } })
 
 function TombolHapus({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" className="btn btn-icon btn-ghost btn-danger" aria-label={label} onClick={() => { if (window.confirm(`${label}?`)) onClick() }}>
+    <button type="button" className="btn btn-icon btn-ghost btn-danger" aria-label={label} onClick={async () => { if (await tanya(`${label}?`)) onClick() }}>
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
     </button>
   )
 }
 
 // ---------- Transaksi ----------
+const PER_TAMPIL = 50
+const NAMA_KAS: Record<Kas, string> = { tunai: 'kas tunai', bank: 'bank' }
+
 function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: DataKeuangan; boleh: boolean; jalankan: Jalankan }) {
   // id dibuat di HP: kirim ulang setelah galat/ketuk dua kali memperbarui transaksi yang sama, tidak menggandakannya
   const kosong = () => ({ id: crypto.randomUUID() as string, tanggal: hariIniIso(), jenis: 'keluar' as JenisTrx, kas: 'tunai' as Kas, ke_kas: 'tunai' as Kas, kategori: 'bahan' as KategoriTrx, uraian: '', penerima: '', nominal: '', nomor_bukti: '', kode_rekening: '', kode_kegiatan: '', penerima_wakil: '', penerima_jabatan: '' })
@@ -140,9 +148,23 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
   const [proses, setProses] = useState(false)
   const [pajak, setPajak] = useState<{ jenis: JenisPajak; nominal: string; disetor_pada?: string | null }[]>([])
   const [galat, setGalat] = useState<string | null>(null)
-  const urut = [...d.transaksi].sort((a, b) => b.tanggal.localeCompare(a.tanggal))
-  const trxPer = new Map(urut.map((t) => [t.id, t]))
+  /** Isi form saat dibuka lewat Ubah; pembanding untuk "ada isian yang belum disimpan". */
+  const [asli, setAsli] = useState('')
+  const [saring, setSaring] = useState(SARINGAN_KOSONG)
+  const [batas, setBatas] = useState(PER_TAMPIL)
+  const semuaUrut = [...d.transaksi].sort((a, b) => b.tanggal.localeCompare(a.tanggal))
+  const cocok = saringTrx(semuaUrut, saring)
+  const urut = cocok.slice(0, batas)
+  const bulanAda = [...new Set(semuaUrut.map((t) => t.tanggal.slice(0, 7)))]
+  const kategoriAda = [...new Set(semuaUrut.map((t) => t.kategori))]
+  const disaring = JSON.stringify(saring) !== JSON.stringify(SARINGAN_KOSONG)
+  const ubahSaring = (x: Partial<typeof saring>) => { setSaring({ ...saring, ...x }); setBatas(PER_TAMPIL) }
+  const jumlahJenis = (j: JenisTrx) => cocok.filter((t) => t.jenis === j).reduce((s, t) => s + t.nominal, 0)
+  const trxPer = new Map(semuaUrut.map((t) => [t.id, t]))
   const sedangUbah = d.transaksi.some((t) => t.id === f.id)
+  const kotor = asli ? JSON.stringify([f, pajak]) !== asli : !!(f.uraian.trim() || f.penerima.trim() || f.nominal.trim() || pajak.length)
+  usePenjagaKeluar(kotor)
+  const kosongkan = (tanggal = hariIniIso()) => { setF({ ...kosong(), tanggal }); setPajak([]); setAsli(''); setGalat(null) }
 
   async function simpan() {
     setGalat(null)
@@ -151,6 +173,8 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
     const pj = pajak.map((p) => ({ jenis: p.jenis, nominal: parseRupiah(p.nominal) ?? 0, disetor_pada: p.disetor_pada ?? null }))
     if (pj.some((p) => p.nominal <= 0)) return setGalat('Nominal pajak harus diisi')
     if (f.jenis === 'pindah' && f.ke_kas === f.kas) return setGalat('Kas tujuan harus berbeda dengan kas asal')
+    const kurang = kekuranganSaldo(d.transaksi, d.pajak, { id: f.id, tanggal: f.tanggal, jenis: f.jenis, kas: f.kas, ke_kas: f.jenis === 'pindah' ? f.ke_kas : null, nominal: n }, f.jenis === 'keluar' ? pj : [])
+    if (kurang > 0 && !await tanya(`Saldo ${NAMA_KAS[f.kas]} kurang ${rp(kurang)}. Tetap catat? Periksa dulu apakah kasnya sudah benar atau ada dana masuk dan pindah buku yang belum dicatat.`, { ya: 'Tetap catat' })) return
     setProses(true)
     const ok = await jalankan(() => simpanTransaksi({
       id: f.id, proyek_id: proyekId, tanggal: f.tanggal, uraian: f.uraian.trim(), jenis: f.jenis, kas: f.kas,
@@ -166,15 +190,16 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
     setProses(false)
     if (!ok) return
     if (f.jenis === 'keluar' && !sedangUbah) panduan('transaksi-tersimpan', proyekId, f.id)
-    setF({ ...kosong(), tanggal: f.tanggal })
-    setPajak([])
+    kosongkan(f.tanggal)
   }
 
-  function ubah(t: DataKeuangan['transaksi'][number]) {
-    setF({ id: t.id, tanggal: t.tanggal, jenis: t.jenis, kas: t.kas, ke_kas: t.ke_kas ?? (t.kas === 'tunai' ? 'bank' : 'tunai'), kategori: t.kategori,
+  async function ubah(t: DataKeuangan['transaksi'][number]) {
+    if (kotor && !await tanya('Buka transaksi ini? Isian yang belum disimpan akan hilang.', { ya: 'Buka', bahaya: true })) return
+    const isi: ReturnType<typeof kosong> = { id: t.id, tanggal: t.tanggal, jenis: t.jenis, kas: t.kas, ke_kas: t.ke_kas ?? (t.kas === 'tunai' ? 'bank' : 'tunai'), kategori: t.kategori,
       uraian: t.uraian, penerima: t.penerima, nominal: t.nominal.toLocaleString('id-ID'), nomor_bukti: t.nomor_bukti,
-      kode_rekening: t.kode_rekening ?? '', kode_kegiatan: t.kode_kegiatan ?? '', penerima_wakil: t.penerima_wakil ?? '', penerima_jabatan: t.penerima_jabatan ?? '' })
-    setPajak(d.pajak.filter((p) => p.transaksi_id === t.id).map((p) => ({ jenis: p.jenis, nominal: p.nominal.toLocaleString('id-ID'), disetor_pada: p.disetor_pada })))
+      kode_rekening: t.kode_rekening ?? '', kode_kegiatan: t.kode_kegiatan ?? '', penerima_wakil: t.penerima_wakil ?? '', penerima_jabatan: t.penerima_jabatan ?? '' }
+    const pj = d.pajak.filter((p) => p.transaksi_id === t.id).map((p) => ({ jenis: p.jenis, nominal: p.nominal.toLocaleString('id-ID'), disetor_pada: p.disetor_pada }))
+    setF(isi); setPajak(pj); setAsli(JSON.stringify([isi, pj])); setGalat(null)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -258,17 +283,45 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
           )}
           {galat && <p className="field-error" role="alert">{galat}</p>}
           <div className="flex justify-end gap-2">
-            {sedangUbah && <button type="button" className="btn" onClick={() => { setF(kosong()); setPajak([]); setGalat(null) }}>Batal</button>}
+            {sedangUbah && <button type="button" className="btn" onClick={() => kosongkan()}>Batal</button>}
             <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void simpan()}>{proses ? 'Menyimpan…' : 'Simpan transaksi'}</button>
           </div>
         </div>
       )}
-      {urut.length === 0 ? <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Belum ada transaksi.</p> : (
+      {semuaUrut.length > 0 && (
+        <div className="card space-y-2" role="search" aria-label="Cari transaksi">
+          <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
+            <div className="col-span-2 sm:col-span-1"><Bidang id="sr-cari" label="Cari"><input id="sr-cari" type="search" className="input" placeholder="Uraian, toko, nomor, nominal" value={saring.cari} onChange={(e) => ubahSaring({ cari: e.target.value })} /></Bidang></div>
+            <Bidang id="sr-bulan" label="Bulan">
+              <select id="sr-bulan" className="input" value={saring.bulan} onChange={(e) => ubahSaring({ bulan: e.target.value })}>
+                <option value="">Semua bulan</option>
+                {bulanAda.map((b) => <option key={b} value={b}>{formatTanggal(`${b}-01`).replace(/^\S+ /, '')}</option>)}
+              </select>
+            </Bidang>
+            <Bidang id="sr-kategori" label="Kategori transaksi">
+              <select id="sr-kategori" className="input" value={saring.kategori} onChange={(e) => ubahSaring({ kategori: e.target.value as KategoriTrx | '' })}>
+                <option value="">Semua kategori</option>
+                {kategoriAda.map((k) => <option key={k} value={k}>{LABEL_KATEGORI_TRX[k]}</option>)}
+              </select>
+            </Bidang>
+            <Bidang id="sr-kas" label="Dari/ke kas">
+              <select id="sr-kas" className="input" value={saring.kas} onChange={(e) => ubahSaring({ kas: e.target.value as Kas | '' })}>
+                <option value="">Tunai dan bank</option><option value="tunai">Tunai</option><option value="bank">Bank</option>
+              </select>
+            </Bidang>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <p className="mr-auto" role="status"><span className="num">{cocok.length}</span> transaksi · masuk <span className="num">{rp(jumlahJenis('masuk'))}</span> · keluar <span className="num">{rp(jumlahJenis('keluar'))}</span></p>
+            {disaring && <button type="button" className="btn btn-sm btn-ghost" onClick={() => ubahSaring(SARINGAN_KOSONG)}>Hapus saringan</button>}
+          </div>
+        </div>
+      )}
+      {urut.length === 0 ? <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{semuaUrut.length ? 'Tidak ada transaksi yang cocok.' : 'Belum ada transaksi.'}</p> : (
       <PilihBaris urut={urut.map((t) => t.id)} sebutan="transaksi" label={(id) => `transaksi ${trxPer.get(id)!.uraian}`}
         aksi={(id) => {
           const t = trxPer.get(id)!
           const cetak = (apa: string) => () => navigate(`/proyek/${proyekId}/keuangan/cetak/${apa}/${id}`)
-          return aksiAda(boleh && { label: 'Ubah', jalankan: () => ubah(t) },
+          return aksiAda(boleh && { label: 'Ubah', jalankan: () => void ubah(t) },
             t.jenis === 'keluar' && { label: 'Cetak kuitansi', jalankan: cetak('kuitansi') }, t.jenis === 'keluar' && { label: `Cetak ${BUKTI[jenisBukti(t.nominal)]}`, jalankan: cetak('bukti') },
             t.jenis === 'masuk' && { label: 'Cetak surat dana masuk', jalankan: cetak('dana-masuk') }, boleh && hapusSatu(`Hapus transaksi ${t.uraian}`, () => void jalankan(() => hapusTransaksi(id))))
         }}
@@ -299,7 +352,7 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
               <span className="ml-auto flex gap-1">
                 {t.jenis === 'keluar' && <Link className="btn btn-sm btn-ghost" to={`/proyek/${proyekId}/keuangan/cetak/kuitansi/${t.id}`}>Kuitansi</Link>}
                 {t.jenis === 'keluar' && <Link className="btn btn-sm btn-ghost" to={`/proyek/${proyekId}/keuangan/cetak/bukti/${t.id}`}>Cetak {BUKTI[jenisBukti(t.nominal)]}</Link>}
-                {boleh && <button type="button" className="btn btn-sm btn-ghost" onClick={() => ubah(t)}>Ubah</button>}
+                {boleh && <button type="button" className="btn btn-sm btn-ghost" onClick={() => void ubah(t)}>Ubah</button>}
                 {t.jenis === 'masuk' && <Link className="btn btn-sm btn-ghost" to={`/proyek/${proyekId}/keuangan/cetak/dana-masuk/${t.id}`}>Surat dana masuk</Link>}
                 {boleh && <TombolHapus label={`Hapus transaksi ${t.uraian}`} onClick={() => void jalankan(() => hapusTransaksi(t.id))} />}
               </span>
@@ -307,6 +360,7 @@ function TabTransaksi({ proyekId, d, boleh, jalankan }: { proyekId: string; d: D
           </div>
         )
       })}
+      {cocok.length > batas && <div className="flex justify-center"><button type="button" className="btn" onClick={() => setBatas(batas + PER_TAMPIL)}>Tampilkan {Math.min(PER_TAMPIL, cocok.length - batas)} lagi</button></div>}
       </>)}
       </PilihBaris>
       )}

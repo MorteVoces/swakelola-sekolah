@@ -1,5 +1,6 @@
 // Proyek baru: hanya lima isian wajib. Alamat, kontrak, dan pejabat lain dilengkapi belakangan di Data sekolah.
 import { useState, type FormEvent } from 'react'
+import { tanya } from '../../layout/Tanya'
 import { flushSync } from 'react-dom'
 import { fokusGalat } from '../../lib/fokus-galat'
 import { usePenjagaKeluar } from '../../lib/penjaga-keluar'
@@ -51,7 +52,7 @@ export function FormProyekBaru({ onSimpan, onBatal }: { onSimpan: (i: ProyekInpu
       </div>
       {galatSimpan && <p className="field-error panel-isi" role="alert">{galatSimpan}</p>}
       <div className="panel-kaki">
-        <button type="button" className="btn ml-auto" onClick={() => { if (!berubah || window.confirm('Proyek belum dibuat. Tutup form?')) onBatal() }}>Batal</button>
+        <button type="button" className="btn ml-auto" onClick={async () => { if (!berubah || await tanya('Proyek belum dibuat. Tutup form?')) onBatal() }}>Batal</button>
         <button type="submit" className="btn btn-primary" disabled={proses}>{proses ? 'Menyimpan…' : 'Buat proyek'}</button>
       </div>
     </form>

@@ -40,9 +40,11 @@ test('I1: mode demo hanya berlaku di kantor demo', async () => {
   await db.sebagai(tl, `select demo_ganti_mode('pengawas')`)
 })
 
+const kunci = () => db.admin(`update proyek set status_rab = 'disahkan'`)
 const harian = (id: string, tanggal: string, catatan: string) => JSON.stringify({ id, proyek_id: p, tanggal, catatan, tenaga: [], alat: [], material: [], kegiatan: [] })
 
 test('I4: mengganti tanggal laporan memindahkan laporan itu; tanggal yang sudah punya laporan lain ditolak', async () => {
+  await kunci()
   const a = '11111111-1111-4111-8111-111111111111'
   const b = '22222222-2222-4222-8222-222222222222'
   await db.sebagai(pengawas, `select simpan_harian($1)`, [harian(a, '2026-08-05', 'A')])
@@ -54,6 +56,7 @@ test('I4: mengganti tanggal laporan memindahkan laporan itu; tanggal yang sudah 
 })
 
 test('I4: id baru untuk tanggal yang sudah punya laporan ditolak, bukan menimpa diam-diam', async () => {
+  await kunci()
   await db.sebagai(pengawas, `select simpan_harian($1)`, [harian('11111111-1111-4111-8111-111111111111', '2026-08-05', 'Pengawas 1')])
   await expect(db.sebagai(pengawas, `select simpan_harian($1)`, [harian('33333333-3333-4333-8333-333333333333', '2026-08-05', 'Pengawas 2')])).rejects.toThrow(/sudah ada laporan/i)
 })
@@ -70,7 +73,9 @@ test('I8: simpan_cco atomik — CCO dan itemnya tersimpan bersama', async () => 
 })
 
 test('I12: item RAB yang sudah punya realisasi harian tidak bisa dihapus; proyek tetap bisa dihapus', async () => {
+  await kunci()
   await db.sebagai(pengawas, `select simpan_harian($1)`, [JSON.stringify({ id: '11111111-1111-4111-8111-111111111111', proyek_id: p, tanggal: '2026-08-05', tenaga: [], alat: [], material: [], kegiatan: [{ rab_item_id: item, volume: '5' }] })])
+  await db.admin(`update proyek set status_rab = 'draf'`)
   await expect(db.admin(`delete from rab_item where id = $1`, [item])).rejects.toThrow(/foreign key/)
   await db.admin(`delete from proyek where id = $1`, [p])
 })

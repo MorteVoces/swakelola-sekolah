@@ -32,7 +32,11 @@ function tampil(jabatan: string[], path = '/proyek/p1/keuangan', pola = '/proyek
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[path]}><ToastProvider><Routes><Route path={pola} element={el} /></Routes></ToastProvider></MemoryRouter></QueryClientProvider>)
 }
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  // Kas tunai data contoh kosong, jadi pengeluaran tunai selalu ditanyakan dulu
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+})
 
 test('ringkasan saldo dihitung dari transaksi dan pajak', () => {
   tampil(['admin'])
@@ -187,4 +191,40 @@ test('tanpa hak kelola: klik kanan transaksi hanya cetak dan salin', () => {
   tampil(['pengawas'])
   fireEvent.contextMenu(screen.getByText('Semen 40 zak'))
   expect(screen.getAllByRole('menuitem').map((x) => x.textContent)).toEqual(['Cetak kuitansi', 'Cetak Nota', 'Pilih baris ini', 'Salin baris'])
+})
+
+test('pengeluaran melebihi saldo kas ditanyakan dulu; batal = tidak tersimpan', async () => {
+  ;(window.confirm as Mock).mockReturnValue(false)
+  tampil(['admin'])
+  await userEvent.type(screen.getByLabelText('Uraian'), 'Upah tukang')
+  await userEvent.type(screen.getByLabelText('Nominal (Rp)'), '1.000.000')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan transaksi' }))
+  expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Saldo kas tunai kurang Rp 1.000.000,00'))
+  expect(api.simpanTransaksi).not.toHaveBeenCalled()
+  // Dari bank saldonya cukup: langsung tersimpan
+  ;(window.confirm as Mock).mockClear()
+  await userEvent.selectOptions(screen.getByLabelText('Kas'), 'bank')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan transaksi' }))
+  await waitFor(() => expect(api.simpanTransaksi).toHaveBeenCalled())
+  expect(window.confirm).not.toHaveBeenCalled()
+})
+
+test('daftar transaksi bisa dicari dan disaring', async () => {
+  tampil(['admin'])
+  await userEvent.type(screen.getByLabelText('Cari'), 'semen')
+  expect(screen.getByText('Semen 40 zak')).toBeInTheDocument()
+  expect(screen.queryByText('Dana tahap 1')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Hapus saringan' }))
+  await userEvent.selectOptions(screen.getByLabelText('Kategori transaksi'), 'dana_masuk')
+  expect(screen.queryByText('Semen 40 zak')).toBeNull()
+  await userEvent.type(screen.getByLabelText('Cari'), 'xyz')
+  expect(screen.getByText('Tidak ada transaksi yang cocok.')).toBeInTheDocument()
+})
+
+test('pindah tab dengan isian belum disimpan ditanyakan dulu', async () => {
+  ;(window.confirm as Mock).mockReturnValue(false)
+  tampil(['admin'])
+  await userEvent.type(screen.getByLabelText('Uraian'), 'Besi')
+  await userEvent.click(screen.getByRole('tab', { name: 'Transport' }))
+  expect(screen.getByLabelText('Uraian')).toHaveValue('Besi')
 })
