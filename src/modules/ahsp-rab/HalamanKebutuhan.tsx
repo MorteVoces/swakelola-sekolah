@@ -38,7 +38,8 @@ export function HalamanKebutuhan() {
         <article key={g.jenis} className="card space-y-2">
           <h2 className="font-semibold">{JUDUL_JENIS[g.jenis]}</h2>
           <Gulir label={`${JUDUL_JENIS[g.jenis]}, geser ke samping`}>
-            <table className="tabel tabel-rupiah w-full text-sm">
+            {/* Lebar minimum: di HP tabel digeser ke samping, bukan uraian dipatah per huruf */}
+            <table className="tabel tabel-rupiah w-full text-sm" style={{ minWidth: '42rem' }}>
               <thead>
                 <tr>
                   <th scope="col">Kode</th><th scope="col" className="kiri">Uraian</th><th scope="col">Satuan</th>

@@ -1,4 +1,4 @@
-import { formatRupiah, formatTanggal, parseRupiah, angkaRupiah, satuanTampil } from './format'
+import { formatRupiah, formatTanggal, formatTanggalPendek, parseRupiah, angkaRupiah, satuanTampil } from './format'
 
 test('formatRupiah memakai titik ribuan', () => {
   expect(formatRupiah(392426700)).toBe('Rp 392.426.700,00')
@@ -30,4 +30,10 @@ test('rupiah di sel tabel tanpa Rp dan lengkap dengan sen; kosong jadi tanda pis
 
 test('satuan tampil dengan pangkat, satuan lain apa adanya', () => {
   expect(['m2', 'M3', 'm1', "m'", 'm', 'kg', 'm²', 'bh'].map(satuanTampil)).toEqual(['m²', 'm³', 'm¹', 'm¹', 'm', 'kg', 'm²', 'bh'])
+})
+
+test('formatTanggalPendek: bulan disingkat untuk kolom sempit di HP', () => {
+  expect(formatTanggalPendek('2026-11-30')).toBe('30 Nov 2026')
+  expect(formatTanggalPendek('2026-08-03T10:00:00Z')).toBe('3 Agu 2026')
+  expect(formatTanggalPendek('2026-12-24')).toBe('24 Des 2026')
 })

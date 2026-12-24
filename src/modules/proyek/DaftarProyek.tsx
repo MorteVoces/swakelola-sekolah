@@ -11,6 +11,7 @@ import { KartuRingkasanProyek, useRingkasanSemua } from '../dashboard/RingkasanP
 import { useTimSemua } from '../kendali/api-kendali'
 import { KendaliBeranda } from '../kendali/KendaliBeranda'
 import { KartuStorage } from '../pengawasan/KartuStorage'
+import { namaPendekSekolah } from './proyek-core'
 import { GrafikBatang } from '../../lib/GrafikBatang'
 import { formatPersen, hariIniIso } from '../pengawasan/ringkas'
 import { arsipkanProyek, useDaftarProyek } from './api'
@@ -99,7 +100,7 @@ export function DaftarProyek() {
         return (
           <div className="card space-y-2">
             <h2 className="font-semibold">Realisasi pekerjaan per proyek</h2>
-            <GrafikBatang judul="Realisasi pekerjaan per proyek" maks={100} kategori={ada.map((p) => p.nama_sekolah)} format={formatPersen}
+            <GrafikBatang judul="Realisasi pekerjaan per proyek" maks={100} kategori={ada.map((p) => p.nama_sekolah)} labelSumbu={namaPendekSekolah} format={formatPersen}
               ke={(i) => `/proyek/${ada[i].id}`}
               seri={[
                 { nama: 'Rencana', nilai: ada.map((p) => ringkas.get(p.id)!.ring.rencanaSekarang ?? 0), warna: 'utama', garis: true },

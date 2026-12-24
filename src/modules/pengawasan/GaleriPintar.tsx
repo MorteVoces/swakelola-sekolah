@@ -132,10 +132,14 @@ export function GaleriPintar(p: {
           target((ids) => void jalankan(() => masukGrup(p.proyekId, g.id, ids), `${ids.length} foto masuk grup ${g.nama}.`))))}
         {p.boleh && tombolNav('+ Grup baru', false, () => setGrupBaru(true))}
         {p.boleh && (
-          <div className="hidden space-y-1 lg:block">
+          <div className="hidden lg:flex lg:flex-col lg:gap-1">
             <p className="label pt-2">Kirim foto ke sini</p>
             <p className="form-ket">Seret foto ke sini, atau centang lalu tap tujuannya.</p>
-            {TUJUAN.map((t) => tombolNav(t.teks, false, () => kirimKe(t.jenis, terpilih), { disabled: !terpilih.length && !seret, ...target((ids) => kirimKe(t.jenis, ids)) }))}
+            {/* Satu tujuan per baris, berbentuk kotak tujuan seret (tidak lagi mengalir dua per baris) */}
+            {TUJUAN.map((t) => (
+              <button key={t.jenis} type="button" className="btn btn-sm zona-kirim" onClick={() => kirimKe(t.jenis, terpilih)}
+                disabled={!terpilih.length && !seret} {...target((ids) => kirimKe(t.jenis, ids))}>{t.teks}</button>
+            ))}
           </div>
         )}
       </nav>

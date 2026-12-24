@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Activity, CalendarClock, TrendingUp, Users, type LucideIcon } from 'lucide-react'
 import { useSesi } from '../../auth/useSesi'
 import type { Proyek } from '../../lib/db-types'
-import { formatRupiah, formatTanggal } from '../../lib/format'
+import { formatRupiah, formatTanggal, formatTanggalPendek } from '../../lib/format'
 import { useRingkasanProyek } from '../dashboard/RingkasanProyek'
 import { LABEL_CUACA, usePengawasan } from '../pengawasan/api-pengawasan'
 import { KurvaS } from '../pengawasan/KurvaS'
@@ -54,12 +54,14 @@ function Riwayat({ proyekId, boleh }: { proyekId: string; boleh: boolean }) {
       {!q.data ? <Kerangka /> : urut.length === 0 ? <Ket>Belum ada laporan harian.</Ket> : (
         <div className="overflow-x-auto">
           <table className="tabel w-full text-sm">
-            <thead><tr><th>Tanggal</th><th>Tenaga</th><th>Cuaca pagi</th><th>Catatan</th></tr></thead>
+            <thead><tr><th>Tanggal</th><th>Tenaga</th><th className="hidden sm:table-cell">Cuaca pagi</th><th>Catatan</th></tr></thead>
             <tbody>{urut.map((h) => (
               <tr key={h.id}>
-                <td><Link to={`/proyek/${proyekId}/harian?tanggal=${h.tanggal}`} className="font-medium">{formatTanggal(h.tanggal)}</Link></td>
-                <td className="num">{tenaga(h.id)} orang</td>
-                <td>{h.cuaca_pagi ? LABEL_CUACA[h.cuaca_pagi] : '-'}</td>
+                {/* HP: tanggal singkat dan kolom cuaca disembunyikan supaya catatan tidak terhimpit jadi satu kata per baris */}
+                <td className="whitespace-nowrap"><Link to={`/proyek/${proyekId}/harian?tanggal=${h.tanggal}`} className="font-medium" aria-label={formatTanggal(h.tanggal)}>
+                  <span className="sm:hidden" aria-hidden="true">{formatTanggalPendek(h.tanggal)}</span><span className="hidden sm:inline">{formatTanggal(h.tanggal)}</span></Link></td>
+                <td className="num whitespace-nowrap">{tenaga(h.id)} orang</td>
+                <td className="hidden sm:table-cell">{h.cuaca_pagi ? LABEL_CUACA[h.cuaca_pagi] : '-'}</td>
                 <td style={{ overflowWrap: 'anywhere' }}>{h.catatan || '-'}</td>
               </tr>
             ))}</tbody>

@@ -38,3 +38,10 @@ export function formatTanggal(iso: string): string {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
   return `${d} ${BULAN[m - 1]} ${y}`
 }
+
+const BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+/** "30 Nov 2026": untuk kolom tanggal yang sempit di HP. */
+export function formatTanggalPendek(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
+  return `${d} ${BULAN_PENDEK[m - 1]} ${y}`
+}

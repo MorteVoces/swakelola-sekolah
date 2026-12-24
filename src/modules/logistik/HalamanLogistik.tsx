@@ -121,7 +121,7 @@ export function HalamanLogistik() {
       {boleh && (
         <div id="lg-form" className="card space-y-3">
         <h2 className="font-semibold">{ubahId ? 'Ubah mutasi' : 'Catat mutasi material'}</h2>
-        <div className="grid gap-3 grid-cols-2 sm:grid-cols-6 items-end">
+        <div className="grid gap-3 grid-cols-2 md:grid-cols-4 xl:grid-cols-6 items-end">
           <div><label className="label" htmlFor="lg-tanggal">Tanggal</label>
             <input id="lg-tanggal" type="date" className="input" value={f.tanggal} onChange={(e) => setF({ ...f, tanggal: e.target.value })} /></div>
           <div><label className="label" htmlFor="lg-jenis">Mutasi</label>
@@ -140,7 +140,7 @@ export function HalamanLogistik() {
             <div><label className="label" htmlFor="lg-bpb">No. BPB</label>
               <input id="lg-bpb" className="input" value={bpb} onChange={(e) => setF({ ...f, bpb: e.target.value })} /></div>
           )}
-          <div className={`col-span-2 ${f.jenis === 'masuk' ? 'sm:col-span-5' : 'sm:col-span-6'}`}><label className="label" htmlFor="lg-ket">Keterangan</label>
+          <div className={`col-span-2 md:col-span-4 ${f.jenis === 'masuk' ? 'xl:col-span-5' : 'xl:col-span-6'}`}><label className="label" htmlFor="lg-ket">Keterangan</label>
             <input id="lg-ket" className="input" value={f.keterangan} placeholder={f.jenis === 'keluar' ? 'Dipakai untuk pekerjaan …' : 'Dari toko …'} onChange={(e) => setF({ ...f, keterangan: e.target.value })} /></div>
         </div>
           <div className="flex justify-end gap-2">

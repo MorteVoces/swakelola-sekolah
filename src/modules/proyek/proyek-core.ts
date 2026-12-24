@@ -151,3 +151,9 @@ export function cekBerkasGambar(f: Pick<File, 'type' | 'size'>): string | null {
 export function pathBerkas(proyekId: string, jenis: 'logo', tipe: string): string {
   return `${proyekId}/${jenis}-${crypto.randomUUID()}.${EKSTENSI_GAMBAR[tipe] ?? 'png'}`
 }
+
+/** Nama sekolah tanpa awalan jenisnya ("SD Negeri Bantarjati 5" → "Bantarjati 5"), untuk label batang grafik yang sempit. */
+export function namaPendekSekolah(nama: string): string {
+  const sisa = nama.replace(/^\s*(SDN|SMPN|SMAN|SMKN|SD|SMP|SMA|SMK|SLB|TK|PAUD|MI|MTs|MA)(\s+Negeri)?\s+/i, '').trim()
+  return sisa && !/^negeri$/i.test(sisa) ? sisa : nama
+}

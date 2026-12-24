@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 const WARNA = { utama: 'var(--accent-primary)', kedua: 'var(--accent-line)', banding: 'var(--realisasi)', bahaya: 'var(--danger)' } as const
 export interface SeriBatang { nama: string; nilai: number[]; warna: keyof typeof WARNA; /** Batang bergaris tepi, supaya dua seri beda bentuk dan bukan cuma beda warna. */ garis?: boolean }
 
-export function GrafikBatang({ judul, kategori, seri, format, ke, tinggi = 160, maks: maksTetap }: {
+export function GrafikBatang({ judul, kategori, seri, format, ke, tinggi = 160, maks: maksTetap, labelSumbu }: {
   judul: string
   kategori: string[]
   seri: SeriBatang[]
@@ -16,6 +16,8 @@ export function GrafikBatang({ judul, kategori, seri, format, ke, tinggi = 160, 
   tinggi?: number
   /** Skala tetap (mis. 100 untuk persen); bawaan: nilai terbesar yang tampil. */
   maks?: number
+  /** Label pendek di bawah batang (mis. nama sekolah tanpa "SD Negeri"); nama lengkap tetap di rincian. */
+  labelSumbu?: (k: string) => string
 }) {
   const [sembunyi, setSembunyi] = useState<Set<string>>(new Set())
   const [aktif, setAktif] = useState<number | null>(null)
@@ -32,7 +34,7 @@ export function GrafikBatang({ judul, kategori, seri, format, ke, tinggi = 160, 
   const W = 40
   return (
     <figure aria-label={judul} className="space-y-2" style={{ margin: 0 }}>
-      <div className="flex items-end gap-1 overflow-x-auto pb-1" style={{ minHeight: tinggi + 24 }} onMouseLeave={() => setAktif(null)}>
+      <div className="flex items-end gap-1 overflow-x-auto pb-1" style={{ minHeight: tinggi + 36 }} onMouseLeave={() => setAktif(null)}>
         <span className="text-xs self-start num" style={{ color: 'var(--text-muted)', minWidth: 'max-content' }} aria-hidden="true">{format(maks)}</span>
         {kategori.map((k, i) => {
           const label = `${k}: ${rincian(i).join(', ')}`
@@ -48,7 +50,7 @@ export function GrafikBatang({ judul, kategori, seri, format, ke, tinggi = 160, 
                     opacity={aktif === null || aktif === i ? 1 : 0.45} />
                 })}
               </svg>
-              <span className="block truncate text-center text-xs" style={{ color: 'var(--text-secondary)' }}>{k}</span>
+              <span className="block line-clamp-2 break-words text-center text-xs leading-tight" title={k} style={{ color: 'var(--text-secondary)' }}>{labelSumbu ? labelSumbu(k) : k}</span>
             </>
           )
           const umum = {

@@ -44,3 +44,18 @@ test('skala tetap (mis. persen 0–100) bila maks diberikan', () => {
   render(<MemoryRouter><GrafikBatang judul="Progres" kategori={['A']} maks={100} tinggi={100} format={(n) => `${n}%`} seri={[{ nama: 'Realisasi', nilai: [50], warna: 'utama' }]} /></MemoryRouter>)
   expect(Number(document.querySelector('rect[data-seri]')!.getAttribute('height'))).toBeCloseTo(48, 0)
 })
+
+test('label sumbu bisa dipendekkan dan boleh dua baris; nama lengkap tetap di label aksesibel dan rincian', () => {
+  render(
+    <MemoryRouter>
+      <GrafikBatang judul="Realisasi" kategori={['SD Negeri Bantarjati 5', 'SD Negeri Cibuluh 1']} format={(n) => `${n}%`} maks={100}
+        labelSumbu={(k) => k.replace('SD Negeri ', '')} seri={[{ nama: 'Realisasi', nilai: [40, 60], warna: 'utama' }]} />
+    </MemoryRouter>,
+  )
+  const g = screen.getByRole('figure', { name: 'Realisasi' })
+  const kolom = within(g).getByRole('button', { name: 'SD Negeri Bantarjati 5: Realisasi 40%' })
+  const label = within(kolom).getByText('Bantarjati 5')
+  expect(label).toHaveAttribute('title', 'SD Negeri Bantarjati 5')
+  expect(label.className).toContain('line-clamp-2')
+  expect(label.className).not.toContain('truncate')
+})

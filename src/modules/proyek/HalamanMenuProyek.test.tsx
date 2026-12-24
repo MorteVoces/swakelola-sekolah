@@ -69,7 +69,7 @@ test('membuka proyek menampilkan Dashboard & Kurva-S ala Rumpaka, bukan formulir
   expect(within(kartu('Keuangan proyek')).getByText('Rp 60.000.000,00')).toBeInTheDocument()
   expect(within(kartu('Keuangan proyek')).getByText('Terlambat 4,5%')).toBeInTheDocument()
   const riwayat = kartu('Riwayat laporan harian')
-  expect(within(riwayat).getAllByRole('row').slice(1).map((r) => r.querySelector('td')?.textContent)).toEqual(
+  expect(within(riwayat).getAllByRole('row').slice(1).map((r) => r.querySelector('td a')?.getAttribute('aria-label'))).toEqual(
     ['7 September 2026', '6 September 2026', '5 September 2026', '4 September 2026', '3 September 2026'])
   expect(within(riwayat).getAllByRole('row')[1]).toHaveTextContent('10 orang')
   expect(within(riwayat).getByRole('link', { name: 'Laporan baru' })).toHaveAttribute('href', '/proyek/p1/harian?isi=hari-ini')

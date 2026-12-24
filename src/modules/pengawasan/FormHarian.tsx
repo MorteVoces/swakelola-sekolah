@@ -330,9 +330,10 @@ export function FormHarian({ proyekId, namaProyek, mulaiProyek = null, tanggal, 
       )}
 
       {lihat('detail') && <>
-      <div className="grid gap-4 grid-cols-[minmax(0,1fr)] xl:grid-cols-3 items-start">
+      {/* Tiga kolom hanya di layar sangat lebar; di laptop kartu terlalu sempit (teks dan isian berdesakan) */}
+      <div className="grid gap-4 grid-cols-[minmax(0,1fr)] md:grid-cols-2 2xl:grid-cols-3 items-start">
         <GrupForm judul="1. Tenaga kerja" kegunaan={`mencatat jumlah orang per keahlian yang bekerja hari ini (total ${totalOrang} orang).`}>
-          <div className="grid gap-2 grid-cols-1 min-[360px]:grid-cols-2 xl:grid-cols-1">
+          <div className="grid gap-2 grid-cols-1 min-[360px]:grid-cols-2 2xl:grid-cols-1">
             {f.tenaga.map((t) => <Stepper key={t.jenis} id={`hr-t-${t.jenis}`} label={LABEL_TENAGA_HARIAN[t.jenis]} nilai={t.jumlah} onUbah={(n) => ubahTenaga(t.jenis, n)} />)}
           </div>
         </GrupForm>

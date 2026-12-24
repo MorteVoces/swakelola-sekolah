@@ -1,4 +1,4 @@
-import { cekBerkasGambar, durasiDariTanggal, gabungKartu, galatKartu, kekuranganKartu, LABEL_PERAN, pathBerkas, proyekInputKosong, tanggalSelesai, validasiProyek, type ProyekInput } from './proyek-core'
+import { cekBerkasGambar, namaPendekSekolah, durasiDariTanggal, gabungKartu, galatKartu, kekuranganKartu, LABEL_PERAN, pathBerkas, proyekInputKosong, tanggalSelesai, validasiProyek, type ProyekInput } from './proyek-core'
 
 const valid = (o: Partial<ProyekInput> = {}): ProyekInput => {
   const i = proyekInputKosong()
@@ -111,4 +111,19 @@ test('galat kartu hanya milik kartu itu', () => {
   expect(Object.keys(galatKartu(i, 'kontrak'))).toEqual(['durasi_hari'])
   i.pejabat.kepala_sekolah.nama = ''
   expect(Object.keys(galatKartu(i, 'pejabat'))).toEqual(['pejabat.kepala_sekolah'])
+})
+
+describe('namaPendekSekolah (label sumbu grafik)', () => {
+  test('awalan jenis sekolah dibuang supaya nama yang membedakan muat di batang sempit', () => {
+    expect(namaPendekSekolah('SD Negeri Bantarjati 5')).toBe('Bantarjati 5')
+    expect(namaPendekSekolah('SDN MEGALDON 1')).toBe('MEGALDON 1')
+    expect(namaPendekSekolah('SMP Negeri 3 Bogor')).toBe('3 Bogor')
+    expect(namaPendekSekolah('SLB Negeri Bogor')).toBe('Bogor')
+    expect(namaPendekSekolah('sd uji c')).toBe('uji c')
+  })
+  test('nama tanpa awalan, atau yang hanya awalan, tetap utuh', () => {
+    expect(namaPendekSekolah('Sekolah Alam Bogor')).toBe('Sekolah Alam Bogor')
+    expect(namaPendekSekolah('SD Negeri')).toBe('SD Negeri')
+    expect(namaPendekSekolah('sadasd')).toBe('sadasd')
+  })
 })
