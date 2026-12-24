@@ -1,16 +1,18 @@
 // Smart Gallery ala RumpakaSupervisor: panel samping berisi grup (minggu proyek, grup sendiri) dan tujuan kirim; foto
 // bisa dipilih banyak atau diseret ke laporan harian, laporan mingguan, grup, atau backup volume.
 import { useState, type DragEvent, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import type { Foto } from '../../lib/db-types'
+import type { Foto, StatusCcoDok } from '../../lib/db-types'
 import { formatTanggal } from '../../lib/format'
 import { Dialog } from '../../layout/Dialog'
-import { aturItemFoto, aturTanggalLaporan, buatGrup, keluarGrup, masukGrup, type FotoGrup, type FotoGrupIsi } from './api-galeri'
-import { grupMinggu, pemakaianFoto, tanggalFoto } from './galeri-grup-core'
+import { aturTanggalLaporan, buatGrup, keluarGrup, masukGrup, pakaiCco, pakaiItem, pakaiTanggal, type FotoGrup, type FotoGrupIsi } from './api-galeri'
+import { grupMinggu, namaCco, pemakaianFoto, tanggalFoto } from './galeri-grup-core'
 import { rentangMinggu } from './progres-core'
 import { hariIniIso } from './ringkas'
 
-type Tujuan = { jenis: 'harian'; tanggal?: string } | { jenis: 'mingguan'; minggu?: number } | { jenis: 'grup' } | { jenis: 'backup' }
+type Tujuan = { jenis: 'harian'; tanggal?: string } | { jenis: 'mingguan'; minggu?: number } | { jenis: 'grup' } | { jenis: 'backup' } | { jenis: 'cco' }
+type CcoTujuan = { id: string; nomor: string; tanggal: string; status: StatusCcoDok }
 const geser = (t: string, n: number) => { const [y, m, d] = t.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10) }
 
 export function GaleriPintar(p: {
@@ -22,6 +24,8 @@ export function GaleriPintar(p: {
   menu: { id: string; nama: string; urutan: number }[]
   item: { id: string; menu_id: string; uraian: string }[]
   grup: { grup: FotoGrup[]; isi: FotoGrupIsi[] }
+  /** CCO proyek; yang sudah disetujui terkunci dan tidak ditawarkan. */
+  cco: CcoTujuan[]
   boleh: boolean
   /** Tanggal yang sudah punya laporan harian; kosong = pemakaian foto belum diketahui (masih dimuat). */
   tanggalLaporan?: ReadonlySet<string>
@@ -122,6 +126,7 @@ export function GaleriPintar(p: {
             {tombolNav('Mingguan…', false, () => setTujuan({ jenis: 'mingguan', ids: terpilih }), { disabled: !terpilih.length && !seret, ...target((ids) => setTujuan({ jenis: 'mingguan', ids })) })}
             {tombolNav('Grup…', false, () => setTujuan({ jenis: 'grup', ids: terpilih }), { disabled: !terpilih.length && !seret, ...target((ids) => setTujuan({ jenis: 'grup', ids })) })}
             {tombolNav('Backup volume…', false, () => setTujuan({ jenis: 'backup', ids: terpilih }), { disabled: !terpilih.length && !seret, ...target((ids) => setTujuan({ jenis: 'backup', ids })) })}
+            {tombolNav('CCO…', false, () => setTujuan({ jenis: 'cco', ids: terpilih }), { disabled: !terpilih.length && !seret, ...target((ids) => setTujuan({ jenis: 'cco', ids })) })}
           </div>
         )}
       </nav>
@@ -135,6 +140,7 @@ export function GaleriPintar(p: {
             <button type="button" className="btn btn-sm" onClick={() => setTujuan({ jenis: 'mingguan', ids: terpilih })}>Ke laporan mingguan</button>
             <button type="button" className="btn btn-sm" onClick={() => setTujuan({ jenis: 'grup', ids: terpilih })}>Ke grup</button>
             <button type="button" className="btn btn-sm" onClick={() => setTujuan({ jenis: 'backup', ids: terpilih })}>Ke backup volume</button>
+            <button type="button" className="btn btn-sm" onClick={() => setTujuan({ jenis: 'cco', ids: terpilih })}>Ke CCO</button>
             {grupAktif && <button type="button" className="btn btn-sm btn-ghost" onClick={() => void jalankan(() => keluarGrup(grupAktif.id, terpilih), `${terpilih.length} foto dikeluarkan dari ${grupAktif.nama}.`)}>Keluarkan dari {grupAktif.nama}</button>}
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPilih(new Set())}>Batal pilih</button>
           </section>
@@ -179,6 +185,7 @@ function DialogTujuan(p: {
   proyekId: string; mulai: string | null; nMinggu: number
   menu: { id: string; nama: string; urutan: number }[]; item: { id: string; menu_id: string; uraian: string }[]
   grup: { grup: FotoGrup[] }
+  cco: CcoTujuan[]
   tujuan: Tujuan & { ids: string[] }
   onTutup: () => void
   jalankan: (aksi: () => Promise<unknown>, teks: string) => Promise<void>
@@ -193,6 +200,13 @@ function DialogTujuan(p: {
   const [grupId, setGrupId] = useState(p.grup.grup[0]?.id ?? '')
   const [namaBaru, setNamaBaru] = useState('')
   const [itemId, setItemId] = useState('')
+  const ccoBuka = p.cco.filter((c) => c.status !== 'disetujui')
+  const [ccoId, setCcoId] = useState(ccoBuka.length === 1 ? ccoBuka[0].id : '')
+  const [pindah, setPindah] = useState(false)
+  const taruh = (tgl: string) => (pindah ? aturTanggalLaporan(ids, tgl) : pakaiTanggal(p.proyekId, ids, tgl))
+  const pilihPindah = (
+    <label className="flex items-center gap-2 min-h-[40px] text-sm sm:col-span-2"><input type="checkbox" checked={pindah} onChange={(e) => setPindah(e.target.checked)} /> Pindahkan saja, lepas dari tanggal lamanya</label>
+  )
   const [galat, setGalat] = useState<string | null>(null)
   let isi: ReactNode = null
   let judul = ''
@@ -203,11 +217,12 @@ function DialogTujuan(p: {
       <>
         <div><label className="label" htmlFor="gp-tgl">Tanggal laporan</label>
           <input id="gp-tgl" type="date" className="input" value={tanggal} onChange={(e) => setTanggal(e.target.value)} /></div>
-        <p className="form-ket">Foto tampil di laporan harian tanggal itu (dan laporan mingguan minggunya).</p>
+        <p className="form-ket">Foto tampil juga di laporan harian tanggal itu (dan laporan mingguan minggunya). Laporan lain yang sudah memakainya tidak berubah.</p>
+        {pilihPindah}
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => void p.jalankan(() => aturTanggalLaporan(ids, null), `${n} foto kembali ke tanggal diambil.`)}>Kembalikan ke tanggal diambil</button>
       </>
     )
-    kirim = () => (/^\d{4}-\d{2}-\d{2}$/.test(tanggal) ? void p.jalankan(() => aturTanggalLaporan(ids, tanggal), `${n} foto masuk laporan harian ${formatTanggal(tanggal)}.`) : setGalat('Pilih tanggal laporan'))
+    kirim = () => (/^\d{4}-\d{2}-\d{2}$/.test(tanggal) ? void p.jalankan(() => taruh(tanggal), `${n} foto masuk laporan harian ${formatTanggal(tanggal)}.`) : setGalat('Pilih tanggal laporan'))
   } else if (t.jenis === 'mingguan') {
     judul = `Kirim ${n} foto ke laporan mingguan`
     isi = !p.mulai ? <p className="text-sm">Isi tanggal mulai proyek dulu supaya minggu proyek bisa dihitung.</p> : (
@@ -221,9 +236,10 @@ function DialogTujuan(p: {
             {awalMinggu && Array.from({ length: 7 }, (_, i) => geser(awalMinggu, i)).map((d) => <option key={d} value={d}>{formatTanggal(d)}</option>)}
           </select></div>
         <p className="form-ket sm:col-span-2">Laporan mingguan memakai foto laporan harian minggu itu; foto ditempel di hari yang dipilih.</p>
+        {pilihPindah}
       </div>
     )
-    kirim = () => (hariPakai ? void p.jalankan(() => aturTanggalLaporan(ids, hariPakai), `${n} foto masuk laporan mingguan minggu ke-${minggu} (${formatTanggal(hariPakai)}).`) : undefined)
+    kirim = () => (hariPakai ? void p.jalankan(() => taruh(hariPakai), `${n} foto masuk laporan mingguan minggu ke-${minggu} (${formatTanggal(hariPakai)}).`) : undefined)
   } else if (t.jenis === 'grup') {
     judul = `Masukkan ${n} foto ke grup`
     isi = (
@@ -242,6 +258,23 @@ function DialogTujuan(p: {
       const nama = grupId ? p.grup.grup.find((g) => g.id === grupId)?.nama : namaBaru.trim()
       void p.jalankan(async () => { const id = grupId || await buatGrup(p.proyekId, namaBaru); await masukGrup(p.proyekId, id, ids) }, `${n} foto masuk grup ${nama}.`)
     }
+  } else if (t.jenis === 'cco') {
+    judul = `Kirim ${n} foto ke CCO`
+    isi = ccoBuka.length ? (
+      <>
+        <div><label className="label" htmlFor="gp-cco">CCO</label>
+          <select id="gp-cco" className="input" value={ccoId} onChange={(e) => setCcoId(e.target.value)}>
+            <option value="">Pilih CCO</option>
+            {ccoBuka.map((c) => <option key={c.id} value={c.id}>{namaCco(c)}{c.status === 'draf' ? ' (draf)' : ''}</option>)}
+          </select></div>
+        <p className="form-ket">Foto menjadi lampiran CCO dan ikut tercetak di berita acaranya. CCO yang sudah disetujui terkunci.</p>
+      </>
+    ) : <p className="text-sm">Belum ada CCO yang bisa ditambah foto. <Link to={`/proyek/${p.proyekId}/cco`} className="underline">Buat CCO atau simpan drafnya dulu</Link>.</p>
+    kirim = () => {
+      const c = ccoBuka.find((x) => x.id === ccoId)
+      if (!c) return setGalat('Pilih CCO')
+      void p.jalankan(() => pakaiCco(p.proyekId, ids, c.id), `${n} foto masuk ${namaCco(c)}.`)
+    }
   } else {
     judul = `Kirim ${n} foto ke backup volume`
     const menuUrut = [...p.menu].sort((a, b) => a.urutan - b.urutan)
@@ -254,13 +287,13 @@ function DialogTujuan(p: {
               <optgroup key={m.id} label={m.nama}>{p.item.filter((i) => i.menu_id === m.id).map((i) => <option key={i.id} value={i.id}>{i.uraian}</option>)}</optgroup>
             ))}
           </select></div>
-        <p className="form-ket">Foto menjadi bukti backup volume (realisasi) item itu; ruang foto ikut ruang item.</p>
+        <p className="form-ket">Foto menjadi bukti backup volume (realisasi) item itu. Foto yang sudah menjadi bukti item lain tetap ada di sana juga.</p>
       </>
     )
     kirim = () => {
       const it = p.item.find((i) => i.id === itemId)
       if (!it) return setGalat('Pilih item pekerjaan')
-      void p.jalankan(() => aturItemFoto(ids, it.id, it.menu_id), `${n} foto masuk backup volume ${it.uraian}.`)
+      void p.jalankan(() => pakaiItem(p.proyekId, ids, it.id, it.menu_id), `${n} foto masuk backup volume ${it.uraian}.`)
     }
   }
   return (
@@ -269,7 +302,7 @@ function DialogTujuan(p: {
       {galat && <p className="field-error" role="alert">{galat}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" className="btn" onClick={p.onTutup}>Batal</button>
-        <button type="button" className="btn btn-primary" onClick={kirim}>{t.jenis === 'grup' ? 'Masukkan' : 'Kirim'}</button>
+        <button type="button" className="btn btn-primary" disabled={t.jenis === 'cco' && !ccoBuka.length} onClick={kirim}>{t.jenis === 'grup' ? 'Masukkan' : 'Kirim'}</button>
       </div>
     </Dialog>
   )

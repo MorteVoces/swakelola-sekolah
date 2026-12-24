@@ -6,12 +6,12 @@ import { vi, type Mock } from 'vitest'
 import { FormHarian } from './FormHarian'
 import * as api from './api-pengawasan'
 import { tambahKeAntrean } from './antrean-foto'
-import { aturTanggalLaporan } from './api-galeri'
+import { pakaiTanggal } from './api-galeri'
 
 vi.mock('./api-pengawasan', async (asli) => ({ ...(await asli<typeof api>()), simpanHarian: vi.fn(), hapusHarian: vi.fn() }))
 vi.mock('./antrean-foto', async (asli) => ({ ...(await asli<object>()), tambahKeAntrean: vi.fn(), daftarAntrean: vi.fn(async () => []) }))
 vi.mock('./kompres', () => ({ siapkanFoto: vi.fn(async (f: File) => ({ nama: f.name })) }))
-vi.mock('./api-galeri', () => ({ aturTanggalLaporan: vi.fn() }))
+vi.mock('./api-galeri', () => ({ pakaiTanggal: vi.fn() }))
 vi.mock('./api-foto', () => ({
   useFoto: () => ({ data: [
     { id: 'f1', menu_id: null, tahap: 'progres', keterangan: 'Pasang bata', diambil_pada: '2026-08-05T02:00:00Z', path_thumb: 'p1/f1-t.webp' },
@@ -219,7 +219,7 @@ test('item dari laporan terakhir ditaruh paling atas; bilah simpan menghitung it
   expect(screen.getByText(/item terisi/)).toHaveTextContent('1 item terisi · Hari ini 10% · Total 22%')
 })
 
-test('foto langsung dari formulir: tersimpan untuk tanggal laporan dan pekerjaan yang dipilih; dari galeri memindahkan tanggal', async () => {
+test('foto langsung dari formulir: tersimpan untuk tanggal laporan dan pekerjaan yang dipilih; dari galeri dipakai juga di tanggal ini', async () => {
   render(<QueryClientProvider client={new QueryClient()}><FormHarian proyekId="p1" namaProyek="SDN 1" tanggal="2026-08-05" data={LALU} item={ITEM} menu={MENU} pengunggah="u1" onSelesai={vi.fn()} /></QueryClientProvider>)
   await userEvent.selectOptions(screen.getByLabelText('Foto pekerjaan'), 'i2')
   expect(screen.getByLabelText('Kamera')).toHaveAttribute('capture', 'environment')
@@ -229,9 +229,9 @@ test('foto langsung dari formulir: tersimpan untuk tanggal laporan dan pekerjaan
   await userEvent.click(await screen.findByRole('button', { name: 'Dari galeri' }))
   const d = screen.getByRole('dialog')
   await userEvent.click(within(d).getByRole('button', { name: /Kemarin, Harian 4 Agu/ }))
-  expect(within(d).getByRole('status')).toHaveTextContent('1 foto akan pindah')
+  expect(within(d).getByRole('status')).toHaveTextContent('1 foto sudah dipakai di tempat lain dan tetap ada di sana')
   await userEvent.click(within(d).getByRole('button', { name: 'Pakai 1 foto' }))
-  await waitFor(() => expect(aturTanggalLaporan).toHaveBeenCalledWith(['f2'], '2026-08-05'))
+  await waitFor(() => expect(pakaiTanggal).toHaveBeenCalledWith('p1', ['f2'], '2026-08-05'))
 })
 
 describe('HP', () => {

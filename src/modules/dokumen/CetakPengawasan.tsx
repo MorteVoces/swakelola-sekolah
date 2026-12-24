@@ -14,7 +14,7 @@ import { SISI_EKSTERIOR, useFotoEksterior } from '../dokumen-proyek/api-berkas'
 import { daftarBangunan } from '../dokumen-proyek/berkas-core'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { useFotoTanggal } from '../pengawasan/FotoTanggal'
-import { tanggalFoto } from '../pengawasan/galeri-grup-core'
+import { tanggalPakai } from '../pengawasan/galeri-grup-core'
 import { JENIS_TENAGA, JENIS_TENAGA_HARIAN, LABEL_TENAGA_HARIAN, mingguKe, rekapTenaga, rentangMinggu, type JenisTenaga } from '../pengawasan/progres-core'
 import { formatPersen, hariIniIso, itemPelaksanaan, num, rekapPerMenu, ringkasProgres as ringkasDasar, volumeKontrak, type Ringkasan } from '../pengawasan/ringkas'
 import { useCco } from '../cco/api-cco'
@@ -205,8 +205,9 @@ const hariDari = (iso: string) => { const [y, m, dd] = iso.split('-').map(Number
 function FotoMenuMinggu({ d, sampai }: { d: Data; sampai: string }) {
   const f = useFoto(d.proyek.id)
   const pilih = [...d.rab.menu].sort((a, b) => a.urutan - b.urutan).flatMap((m) => {
-    const x = (f.data ?? []).filter((y) => y.menu_id === m.id && tanggalFoto(y) <= sampai)
-      .sort((a, b) => tanggalFoto(b).localeCompare(tanggalFoto(a)) || String(b.diambil_pada).localeCompare(String(a.diambil_pada)))[0]
+    const x = (f.data ?? []).filter((y) => y.menu_id === m.id)
+      .map((y) => ({ y, tgl: tanggalPakai(y).filter((t) => t <= sampai).sort().pop() ?? '' })).filter(({ tgl }) => tgl)
+      .sort((a, b) => b.tgl.localeCompare(a.tgl) || String(b.y.diambil_pada).localeCompare(String(a.y.diambil_pada)))[0]?.y
     return x ? [{ menu: m, foto: x }] : []
   })
   const url = useUrlTanda(pilih.map((p) => p.foto.path_thumb).filter((x): x is string => !!x))

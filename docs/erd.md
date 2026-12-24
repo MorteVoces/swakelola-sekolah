@@ -23,6 +23,9 @@ erDiagram
   rab_menu ||--o{ foto : "tag menu (opsional)"
   rab_item ||--o{ foto : "tag item (opsional)"
   pengguna ||--o{ foto : "pengunggah"
+  foto ||--o{ foto_pakai : "pemakaian tambahan"
+  rab_item ||--o{ foto_pakai : "backup volume"
+  cco ||--o{ foto_pakai : "lampiran"
 
   kantor {
     uuid id PK

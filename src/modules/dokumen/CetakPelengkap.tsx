@@ -8,7 +8,7 @@ import { useMaterialMutasi } from '../keuangan/api-keuangan'
 import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
 import { usePengawasan } from '../pengawasan/api-pengawasan'
 import { LABEL_TAHAP } from '../pengawasan/foto-core'
-import { tanggalFoto } from '../pengawasan/galeri-grup-core'
+import { tanggalDalam, tanggalFoto } from '../pengawasan/galeri-grup-core'
 import { rentangMinggu } from '../pengawasan/progres-core'
 import { useProyek } from '../proyek/api'
 import { tanggalSelesai } from '../proyek/proyek-core'
@@ -220,8 +220,7 @@ export function HalamanCetakRekapBahan() {
 function IsiFoto({ d, r }: { d: DataDasar; r: PeriodeDokumen }) {
   const atur = useAtur()
   const f = useFoto(d.proyek.id)
-  const foto = (f.data ?? []).map((x) => ({ x, tgl: tanggalFoto(x) }))
-    .filter(({ tgl }) => !r.dari || (tgl >= r.dari && tgl <= r.sampai))
+  const foto = (f.data ?? []).flatMap((x) => { const tgl = r.dari ? tanggalDalam(x, r.dari, r.sampai) : tanggalFoto(x); return tgl ? [{ x, tgl }] : [] })
     .sort((a, b) => a.tgl.localeCompare(b.tgl) || String(a.x.diambil_pada ?? a.x.dibuat_pada).localeCompare(String(b.x.diambil_pada ?? b.x.dibuat_pada)))
   const url = useUrlTanda(foto.map(({ x }) => x.path_thumb))
   if (f.isLoading || url.isLoading) return <div className="animate-pulse h-40" aria-label="Memuat" />

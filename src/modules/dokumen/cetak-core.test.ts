@@ -60,3 +60,9 @@ test('minggu yang menyentuh satu bulan dan hari terakhir bulan', () => {
   expect(akhirBulan('2028-02')).toBe('2028-02-29')
   expect(akhirBulan('2026-12')).toBe('2026-12-31')
 })
+
+test('draf CCO tidak masuk daftar cetak; usulan ditandai', () => {
+  const isi = JSON.stringify(dokumenTab('surat', { ...periode, cco: [{ id: 'd1', nomor: 'CCO-02', status: 'draf' }, { id: 'u1', nomor: 'CCO-03', status: 'usulan' }] }))
+  expect(isi).not.toContain('CCO-02')
+  expect(isi).toContain('BA CCO CCO-03 (usulan)')
+})

@@ -10,6 +10,9 @@ import { useCco } from '../cco/api-cco'
 import { nilaiCco } from '../cco/cco-core'
 import { useKeuangan } from '../keuangan/api-keuangan'
 import { usePengawasan, type DataPengawasan } from '../pengawasan/api-pengawasan'
+import { useFoto, useUrlTanda } from '../pengawasan/api-foto'
+import { LABEL_TAHAP } from '../pengawasan/foto-core'
+import { tanggalFoto } from '../pengawasan/galeri-grup-core'
 import { KurvaS } from '../pengawasan/KurvaS'
 import { formatPersen, hariIniIso, ringkasProgres, volumeKontrak } from '../pengawasan/ringkas'
 import { useProyek } from '../proyek/api'
@@ -31,12 +34,18 @@ export function usePengawas(id: string) {
   return (a.data ?? []).find((x) => x.id === pid)?.nama
 }
 
+/** Kertas mendatar: 3 foto × 2 baris. */
+const FOTO_CCO_PER_LEMBAR = 6
+
 export function HalamanCetakCco() {
   const { id, ccoId } = useParams()
   const p = useProyek(id)
   const c = useCco(id!)
+  const f = useFoto(id!)
+  const lampiran = (f.data ?? []).filter((x) => x.pakai?.some((k) => k.cco_id === ccoId)).sort((a, b) => tanggalFoto(a).localeCompare(tanggalFoto(b)))
+  const url = useUrlTanda(lampiran.map((x) => x.path_thumb))
   const pengawas = usePengawas(id!)
-  if (p.isLoading || c.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
+  if (p.isLoading || c.isLoading || f.isLoading || url.isLoading) return <div className="card animate-pulse h-40" aria-label="Memuat" />
   const cco = c.data?.cco.find((x) => x.id === ccoId)
   if (!p.data || !cco) return <p className="list-row text-sm" role="alert">CCO tidak ditemukan.</p>
   const item = c.data!.item.filter((x) => x.cco_id === cco.id)
@@ -45,7 +54,7 @@ export function HalamanCetakCco() {
     <HalamanA4 orientasi="landscape" namaFile={namaFileDokumen('CCO', p.data.proyek.nama_sekolah, cco.nomor || cco.tanggal)}>
       <KopSekolah proyek={p.data.proyek} />
       <JudulDok teks="BERITA ACARA PERUBAHAN PEKERJAAN (CONTRACT CHANGE ORDER)" />
-      {cco.status !== 'disetujui' && <p className="dok-draf">USULAN</p>}
+      {cco.status !== 'disetujui' && <p className="dok-draf">{cco.status === 'draf' ? 'DRAF' : 'USULAN'}</p>}
       {cco.nomor && <p className="dok-tengah">Nomor: {cco.nomor}</p>}
       <p>Pada tanggal {formatTanggal(cco.tanggal)} disepakati perubahan volume pekerjaan dengan alasan: {cco.alasan}.</p>
       <table className="dok-tabel">
@@ -71,6 +80,25 @@ export function HalamanCetakCco() {
         <BlokTandaTangan pejabat={p.data.pejabat} lokasi={p.data.proyek.kabupaten ?? undefined} tanggal={cco.tanggal}
           kolom={[{ judul: 'Pengawas', nama: pengawas }, { judul: 'Ketua P2SP', peran: 'ketua_p2sp' }, { judul: 'Kepala Sekolah', peran: 'kepala_sekolah' }]} />
       </div>
+      {f.isError && <p role="alert">Foto lampiran tidak bisa dimuat.</p>}
+      {Array.from({ length: Math.ceil(lampiran.length / FOTO_CCO_PER_LEMBAR) }, (_, n) => (
+        <div key={n} className="dok-halaman-baru">
+          <JudulDok teks={`LAMPIRAN FOTO PERUBAHAN PEKERJAAN\n${p.data!.proyek.nama_sekolah.toUpperCase()}`} />
+          {cco.nomor && <p className="dok-tengah">Nomor CCO: {cco.nomor}</p>}
+          <ul className="grid-foto-lembar" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }} aria-label={`Lampiran foto lembar ${n + 1}`}>
+            {lampiran.slice(n * FOTO_CCO_PER_LEMBAR, (n + 1) * FOTO_CCO_PER_LEMBAR).map((x) => {
+              const teks = `${formatTanggal(tanggalFoto(x))} · ${x.keterangan || LABEL_TAHAP[x.tahap]}`
+              const src = url.data?.get(x.path_thumb)
+              return (
+                <li key={x.id}><figure>
+                  {src ? <img src={src} alt={teks} /> : <div className="grid-foto-kosong" aria-hidden="true" />}
+                  <figcaption>{teks}</figcaption>
+                </figure></li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
     </HalamanA4>
   )
 }

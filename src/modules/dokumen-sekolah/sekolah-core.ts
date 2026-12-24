@@ -1,5 +1,5 @@
 // Logika dokumen administrasi pihak sekolah: Laporan Pendahuluan, Laporan Kemajuan, BAST (nilai akhir setelah CCO).
-import type { Jenjang, KategoriMenu } from '../../lib/db-types'
+import type { Jenjang, KategoriMenu, StatusCcoDok } from '../../lib/db-types'
 import { LABEL_KATEGORI } from '../ahsp-rab/rab-tabel-core'
 
 /** Urutan kategori di dokumen sekolah. */
@@ -27,14 +27,14 @@ export function danaMasukPertama(trx: { tanggal: string; jenis: string; nominal:
   return m ? { tanggal: m.tanggal, nominal: m.nominal } : null
 }
 
-export function ccoTerakhir<C extends { tanggal: string; status: 'usulan' | 'disetujui' }>(cco: C[]): C | null {
+export function ccoTerakhir<C extends { tanggal: string; status: StatusCcoDok }>(cco: C[]): C | null {
   return [...cco].filter((c) => c.status === 'disetujui').sort((a, b) => b.tanggal.localeCompare(a.tanggal))[0] ?? null
 }
 
 /** Nilai akhir per menu = nilai RAB + Σ perubahan CCO disetujui pada item menu itu; pekerjaan baru CCO (tanpa item RAB) dijumlah terpisah. */
 export function nilaiAkhirPerMenu(
   item: { id: string; menu_id: string; jumlah: bigint | null }[],
-  cco: { id: string; status: 'usulan' | 'disetujui' }[],
+  cco: { id: string; status: StatusCcoDok }[],
   ccoItem: { cco_id: string; rab_item_id: string | null; volume_semula: number; volume_menjadi: number; harga_satuan: number }[],
 ) {
   const setuju = new Set(cco.filter((c) => c.status === 'disetujui').map((c) => c.id))

@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi, type Mock } from 'vitest'
 import { dataRabContoh } from '../ahsp-rab/rab-uji'
 import * as api from './api-backup'
-import { aturItemFoto } from '../pengawasan/api-galeri'
+import { pakaiItem } from '../pengawasan/api-galeri'
 import { useJabatan } from '../tim/useJabatan'
 import { ToastProvider } from '../../layout/Toast'
 import { HalamanBackup } from './HalamanBackup'
@@ -18,7 +18,7 @@ vi.mock('./api-backup', async (asli) => ({ ...(await asli<typeof api>()), useBac
 vi.mock('../ahsp-rab/api-rab', () => ({ useRab: () => ({ isLoading: false, data: rab }) }))
 vi.mock('./api-cco', () => ({ useCco: () => ({ isLoading: false, data: { cco: [], item: [] } }) }))
 vi.mock('../pengawasan/api-foto', () => ({ useUrlTanda: () => ({ data: new Map() }), useFoto: () => ({ data: [foto('f1', item.id), foto('f2', null)] }) }))
-vi.mock('../pengawasan/api-galeri', () => ({ aturItemFoto: vi.fn() }))
+vi.mock('../pengawasan/api-galeri', () => ({ pakaiItem: vi.fn() }))
 vi.mock('../pengawasan/antrean-foto', () => ({ daftarAntrean: vi.fn(async () => []), EVENT_BERUBAH: 'x' }))
 vi.mock('../pengawasan/api-pengawasan', () => ({ usePengawasan: () => ({ data: { harian: [{ tanggal: '2026-08-05' }] } }) }))
 vi.mock('../proyek/api', () => ({ useProyek: () => ({ isLoading: false, data: { pejabat: [], proyek: { id: 'p1', nama_sekolah: 'SDN 1' } } }) }))
@@ -84,7 +84,7 @@ test('foto bukti item: jumlahnya tampil dan bisa ditambah dari galeri', async ()
   const d = screen.getByRole('dialog', { name: `Foto bukti ${item.uraian}` })
   await userEvent.click(within(d).getByRole('button', { name: /Foto f2, belum dipakai/ }))
   await userEvent.click(within(d).getByRole('button', { name: 'Pakai 1 foto' }))
-  expect(aturItemFoto).toHaveBeenCalledWith(['f2'], item.id, item.menu_id)
+  expect(pakaiItem).toHaveBeenCalledWith('p1', ['f2'], item.id, item.menu_id)
 })
 
 test('selain pengawas/TL hanya melihat', () => {

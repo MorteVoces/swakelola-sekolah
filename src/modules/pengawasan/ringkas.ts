@@ -3,7 +3,7 @@ import { hitungRab } from '../ahsp-rab/ahsp-core'
 import type { DataRab } from '../ahsp-rab/api-rab'
 import { keBarisRab } from '../ahsp-rab/rab-data'
 import type { DataPengawasan } from './api-pengawasan'
-import type { RabItem } from '../../lib/db-types'
+import type { RabItem, StatusCcoDok } from '../../lib/db-types'
 import { bobotDariJumlah, jumlahMinggu, kurvaRealisasi, kurvaRencana, mingguKe, progresItem } from './progres-core'
 
 export interface ItemProgres {
@@ -111,7 +111,7 @@ export const formatPersen = (n: number) => `${(Math.abs(n) < 0.005 ? 0 : n).toLo
  * Pekerjaan baru memakai id baris CCO-nya; dibaca lewat itemPelaksanaan/volumeItem.
  */
 export function volumeKontrak(
-  cco: { id: string; tanggal: string; status: 'usulan' | 'disetujui' }[],
+  cco: { id: string; tanggal: string; status: StatusCcoDok }[],
   item: { id?: string; cco_id: string; rab_item_id: string | null; volume_menjadi: number }[],
 ): Map<string, number> {
   const hasil = new Map<string, number>()

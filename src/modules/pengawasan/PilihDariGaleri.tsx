@@ -12,15 +12,12 @@ export const UbinFoto = ({ src, alt }: { src: string | undefined; alt: string })
   ? <img src={src} alt={alt} className="aspect-square w-full rounded object-cover" />
   : <div className="aspect-square w-full rounded animate-pulse" style={{ background: 'var(--bg-hover)' }} />)
 
-export function PilihDariGaleri({ proyekId, judul, tanggalLaporan, kecuali, pindah, teksPindah, onPakai, onTutup }: {
+export function PilihDariGaleri({ proyekId, judul, tanggalLaporan, kecuali, onPakai, onTutup }: {
   proyekId: string
   judul: string
   tanggalLaporan: ReadonlySet<string>
   /** Foto yang sudah ada di tujuan, tidak ditawarkan lagi. */
   kecuali: (f: Foto) => boolean
-  /** Foto yang pemakaian lamanya terlepas bila dipakai di sini. */
-  pindah: (f: Foto, dipakai: string[]) => boolean
-  teksPindah: (n: number) => string
   onPakai: (ids: string[]) => Promise<void>
   onTutup: () => void
 }) {
@@ -31,7 +28,7 @@ export function PilihDariGaleri({ proyekId, judul, tanggalLaporan, kecuali, pind
   const foto = (useFoto(proyekId).data ?? []).filter((f) => !kecuali(f)).map((f) => ({ f, pakai: pemakaianFoto(f, tanggalLaporan) }))
     .sort((a, b) => Number(!!a.pakai.length) - Number(!!b.pakai.length) || tanggalFoto(b.f).localeCompare(tanggalFoto(a.f))).slice(0, 60)
   const url = useUrlTanda(foto.map((x) => x.f.path_thumb)).data
-  const nPindah = foto.filter((x) => pilih.has(x.f.id) && pindah(x.f, x.pakai)).length
+  const nJuga = foto.filter((x) => pilih.has(x.f.id) && x.pakai.length).length
   async function pakai() {
     setProses(true); setGalat(null)
     try { await onPakai([...pilih]); await qc.invalidateQueries({ queryKey: ['foto', proyekId] }); onTutup() }
@@ -52,7 +49,7 @@ export function PilihDariGaleri({ proyekId, judul, tanggalLaporan, kecuali, pind
           ))}
         </ul>
       )}
-      {nPindah > 0 && <p className="badge warn" role="status">{teksPindah(nPindah)}</p>}
+      {nJuga > 0 && <p className="form-ket" role="status"><span className="num">{nJuga}</span> foto sudah dipakai di tempat lain dan tetap ada di sana.</p>}
       {galat && <p className="field-error" role="alert">{galat}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" className="btn btn-primary" disabled={!pilih.size || proses} onClick={() => void pakai()}>{proses ? 'Menyimpan…' : pilih.size ? `Pakai ${pilih.size} foto` : 'Pakai foto'}</button>

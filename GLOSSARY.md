@@ -87,6 +87,12 @@ _Avoid_: Info proyek
 Perubahan volume atau pekerjaan setelah **RAB** terkunci. Disebut CCO bila nilai kontrak tetap, dan adendum bila nilainya berubah.
 _Avoid_: Addendum
 
+**Draf CCO**:
+CCO yang disimpan **Pengawas** tetapi belum diajukan. Belum bisa disetujui dan tidak mengubah volume kontrak.
+
+**Pemakaian foto**:
+Laporan harian, item Backup volume, atau CCO yang menampilkan satu foto. Satu foto boleh punya banyak pemakaian; melepas satu pemakaian tidak menghapus fotonya.
+
 **Menu bawah**:
 Deretan tombol pindah halaman di bagian bawah layar proyek.
 _Avoid_: Dock

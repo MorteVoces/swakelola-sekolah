@@ -5,20 +5,30 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi, type Mock } from 'vitest'
 import { dataRabContoh } from '../ahsp-rab/rab-uji'
 import * as apiCco from './api-cco'
+import type { Foto } from '../../lib/db-types'
 import type { SegmenDb } from './api-backup'
 import { useJabatan } from '../tim/useJabatan'
 import { HalamanCco } from './HalamanCco'
 
+const F = (id: string, keterangan: string, ccoId?: string): Foto => ({
+  id, proyek_id: 'p1', menu_id: 'm1', rab_item_id: null, tahap: 'progres', arah: null, keterangan, diambil_pada: '2026-08-05T02:00:00Z', lat: null, lng: null, sumber: 'kamera',
+  path: `p1/${id}.webp`, path_thumb: `p1/${id}-t.webp`, ukuran_byte: 1, dibuat_oleh: 'u', dibuat_pada: '2026-08-05T02:00:00Z',
+  pakai: ccoId ? [{ id: `k-${id}`, tanggal: null, rab_item_id: null, cco_id: ccoId, cco: { nomor: 'CCO-01', tanggal: '2026-08-10' } }] : [],
+})
+const foto = [F('f1', 'Bata retak', 'c1'), F('f2', 'Talang bocor')]
 const rab = dataRabContoh({ status: 'disahkan', lumpsum: true })
 const backup: SegmenDb[] = [{ id: 's1', rab_item_id: 'i1', jenis: 'realisasi', urutan: 1, label: 'A', qty: 1, p: 15, l: null, t: null, koef: null }]
-vi.mock('./api-cco', async (asli) => ({ ...(await asli<typeof apiCco>()), useCco: () => ({ isLoading: false, data: { cco: [], item: [] } }), simpanCco: vi.fn() }))
+vi.mock('./api-cco', async (asli) => ({ ...(await asli<typeof apiCco>()), useCco: vi.fn(), simpanCco: vi.fn() }))
+vi.mock('../pengawasan/api-pengawasan', async (asli) => ({ ...(await asli<object>()), usePengawasan: () => ({ data: undefined }) }))
+vi.mock('../pengawasan/api-foto', async (asli) => ({ ...(await asli<object>()), useFoto: () => ({ data: foto }), useUrlTanda: () => ({ data: new Map() }) }))
 vi.mock('./api-backup', async (asli) => ({ ...(await asli<object>()), useBackup: () => ({ isLoading: false, data: backup }) }))
 vi.mock('../ahsp-rab/api-rab', () => ({ useRab: () => ({ isLoading: false, data: rab }) }))
 vi.mock('../proyek/api', () => ({ useProyek: () => ({ isLoading: false, data: { pejabat: [], proyek: { id: 'p1', nama_sekolah: 'SDN 1', nilai_bantuan: 300_000_000, tanggal_mulai: '2026-08-01', durasi_hari: 120 } } }) }))
 vi.mock('../tim/useJabatan', () => ({ useJabatan: vi.fn() }))
 vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u', team_leader: false } }) }))
 
-const tampil = () => {
+const tampil = (data: { cco: apiCco.Cco[]; item: apiCco.CcoItem[] } = { cco: [], item: [] }) => {
+  ;(apiCco.useCco as Mock).mockReturnValue({ isLoading: false, data })
   ;(useJabatan as Mock).mockReturnValue(['pengawas'])
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/proyek/p1/cco']}><Routes><Route path="/proyek/:id/cco" element={<HalamanCco />} /></Routes></MemoryRouter></QueryClientProvider>)
 }
@@ -109,4 +119,46 @@ test('bawaannya hanya item yang berubah; baris yang sedang diketik tidak hilang 
   await userEvent.type(vol, '12,5')
   expect(screen.getByLabelText('Volume CCO Pasangan bata')).toHaveValue('12,5')
   expect(screen.getByRole('heading', { name: /Item yang berubah/ })).toHaveTextContent('0 item')
+})
+
+test('simpan draf: boleh belum lengkap, baris kosong tidak ikut', async () => {
+  ;(apiCco.simpanCco as Mock).mockResolvedValue(undefined)
+  tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Usulkan CCO' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Pekerjaan baru' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Pekerjaan baru' }))
+  await userEvent.type(screen.getByLabelText('Uraian pekerjaan baru 1'), 'Talang air')
+  await userEvent.click(screen.getByRole('button', { name: 'Ajukan ke Team Leader' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Tulis alasan perubahan')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan draf' }))
+  expect(apiCco.simpanCco).toHaveBeenCalledWith(expect.objectContaining({ alasan: '', status: 'draf' }),
+    [{ rab_item_id: null, uraian: 'Talang air', satuan: '', volume_semula: 0, volume_menjadi: 0, harga_satuan: 0, menu_id: 'm1' }])
+})
+
+test('draf dilanjutkan lalu diajukan; foto bisa ditambah dari galeri dan dilepas', async () => {
+  ;(apiCco.simpanCco as Mock).mockResolvedValue(undefined)
+  tampil({ cco: [{ id: 'c1', proyek_id: 'p1', nomor: 'CCO-01', tanggal: '2026-08-10', alasan: 'Ukuran', status: 'draf' }],
+    item: [{ id: 'ci', cco_id: 'c1', proyek_id: 'p1', rab_item_id: 'i1', uraian: 'Pasangan bata', satuan: 'm2', volume_semula: 12.5, volume_menjadi: 15, harga_satuan: 1 }] })
+  expect(screen.getByText('Draf')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Setujui' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Lanjutkan' }))
+  const bagian = screen.getByRole('region', { name: 'Foto CCO' })
+  expect(within(bagian).getByRole('heading')).toHaveTextContent('1 foto')
+  await userEvent.click(within(bagian).getByRole('button', { name: 'Dari galeri' }))
+  const dlg = screen.getByRole('dialog', { name: 'Foto untuk CCO' })
+  await userEvent.click(within(dlg).getByRole('button', { name: /Talang bocor/ }))
+  await userEvent.click(within(dlg).getByRole('button', { name: 'Pakai 1 foto' }))
+  await userEvent.click(within(bagian).getByRole('button', { name: /Lepas foto .*Bata retak/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Ajukan ke Team Leader' }))
+  expect(apiCco.simpanCco).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1', status: 'usulan', foto: ['f2'] }), [expect.objectContaining({ rab_item_id: 'i1', volume_menjadi: 15 })])
+})
+
+test('usulan yang sudah diajukan tidak menawarkan simpan draf; foto yang tidak diubah tidak dikirim ulang', async () => {
+  ;(apiCco.simpanCco as Mock).mockResolvedValue(undefined)
+  tampil({ cco: [{ id: 'c1', proyek_id: 'p1', nomor: 'CCO-01', tanggal: '2026-08-10', alasan: 'Ukuran', status: 'usulan' }],
+    item: [{ id: 'ci', cco_id: 'c1', proyek_id: 'p1', rab_item_id: 'i1', uraian: 'Pasangan bata', satuan: 'm2', volume_semula: 12.5, volume_menjadi: 15, harga_satuan: 1 }] })
+  await userEvent.click(screen.getByRole('button', { name: 'Ubah' }))
+  expect(screen.queryByRole('button', { name: 'Simpan draf' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Ajukan ke Team Leader' }))
+  expect((apiCco.simpanCco as Mock).mock.calls[0][0]).not.toHaveProperty('foto')
 })
