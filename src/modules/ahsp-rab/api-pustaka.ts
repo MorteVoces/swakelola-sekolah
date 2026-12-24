@@ -56,8 +56,8 @@ export async function imporSumberDaya(data: SumberDayaImpor[], daerah: string, t
   cek(await supabase.rpc('impor_sumber_daya', { p: data.map((d) => ({ ...d, harga: Number(d.harga) })), p_daerah: daerah, p_tahun: tahun, p_pustaka: pustakaId }))
 }
 
-/** Ubah nama, satuan, atau kategori satu sumber daya (kode dan jenis tetap). */
-export async function ubahSumberDaya(id: string, u: Partial<Pick<SumberDaya, 'nama' | 'satuan' | 'kategori'>>) {
+/** Ubah nama, satuan, kategori, atau TKDN satu sumber daya (kode dan jenis tetap). */
+export async function ubahSumberDaya(id: string, u: Partial<Pick<SumberDaya, 'nama' | 'satuan' | 'kategori' | 'tkdn_persen'>>) {
   if (!cek<unknown[]>(await supabase.from('sumber_daya').update(u).eq('id', id).select('id')).length) {
     throw new Error('Tidak tersimpan: material sudah dihapus atau Anda tidak berhak mengubahnya')
   }

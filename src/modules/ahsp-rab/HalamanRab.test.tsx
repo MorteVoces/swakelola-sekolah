@@ -14,10 +14,10 @@ vi.mock('../tim/useJabatan', async () => ({ useJabatan: (await import('../../../
 vi.mock('../../auth/useSesi', async () => ({ useSesi: (await import('../../../tests/web/sim-server')).apiLain.useSesi }))
 const backup = vi.hoisted(() => ({ data: [] as unknown[] }))
 
-/** Satu ruang, satu judul: plafon (analisa resmi, 72.250 per m2) × 20, dan papan nama berharga tanpa analisa. */
+/** Satu bangunan, satu judul: plafon (analisa resmi, 72.250 per m2) × 20, dan papan nama berharga tanpa analisa. */
 const ruang = { id: 'm1', proyek_id: 'p1', urutan: 1, kategori: 'rehabilitasi', nama: 'Ruang Kelas 1', jumlah: 1, satuan: 'Ruang', judul_draf: [] }
 const plafon = { id: 'i1', proyek_id: 'p1', menu_id: 'm1', urutan: 1, ahsp_id: 'aPlafon', uraian: 'Pasang plafon gypsum', satuan: 'm2', volume: '20', harga_manual: null, kelompok: 'Pekerjaan plafon' }
-const papan = { id: 'i2', proyek_id: 'p1', menu_id: 'm1', urutan: 2, ahsp_id: null, uraian: 'Papan nama', satuan: 'ls', volume: '1', harga_manual: 500_000, kelompok: 'Pekerjaan plafon' }
+const papan = { id: 'i2', proyek_id: 'p1', menu_id: 'm1', urutan: 2, ahsp_id: null, uraian: 'Papan nama', satuan: 'bh', volume: '1', harga_manual: 500_000, kelompok: 'Pekerjaan plafon' }
 
 function siapkan(o: Partial<Sim> = {}) {
   S.sim = simBaru({ menu: [ruang], item: [plafon], ...o })
@@ -115,12 +115,23 @@ describe('tabel', () => {
     expect(within(screen.getByRole('row', { name: 'Cat plafon' })).getByText('Pilih analisa')).toBeInTheDocument()
   })
 
-  test('RAB kosong: baris pertama yang diketik menjadi ruang', async () => {
+  test('RAB kosong: tambah bangunan lewat popup nama dan kategori, tabnya langsung terbuka dan siap diisi', async () => {
     siapkan({ menu: [], item: [] })
     await tampil()
-    await userEvent.type(screen.getByLabelText('Uraian baris baru'), 'Ruang Kelas 1{Enter}')
+    expect(screen.queryByLabelText('Uraian baris baru')).toBeNull()
+    await userEvent.click(tombol('Tambah bangunan'))
+    const d = screen.getByRole('dialog', { name: 'Tambah bangunan' })
+    await userEvent.click(within(d).getByRole('button', { name: 'Tambah' }))
+    expect(within(d).getByText('Nama bangunan wajib diisi')).toBeInTheDocument()
+    await userEvent.type(within(d).getByLabelText('Nama bangunan'), 'Meja kursi')
+    expect(within(d).getAllByRole('option').map((o) => o.textContent)).toEqual(['Rehabilitasi', 'Bangunan baru', 'Sanitasi', 'Management', 'Mebeler'])
+    await userEvent.selectOptions(within(d).getByLabelText('Kategori'), 'Mebeler')
+    await userEvent.click(within(d).getByRole('button', { name: 'Tambah' }))
     await waitFor(() => expect(S.sim.menu).toHaveLength(1))
-    expect(S.sim.menu[0]).toMatchObject({ nama: 'Ruang Kelas 1', kategori: 'rehabilitasi', jumlah: 1, satuan: 'Ruang' })
+    expect(S.sim.menu[0]).toMatchObject({ nama: 'Meja kursi', kategori: 'perabot', jumlah: 1, satuan: 'Paket' })
+    expect(screen.getByRole('tab', { name: /Meja kursi/ })).toHaveAttribute('aria-selected', 'true')
+    await userEvent.type(screen.getByLabelText('Uraian baris baru'), 'Kursi siswa{Enter}')
+    await waitFor(() => expect(isi('Kursi siswa')).toMatchObject({ menu_id: S.sim.menu[0].id }))
   })
 
   test('tempel banyak baris dari Excel lalu Urungkan', async () => {
@@ -200,12 +211,11 @@ describe('baris kosong di akhir tiap judul', () => {
     const uraian = screen.getByLabelText('Uraian baris baru')
     const jenis = screen.getByLabelText('Jenis baris baru')
     await userEvent.type(uraian, 'Pekerjaan taman')
-    await userEvent.selectOptions(jenis, 'ruang')
+    expect(within(jenis).queryByRole('option', { name: 'Ruang' })).toBeNull()
+    await userEvent.selectOptions(jenis, 'judul')
     expect(log('simpanLembarRab')).toHaveLength(0)
     await userEvent.click(screen.getByRole('heading', { name: 'Rencana Anggaran Biaya' }))
-    await waitFor(() => expect(S.sim.menu.map((m) => m.nama)).toEqual(['Ruang Kelas 1', 'Pekerjaan taman']))
-    // Ruang baru belum punya judul
-    expect(within(jenis).getByRole('option', { name: 'Sub judul' })).toBeDisabled()
+    await waitFor(() => expect(S.sim.menu[0].judul_draf).toContain('Pekerjaan taman'))
     await userEvent.selectOptions(jenis, 'judul')
     await userEvent.keyboard('{Escape}')
     expect(jenis).toHaveValue('item')
@@ -245,11 +255,95 @@ describe('menu baris', () => {
     await waitFor(() => expect(S.sim.item).toHaveLength(0))
   })
 
-  test('kategori ruang dipilih langsung di barisnya; satuannya ikut dan jumlah tidak ditampilkan', async () => {
+})
+
+describe('tab bangunan', () => {
+  const kelas2 = { ...ruang, id: 'm2', urutan: 2, nama: 'Ruang Kelas 2' }
+  const keramik = { ...plafon, id: 'i9', menu_id: 'm2', uraian: 'Pasang keramik', volume: '1', kelompok: 'Pekerjaan lantai' }
+  const bukaMenu = async (nama: string, aksi: string) => {
+    fireEvent.contextMenu(screen.getByRole('tab', { name: new RegExp(nama) }))
+    await userEvent.click(within(screen.getByRole('menu', { name: `Menu ${nama}` })).getByRole('menuitem', { name: aksi }))
+  }
+  beforeEach(() => siapkan({ menu: [ruang, kelas2], item: [plafon, keramik] }))
+
+  test('tiap tab hanya berisi bangunannya, nomor mulai dari I lagi, total tetap gabungan', async () => {
     await tampil()
-    expect(screen.queryByText(/1 ruang/i)).toBeNull()
-    await userEvent.selectOptions(screen.getByLabelText('Kategori Ruang Kelas 1'), 'perabot')
-    await waitFor(() => expect(S.sim.menu[0]).toMatchObject({ kategori: 'perabot', jumlah: 1, satuan: 'Paket' }))
+    expect(screen.queryByText('Pasang keramik')).toBeNull()
+    expect(screen.getByTestId('total-rab')).toHaveTextContent('Rp 1.517.250,00')
+    await userEvent.click(screen.getByRole('tab', { name: /Ruang Kelas 2/ }))
+    expect(screen.queryByText('Pasang plafon gypsum')).toBeNull()
+    expect(within(screen.getByRole('row', { name: 'Pekerjaan lantai' })).getByText('I')).toBeInTheDocument()
+    expect(screen.getByTestId('subtotal-m2')).toHaveTextContent('72.250,00')
+    expect(screen.getByTestId('total-rab')).toHaveTextContent('Rp 1.517.250,00')
+  })
+
+  test('klik kanan: duplikat membuka salinannya, dan bisa diurungkan', async () => {
+    await tampil()
+    await bukaMenu('Ruang Kelas 1', 'Duplikat')
+    await waitFor(() => expect(S.sim.menu).toHaveLength(3))
+    expect(S.sim.item.filter((i) => i.uraian === 'Pasang plafon gypsum').map((i) => i.volume)).toEqual(['20', '20'])
+    await userEvent.click(tombol('Urungkan'))
+    await waitFor(() => expect(S.sim.menu).toHaveLength(2))
+    expect(S.sim.item).toHaveLength(2)
+  })
+
+  test('ganti nama dan kategori; hapus hanya setelah dikonfirmasi', async () => {
+    await tampil()
+    await userEvent.click(tombol('Menu Ruang Kelas 1'))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Ganti nama atau kategori' }))
+    const d = screen.getByRole('dialog', { name: 'Ganti nama atau kategori' })
+    await userEvent.clear(within(d).getByLabelText('Nama bangunan'))
+    await userEvent.type(within(d).getByLabelText('Nama bangunan'), 'Toilet')
+    await userEvent.selectOptions(within(d).getByLabelText('Kategori'), 'Bangunan baru')
+    await userEvent.click(within(d).getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(S.sim.menu.find((m) => m.id === 'm1')).toMatchObject({ nama: 'Toilet', kategori: 'bangun_baru' }))
+    ;(window.confirm as ReturnType<typeof vi.fn>).mockReturnValueOnce(false)
+    await bukaMenu('Toilet', 'Hapus')
+    expect(window.confirm).toHaveBeenLastCalledWith('Hapus Toilet beserta 1 item di dalamnya?')
+    expect(S.sim.menu).toHaveLength(2)
+    await bukaMenu('Toilet', 'Hapus')
+    await waitFor(() => expect(S.sim.menu.map((m) => m.id)).toEqual(['m2']))
+    expect(screen.getByRole('tab', { name: /Ruang Kelas 2/ })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('samakan dengan tab lain: jelas apa yang diganti, disalin setelah disetujui', async () => {
+    await tampil('/proyek/p1/rab?tab=m2')
+    await bukaMenu('Ruang Kelas 2', 'Samakan dengan tab lain')
+    const d = screen.getByRole('dialog', { name: 'Samakan Ruang Kelas 2' })
+    expect(within(d).getByText(/1 item di Ruang Kelas 2 diganti dengan salinan dari Ruang Kelas 1/)).toBeInTheDocument()
+    expect(S.sim.item.some((i) => i.uraian === 'Pasang keramik')).toBe(true)
+    await userEvent.click(within(d).getByRole('button', { name: 'Samakan' }))
+    await waitFor(() => expect(S.sim.item.filter((i) => i.menu_id === 'm2').map((i) => i.uraian)).toEqual(['Pasang plafon gypsum']))
+    expect(S.sim.item.filter((i) => i.menu_id === 'm1')).toHaveLength(1)
+  })
+
+  test('database lama: Management dan Sanitasi belum bisa dipilih dan saklar TKDN tidak ada', async () => {
+    delete S.sim.pengaturan!.tkdn_aktif
+    await tampil()
+    expect(screen.queryByRole('switch', { name: 'Tampilkan TKDN' })).toBeNull()
+    await userEvent.click(tombol('Tambah bangunan'))
+    expect(screen.getByRole('option', { name: 'Management' })).toBeDisabled()
+    expect(screen.getByRole('option', { name: 'Mebeler' })).toBeEnabled()
+    expect(screen.getByText(/setelah database diperbarui/)).toBeInTheDocument()
+  })
+})
+
+describe('TKDN', () => {
+  test('tersembunyi sampai dinyalakan; nilainya muncul tanpa mengubah harga', async () => {
+    for (const s of S.sim.sumberDaya) s.tkdn_persen = s.id === 'sPekerja' ? '100' : '50'
+    await tampil()
+    expect(screen.queryByRole('columnheader', { name: 'TKDN (%)' })).toBeNull()
+    await userEvent.click(screen.getByRole('switch', { name: 'Tampilkan TKDN' }))
+    expect(await screen.findByRole('columnheader', { name: 'TKDN (%)' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Jumlah TKDN (Rp)' })).toBeInTheDocument()
+    expect(within(screen.getByRole('row', { name: 'Pasang plafon gypsum' })).queryByText('Belum diisi')).toBeNull()
+    expect(screen.getByTestId('total-rab')).toHaveTextContent('Rp 1.445.000,00')
+  })
+
+  test('yang belum diisi ditulis belum diisi, bukan 0', async () => {
+    S.sim.pengaturan!.tkdn_aktif = true
+    await tampil()
+    expect(within(screen.getByRole('row', { name: 'Pasang plafon gypsum' })).getByText('Belum diisi')).toBeInTheDocument()
   })
 })
 
@@ -270,6 +364,21 @@ describe('harga satuan dari analisa', () => {
     // Nama yang diketik tetap; satuan dan harga mengikuti analisa
     await waitFor(() => expect(isi('Papan nama')).toMatchObject({ ahsp_id: 'aCustom', satuan: 'm2', harga_manual: null }))
     expect(await within(screen.getByRole('row', { name: 'Papan nama' })).findAllByText('50.000,00')).toHaveLength(2)
+  })
+
+  test('harga lumpsum diketik tanpa analisa: satuan jadi Ls dan tidak menahan Minta dicek', async () => {
+    siapkan({ item: [plafon, { ...papan, harga_manual: 0 }] })
+    await tampil()
+    await userEvent.click(tombol('Harga satuan Papan nama'))
+    const d = screen.getByRole('dialog', { name: 'Pilih analisa' })
+    await userEvent.click(within(d).getByRole('button', { name: /Harga lumpsum/ }))
+    await userEvent.click(within(d).getByRole('button', { name: 'Pakai harga ini' }))
+    expect(within(d).getByText('Isi harga lebih dari 0')).toBeInTheDocument()
+    await userEvent.type(within(d).getByLabelText('Harga untuk 1 Ls'), '450000')
+    await userEvent.click(within(d).getByRole('button', { name: 'Pakai harga ini' }))
+    await waitFor(() => expect(isi('Papan nama')).toMatchObject({ satuan: 'Ls', ahsp_id: null, harga_manual: 450_000 }))
+    expect(screen.queryByText('Pilih analisa')).toBeNull()
+    await waitFor(() => expect(tombol('Minta dicek')).toBeEnabled())
   })
 
   test('item berharga tanpa analisa (hasil impor) tetap dihitung tapi ditandai, dan menahan Minta dicek', async () => {
@@ -368,12 +477,12 @@ test('satu tombol Impor Excel, dan Ekspor muncul setelah ada isi', async () => {
   expect(screen.queryByRole('button', { name: 'Ekspor' })).toBeNull()
 })
 
-test('tab Rekap + PPN dan kembali', async () => {
+test('tab Rekap dan kembali ke bangunan', async () => {
   await tampil()
-  await userEvent.click(screen.getByRole('tab', { name: 'Rekap + PPN' }))
+  await userEvent.click(screen.getByRole('tab', { name: 'Rekap' }))
   expect(screen.getByRole('table', { name: 'Rekapitulasi RAB' })).toBeInTheDocument()
   expect(screen.queryByRole('table', { name: 'Tabel RAB' })).toBeNull()
-  await userEvent.click(screen.getByRole('tab', { name: 'RAB' }))
+  await userEvent.click(screen.getByRole('tab', { name: /Ruang Kelas 1/ }))
   expect(screen.getByRole('table', { name: 'Tabel RAB' })).toBeInTheDocument()
 })
 

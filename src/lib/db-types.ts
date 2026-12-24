@@ -1,11 +1,11 @@
 // Tipe baris tabel — sama persis dengan supabase/migrations/20261210000001_fondasi.sql
 
-export type Jenjang = 'SD' | 'SLB' | 'TK-PAUD'
+export type Jenjang = 'TK-PAUD' | 'SD' | 'SMP' | 'SMA' | 'SLB'
 export type Jabatan = 'perencana' | 'pengawas' | 'admin'
 export type PeranPejabat = 'kepala_sekolah' | 'bendahara' | 'ketua_p2sp' | 'pelaksana' | 'sekretaris' | 'ppk'
 export type StatusRab = 'draf' | 'disahkan'
 
-export const JENJANG: readonly Jenjang[] = ['SD', 'SLB', 'TK-PAUD']
+export const JENJANG: readonly Jenjang[] = ['TK-PAUD', 'SD', 'SMP', 'SMA', 'SLB']
 export const JABATAN: readonly Jabatan[] = ['perencana', 'pengawas', 'admin']
 export const PERAN_PEJABAT: readonly PeranPejabat[] = ['kepala_sekolah', 'bendahara', 'ketua_p2sp', 'pelaksana', 'sekretaris', 'ppk']
 
@@ -81,8 +81,10 @@ export interface Penugasan {
 
 // ---------- Tahap 3: pustaka AHSP & RAB (supabase/migrations/20261211000001_ahsp_rab.sql) ----------
 export type JenisSumberDaya = 'bahan' | 'upah' | 'alat'
-export type KategoriMenu = 'persiapan' | 'bangun_baru' | 'rehabilitasi' | 'perabot'
-export const KATEGORI_MENU: readonly KategoriMenu[] = ['persiapan', 'bangun_baru', 'rehabilitasi', 'perabot']
+/** Kategori bangunan. `perabot` tampil sebagai Mebeler; `persiapan` hanya ada di RAB lama (digantikan Management). */
+export type KategoriMenu = 'persiapan' | 'bangun_baru' | 'rehabilitasi' | 'perabot' | 'management' | 'sanitasi'
+/** Kategori yang bisa dipilih untuk bangunan baru, urut seperti di popup. */
+export const KATEGORI_MENU: readonly KategoriMenu[] = ['rehabilitasi', 'bangun_baru', 'sanitasi', 'management', 'perabot']
 /** PostgREST mengirim numeric sebagai number; ubah ke Des sebelum dihitung. */
 export type Numerik = string | number
 
@@ -105,6 +107,8 @@ export interface SumberDaya {
   satuan: string
   /** Kelompok tampilan "Material dan Upah" (mis. Agregat & perekat); kosong = bawaan per jenis. */
   kategori?: string | null
+  /** Tingkat komponen dalam negeri 0 sampai 100; kosong = belum diisi. */
+  tkdn_persen?: Numerik | null
   dibuat_oleh: string | null
   dibuat_pada: string
 }
@@ -144,6 +148,8 @@ export interface RabPengaturan {
   /** PPN di rekap RAB (default mati). */
   ppn_aktif: boolean
   ppn_persen: number | string
+  /** Kolom TKDN ditampilkan di proyek ini; tidak ada bila database belum punya kolomnya. */
+  tkdn_aktif?: boolean
 }
 
 export interface RabMenu {
@@ -169,6 +175,8 @@ export interface RabItem {
   satuan: string
   volume: Numerik
   harga_manual: number | null
+  /** TKDN (%) yang diketik untuk item berharga langsung (Ls); kosong = belum diisi. */
+  tkdn_persen?: Numerik | null
   /** Sub-judul (kelompok pekerjaan); kosong = ditebak dari uraian. */
   kelompok?: string
   /** Catatan cara menghitung volume; tidak ada bila database belum punya kolomnya. */
@@ -190,6 +198,7 @@ export interface RabKomponen {
   koefisien: Numerik
   harga: number | null
   sumber: 'pustaka' | 'beku'
+  tkdn_persen?: Numerik | null
 }
 
 export type TahapFoto = 'nol' | 'dua_lima' | 'progres' | 'lima_puluh' | 'seratus'

@@ -99,14 +99,28 @@ test('ekspor Excel lengkap: Rekap, RAB berjenjang, Analisa tertaut, Kurva S, Har
   expect([2, 3, 5, 6].map((k) => baris.getCell(k).alignment?.horizontal)).toEqual(['left', 'center', 'center', 'right'])
 })
 
-test('ekspor Excel RAB berjenjang: judul I › sub judul a dari kolom kelompok, tidak ditulis dengan tanda ›', async () => {
+test('ekspor Excel RAB berjenjang: judul I › sub judul A dari kolom kelompok, tidak ditulis dengan tanda ›', async () => {
   const d = dataRabContoh({ lumpsum: true, status: 'disahkan' }) as unknown as DataRab
   const data = { ...d, item: d.item.map((i) => ({ ...i, kelompok: i.id === 'i1' ? 'Pekerjaan dinding › Dinding kelas' : 'Pekerjaan dinding › Papan' })) } as DataRab
   const rab = (await buka(await tulisRabXlsx(data))).getWorksheet('RAB')!
   const kepala: string[] = []
-  rab.eachRow((r) => { const a = r.getCell(1).value; if (typeof a === 'string' && /^(I|a|b)$/.test(a)) kepala.push(`${a} ${r.getCell(2).value}`) })
-  expect(kepala).toEqual(['I Pekerjaan dinding', 'a Dinding kelas', 'b Papan'])
+  rab.eachRow((r) => { const a = r.getCell(1).value; if (typeof a === 'string' && /^(I|A|B)$/.test(a)) kepala.push(`${a} ${r.getCell(2).value}`) })
+  expect(kepala).toEqual(['A Rehabilitasi · Ruang Kelas (2 Ruang)', 'I Pekerjaan dinding', 'A Dinding kelas', 'B Papan'])
   expect(teksSemua(rab).some((t) => t.includes('›'))).toBe(false)
+})
+
+test('ekspor Excel TKDN: kolomnya hanya ada saat menyala, jumlahnya sama dengan layar, harga tidak berubah', async () => {
+  const d = dataRabContoh({ lumpsum: true, status: 'disahkan' }) as unknown as DataRab
+  const biasa = teksSemua((await buka(await tulisRabXlsx(d))).getWorksheet('RAB')!)
+  expect(biasa.some((t) => t.includes('TKDN'))).toBe(false)
+  const data = { ...d, pengaturan: { ...d.pengaturan!, tkdn_aktif: true }, komponen: d.komponen.map((k) => ({ ...k, tkdn_persen: 50 })), item: d.item.map((i) => (i.id === 'i2' ? { ...i, tkdn_persen: 100 } : i)) } as DataRab
+  const wb = await buka(await tulisRabXlsx(data))
+  for (const n of ['RAB', 'Rekap']) expect(teksSemua(wb.getWorksheet(n)!)).toEqual(expect.arrayContaining(['TKDN (%)', 'Jumlah TKDN (Rp)']))
+  // 50% dari 1.573.563 + 100% dari 1.200.000
+  const hasil: number[] = []
+  wb.getWorksheet('Rekap')!.eachRow((r) => r.eachCell((c) => { const v = c.value as ExcelJS.CellFormulaValue; if (v && typeof v === 'object' && 'formula' in v) hasil.push(Number(v.result)) }))
+  expect(hasil.some((n) => Math.abs(n - 1_986_781.5) < 1)).toBe(true)
+  expect(hasil).toContain(2_773_563)
 })
 
 test('review: AHSP tanpa komponen tidak menghasilkan rumus rusak (E0:E…) di lembar Analisa', async () => {

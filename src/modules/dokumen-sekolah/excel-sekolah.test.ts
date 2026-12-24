@@ -32,7 +32,7 @@ test('laporan pendahuluan: tabel bantuan per kategori dengan jumlah = rumus SUM;
   const wb = await buka(await pendahuluanKeExcel(d, proyek, [{ menu: 'Ruang Kelas 1', arah: 1, gambar: { buffer: PNG, ext: 'png' } }, { menu: 'Ruang Kelas 1', arah: 2 }]))
   const [lap, dok] = wb.worksheets
   expect([lap.name, dok.name]).toEqual(['Laporan Pendahuluan', 'Dokumentasi'])
-  expect(teks(lap)).toEqual(expect.arrayContaining(['LAPORAN PENDAHULUAN (0%)', 'Bangun baru', 'Toilet Baru', 'Rehabilitasi', 'PKS-77', 'Budi']))
+  expect(teks(lap)).toEqual(expect.arrayContaining(['LAPORAN PENDAHULUAN (0%)', 'Bangunan baru', 'Toilet Baru', 'Rehabilitasi', 'PKS-77', 'Budi']))
   const jml = cari(lap, 'Jumlah')
   const nilai = lap.getRow(Number(jml.row)).getCell(5).value as ExcelJS.CellFormulaValue
   expect(nilai.formula).toMatch(/^SUM\(/)

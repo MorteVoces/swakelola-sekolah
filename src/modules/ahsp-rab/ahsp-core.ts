@@ -10,6 +10,8 @@ export interface Komponen {
   satuan: string
   koefisien: Des
   harga: bigint | null
+  /** TKDN (%); kosong = belum diisi. Tidak memengaruhi harga. */
+  tkdn?: Des | null
 }
 
 /**
@@ -41,6 +43,8 @@ export interface BarisRab {
   komponen: Komponen[]
   /** Overhead + profit (%) analisa baris ini; kosong = 0. */
   overhead?: number
+  /** TKDN (%) yang diketik untuk item berharga langsung. */
+  tkdn?: Des | null
 }
 
 export interface HasilBaris {

@@ -154,8 +154,9 @@ function MaterialHarian({ proyekId, pg, laporan }: { proyekId: string; pg: DataP
 
 const pct = (n: number) => formatPersen(n)
 const GRUP: { kunci: string; label: string; kategori: string[] }[] = [
-  { kunci: 'I', label: 'PEKERJAAN FISIK', kategori: ['persiapan', 'bangun_baru', 'rehabilitasi'] },
-  { kunci: 'II', label: 'PEKERJAAN PERABOT', kategori: ['perabot'] },
+  { kunci: 'I', label: 'PEKERJAAN FISIK', kategori: ['persiapan', 'bangun_baru', 'rehabilitasi', 'sanitasi'] },
+  { kunci: 'II', label: 'PEKERJAAN MEBELER', kategori: ['perabot'] },
+  { kunci: 'III', label: 'BIAYA MANAGEMENT', kategori: ['management'] },
 ]
 
 /** Tabel laporan mingguan format P2SP: per menu RAB, biaya, bobot, progres volume, dan bobot tercapai. */
@@ -236,7 +237,7 @@ export function HalamanCetakMingguanFasilitator() {
         const ini = ringkasDasar(d.rab, d.pg, d.proyek, rg.selesai, d.kontrak)
         const lalu = ringkasDasar(d.rab, d.pg, d.proyek, m > 1 ? rentangMinggu(d.proyek.tanggal_mulai, m - 1).selesai : '1900-01-01', d.kontrak)
         const rekap = rekapPerMenu(d.rab.menu, ini.item, lalu.item)
-        const urutKat = ['persiapan', 'bangun_baru', 'rehabilitasi', 'perabot'] as const
+        const urutKat = ['persiapan', 'bangun_baru', 'rehabilitasi', 'sanitasi', 'perabot', 'management'] as const
         return (
           <div>
             <p className="dok-judul">PROGRAM REVITALISASI SATUAN PENDIDIKAN {d.proyek.jenjang === 'SD' ? 'SEKOLAH DASAR ' : ''}TAHUN {d.proyek.tahun_anggaran}<br />LAPORAN MINGGUAN FASILITATOR</p>

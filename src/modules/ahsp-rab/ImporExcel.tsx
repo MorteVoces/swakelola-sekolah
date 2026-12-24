@@ -8,6 +8,7 @@ import type { AhspLengkap } from './api-pustaka'
 import { imporRab } from './api-rab'
 import { bacaWorkbook, unduhTemplate } from './excel-io'
 import { kali, dariRupiah, keRupiah } from './desimal'
+import { kategoriLama } from './impor-pintar'
 import { kenaliFile, type IsiFile } from './kenali-file'
 import { PratinjauTim } from './PratinjauTim'
 import { LABEL_KATEGORI } from './rab-tabel-core'
@@ -16,6 +17,8 @@ export function ImporExcel(p: {
   proyekId: string; kantorId: string; daerah: string; tahun: number; pustaka: Pustaka[]
   /** Analisa yang boleh dipakai proyek ini; undefined = masih dimuat. */
   ahsp: AhspLengkap[] | undefined
+  /** false = database belum mengenal kategori Management dan Sanitasi. */
+  kategoriBaru: boolean
   nonaktif?: boolean
   onSelesai: (ringkas: string) => unknown
 }) {
@@ -31,7 +34,7 @@ export function ImporExcel(p: {
     try {
       const h = kenaliFile(await bacaWorkbook(f), p.ahsp)
       if (h.jenis === 'asing') setGalat(h.pesan)
-      else setIsi({ ...h, berkas: f.name })
+      else setIsi({ ...(p.kategoriBaru ? h : h.jenis === 'rab' ? { ...h, data: kategoriLama(h.data) } : { ...h, hasil: { ...h.hasil, sheetRab: h.hasil.sheetRab.map((s) => ({ ...s, menu: kategoriLama({ menu: [s.menu] }).menu[0] })) } }), berkas: f.name })
     } catch (e) {
       setGalat(e instanceof Error ? `File tidak bisa dibaca: ${e.message}` : 'File tidak bisa dibaca')
     } finally {
@@ -72,7 +75,7 @@ function PratinjauRab({ proyekId, isi, onBatal, onSelesai }: { proyekId: string;
   const { menu, item } = isi.data
   const per = menu.map((m, i) => ({ m, xs: item.filter((x) => x.menuIndex === i) }))
   const tanpa = item.filter((i) => !i.kode_ahsp).length
-  const ringkas = `${menu.length} ruang, ${item.length} item`
+  const ringkas = `${menu.length} bangunan, ${item.length} item`
   async function impor() {
     setProses(true)
     setGalat(null)
@@ -90,7 +93,7 @@ function PratinjauRab({ proyekId, isi, onBatal, onSelesai }: { proyekId: string;
       {per.length > 0 && (
         <div className="overflow-x-auto">
           <table className="tabel tabel-rupiah w-full text-sm" aria-label="Isi file">
-            <thead><tr><th scope="col" className="kiri">Ruang</th><th scope="col">Kategori</th><th scope="col">Item</th><th scope="col">Belum ada analisa</th><th scope="col" className="kanan">Jumlah dari harga di file (Rp)</th></tr></thead>
+            <thead><tr><th scope="col" className="kiri">Bangunan</th><th scope="col">Kategori</th><th scope="col">Item</th><th scope="col">Belum ada analisa</th><th scope="col" className="kanan">Jumlah dari harga di file (Rp)</th></tr></thead>
             <tbody>
               {per.map(({ m, xs }, i) => (
                 <tr key={i}>

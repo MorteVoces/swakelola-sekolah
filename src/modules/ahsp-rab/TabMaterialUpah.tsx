@@ -14,6 +14,7 @@ import { cariMirip, CONTOH_NAMA, kategoriTampil, kelompokkanSd, kodeSdBerikut, L
 import { PanelImpor } from './PanelImpor'
 import { PilihKategori } from './PilihKategori'
 import { SudahAda } from './SudahAda'
+import { bacaPersenTkdn } from './tkdn-core'
 
 /** Daftar panjang dipotong supaya HP tetap ringan; saring atau cari untuk mempersempit. */
 const BATAS_TAMPIL = 300
@@ -33,6 +34,8 @@ export function TabMaterialUpah(p: {
   boleh: boolean
   daerah: string
   tahun: number
+  /** Kolom TKDN ditampilkan. */
+  tkdn?: boolean
   segarkan: () => Promise<unknown> | void
 }) {
   const toast = useToast()
@@ -100,6 +103,16 @@ export function TabMaterialUpah(p: {
       p.segarkan()
     } catch (e) {
       setGalat(e instanceof Error ? e.message : 'Gagal menyimpan harga')
+    }
+  }
+
+  async function ubahTkdn(s: SumberDaya, tkdn_persen: string | null) {
+    setGalat(null)
+    try {
+      await ubahSumberDaya(s.id, { tkdn_persen })
+      void p.segarkan()
+    } catch (e) {
+      setGalat(e instanceof Error ? e.message : 'Gagal menyimpan TKDN')
     }
   }
 
@@ -203,7 +216,7 @@ export function TabMaterialUpah(p: {
           <thead>
             <tr>
               <th scope="col" style={{ width: '12%' }}>Kode</th><th scope="col" className="kiri">Uraian</th>
-              <th scope="col" style={{ width: '10%' }}>Satuan</th><th scope="col" className="kanan" style={{ width: '24%' }}>Harga Dasar (Rp)</th>{p.boleh && <th scope="col" style={{ width: 52 }} aria-label="Aksi" />}
+              <th scope="col" style={{ width: '10%' }}>Satuan</th><th scope="col" className="kanan" style={{ width: '24%' }}>Harga Dasar (Rp)</th>{p.tkdn && <th scope="col" style={{ width: 110 }}>TKDN (%)</th>}{p.boleh && <th scope="col" style={{ width: 52 }} aria-label="Aksi" />}
             </tr>
           </thead>
           <tbody>
@@ -214,7 +227,7 @@ export function TabMaterialUpah(p: {
               return (
                 <Fragment key={`${g.jenis}|${g.kategori}`}>
                   <tr className={`baris-judul${sorot === g.kategori ? ' is-sorot' : ''}`} aria-label={`${g.kategori} · ${g.isi.length} item`} {...lepas(g.jenis, g.kategori)}>
-                    <td colSpan={p.boleh ? 5 : 4} className="kiri">
+                    <td colSpan={4 + (p.boleh ? 1 : 0) + (p.tkdn ? 1 : 0)} className="kiri">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold mr-auto">{g.kategori} <span className="badge">{LABEL_JENIS_SD[g.jenis]}</span> <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{g.isi.length} item</span></span>
                         {p.boleh && siapDaerah && (
@@ -243,6 +256,9 @@ export function TabMaterialUpah(p: {
                             <SelHarga key={`${s.id}|${p.daerah}|${p.tahun}|${h ?? ''}`} label={`Harga ${s.kode}`} awal={h === undefined ? '' : String(h)} onSimpan={(t) => void ubahHarga(s, t)} />
                           ) : h === undefined ? <span className="badge warn">Belum ada</span> : angkaRupiah(h)}
                         </td>
+                        {p.tkdn && (
+                          <td>{p.boleh ? <SelTkdn key={`${s.id}|${s.tkdn_persen ?? ''}`} label={`TKDN ${s.kode}`} awal={teksTkdn(s)} onSimpan={(t) => void ubahTkdn(s, t)} /> : teksTkdn(s) || <span className="belum-diisi">Belum diisi</span>}</td>
+                        )}
                         {p.boleh && <td><button type="button" className="btn btn-icon btn-sm btn-ghost" aria-label={`Ubah ${s.kode} ${s.nama}`} onClick={() => setUbah(s)}><Pencil {...IKON} /></button></td>}
                       </tr>
                     )
@@ -274,4 +290,19 @@ function SelHarga({ label, awal, onSimpan }: { label: string; awal: string; onSi
   const [v, setV] = useState(awal)
   return <InputRupiah tanpaRp aria-label={label} placeholder="Belum ada" value={v} onChange={(e) => setV(e.target.value)}
     onBlur={() => { if (v.trim() && v !== awal) onSimpan(v) }} />
+}
+
+const teksTkdn = (s: SumberDaya) => (s.tkdn_persen == null ? '' : String(Number(s.tkdn_persen)).replace('.', ','))
+
+/** Persen TKDN di tabel: disimpan saat keluar sel; dikosongkan = belum diisi. */
+function SelTkdn({ label, awal, onSimpan }: { label: string; awal: string; onSimpan: (persen: string | null) => void }) {
+  const [v, setV] = useState(awal)
+  const n = bacaPersenTkdn(v)
+  return (
+    <>
+      <input className="input num" inputMode="decimal" autoComplete="off" aria-label={label} placeholder="Belum diisi" value={v} aria-invalid={n === undefined || undefined}
+        onChange={(e) => setV(e.target.value)} onBlur={() => { if (n !== undefined && v.trim() !== awal) onSimpan(n) }} />
+      {n === undefined && <span className="field-error block">Isi 0 sampai 100</span>}
+    </>
+  )
 }

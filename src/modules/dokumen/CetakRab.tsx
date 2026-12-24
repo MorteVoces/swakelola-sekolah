@@ -14,6 +14,7 @@ import { keBarisRab } from '../ahsp-rab/rab-data'
 import { analisaTerpakai, HURUF_JENIS, LABEL_JENIS_ANALISA } from '../ahsp-rab/analisa-core'
 import { segmenPerItem, useBackup, type SegmenDb } from '../cco/api-backup'
 import { barisDariSegmen, hitungBaris, perluNama, teksBaris, volumeBackup } from '../cco/backup-core'
+import { hitungTkdn, type NilaiTkdn } from '../ahsp-rab/tkdn-core'
 import { useAhsp } from '../ahsp-rab/api-pustaka'
 import { useProyek } from '../proyek/api'
 import { BlokTandaTangan } from './BlokTandaTangan'
@@ -53,34 +54,38 @@ export function CetakRabIsi({ proyek, pejabat, data, kodeAhsp, backup }: {
   const analisa = analisaTerpakai(data.item, data.komponen)
   const rencana = segmenPerItem(backup ?? [], 'rencana')
   const itemBackup = [...data.item].sort((a, b) => a.urutan - b.urutan).filter((i) => (rencana.get(i.id) ?? []).length)
+  const tkdn = data.pengaturan?.tkdn_aktif ? hitungTkdn(baris, hasil) : null
+  const kepalaTkdn = tkdn && <><th>TKDN (%)</th><th>Jumlah TKDN (Rp)</th></>
+  const selTkdn = (t: NilaiTkdn | undefined) => tkdn && <><td className="dok-tengah">{t?.persen == null ? '' : formatDesTetap(t.persen, 2, 2)}</td><td className="num">{t?.nilai == null ? '' : rp(t.nilai)}</td></>
   const huruf = (i: number) => String.fromCharCode(65 + (i % 26))
   return (
     <div>
       <Kepala proyek={proyek} judul="REKAPITULASI RENCANA ANGGARAN BIAYA" />
       <table className="dok-tabel">
-        <thead><tr><th>No</th><th>Uraian Pekerjaan</th><th>Jumlah Harga (Rp)</th></tr></thead>
+        <thead><tr><th>No</th><th>Uraian Pekerjaan</th><th>Jumlah Harga (Rp)</th>{kepalaTkdn}</tr></thead>
         <tbody>
           {hierarki.map((h, i) => (
-            <tr key={h.menu.id}><td className="dok-tengah">{huruf(i)}</td><td>{LABEL_KATEGORI[h.menu.kategori]} · {h.menu.nama} ({h.menu.jumlah} {h.menu.satuan})</td><td className="num">{rp(hasil.perMenu[h.menu.id] ?? 0n)}</td></tr>
+            <tr key={h.menu.id}><td className="dok-tengah">{huruf(i)}</td><td>{LABEL_KATEGORI[h.menu.kategori]} · {h.menu.nama} ({h.menu.jumlah} {h.menu.satuan})</td><td className="num">{rp(hasil.perMenu[h.menu.id] ?? 0n)}</td>{selTkdn(tkdn?.perMenu.get(h.menu.id))}</tr>
           ))}
-          <tr className="dok-total"><td colSpan={2}>TOTAL</td><td className="num">{rp(hasil.total)}</td></tr>
+          <tr className="dok-total"><td colSpan={2}>TOTAL</td><td className="num">{rp(hasil.total)}</td>{selTkdn(tkdn?.total)}</tr>
         </tbody>
       </table>
+      {!!tkdn?.total.kurang.length && <p className="dok-terbilang">Catatan: sebagian TKDN belum diisi, nilainya belum lengkap.</p>}
 
       <div style={{ breakBefore: 'page' }}>
         <p className="dok-judul">RENCANA ANGGARAN BIAYA</p>
         <table className="dok-tabel">
           <thead>
-            <tr><th>No</th><th>Uraian Pekerjaan</th><th>Satuan</th><th>Volume</th><th>Harga Satuan (Rp)</th><th>Jumlah Harga (Rp)</th></tr>
+            <tr><th>No</th><th>Uraian Pekerjaan</th><th>Satuan</th><th>Volume</th><th>Harga Satuan (Rp)</th><th>Jumlah Harga (Rp)</th>{kepalaTkdn}</tr>
           </thead>
           <tbody>
             {hierarki.map((h, i) => [
-              <tr key={h.menu.id} className="dok-grup"><td className="dok-tengah">{huruf(i)}</td><td colSpan={5}>{LABEL_KATEGORI[h.menu.kategori]} · {h.menu.nama} ({h.menu.jumlah} {h.menu.satuan})</td></tr>,
+              <tr key={h.menu.id} className="dok-grup"><td className="dok-tengah">{huruf(i)}</td><td colSpan={tkdn ? 7 : 5}>{LABEL_KATEGORI[h.menu.kategori]} · {h.menu.nama} ({h.menu.jumlah} {h.menu.satuan})</td></tr>,
               ...h.grup.flatMap((g) => [
                 ...g.kepala.map((k) => (
                   <tr key={`${h.menu.id}-${k.jalur}`} className="dok-subgrup"><td className="dok-tengah">{k.nomor}</td>
                     <td colSpan={4} style={k.tingkat > 1 ? { paddingLeft: `${(k.tingkat - 1) * 4}mm`, fontWeight: 500 } : undefined}>{k.nama}</td>
-                    <td className="num">{rp(k.anggota.reduce((s, x) => s + (hasilPer.get(x.id)?.jumlah ?? 0n), 0n))}</td></tr>
+                    <td className="num">{rp(k.anggota.reduce((s, x) => s + (hasilPer.get(x.id)?.jumlah ?? 0n), 0n))}</td>{tkdn && <><td /><td /></>}</tr>
                 )),
                 ...g.item.map((it, n) => {
                   const b = barisPer.get(it.id)!
@@ -88,14 +93,14 @@ export function CetakRabIsi({ proyek, pejabat, data, kodeAhsp, backup }: {
                   return (
                     <tr key={it.id}>
                       <td className="dok-tengah">{n + 1}</td><td>{b.uraian}</td><td className="dok-tengah">{satuanTampil(b.satuan)}</td>
-                      <td className="dok-tengah">{formatDesTetap(b.volume)}</td><td className="dok-tengah">{rp(hh.hargaSatuan)}</td><td className="num">{rp(hh.jumlah)}</td>
+                      <td className="dok-tengah">{formatDesTetap(b.volume)}</td><td className="dok-tengah">{rp(hh.hargaSatuan)}</td><td className="num">{rp(hh.jumlah)}</td>{selTkdn(tkdn?.item.get(it.id))}
                     </tr>
                   )
                 }),
               ]),
-              <tr key={`${h.menu.id}-sub`} className="dok-sub"><td colSpan={5}>Subtotal {h.menu.nama}</td><td className="num">{rp(hasil.perMenu[h.menu.id] ?? 0n)}</td></tr>,
+              <tr key={`${h.menu.id}-sub`} className="dok-sub"><td colSpan={5}>Subtotal {h.menu.nama}</td><td className="num">{rp(hasil.perMenu[h.menu.id] ?? 0n)}</td>{selTkdn(tkdn?.perMenu.get(h.menu.id))}</tr>,
             ])}
-            <tr className="dok-total"><td colSpan={5}>TOTAL</td><td className="num" data-testid="cetak-total">{rp(hasil.total)}</td></tr>
+            <tr className="dok-total"><td colSpan={5}>TOTAL</td><td className="num" data-testid="cetak-total">{rp(hasil.total)}</td>{selTkdn(tkdn?.total)}</tr>
           </tbody>
         </table>
         <div className="dok-penutup">
@@ -112,19 +117,19 @@ export function CetakRabIsi({ proyek, pejabat, data, kodeAhsp, backup }: {
             <div key={a.ahsp_id} style={{ breakInside: 'avoid', marginBottom: '5mm' }}>
               <p className="dok-subjudul">{n + 1}. {kodeAhsp?.get(a.ahsp_id) ? `[${kodeAhsp.get(a.ahsp_id)}] - ` : ''}{a.uraian} ({satuanTampil(a.satuan)})</p>
               <table className="dok-tabel">
-                <thead><tr><th>No</th><th>Uraian</th><th>Kode</th><th>Satuan</th><th>Koefisien</th><th>Harga Dasar (Rp)</th><th>Jumlah Harga (Rp)</th></tr></thead>
+                <thead><tr><th>No</th><th>Uraian</th><th>Kode</th><th>Satuan</th><th>Koefisien</th><th>Harga Dasar (Rp)</th><th>Jumlah Harga (Rp)</th>{tkdn && <th>TKDN (%)</th>}</tr></thead>
                 <tbody>
                   {a.kelompok.flatMap((k) => [
-                    <tr key={k.jenis} className="dok-grup"><td className="dok-tengah">{HURUF_JENIS[k.jenis]}</td><td colSpan={6}>{LABEL_JENIS_ANALISA[k.jenis]}</td></tr>,
+                    <tr key={k.jenis} className="dok-grup"><td className="dok-tengah">{HURUF_JENIS[k.jenis]}</td><td colSpan={tkdn ? 7 : 6}>{LABEL_JENIS_ANALISA[k.jenis]}</td></tr>,
                     ...k.baris.map((x, i) => (
                       <tr key={x.kode}><td className="dok-tengah">{i + 1}</td><td>{x.nama}</td><td className="dok-tengah">{x.kode}</td><td className="dok-tengah">{satuanTampil(x.satuan)}</td>
-                        <td className="dok-tengah">{formatDesTetap(x.koefisien, 3, 6)}</td><td className="num">{rp(x.harga)}</td><td className="num">{rp(x.jumlah)}</td></tr>
+                        <td className="dok-tengah">{formatDesTetap(x.koefisien, 3, 6)}</td><td className="num">{rp(x.harga)}</td><td className="num">{rp(x.jumlah)}</td>{tkdn && <td className="dok-tengah">{x.tkdn === null ? '' : formatDesTetap(x.tkdn, 2, 2)}</td>}</tr>
                     )),
-                    <tr key={`${k.jenis}-s`} className="dok-sub"><td colSpan={6}>Jumlah {LABEL_JENIS_ANALISA[k.jenis].toLowerCase()}</td><td className="num">{rp(k.subtotal)}</td></tr>,
+                    <tr key={`${k.jenis}-s`} className="dok-sub"><td colSpan={6}>Jumlah {LABEL_JENIS_ANALISA[k.jenis].toLowerCase()}</td><td className="num">{rp(k.subtotal)}</td>{tkdn && <td />}</tr>,
                   ])}
-                  <tr className="dok-sub"><td className="dok-tengah">D</td><td colSpan={5}>Jumlah harga tenaga, material dan peralatan (A + B + C)</td><td className="num">{rp(a.jumlahD)}</td></tr>
-                  <tr><td className="dok-tengah">E</td><td colSpan={5}>Overhead dan keuntungan ({String(a.overhead).replace('.', ',')}%)</td><td className="num">{rp(a.nilaiE)}</td></tr>
-                  <tr className="dok-total"><td className="dok-tengah">F</td><td colSpan={5}>Harga satuan pekerjaan (D + E)</td><td className="num">{rp(a.hargaSatuan)}</td></tr>
+                  <tr className="dok-sub"><td className="dok-tengah">D</td><td colSpan={5}>Jumlah harga tenaga, material dan peralatan (A + B + C)</td><td className="num">{rp(a.jumlahD)}</td>{tkdn && <td />}</tr>
+                  <tr><td className="dok-tengah">E</td><td colSpan={5}>Overhead dan keuntungan ({String(a.overhead).replace('.', ',')}%)</td><td className="num">{rp(a.nilaiE)}</td>{tkdn && <td />}</tr>
+                  <tr className="dok-total"><td className="dok-tengah">F</td><td colSpan={5}>Harga satuan pekerjaan (D + E)</td><td className="num">{rp(a.hargaSatuan)}</td>{tkdn && <td className="dok-tengah">{a.tkdn.persen === null ? '' : formatDesTetap(a.tkdn.persen, 2, 2)}</td>}</tr>
                 </tbody>
               </table>
             </div>

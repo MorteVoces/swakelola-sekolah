@@ -9,9 +9,9 @@ const RB = [...KOLOM_TEMPLATE.RAB]
 const RB_LAMA = ['Kategori', 'Menu', 'Jumlah Menu', 'Satuan Menu', 'Kode AHSP', 'Uraian', 'Satuan', 'Volume', 'Harga Lumpsum']
 
 test('judul kolom template', () => {
-  expect(KOLOM_TEMPLATE.SUMBER_DAYA).toEqual(['Kode', 'Uraian', 'Jenis', 'Kategori', 'Satuan', 'Harga Dasar (Rp)'])
-  expect(KOLOM_TEMPLATE.AHSP).toEqual(['Kode Analisa', 'Uraian', 'Satuan', 'Kode Harga Dasar', 'Koefisien'])
-  expect(RB).toEqual(['Kategori', 'Ruang', 'Jumlah Ruang', 'Satuan Ruang', 'Judul', 'Sub Judul', 'Kode Analisa', 'Uraian Pekerjaan', 'Satuan', 'Volume', 'Harga Satuan (Rp)'])
+  expect(KOLOM_TEMPLATE.SUMBER_DAYA).toEqual(['Kode', 'Uraian', 'Jenis', 'Kategori', 'Satuan', 'Harga Dasar (Rp)', 'TKDN (%)'])
+  expect(KOLOM_TEMPLATE.AHSP).toEqual(['Kode Analisa', 'Uraian', 'Satuan', 'Kode Harga Dasar', 'Koefisien', 'O&P (%)'])
+  expect(RB).toEqual(['Kategori', 'Bangunan', 'Jumlah Bangunan', 'Satuan Bangunan', 'Judul', 'Sub Judul', 'Kode Analisa', 'Uraian Pekerjaan', 'Satuan', 'Volume', 'Harga Satuan (Rp)'])
 })
 
 test('parseSumberDaya: harga teks gaya Indonesia dan angka, jenis sinonim, baris kosong dilewati', () => {
@@ -56,6 +56,14 @@ test('parseAhsp: mengelompokkan baris per kode walau berselang-seling', () => {
     { kode: 'A.1', uraian: 'Pasangan bata', satuan: 'm2', komponen: [{ kode_sumber_daya: 'M.01', koefisien: parseDes('11,5') }, { kode_sumber_daya: 'L.01', koefisien: parseDes('0,3') }] },
     { kode: 'A.2', uraian: 'Plester', satuan: 'm2', komponen: [{ kode_sumber_daya: 'M.01', koefisien: parseDes('0,25') }] },
   ])
+})
+
+test('parseAhsp: O&P (%) opsional, dibaca dari baris pertama analisa, maksimal 10', () => {
+  const kepala = [...AH, 'O&P (%)']
+  const r = parseAhsp([kepala, ['A.1', 'X', 'm2', 'M.01', 1, '7,5'], ['A.1', '', '', 'L.01', 1, ''], ['A.2', 'Y', 'm2', 'M.01', 1, 0], ['A.3', 'Z', 'm2', 'M.01', 1, '']], new Set(['M.01', 'L.01']))
+  expect(r.galat).toEqual([])
+  expect(r.data.map((a) => a.overhead_persen)).toEqual([7.5, 0, undefined])
+  expect(parseAhsp([kepala, ['A.1', 'X', 'm2', 'M.01', 1, 15]], new Set(['M.01'])).galat).toEqual([{ baris: 2, pesan: "O&P '15' harus angka 0 sampai 10" }])
 })
 
 test('parseAhsp: kode sumber daya tak dikenal, koefisien salah, komponen ganda', () => {
@@ -106,7 +114,7 @@ test('parseRab: galat AHSP dan lumpsum', () => {
   expect(r.galat).toEqual([
     { baris: 2, pesan: 'Isi Kode Analisa atau Harga Satuan, tidak keduanya' },
     { baris: 3, pesan: 'Kode analisa Z.9 tidak ada di web' },
-    { baris: 5, pesan: "Kategori 'Atap' tidak dikenal (persiapan, bangun baru, rehabilitasi, perabot)" },
+    { baris: 5, pesan: "Kategori 'Atap' tidak dikenal (Rehabilitasi, Bangunan baru, Sanitasi, Management, Mebeler)" },
     { baris: 5, pesan: "Volume '1,2,3' tidak terbaca" },
   ])
 })
@@ -117,8 +125,8 @@ test('parseRab: Jumlah/Satuan Menu berbeda untuk menu yang sama jadi galat per b
     new Set(),
   )
   expect(r.galat).toEqual([
-    { baris: 3, pesan: 'Jumlah/Satuan Ruang berbeda dengan baris sebelumnya untuk ruang ini' },
-    { baris: 4, pesan: 'Jumlah/Satuan Ruang berbeda dengan baris sebelumnya untuk ruang ini' },
+    { baris: 3, pesan: 'Jumlah/Satuan Bangunan berbeda dengan baris sebelumnya untuk bangunan ini' },
+    { baris: 4, pesan: 'Jumlah/Satuan Bangunan berbeda dengan baris sebelumnya untuk bangunan ini' },
   ])
 })
 
@@ -145,6 +153,23 @@ test('parseRab template baru: Judul dan Sub Judul jadi jenjang RAB (Judul › Su
 test('parseRab: Sub Judul tanpa Judul jadi galat', () => {
   const r = parseRab([RB, ['Rehabilitasi', 'Kelas', 1, 'Ruang', '', 'Sloof', '', 'X', 'ls', 1, 1000]], new Set())
   expect(r.galat).toEqual([{ baris: 2, pesan: 'Sub Judul diisi tapi Judul kosong' }])
+})
+
+test('parseRab: kategori Sanitasi, Management, Mebeler dikenali; kepala kolom lama (Ruang) tetap terbaca', () => {
+  const lama = RB.map((k) => k.replace('Bangunan', 'Ruang'))
+  const baris = (kategori: string, nama: string) => [kategori, nama, 1, 'Ls', '', '', '', 'X', 'ls', 1, 1000]
+  const r = parseRab([lama, baris('Sanitasi', 'Toilet'), baris('management', 'Biaya'), baris('Mebeler', 'Kursi'), baris('Perabot', 'Meja'), baris('Bangunan baru', 'Kelas')], new Set())
+  expect(r.galat).toEqual([])
+  expect(r.data.menu.map((m) => m.kategori)).toEqual(['sanitasi', 'management', 'perabot', 'perabot', 'bangun_baru'])
+})
+
+test('parseSumberDaya: TKDN boleh kosong, koma atau persen terbaca, di luar 0 sampai 100 jadi galat', () => {
+  const kepala = [...SD, 'TKDN (%)']
+  const r = parseSumberDaya([kepala, ['M.01', 'Semen', 'bahan', 'kg', 1300, '85,5'], ['M.02', 'Pasir', 'bahan', 'm3', 1300, ''], ['M.03', 'Batu', 'bahan', 'm3', 1300, 0]])
+  expect(r.galat).toEqual([])
+  expect(r.data.map((d) => d.tkdn_persen)).toEqual(['85.5', undefined, '0'])
+  const s = parseSumberDaya([kepala, ['M.01', 'Semen', 'bahan', 'kg', 1300, 120]])
+  expect(s.galat).toEqual([{ baris: 2, pesan: expect.stringContaining('TKDN') }])
 })
 
 test('parseSumberDaya: Uraian dan Satuan wajib', () => {

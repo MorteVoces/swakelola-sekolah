@@ -7,12 +7,16 @@ Pengelolaan perencanaan, pengawasan, dan administrasi sekolah penerima Program R
 **RAB**:
 Daftar pekerjaan satu proyek sekolah beserta volume dan harganya, yang menjadi dasar **Nilai kontrak**.
 
-**Ruang**:
-Tingkat teratas dalam **RAB**, yaitu satu ruang atau bangunan yang dikerjakan, misalnya Rehabilitasi Ruang Kelas 1.
-_Avoid_: Menu
+**Bangunan**:
+Tingkat teratas dalam **RAB**, tampil sebagai satu tab: satu ruang, bangunan, atau kelompok biaya, misalnya Ruang Kelas 1. Tiga kelas yang sama berarti tiga tab.
+_Avoid_: Ruang, Menu
+
+**Kategori bangunan**:
+Rehabilitasi, Bangunan baru, Sanitasi, Management, atau Mebeler. Menentukan letaknya di **RPD**.
+_Avoid_: Perabot, Persiapan (hanya masih terbaca di RAB lama)
 
 **Judul**:
-Kelompok pekerjaan di dalam satu **Ruang**, misalnya Pekerjaan atap. Bisa dibagi lagi menjadi **Sub judul**.
+Kelompok pekerjaan di dalam satu **Bangunan**, misalnya Pekerjaan atap. Bisa dibagi lagi menjadi **Sub judul**.
 
 **Sub judul**:
 Pembagian lebih rinci di dalam satu **Judul**.
@@ -20,8 +24,11 @@ Pembagian lebih rinci di dalam satu **Judul**.
 **Item**:
 Satu baris pekerjaan dalam **RAB** yang punya satuan, volume, dan harga satuan.
 
+**RPD**:
+Rencana penggunaan dana: A fisik (Rehabilitasi, Bangunan baru, Sanitasi), B administrasi (Management), C Mebeler. Dihitung dari **RAB** tanpa PPN.
+
 **Nilai kontrak**:
-Total **RAB** termasuk PPN setelah dibulatkan. Tidak pernah diketik terpisah dari **RAB**.
+Total **RAB** setelah dibulatkan, termasuk PPN bila dinyalakan di proyek itu. Tidak pernah diketik terpisah dari **RAB**.
 _Avoid_: Nilai bantuan
 
 ## Status RAB
@@ -50,7 +57,13 @@ Rincian tenaga, bahan, dan alat beserta koefisiennya untuk mengerjakan satu satu
 _Avoid_: AHSP (kecuali saat menyebut dokumen resminya)
 
 **Harga satuan**:
-Harga jadi untuk satu satuan pekerjaan, hasil hitungan **Analisa** dengan **Harga dasar**, termasuk overhead dan keuntungan. Tidak pernah diketik langsung pada **Item**.
+Harga jadi untuk satu satuan pekerjaan, hasil hitungan **Analisa** dengan **Harga dasar**, termasuk overhead dan keuntungan. Diketik langsung hanya pada **Item** lumpsum.
+
+**Lumpsum (Ls)**:
+**Item** tanpa **Analisa** yang harganya diketik di **RAB**. Tidak masuk pustaka Custom.
+
+**TKDN**:
+Persen komponen dalam negeri, diisi per **Harga dasar** atau per **Item** lumpsum. Hanya informasi; tidak mengubah harga. Kosong berarti belum diisi, bukan 0.
 
 **Kategori material**:
 Kelompok material sejenis di daftar **Harga dasar**, misalnya Semen dan agregat. Ditebak dari nama material dan bisa dipindah.

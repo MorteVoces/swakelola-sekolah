@@ -64,14 +64,14 @@ test('dropdown: jenis, satuan, kategori, dan kode dari web', async () => {
   expect(await dv('AHSP', 'Kode Harga Dasar')).toMatchObject({ type: 'list', formulae: ["'Daftar Harga Dasar'!$A$2:$A$5"] })
   expect(await dv('AHSP', 'Koefisien')).toMatchObject({ type: 'decimal' })
   expect(await dv('RAB', 'Kode Analisa')).toMatchObject({ type: 'list', formulae: ["'Daftar Kode Analisa'!$A$2:$A$2"] })
-  expect(await dv('RAB', 'Kategori')).toMatchObject({ formulae: ['"Persiapan,Bangun baru,Rehabilitasi,Perabot"'] })
+  expect(await dv('RAB', 'Kategori')).toMatchObject({ formulae: ['"Rehabilitasi,Bangunan baru,Sanitasi,Management,Mebeler"'] })
 })
 
 test('harga dasar: unduh, isi, impor lagi tanpa galat dan nilainya sama', async () => {
   const r = parseSumberDaya(await bacaSheet(await isiDanSimpan('SUMBER_DAYA'), 'SUMBER_DAYA'))
   expect(r.galat).toEqual([])
   expect(r.data).toHaveLength(5)
-  expect(r.data[0]).toEqual({ kode: 'L.01', nama: 'Pekerja', jenis: 'upah', kategori: 'Upah tenaga kerja', satuan: 'OH', harga: 105000n })
+  expect(r.data[0]).toEqual({ kode: 'L.01', nama: 'Pekerja', jenis: 'upah', kategori: 'Upah tenaga kerja', satuan: 'OH', harga: 105000n, tkdn_persen: '100' })
   expect(r.data.map((d) => d.jenis)).toEqual(['upah', 'upah', 'bahan', 'bahan', 'alat'])
 })
 

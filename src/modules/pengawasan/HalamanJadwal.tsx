@@ -167,7 +167,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
         onTolak={() => { if (window.confirm(`Tolak revisi jadwal #${v.nomor}?`)) void jalankan(() => tolakRevisiJadwal(v.id)) }} />)}
 
       {usulanBaru && bisaUbah && (
-        <p className="list-row text-sm" role="status">Usulan otomatis dari RAB: persiapan di minggu 1, perabot di dua minggu terakhir, pekerjaan lain berurutan sesuai bobot. Klik sel untuk menggeser.</p>
+        <p className="list-row text-sm" role="status">Usulan otomatis dari RAB: persiapan di minggu 1, mebeler di dua minggu terakhir, Management sepanjang pekerjaan, pekerjaan lain berurutan sesuai bobot. Klik sel untuk menggeser.</p>
       )}
 
       <div className="card space-y-2">

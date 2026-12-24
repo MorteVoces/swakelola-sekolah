@@ -8,6 +8,8 @@ import { namaFileDokumen } from './nama-file'
 
 const DIREKTORAT: Record<Proyek['jenjang'], string[]> = {
   SD: ['DIREKTORAT SEKOLAH DASAR', 'KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH'],
+  SMP: ['DIREKTORAT SEKOLAH MENENGAH PERTAMA', 'KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH'],
+  SMA: ['DIREKTORAT SEKOLAH MENENGAH ATAS', 'KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH'],
   SLB: [
     'DIREKTORAT PENDIDIKAN KHUSUS DAN PENDIDIKAN LAYANAN KHUSUS',
     'KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH',
@@ -15,14 +17,14 @@ const DIREKTORAT: Record<Proyek['jenjang'], string[]> = {
   'TK-PAUD': ['DIREKTORAT PENDIDIKAN ANAK USIA DINI', 'KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH'],
 }
 
-const AWALAN: Partial<Record<RabMenu['kategori'], string>> = { rehabilitasi: 'Rehabilitasi', bangun_baru: 'Pembangunan' }
+const AWALAN: Partial<Record<RabMenu['kategori'], string>> = { rehabilitasi: 'Rehabilitasi', bangun_baru: 'Pembangunan', sanitasi: 'Sanitasi' }
 
-/** Rincian pekerjaan papan nama: menu rehabilitasi & bangun baru (persiapan dan perabot tidak dicantumkan). */
+/** Rincian pekerjaan papan nama: rehabilitasi, bangunan baru, dan sanitasi (Management dan Mebeler tidak dicantumkan). */
 export function rincianPekerjaan(menu: RabMenu[]): string[] {
   return [...menu]
     .sort((a, b) => a.urutan - b.urutan)
     .filter((m) => AWALAN[m.kategori])
-    .map((m) => `${AWALAN[m.kategori]} ${m.nama} ${m.jumlah} ${m.satuan}`)
+    .map((m) => `${m.nama.toLowerCase().startsWith(AWALAN[m.kategori]!.toLowerCase()) ? '' : `${AWALAN[m.kategori]} `}${m.nama} ${m.jumlah} ${m.satuan}`)
 }
 
 export function PapanNamaIsi({ proyek, menu }: { proyek: Proyek; menu?: RabMenu[] }) {

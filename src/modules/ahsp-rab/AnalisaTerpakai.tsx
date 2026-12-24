@@ -80,7 +80,7 @@ export function AnalisaTerpakai({ proyekId, ahsp, pustaka }: { proyekId: string;
                           </div>
                           {a && <Link to={`/proyek/${proyekId}/analisa/${a.pustaka_id}`} className="btn btn-sm">Buka kumpulan analisanya</Link>}
                         </div>
-                        <TabelAnalisa a={t} judul={nama} satuan={satuan} />
+                        <TabelAnalisa a={t} judul={nama} satuan={satuan} tkdn={!!q.data.pengaturan?.tkdn_aktif} />
                       </td>
                     </tr>
                   )}

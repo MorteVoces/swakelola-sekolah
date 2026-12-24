@@ -1,16 +1,14 @@
 // Isi dokumen administrasi sekolah disusun sekali di sini, lalu dipakai tampilan cetak (PDF) dan ekspor Excel,
 // supaya kalimat dan angka di kedua format selalu sama.
-import type { PejabatProyek, PeranPejabat, Proyek } from '../../lib/db-types'
+import type { KategoriMenu, PejabatProyek, PeranPejabat, Proyek } from '../../lib/db-types'
 import { formatRupiah, formatTanggal } from '../../lib/format'
 import { kalimatTanggal, terbilang } from '../../lib/terbilang'
 import { untukPembayaran } from '../keuangan/kuitansi-core'
-import { bantuanPerKategori, direktoratPemberi } from './sekolah-core'
+import { LABEL_KATEGORI } from '../ahsp-rab/rab-tabel-core'
+import { bantuanPerKategori, direktoratPemberi, URUT_KATEGORI } from './sekolah-core'
 
-type Kategori = 'persiapan' | 'bangun_baru' | 'rehabilitasi' | 'perabot'
-type Menu = { id: string; urutan: number; kategori: Kategori; nama: string; jumlah: number; satuan: string }
+type Menu = { id: string; urutan: number; kategori: KategoriMenu; nama: string; jumlah: number; satuan: string }
 export type Dok = { nomor: string; tanggal: string | null } | undefined
-const LABEL: Record<Kategori, string> = { bangun_baru: 'Bangun baru', rehabilitasi: 'Rehabilitasi', perabot: 'Perabot', persiapan: 'Persiapan' }
-const URUT: Kategori[] = ['bangun_baru', 'rehabilitasi', 'perabot', 'persiapan']
 const TITIK = '…………………………'
 
 const orang = (pejabat: PejabatProyek[], peran: PeranPejabat) => {
@@ -19,7 +17,7 @@ const orang = (pejabat: PejabatProyek[], peran: PeranPejabat) => {
 }
 export const alamatSekolah = (p: Proyek) => [p.alamat, p.desa, p.kecamatan, p.kabupaten, p.provinsi].filter(Boolean).join(', ')
 const tempat = (p: Proyek, tanggal: string | null | undefined) => `${p.kabupaten ?? TITIK}, ${tanggal ? formatTanggal(tanggal) : TITIK}`
-const urutMenu = (menu: Menu[]) => [...menu].sort((a, b) => URUT.indexOf(a.kategori) - URUT.indexOf(b.kategori) || a.urutan - b.urutan)
+const urutMenu = (menu: Menu[]) => [...menu].sort((a, b) => URUT_KATEGORI.indexOf(a.kategori) - URUT_KATEGORI.indexOf(b.kategori) || a.urutan - b.urutan)
 
 // ---------- Kuitansi BOSP ----------
 export interface DataKuitansi {
@@ -69,8 +67,8 @@ export function susunPendahuluan(o: {
 
 // ---------- Laporan Kemajuan Penyelesaian Pekerjaan (pernyataan KS) ----------
 const daftarKalimat = (x: string[]) => (x.length <= 1 ? x.join('') : `${x.slice(0, -1).join(', ')} dan ${x[x.length - 1]}`)
-const lingkup = (menu: Menu[]) => urutMenu(menu).filter((m) => m.kategori !== 'persiapan')
-  .map((m) => `${LABEL[m.kategori]} ${m.nama}${Number(m.jumlah) > 1 ? ` (${Number(m.jumlah)} ${m.satuan})` : ''}`)
+const lingkup = (menu: Menu[]) => urutMenu(menu).filter((m) => m.kategori !== 'persiapan' && m.kategori !== 'management')
+  .map((m) => `${LABEL_KATEGORI[m.kategori]} ${m.nama}${Number(m.jumlah) > 1 ? ` (${Number(m.jumlah)} ${m.satuan})` : ''}`)
 
 export function susunKemajuan(o: { proyek: Proyek; pejabat: PejabatProyek[]; menu: Menu[]; dok: Dok; persen: number }) {
   const p = o.proyek
@@ -110,7 +108,7 @@ export function susunBast(o: {
   const dasar = [`Surat Keputusan Nomor ${p.nomor_sk || TITIK}`, `Perjanjian Kerja Sama Nomor ${p.nomor_pks || TITIK}`]
   if (o.cco) dasar.push(`Berita Acara Perubahan Pekerjaan (CCO) Nomor ${o.cco.nomor || TITIK} tanggal ${formatTanggal(o.cco.tanggal)}`)
   const baris: { uraian: string; nilai: number; progres: number | null }[] = urutMenu(o.menu).map((m) => ({
-    uraian: `${LABEL[m.kategori]} · ${m.nama} (${Number(m.jumlah)} ${m.satuan})`, nilai: o.nilaiAkhir.perMenu.get(m.id) ?? 0, progres: o.progresMenu.get(m.id) ?? 0,
+    uraian: `${LABEL_KATEGORI[m.kategori]} · ${m.nama} (${Number(m.jumlah)} ${m.satuan})`, nilai: o.nilaiAkhir.perMenu.get(m.id) ?? 0, progres: o.progresMenu.get(m.id) ?? 0,
   }))
   if (o.nilaiAkhir.pekerjaanBaru) baris.push({ uraian: 'Pekerjaan tambah (CCO)', nilai: o.nilaiAkhir.pekerjaanBaru, progres: null })
   return {

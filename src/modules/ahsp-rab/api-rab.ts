@@ -58,6 +58,12 @@ export async function simpanPpn(proyekId: string, aktif: boolean, persen: string
   wajibBaris(cek(r))
 }
 
+/** Tampilkan atau sembunyikan kolom TKDN di proyek ini; persen yang sudah diisi tidak disentuh. */
+export async function simpanTkdnAktif(proyekId: string, aktif: boolean) {
+  const r = await supabase.from('rab_pengaturan').update({ tkdn_aktif: aktif }).eq('proyek_id', proyekId).select('proyek_id')
+  wajibBaris(cek(r))
+}
+
 /** Simpan perubahan lembar RAB (hanya selisihnya) dalam satu transaksi. */
 export async function simpanLembarRab(proyekId: string, data: UbahanDb) {
   cek(await supabase.rpc('simpan_lembar_rab', { p: proyekId, data }))

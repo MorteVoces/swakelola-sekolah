@@ -1,19 +1,20 @@
 // Logika dokumen administrasi pihak sekolah: Laporan Pendahuluan, Laporan Kemajuan, BAST (nilai akhir setelah CCO).
-import type { Jenjang } from '../../lib/db-types'
+import type { Jenjang, KategoriMenu } from '../../lib/db-types'
+import { LABEL_KATEGORI } from '../ahsp-rab/rab-tabel-core'
 
-type Kategori = 'persiapan' | 'bangun_baru' | 'rehabilitasi' | 'perabot'
-const URUT_KATEGORI: Kategori[] = ['bangun_baru', 'rehabilitasi', 'perabot', 'persiapan']
-const LABEL: Record<Kategori, string> = { bangun_baru: 'Bangun baru', rehabilitasi: 'Rehabilitasi', perabot: 'Perabot', persiapan: 'Persiapan' }
+/** Urutan kategori di dokumen sekolah. */
+export const URUT_KATEGORI: KategoriMenu[] = ['bangun_baru', 'rehabilitasi', 'sanitasi', 'perabot', 'persiapan', 'management']
+
 
 export interface BarisBantuan { id: string; nama: string; jumlah: number; satuan: string; nilai: number }
 
 /** Tabel "Bantuan yang diterima sekolah": menu RAB dikelompokkan per kategori (urutan format sekolah). */
 export function bantuanPerKategori(
-  menu: { id: string; urutan: number; kategori: Kategori; nama: string; jumlah: number; satuan: string }[],
+  menu: { id: string; urutan: number; kategori: KategoriMenu; nama: string; jumlah: number; satuan: string }[],
   nilai: Map<string, number>,
 ) {
   const kelompok = URUT_KATEGORI.map((k) => ({
-    kategori: k, label: LABEL[k],
+    kategori: k, label: LABEL_KATEGORI[k],
     baris: menu.filter((m) => m.kategori === k).sort((a, b) => a.urutan - b.urutan)
       .map((m): BarisBantuan => ({ id: m.id, nama: m.nama, jumlah: Number(m.jumlah), satuan: m.satuan, nilai: nilai.get(m.id) ?? 0 })),
   })).filter((k) => k.baris.length)
@@ -55,5 +56,7 @@ export function nilaiAkhirPerMenu(
 export function direktoratPemberi(jenjang: Jenjang | string): string {
   if (jenjang === 'SLB') return 'Direktorat Pendidikan Khusus dan Pendidikan Layanan Khusus'
   if (jenjang === 'TK-PAUD') return 'Direktorat Pendidikan Anak Usia Dini'
+  if (jenjang === 'SMP') return 'Direktorat Sekolah Menengah Pertama'
+  if (jenjang === 'SMA') return 'Direktorat Sekolah Menengah Atas'
   return 'Direktorat Sekolah Dasar'
 }

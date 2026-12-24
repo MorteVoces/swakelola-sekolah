@@ -15,11 +15,11 @@ vi.mock('./api-rab', () => ({ imporRab: vi.fn(), simpanPengaturan: vi.fn() }))
 
 const AHSP = [{ id: 'a1', kantor_id: 'k1', pustaka_id: 'pJabar', kode: 'A.1', uraian: 'Pasangan bata', satuan: 'm2', overhead_persen: 0, dibuat_oleh: null, dibuat_pada: '', komponen: [] }]
 const PUSTAKA: Pustaka[] = [{ id: 'pCustom', kantor_id: 'k1', nama: 'Custom', jenis: 'custom', dibuat_pada: '' }]
-function tampil(o: { pustaka?: Pustaka[] } = {}) {
+function tampil(o: { pustaka?: Pustaka[]; kategoriBaru?: boolean } = {}) {
   const onSelesai = vi.fn()
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ImporExcel ahsp={AHSP} proyekId="p1" kantorId="k1" daerah="Kota Bogor" tahun={2026} pustaka={o.pustaka ?? PUSTAKA} onSelesai={onSelesai} />
+      <ImporExcel ahsp={AHSP} proyekId="p1" kantorId="k1" daerah="Kota Bogor" tahun={2026} pustaka={o.pustaka ?? PUSTAKA} kategoriBaru={o.kategoriBaru ?? true} onSelesai={onSelesai} />
     </QueryClientProvider>,
   )
   return { onSelesai }
@@ -80,7 +80,7 @@ test('pustaka bernama sama sudah ada: dipakai ulang (impor ulang memperbarui, ti
 
 const KEPALA = ['Kategori', 'Menu', 'Jumlah Menu', 'Satuan Menu', 'Judul', 'Sub Judul', 'Kode Analisa', 'Uraian Pekerjaan', 'Satuan', 'Volume', 'Harga Satuan']
 
-test('template web dikenali: pratinjau per ruang, lalu impor', async () => {
+test('template web dikenali: pratinjau per bangunan, lalu impor', async () => {
   ;(io.bacaWorkbook as Mock).mockResolvedValue([{ nama: 'RAB', rows: [KEPALA,
     ['rehabilitasi', 'Ruang Kelas 1', 1, 'Ruang', 'Pekerjaan dinding', '', 'A.1', 'Pasangan bata', 'm2', 12.5, ''],
     ['rehabilitasi', 'Ruang Kelas 1', 1, 'Ruang', '', '', '', 'Papan nama', 'bh', 2, 150000],
@@ -91,7 +91,7 @@ test('template web dikenali: pratinjau per ruang, lalu impor', async () => {
   expect(within(baris).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Ruang Kelas 1 (1 ruang)', 'Rehabilitasi', '3', '2', '300.000,00'])
   expect(screen.getByText(/2 item belum cocok dengan analisa/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Impor ke RAB' }))
-  await waitFor(() => expect(onSelesai).toHaveBeenCalledWith('1 ruang, 3 item diimpor'))
+  await waitFor(() => expect(onSelesai).toHaveBeenCalledWith('1 bangunan, 3 item diimpor'))
   expect((rab.imporRab as Mock).mock.calls[0][1].item.map((i: { kode_ahsp: string | null; harga_manual: bigint | null }) => [i.kode_ahsp, i.harga_manual])).toEqual([['A.1', null], [null, 150000n], [null, 0n]])
   expect(pustaka.buatPustaka).not.toHaveBeenCalled()
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -120,4 +120,13 @@ test('gagal di tengah: pesan menyebut langkahnya', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Impor ke RAB' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Gagal menyimpan analisa: Kode sumber daya X tidak ada')
   expect(rab.imporRab).not.toHaveBeenCalled()
+})
+
+test('database lama yang belum mengenal Management: bangunannya masuk sebagai Persiapan supaya impor tetap jalan', async () => {
+  ;(io.bacaWorkbook as Mock).mockResolvedValue([{ nama: 'RAB', rows: [KEPALA, ['Management', 'Biaya management', 1, 'Ls', '', '', '', 'Perencanaan', 'ls', 1, 1000]] }])
+  tampil({ kategoriBaru: false })
+  await pilihFile()
+  await userEvent.click(await screen.findByRole('button', { name: 'Impor ke RAB' }))
+  await waitFor(() => expect(rab.imporRab).toHaveBeenCalled())
+  expect((rab.imporRab as Mock).mock.calls[0][1].menu[0].kategori).toBe('persiapan')
 })

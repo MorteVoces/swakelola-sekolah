@@ -1,4 +1,4 @@
-import { adaSelisih, bacaPapanKlip, bolehSub, hapusBaris, isiBlok, jadikan, keIsiDb, keLembar, larangan, normalkan, pindahBaris, selisihDb, susunTampilan, tambahBaris, tempel, terapkanSelisih, ujungJudul, ubahItem, ubahKategori, ubahNama, type IsiRabDb, type Lembar } from './lembar-core'
+import { adaSelisih, daftarBangunan, duplikatBangunan, isiBangunan, samakanBangunan, tambahBangunan, tanpaAnalisa, ubahBangunan, bacaPapanKlip, bolehSub, hapusBaris, isiBlok, jadikan, keIsiDb, keLembar, larangan, normalkan, pindahBaris, selisihDb, susunTampilan, tambahBaris, tempel, terapkanSelisih, ujungJudul, ubahItem, ubahKategori, ubahNama, type IsiRabDb, type Lembar } from './lembar-core'
 
 const m = (id: string, urutan: number, nama: string, judul_draf: string[] = []) => ({ id, urutan, nama, kategori: 'rehabilitasi' as const, jumlah: 1, satuan: 'Ruang', judul_draf })
 const it = (id: string, menu_id: string, urutan: number, uraian: string, kelompok = '') => ({ id, menu_id, urutan, uraian, kelompok, satuan: 'm2', volume: '1.0000', ahsp_id: 'a1', harga_manual: null })
@@ -6,7 +6,7 @@ const DB: IsiRabDb = {
   menu: [m('m1', 1, 'Kelas 1'), m('m2', 2, 'Toilet')],
   item: [it('i1', 'm1', 1, 'Pasang bata'), it('i2', 'm1', 2, 'Plester dinding'), it('i3', 'm1', 5, 'Kabel', 'Pekerjaan listrik › Instalasi'), it('i4', 'm2', 1, 'Pasang kloset')],
 }
-/** Bentuk ringkas: ruang [..], judul #/##, item apa adanya. */
+/** Bentuk ringkas: bangunan [..], judul #/##, item apa adanya. */
 const teks = (l: Lembar) => l.map((b) => (b.jenis === 'ruang' ? `[${b.nama}]` : b.jenis === 'judul' ? `${'#'.repeat(b.tingkat)} ${b.nama}` : b.uraian))
 const L = keLembar(DB)
 const id = (l: Lembar, t: string) => l[teks(l).indexOf(t)].id
@@ -34,12 +34,12 @@ test('mengganti nama judul mengganti kelompok semua isinya', () => {
   expect(selisihDb(DB, keIsiDb(u.lembar, DB)).item).toEqual([{ id: 'i3', kelompok: 'Pekerjaan elektrikal › Instalasi' }])
 })
 
-test('RAB kosong: ketikan pertama jadi ruang (kategori ditebak), berikutnya item di judul tebakan, lalu tetap di judul itu', () => {
-  let l = tambahBaris([], null, 'Rehab Ruang Kelas 1')!.lembar
-  expect(l[0]).toMatchObject({ jenis: 'ruang', kategori: 'rehabilitasi', satuan: 'Ruang' })
+test('bangunan baru kosong: item pertama masuk judul tebakan, lalu tetap di judul itu', () => {
+  let l = tambahBangunan([], ' Ruang Kelas 1 ', 'management')!.lembar
+  expect(l[0]).toMatchObject({ jenis: 'ruang', nama: 'Ruang Kelas 1', kategori: 'management', satuan: 'Ls' })
   l = tambahBaris(l, null, 'Pasang plafon gypsum')!.lembar
   const u = tambahBaris(l, null, 'Papan nama')!
-  expect(teks(u.lembar)).toEqual(['[Rehab Ruang Kelas 1]', '# Pekerjaan plafon', 'Pasang plafon gypsum', 'Papan nama'])
+  expect(teks(u.lembar)).toEqual(['[Ruang Kelas 1]', '# Pekerjaan plafon', 'Pasang plafon gypsum', 'Papan nama'])
   expect(u.lembar.find((b) => b.id === u.fokus)).toMatchObject({ uraian: 'Papan nama', volume: '0', ahsp_id: null, harga_manual: 0 })
 })
 
@@ -57,30 +57,16 @@ test('jadikan judul di tengah: item di bawahnya ikut; judul kosong tetap tersimp
   expect(keIsiDb(tambahBaris(k.lembar, k.fokus, 'Genteng')!.lembar, db).menu[0].judul_draf).toEqual([])
 })
 
-test('jadikan ruang memindahkan baris di bawahnya ke ruang baru; jadikan item menggabungkannya kembali', () => {
-  const u = jadikan(L, id(L, '# Pekerjaan listrik'), 'ruang')!
-  expect(teks(u.lembar).slice(4, 7)).toEqual(['[Pekerjaan listrik]', '# Instalasi', 'Kabel'])
-  const db = keIsiDb(u.lembar, DB)
-  expect(selisihDb(DB, db)).toMatchObject({ item: [{ id: 'i3', menu_id: u.fokus, urutan: 1, kelompok: 'Instalasi' }], hapus_menu: [] })
-  const k = jadikan(u.lembar, 'm2', 'item')!
-  expect(selisihDb(DB, keIsiDb(k.lembar, DB)).hapus_menu).toEqual(['m2'])
-})
-
-test('larangan: baris pertama harus ruang, sub judul perlu judul', () => {
-  expect(larangan(L, 'm1', 'item')).toBe('Baris pertama harus ruang')
+test('larangan: sub judul perlu judul; bangunan tidak bisa diubah jenisnya', () => {
   expect(larangan(L, id(L, '# Pekerjaan dinding'), 'sub')).toBe('Sub judul perlu judul di atasnya')
   expect(larangan(L, 'i1', 'sub')).toBeNull()
   expect(jadikan(L, 'm1', 'judul')).toBeNull()
 })
 
-test('pindah item: dalam judul, melewati judul, dan melewati ruang; tidak keluar batas', () => {
-  const urut = (l: Lembar) => teks(l).filter((t) => !t.startsWith('#'))
-  expect(urut(pindahBaris(L, 'i2', -1)!.lembar)).toEqual(['[Kelas 1]', 'Plester dinding', 'Pasang bata', 'Kabel', '[Toilet]', 'Pasang kloset'])
+test('pindah item: dalam judul dan melewati judul; tidak pernah keluar dari bangunannya', () => {
+  expect(teks(pindahBaris(L, 'i2', -1)!.lembar).slice(2, 4)).toEqual(['Plester dinding', 'Pasang bata'])
   expect(teks(pindahBaris(L, 'i2', 1)!.lembar).slice(1, 5)).toEqual(['# Pekerjaan dinding', 'Pasang bata', '# Pekerjaan listrik', 'Plester dinding'])
-  const naik = pindahBaris(L, 'i4', -1)!
-  expect(teks(naik.lembar)).toEqual(['[Kelas 1]', '# Pekerjaan dinding', 'Pasang bata', 'Plester dinding', '# Pekerjaan listrik', '## Instalasi', 'Kabel', 'Pasang kloset', '[Toilet]', '# Pekerjaan sanitasi'])
-  expect(teks(pindahBaris(L, 'i3', 1)!.lembar).slice(-4)).toEqual(['[Toilet]', '# Pekerjaan sanitasi', 'Kabel', 'Pasang kloset'])
-  expect(pindahBaris(L, 'i4', 1)).toBeNull()
+  for (const [i, arah] of [['i4', -1], ['i3', 1], ['i4', 1]] as const) expect(pindahBaris(L, i, arah)).toBeNull()
 })
 
 test('item pertama di judul pertama ruang pertama tidak bisa naik lagi', () => {
@@ -118,7 +104,7 @@ test('urungkan hanya membalik perubahannya sendiri; tambahan orang lain tetap ad
 
 test('nomor dan jumlah harga tiap tingkat', () => {
   const t = susunTampilan(L, new Map([['i1', 100n], ['i2', 20n], ['i3', 3n], ['i4', 5n]]))
-  expect(t.map((x) => `${x.nomor}=${x.jumlah}`)).toEqual(['A=123', 'I=120', '1=100', '2=20', 'II=3', 'a=3', '1=3', 'B=5', 'I=5', '1=5'])
+  expect(t.map((x) => `${x.nomor}=${x.jumlah}`)).toEqual(['A=123', 'I=120', '1=100', '2=20', 'II=3', 'A=3', '1=3', 'B=5', 'I=5', '1=5'])
   expect(t.at(-1)!.ruang).toBe('m2')
 })
 
@@ -127,9 +113,9 @@ test('tempel di baris sisipan masuk tepat di bawah baris itu', () => {
 })
 
 test('tempel dari Excel di baris kosong: nomor dikenali, baris tanpa satuan dan volume jadi judul, harga diabaikan', () => {
-  const sel = bacaPapanKlip('A\tRuang Kelas 2\r\nI\tPekerjaan plafon\t\t\t\r\n1\tPasang plafon\tm2\t48,5\t72.500\r\n2\t"Lisplang ""GRC"""\t36\tm1\r\n')
+  const sel = bacaPapanKlip('I\tPekerjaan plafon\t\t\t\r\nA\tRuang tengah\r\n1\tPasang plafon\tm2\t48,5\t72.500\r\n2\t"Lisplang ""GRC"""\t36\tm1\r\n')
   const u = tempel(L, null, 'uraian', sel)!
-  expect(teks(u.lembar).slice(-4)).toEqual(['[Ruang Kelas 2]', '# Pekerjaan plafon', 'Pasang plafon', 'Lisplang "GRC"'])
+  expect(teks(u.lembar).slice(-4)).toEqual(['# Pekerjaan plafon', '## Ruang tengah', 'Pasang plafon', 'Lisplang "GRC"'])
   expect(u.lembar.slice(-2)).toMatchObject([{ satuan: 'm2', volume: '48.5', harga_manual: 0 }, { satuan: 'm1', volume: '36' }])
   expect(u).toMatchObject({ baris: 4, dilewati: 0 })
 })
@@ -162,22 +148,20 @@ describe('menambah di akhir isi judul', () => {
     expect(u.lembar.find((b) => b.id === u.fokus)).toMatchObject({ nama: 'Finishing' })
   })
 
-  test('judul dan ruang baru tidak merebut sub judul atau judul yang sudah ada', () => {
+  test('judul baru tidak merebut sub judul yang sudah ada', () => {
     const l = tambahBaris(L, id(L, '# Pekerjaan listrik'), 'Panel')!.lembar
     const panel = id(l, 'Panel')
     expect(teks(tambahBaris(l, panel, 'Pekerjaan atap', 'judul')!.lembar).slice(4, 9)).toEqual(['# Pekerjaan listrik', 'Panel', '## Instalasi', 'Kabel', '# Pekerjaan atap'])
-    const r = teks(tambahBaris(L, 'i2', 'Kelas 2', 'ruang')!.lembar)
-    expect(r.slice(4, 9)).toEqual(['# Pekerjaan listrik', '## Instalasi', 'Kabel', '[Kelas 2]', '[Toilet]'])
   })
 
   test('di antara dua item, judul baru mengambil item di bawahnya', () => {
     expect(teks(tambahBaris(L, 'i1', 'Plesteran', 'judul')!.lembar).slice(1, 5)).toEqual(['# Pekerjaan dinding', 'Pasang bata', '# Plesteran', 'Plester dinding'])
   })
 
-  test('sub judul hanya bila ada judul di ruangnya', () => {
+  test('sub judul hanya bila ada judul di bangunannya', () => {
     expect(bolehSub(L, 'i2')).toBe(true)
     expect(bolehSub(L, 'm2')).toBe(false)
-    expect(bolehSub(tambahBaris(L, null, 'Kelas 3', 'ruang')!.lembar, null)).toBe(false)
+    expect(bolehSub(tambahBangunan(L, 'Kelas 3', 'rehabilitasi')!.lembar, null)).toBe(false)
   })
 
   test('tempelan berisi item lalu judul: item masuk judul itu, judulnya tidak merebut isi lain', () => {
@@ -192,4 +176,42 @@ test('ganti kategori ruang: satuan bawaan ikut, jumlah dan satuan yang ditentuka
   const impor = keLembar({ menu: [{ ...m('m1', 1, 'Kelas'), jumlah: 3, satuan: 'Lokal' }], item: [] })
   expect(ubahKategori(impor, 'm1', 'bangun_baru')!.lembar[0]).toMatchObject({ kategori: 'bangun_baru', jumlah: 3, satuan: 'Lokal' })
   expect(ubahKategori(L, 'm1', 'rehabilitasi')).toBeNull()
+})
+
+describe('bangunan (tab)', () => {
+  test('isi satu bangunan saja, dengan baris bangunannya di depan', () => {
+    expect(teks(isiBangunan(L, 'm2'))).toEqual(['[Toilet]', '# Pekerjaan sanitasi', 'Pasang kloset'])
+    expect(daftarBangunan(L).map((b) => b.nama)).toEqual(['Kelas 1', 'Toilet'])
+    expect(isiBangunan(L, 'tidak-ada')).toEqual([])
+  })
+
+  test('duplikat: salinan tepat di kanan aslinya, semua id baru, aslinya tidak berubah', () => {
+    const u = duplikatBangunan(L, 'm1')!
+    const xs = daftarBangunan(u.lembar)
+    expect(xs.map((b) => b.id).indexOf(u.fokus!)).toBe(1)
+    expect(xs[1].nama).toBe('Kelas 2')
+    expect(teks(isiBangunan(u.lembar, u.fokus!)).slice(1)).toEqual(teks(isiBangunan(L, 'm1')).slice(1))
+    const s = selisihDb(DB, keIsiDb(u.lembar, DB))
+    expect(s.item.filter((i) => 'baru' in i && i.baru)).toHaveLength(3)
+    expect(s.hapus_item).toEqual([])
+  })
+
+  test('samakan: isi tujuan diganti salinan sumber, nama dan kategorinya tetap', () => {
+    const u = samakanBangunan(L, 'm2', 'm1')!
+    expect(teks(isiBangunan(u.lembar, 'm2'))).toEqual(['[Toilet]', ...teks(isiBangunan(L, 'm1')).slice(1)])
+    expect(teks(isiBangunan(u.lembar, 'm1'))).toEqual(teks(isiBangunan(L, 'm1')))
+    expect(selisihDb(DB, keIsiDb(u.lembar, DB)).hapus_item).toEqual(['i4'])
+    expect(samakanBangunan(L, 'm1', 'm1')).toBeNull()
+  })
+
+  test('ganti nama dan kategori sekaligus; tanpa perubahan = tidak ada yang disimpan', () => {
+    expect(ubahBangunan(L, 'm1', 'Sanitasi', 'sanitasi')!.lembar[0]).toMatchObject({ nama: 'Sanitasi', kategori: 'sanitasi', satuan: 'Ls' })
+    expect(ubahBangunan(L, 'm1', 'Kelas 1', 'rehabilitasi')).toBeNull()
+  })
+
+  test('hanya lumpsum berharga yang boleh tanpa analisa', () => {
+    const x = (satuan: string, harga_manual: number | null, ahsp_id: string | null = null) => tanpaAnalisa({ ahsp_id, satuan, harga_manual })
+    expect([x('Ls', 5), x('paket', 5), x('Lump Sum', 5), x('m2', null, 'a')]).toEqual([false, false, false, false])
+    expect([x('Ls', 0), x('m2', 5), x('bh', null)]).toEqual([true, true, true])
+  })
 })

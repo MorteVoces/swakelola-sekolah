@@ -11,6 +11,7 @@ import { parseAhsp } from './excel-core'
 import { JendelaAnalisa } from './JendelaAnalisa'
 import { PanelImpor } from './PanelImpor'
 import { TabelAnalisa } from './TabelAnalisa'
+import { tkdnDb } from './tkdn-core'
 
 /** Daftar panjang (mis. 2.000+ analisa SE) dipotong supaya HP tetap ringan; cari untuk mempersempit. */
 const BATAS_TAMPIL = 200
@@ -20,13 +21,13 @@ export function komponenAhsp(a: AhspLengkap, sd: Map<string, SumberDaya>, harga:
   return a.komponen.flatMap((k) => {
     const s = sd.get(k.sumber_daya_id)
     if (!s) return []
-    return [{ sumber_daya_id: s.id, kode: s.kode, nama: s.nama, jenis: s.jenis, satuan: s.satuan, koefisien: desDb(k.koefisien) ?? 0n, harga: harga.get(s.id) ?? null }]
+    return [{ sumber_daya_id: s.id, kode: s.kode, nama: s.nama, jenis: s.jenis, satuan: s.satuan, koefisien: desDb(k.koefisien) ?? 0n, harga: harga.get(s.id) ?? null, tkdn: tkdnDb(s.tkdn_persen) }]
   })
 }
 
 export function TabAhsp(p: {
   pustaka: Pustaka; ahsp: AhspLengkap[]; sd: SumberDaya[]; harga: Map<string, bigint>; boleh: boolean
-  daerah: string; tahun: number; segarkan: () => void
+  daerah: string; tahun: number; tkdn?: boolean; segarkan: () => void
 }) {
   const [cari, setCari] = useState('')
   const [buka, setBuka] = useState<string | null>(null)
@@ -86,7 +87,7 @@ export function TabAhsp(p: {
                 terbuka && (
                   <tr key={`${a.id}-detail`}>
                     <td colSpan={5} className="kiri space-y-2">
-                      <TabelAnalisa a={r} judul={a.kode} />
+                      <TabelAnalisa a={r} judul={a.kode} tkdn={p.tkdn} />
                       {p.boleh && <button type="button" className="btn btn-sm" onClick={(e) => { e.stopPropagation(); setUbah(a) }}>Ubah analisa</button>}
                     </td>
                   </tr>

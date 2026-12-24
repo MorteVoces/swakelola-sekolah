@@ -45,7 +45,7 @@ export function HalamanKerusakan() {
       {menu.length === 0 && (
         <div className="card space-y-2">
           <p className="text-sm font-semibold">Belum ada ruang rehabilitasi di RAB</p>
-          <p className="text-sm">Analisis kerusakan diisi per ruang yang direhab. Tambahkan ruang berkategori Rehabilitasi di RAB (mis. Rehabilitasi · Ruang Kelas 1), lalu kembali ke halaman ini; ruang itu muncul sebagai formulir penilaian. Proyek bangun baru tidak memerlukan penilaian kerusakan.</p>
+          <p className="text-sm">Analisis kerusakan diisi per ruang yang direhab. Tambahkan bangunan berkategori Rehabilitasi di RAB (mis. Ruang Kelas 1), lalu kembali ke halaman ini; bangunan itu muncul sebagai formulir penilaian. Proyek bangun baru tidak memerlukan penilaian kerusakan.</p>
           <Link to={`/proyek/${proyekId}/rab`} className="btn btn-sm">Buka RAB</Link>
         </div>
       )}

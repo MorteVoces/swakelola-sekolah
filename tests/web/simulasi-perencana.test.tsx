@@ -35,7 +35,7 @@ const buka = (url: string) => render(
 
 beforeEach(() => { S.sim = simBaru({ peran: ['perencana'] }); localStorage.clear() })
 
-test('perencana: RAB kosong → ketik ruang, judul, pekerjaan → analisa resmi dan analisa baru → rekap → minta dicek → pengawas mengunci', async () => {
+test('perencana: RAB kosong → tambah bangunan, ketik pekerjaan → analisa resmi dan analisa baru → rekap → minta dicek → pengawas mengunci', async () => {
   const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
   const tombol = (name: string | RegExp) => screen.getByRole('button', { name })
   const item = (uraian: string) => S.sim.item.find((i) => i.uraian === uraian)
@@ -47,9 +47,11 @@ test('perencana: RAB kosong → ketik ruang, judul, pekerjaan → analisa resmi 
     await userEvent.type(e, v)
   }
   buka('/proyek/p1/rab')
-  // 1. Proyek kosong: satu baris kosong; ruang, judul, dan pekerjaan diketik berurutan di situ
-  expect(await screen.findByRole('table', { name: 'Tabel RAB' })).toBeInTheDocument()
-  await userEvent.type(barisBaru(), 'Ruang Kelas 1{Enter}')
+  // 1. Proyek kosong: tambah bangunan lewat popup, lalu pekerjaan diketik di baris kosongnya
+  await userEvent.click(await screen.findByRole('button', { name: 'Tambah bangunan' }))
+  const popup = screen.getByRole('dialog', { name: 'Tambah bangunan' })
+  await userEvent.type(within(popup).getByRole('textbox'), 'Ruang Kelas 1')
+  await userEvent.click(within(popup).getByRole('button', { name: 'Tambah' }))
   await waitFor(() => expect(S.sim.menu[0]).toMatchObject({ nama: 'Ruang Kelas 1' }))
   await userEvent.type(barisBaru(), 'Pasang plafon kelas{Enter}')
   await waitFor(() => expect(item('Pasang plafon kelas')).toBeDefined())
@@ -78,10 +80,10 @@ test('perencana: RAB kosong → ketik ruang, judul, pekerjaan → analisa resmi 
   await isiVolume('Lisplang GRC', '36{Enter}')
   await waitFor(() => expect(item('Lisplang GRC')).toMatchObject({ volume: '36', satuan: 'm1' }))
   // 5. Rekap: 20 m2 × 72.250 + 36 m1 × 29.000 = 1.445.000 + 1.044.000
-  await userEvent.click(screen.getByRole('tab', { name: 'Rekap + PPN' }))
+  await userEvent.click(screen.getByRole('tab', { name: /^Rekap/ }))
   const rekap = await screen.findByRole('table', { name: 'Rekapitulasi RAB' })
   expect(within(rekap).getByRole('row', { name: 'Dibulatkan' })).toHaveTextContent('2.489.000,00')
-  await userEvent.click(screen.getByRole('tab', { name: 'RAB' }))
+  await userEvent.click(screen.getByRole('tab', { name: /Ruang Kelas 1/ }))
   // 6. Minta dicek → angka tidak bisa diubah; pengawas mengunci
   await waitFor(() => expect(tombol('Minta dicek')).toBeEnabled())
   await userEvent.click(tombol('Minta dicek'))

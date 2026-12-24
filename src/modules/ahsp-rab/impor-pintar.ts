@@ -37,17 +37,37 @@ function cariKepala(rows: readonly (readonly unknown[])[]) {
   return null
 }
 
-/** Kategori ruang yang ditebak dari namanya. */
+/** Kategori bangunan yang ditebak dari namanya. */
 export function kategoriMenu(nama: string): KategoriMenu {
   if (/rehab/i.test(nama)) return 'rehabilitasi'
-  if (/persiapan/i.test(nama)) return 'persiapan'
+  if (/mana(ge|je)men|persiapan|perencanaan|pengawasan|pengelolaan/i.test(nama)) return 'management'
+  if (/sanitasi/i.test(nama)) return 'sanitasi'
   if (/perabot|mebel|meubel/i.test(nama)) return 'perabot'
   // "Bangunan" saja bukan penanda bangun baru.
   if (/\bbaru\b|pembangunan|\bbangun baru\b/i.test(nama)) return 'bangun_baru'
   return 'rehabilitasi'
 }
 
-export function parseRabPintar(rows: readonly (readonly unknown[])[], ahsp: { kode: string; uraian: string; satuan: string }[]) {
+/** Baris judul pertama di bawah kepala tabel bernomor romawi (I., II.): sheet ini satu bangunan, judulnya langsung pekerjaan. */
+export function judulRomawi(rows: readonly (readonly unknown[])[]): boolean {
+  const k = cariKepala(rows)
+  if (!k || k.no < 0) return false
+  const r = rows.slice(k.baris + 1).find((x) => teks(x[k.uraian]) && teks(x[k.volume]) === '')
+  return !!r && /^[IVX]+\.?$/.test(teks(r[k.no]))
+}
+
+/** Nama, kategori, dan jumlah bangunan dari nama sheet ("RAB 3 R.Kelas" jadi 3 ruang kelas); kategori yang tidak terbaca dilihat dari judul tabelnya. */
+export function bangunanDariSheet(sheet: string, judul: string): RabImporPintar['menu'][number] {
+  const inti = sheet.replace(/^\s*rab\b[\s._-]*/i, '').replace(/\bR\.\s*/g, 'Ruang ').replace(/\s+/g, ' ').trim() || sheet.trim()
+  const m = /^(\d+)\s+(.+)$/.exec(inti)
+  const nama = m ? m[2] : inti
+  const dariNama = kategoriMenu(nama)
+  const kategori = dariNama !== 'rehabilitasi' || /rehab/i.test(nama) ? dariNama : /pembangunan|\bbaru\b/i.test(judul) ? 'bangun_baru' : 'rehabilitasi'
+  return { kategori, nama, jumlah: m ? Number(m[1]) : 1, satuan: kategori === 'management' ? 'Ls' : 'Ruang' }
+}
+
+/** `bangunan` diisi = seluruh tabel satu bangunan: romawi jadi judul, huruf jadi sub judul. */
+export function parseRabPintar(rows: readonly (readonly unknown[])[], ahsp: { kode: string; uraian: string; satuan: string }[], bangunan?: RabImporPintar['menu'][number]) {
   const data: RabImporPintar = { menu: [], item: [] }
   const galat: Galat[] = []
   const k = cariKepala(rows)
@@ -57,11 +77,14 @@ export function parseRabPintar(rows: readonly (readonly unknown[])[], ahsp: { ko
   for (const a of ahsp) if (!perUraian.has(norm(a.uraian))) perUraian.set(norm(a.uraian), a.kode)
   let menu = -1
   let kelompok = ''
+  let judul = ''
+  let nSub = 0
+  if (bangunan) { data.menu.push(bangunan); menu = 0 }
   const tambahMenu = (namaMentah: string) => {
     const m = /\((\d+)\s*([^)]*)\)\s*$/.exec(namaMentah)
     const nama = judulKata(namaMentah.replace(/\((\d+)\s*[^)]*\)\s*$/, '').trim())
     const kategori = kategoriMenu(nama)
-    data.menu.push({ kategori, nama, jumlah: m ? Number(m[1]) : 1, satuan: m?.[2]?.trim() ? judulKata(m[2].trim()) : kategori === 'persiapan' ? 'Ls' : 'Ruang' })
+    data.menu.push({ kategori, nama, jumlah: m ? Number(m[1]) : 1, satuan: m?.[2]?.trim() ? judulKata(m[2].trim()) : kategori === 'management' ? 'Ls' : 'Ruang' })
     menu = data.menu.length - 1
     kelompok = ''
   }
@@ -83,6 +106,13 @@ export function parseRabPintar(rows: readonly (readonly unknown[])[], ahsp: { ko
       // huruf judul berikutnya (A, B, C, ...) diutamakan sebagai judul.
       const tanda = (no || (/^([A-Z]|[IVXLC]+)[.)]\s+/i.exec(uraian)?.[1] ?? '')).replace(/[.)]$/, '').toUpperCase()
       const teksJudul = no ? uraian : uraian.replace(/^([A-Z]|[IVXLC]+)[.)]\s+/i, '')
+      if (bangunan) {
+        const sub = !!judul && (tanda === String.fromCharCode(65 + nSub) || !/^[IVXLC]+$/.test(tanda))
+        if (sub) nSub++
+        else { judul = teksJudul.trim(); nSub = 0 }
+        kelompok = sub ? `${judul} › ${teksJudul.trim()}` : judul
+        continue
+      }
       if (tanda === String.fromCharCode(65 + data.menu.length) || (/^[A-Z]$/.test(tanda) && !/^[IVXLC]+$/.test(tanda))) tambahMenu(teksJudul)
       else kelompok = teksJudul.trim()
       continue
@@ -102,3 +132,7 @@ export function parseRabPintar(rows: readonly (readonly unknown[])[], ahsp: { ko
   const ahspN = data.item.filter((x) => x.kode_ahsp).length
   return { data, galat, ringkas: { menu: data.menu.length, item: data.item.length, ahsp: ahspN, lumpsum: data.item.length - ahspN } }
 }
+
+/** Database lama belum mengenal Management dan Sanitasi: keduanya masuk ke kategori lama yang terdekat supaya impor tetap jalan. */
+export const kategoriLama = <T extends { menu: RabImporPintar['menu'] }>(d: T): T =>
+  ({ ...d, menu: d.menu.map((m) => ({ ...m, kategori: m.kategori === 'management' ? 'persiapan' as const : m.kategori === 'sanitasi' ? 'bangun_baru' as const : m.kategori })) })

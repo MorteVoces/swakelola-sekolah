@@ -10,6 +10,8 @@ import {
   useHargaDasar, usePustaka, useSumberDaya,
 } from './api-pustaka'
 
+const KUNCI_TKDN = 'analisa-tampil-tkdn'
+const bacaTampilTkdn = () => { try { return localStorage.getItem(KUNCI_TKDN) === '1' } catch { return false } }
 
 const segarkanPustaka = (qc: ReturnType<typeof useQueryClient>) =>
   // RAB draf memakai harga & koefisien pustaka: ikut disegarkan supaya total (dan konfirmasi pengesahan) tidak basi.
@@ -80,6 +82,8 @@ function DetailPustaka({ pustakaId }: { pustakaId: string }) {
   const [daerah, setDaerah] = useState('')
   const [tahun, setTahun] = useState(new Date().getFullYear())
   const [tab, setTab] = useState<'sd' | 'ahsp'>('sd')
+  const [tampilTkdn, setTampilTkdn] = useState(bacaTampilTkdn)
+  const gantiTkdn = () => { const v = !tampilTkdn; setTampilTkdn(v); try { localStorage.setItem(KUNCI_TKDN, v ? '1' : '0') } catch { /* tetap berlaku di halaman ini */ } }
   const qP = usePustaka()
   const daftarPustaka = qP.data ?? []
   const pustaka = daftarPustaka.find((x) => x.id === pustakaId)
@@ -101,6 +105,9 @@ function DetailPustaka({ pustakaId }: { pustakaId: string }) {
   const resmiId = useMemo(() => new Set((qP.data ?? []).filter((x) => x.jenis === 'acuan').map((x) => x.id)), [qP.data])
   const ahspPustaka = (qA.data ?? []).filter((x) => x.pustaka_id === pustaka?.id)
   const segarkan = () => segarkanPustaka(qc)
+  // Kolomnya belum ada di database lama
+  const adaTkdn = semuaSd.some((s) => s.tkdn_persen !== undefined)
+  const tkdn = adaTkdn && tampilTkdn
 
   if (!qP.isLoading && !pustaka) {
     return (
@@ -143,14 +150,20 @@ function DetailPustaka({ pustakaId }: { pustakaId: string }) {
       <div role="tablist" aria-label="Isi analisa" className="bilah-tab">
         <button role="tab" type="button" aria-selected={tab === 'sd'} className={`tab-garis${tab === 'sd' ? ' is-active' : ''}`} onClick={() => setTab('sd')}>Harga dasar</button>
         <button role="tab" type="button" aria-selected={tab === 'ahsp'} className={`tab-garis${tab === 'ahsp' ? ' is-active' : ''}`} onClick={() => setTab('ahsp')}>Analisa</button>
+        {adaTkdn && (
+          <span role="presentation" className="ml-auto flex items-center gap-2 text-sm">
+            <button type="button" role="switch" aria-checked={tampilTkdn} aria-labelledby="pk-tkdn" className={`saklar${tampilTkdn ? ' is-on' : ''}`} onClick={gantiTkdn}><span /></button>
+            <span id="pk-tkdn">Tampilkan TKDN</span>
+          </span>
+        )}
       </div>
 
       {!pustaka ? (
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Memuat analisa</p>
       ) : tab === 'sd' ? (
-        <TabMaterialUpah pustaka={pustaka} sd={sdPustaka} semuaSd={semuaSd} resmiId={resmiId} ahsp={qA.data ?? []} harga={harga} hargaSiap={!!qH.data && !qH.isPlaceholderData} boleh={boleh} daerah={daerah} tahun={tahun} segarkan={segarkan} />
+        <TabMaterialUpah pustaka={pustaka} sd={sdPustaka} semuaSd={semuaSd} resmiId={resmiId} ahsp={qA.data ?? []} harga={harga} hargaSiap={!!qH.data && !qH.isPlaceholderData} boleh={boleh} daerah={daerah} tahun={tahun} tkdn={tkdn} segarkan={segarkan} />
       ) : (
-        <TabAhsp pustaka={pustaka} ahsp={ahspPustaka} sd={semuaSd} harga={harga} boleh={boleh} daerah={daerah.trim()} tahun={tahun} segarkan={segarkan} />
+        <TabAhsp pustaka={pustaka} ahsp={ahspPustaka} sd={semuaSd} harga={harga} boleh={boleh} daerah={daerah.trim()} tahun={tahun} tkdn={tkdn} segarkan={segarkan} />
       )}
     </section>
   )

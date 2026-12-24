@@ -1,5 +1,5 @@
 // Impor RAB lengkap dari file Excel tim: harga material/upah/alat per kategori dan analisa masuk pustaka acuan baru
-// (nama file/sekolah), pustaka itu jadi acuan RAB proyek, lalu sheet RAB terpilih menjadi ruang di RAB.
+// (nama file/sekolah), pustaka itu jadi acuan RAB proyek, lalu sheet RAB terpilih menjadi bangunan di RAB.
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Pustaka } from '../../lib/db-types'
@@ -53,7 +53,7 @@ export function PratinjauTim(p: {
       await qc.invalidateQueries({ predicate: (q) => ['pustaka', 'sumber_daya', 'harga_dasar', 'ahsp', 'rab'].includes(String(q.queryKey[0])) })
       setStatus(null)
       const dipilih = hasil.sheetRab.filter((x) => pilih.has(x.sheet))
-      await p.onSelesai(`${dipilih.length} ruang, ${dipilih.reduce((n, x) => n + x.item.length, 0)} item diimpor`)
+      await p.onSelesai(`${dipilih.length} bangunan, ${dipilih.reduce((n, x) => n + x.item.length, 0)} item diimpor`)
     } catch (e) {
       setGalat(`Gagal menyimpan ${langkah}: ${e instanceof Error ? e.message : 'coba lagi'}`)
     } finally {
@@ -77,7 +77,7 @@ export function PratinjauTim(p: {
             <p className="form-ket">Harga dasar dan analisa dari file disimpan dengan nama ini lalu dipakai untuk RAB proyek. Nama yang sudah ada diperbarui.</p>
           </div>
           <fieldset className="space-y-1">
-            <legend className="label">Sheet RAB yang diimpor (satu sheet = satu ruang)</legend>
+            <legend className="label">Sheet RAB yang diimpor (satu sheet = satu bangunan)</legend>
             {hasil.sheetRab.map((s) => (
               <label key={s.sheet} className="flex items-start gap-2 text-sm list-row cursor-pointer">
                 <input type="checkbox" className="mt-1" checked={pilih.has(s.sheet)} disabled={sibuk} onChange={() => alihkan(s.sheet)}
@@ -89,6 +89,7 @@ export function PratinjauTim(p: {
                   </span>
                 </span>
                 {s.dirujukRekap && <span className="badge ok">Dirujuk rekap</span>}
+                {s.tersembunyi && <span className="badge">Tersembunyi di Excel</span>}
               </label>
             ))}
           </fieldset>

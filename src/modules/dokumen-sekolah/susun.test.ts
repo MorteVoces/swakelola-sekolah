@@ -47,7 +47,7 @@ test('laporan kemajuan sekolah: pernyataan KS dengan hari/tanggal terbilang, SK,
   expect(d.nomor).toBe('421/015/SD')
   expect(d.pembuka).toBe('Pada hari ini Kamis tanggal Satu bulan Oktober tahun Dua Ribu Dua Puluh Enam, yang bertanda tangan di bawah ini:')
   expect(d.identitas).toEqual([['Nama', 'Nurjaman, S.Pd.SD'], ['Jabatan', 'Kepala Satuan Pendidikan SD Negeri 1 Kartini'], ['Alamat', 'Jl. Merdeka 1, Sukasenang, Kota Semarang, Jawa Tengah']])
-  expect(d.pernyataan[0]).toBe('Berdasarkan Surat Keputusan Nomor SK-01/2026 dan Perjanjian Kerja Sama Nomor PKS-77/2026 mendapatkan bantuan Program Revitalisasi Satuan Pendidikan berupa Bangun baru Toilet Baru (2 unit) dan Rehabilitasi Ruang Kelas 1 dengan nilai bantuan sebesar Rp 300.000.000,00 (Tiga Ratus Juta Rupiah).')
+  expect(d.pernyataan[0]).toBe('Berdasarkan Surat Keputusan Nomor SK-01/2026 dan Perjanjian Kerja Sama Nomor PKS-77/2026 mendapatkan bantuan Program Revitalisasi Satuan Pendidikan berupa Bangunan baru Toilet Baru (2 unit) dan Rehabilitasi Ruang Kelas 1 dengan nilai bantuan sebesar Rp 300.000.000,00 (Tiga Ratus Juta Rupiah).')
   expect(d.pernyataan[1]).toBe('Sampai dengan tanggal 1 Oktober 2026, kemajuan penyelesaian pekerjaan Program Revitalisasi Satuan Pendidikan sebesar 52,37%, dengan foto-foto kemajuan pekerjaan sebagaimana terlampir.')
   expect(d.tempatTanggal).toBe('Kota Semarang, 1 Oktober 2026')
 })
@@ -60,7 +60,7 @@ test('BAST P2SP→KS dan KS→PPK: pihak dari data pejabat, dasar CCO terakhir, 
   expect(a.pihak2.jabatan).toBe('Kepala SD Negeri 1 Kartini')
   expect(a.dasar).toContain('Berita Acara Perubahan Pekerjaan (CCO) Nomor CCO-01 tanggal 20 September 2026')
   expect(a.baris.map((b) => [b.uraian, b.nilai, b.progres])).toEqual([
-    ['Bangun baru · Toilet Baru (2 unit)', 80e6, 96.5], ['Rehabilitasi · Ruang Kelas 1 (1 ruang)', 119e6, 100], ['Persiapan · Persiapan (1 ls)', 5e6, 100],
+    ['Bangunan baru · Toilet Baru (2 unit)', 80e6, 96.5], ['Rehabilitasi · Ruang Kelas 1 (1 ruang)', 119e6, 100], ['Persiapan · Persiapan (1 ls)', 5e6, 100],
     ['Pekerjaan tambah (CCO)', 1_500_000, null],
   ])
   expect(a.total).toBe(205_500_000)

@@ -1,4 +1,4 @@
-// Halaman RAB: kepala (status, impor, ekspor, minta dicek), pita status, lalu lembar RAB atau rekap.
+// Halaman RAB: kepala (status, impor, ekspor, minta dicek), pita status, lalu tab per bangunan, Rekap, dan RPD.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -12,15 +12,17 @@ import { useBackup } from '../cco/api-backup'
 import { useJabatan } from '../tim/useJabatan'
 import { hitungRab } from './ahsp-core'
 import { useAhsp, usePustaka, type AhspLengkap } from './api-pustaka'
-import { ajukanRab, bukaKembaliRab, kembalikanRab, sahkanRab, simpanPengaturan, sinkronNilaiKontrak, tarikRab, useLapanganMulai, useRab, type DataRab } from './api-rab'
+import { TabRpd } from '../perencanaan/TabRpd'
+import { ajukanRab, bukaKembaliRab, kembalikanRab, sahkanRab, simpanPengaturan, simpanTkdnAktif, sinkronNilaiKontrak, tarikRab, useLapanganMulai, useRab, type DataRab } from './api-rab'
 import { ImporExcel } from './ImporExcel'
 import { LembarRab } from './LembarRab'
-import { tanpaAnalisa } from './lembar-core'
+import { daftarBangunan, tanpaAnalisa } from './lembar-core'
 import { PengaturanHarga } from './PengaturanHarga'
 import { PitaStatusRab } from './PitaStatusRab'
 import { keBarisRab } from './rab-data'
-import { rekapRab } from './rab-tabel-core'
+import { LABEL_KATEGORI, rekapRab } from './rab-tabel-core'
 import { BADGE_TAHAP, belumSiapDicek, hakRab, LABEL_TAHAP, tahapRab } from './status-rab-core'
+import { TabBangunan } from './TabBangunan'
 import { TabRekap } from './TabRekap'
 import { TombolEksporRab } from './TombolEksporRab'
 import { useLembarRab } from './useLembarRab'
@@ -60,7 +62,6 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
   const [ubahHarga, setUbahHarga] = useState(false)
   const [tampilKode, setTampilKode] = useState(bacaTampilKode)
   const [sp, setSp] = useSearchParams()
-  const bagian: 'rab' | 'rekap' = sp.get('tab') === 'rekap' ? 'rekap' : 'rab'
 
   const muatUlang = useCallback(async (): Promise<DataRab> => {
     const r = await refetch()
@@ -70,6 +71,16 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
   const hidup = useLembarRab(server, muatUlang)
   const data = hidup.tampil
   const { hasil, nilai, belumSiap } = useMemo(() => hitungKontrak(data), [data])
+  // Tab yang dibuka: 'rekap', 'rpd', atau id bangunan; alamat lama atau bangunan yang sudah dihapus jatuh ke bangunan pertama.
+  const bangunan = useMemo(() => daftarBangunan(hidup.lembar), [hidup.lembar])
+  const tab = sp.get('tab')
+  const gabungan = tab === 'rekap' || tab === 'rpd' ? tab : null
+  const dibuka = gabungan ? undefined : bangunan.find((b) => b.id === tab) ?? bangunan[0]
+  const kurang = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const i of data.item) if (tanpaAnalisa(i)) m.set(i.menu_id, (m.get(i.menu_id) ?? 0) + 1)
+    return m
+  }, [data.item])
 
   const tl = !!pengguna?.team_leader
   const tahap = tahapRab(server.proyek)
@@ -138,7 +149,7 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
   const buka = () => {
     if (window.confirm(`Buka kunci RAB? Status kembali ke Draf dan harga mengikuti harga dasar terbaru.${lapanganMulai ? '' : ' Kurva S ikut terbuka.'}`)) void jalankan(() => bukaKembaliRab(proyekId))
   }
-  const keBagian = (b: 'rab' | 'rekap') => setSp((x) => { const y = new URLSearchParams(x); if (b === 'rekap') y.set('tab', 'rekap'); else y.delete('tab'); return y }, { replace: true })
+  const keTab = (t: string | null) => setSp((x) => { const y = new URLSearchParams(x); if (t) y.set('tab', t); else y.delete('tab'); return y }, { replace: true })
   const gantiKode = () => { const v = !tampilKode; setTampilKode(v); try { localStorage.setItem(KUNCI_KODE, v ? '1' : '0') } catch { /* tetap berlaku di halaman ini */ } }
   const nilaiTampil = tahap === 'terkunci' && Number(server.proyek.nilai_bantuan) > 0 ? Number(server.proyek.nilai_bantuan) : nilai
   const sibuk = proses || hidup.menyimpan
@@ -152,7 +163,7 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
           <div className="ml-auto flex flex-wrap gap-2">
             {hak.ubah && (
               <ImporExcel proyekId={proyekId} kantorId={pengguna?.kantor_id ?? ''} daerah={atur.daerah} tahun={atur.tahun} pustaka={daftarPustaka} ahsp={qAhsp.data ? ahsp : undefined}
-                nonaktif={hidup.kotor} onSelesai={(t) => { toast.tampilkan({ teks: t, durasi: 5000 }); void muatUlang().catch(() => undefined) }} />
+                kategoriBaru={atur.tkdn_aktif !== undefined} nonaktif={hidup.kotor} onSelesai={(t) => { toast.tampilkan({ teks: t, durasi: 5000 }); void muatUlang().catch(() => undefined) }} />
             )}
             {data.item.length > 0 && <TombolEksporRab proyekId={proyekId} teks="Ekspor" />}
             {hak.minta && <button type="button" className="btn btn-primary" disabled={sibuk || hidup.kotor || !!belumSiap} title={belumSiap ?? undefined} onClick={() => void minta()}>Minta dicek</button>}
@@ -191,22 +202,37 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
                 <dd className="num" data-testid="nilai-kontrak">{nilaiTampil === null ? 'Belum lengkap' : formatRupiah(nilaiTampil)}</dd>
               </div>
             </dl>
-            <div className="bilah-tab">
-              <div role="tablist" aria-label="Bagian RAB" className="flex">
-                {([['rab', 'RAB'], ['rekap', 'Rekap + PPN']] as const).map(([k, t]) => (
-                  <button key={k} type="button" role="tab" aria-selected={bagian === k} className={`tab-garis${bagian === k ? ' is-active' : ''}`} onClick={() => keBagian(k)}>{t}</button>
-                ))}
-              </div>
-              {bagian === 'rab' && (
-                <div className="ml-auto flex items-center gap-2 text-sm">
+            <TabBangunan lembar={hidup.lembar} aktif={dibuka?.id ?? null} bolehUbah={hak.ubah} kategoriBaru={atur.tkdn_aktif !== undefined} kurang={kurang} dariBackup={dariBackup}
+              onPilih={keTab} onUbah={hidup.terapkan} onUrungkan={hidup.urungkan}>
+              {([['rekap', 'Rekap'], ['rpd', 'RPD']] as const).map(([k, t]) => (
+                <button key={k} type="button" role="tab" aria-selected={gabungan === k} className={`tab-garis${gabungan === k ? ' is-active' : ''}`} onClick={() => keTab(k)}>{t}</button>
+              ))}
+            </TabBangunan>
+            <div className="bilah-alat">
+              {dibuka && <span className="mr-auto">Kategori: <strong>{LABEL_KATEGORI[dibuka.kategori]}</strong></span>}
+              {gabungan && <span className="mr-auto">{gabungan === 'rekap' ? 'Rekapitulasi semua bangunan' : 'Rencana penggunaan dana'}</span>}
+              {dibuka && (
+                <div className="flex items-center gap-2">
                   {hak.ubah && <button type="button" className="btn btn-icon btn-sm btn-ghost" aria-label="Urungkan perubahan terakhir" title="Urungkan (Ctrl+Z)" disabled={!hidup.bisaUrung} onClick={hidup.urungkan}><Undo2 aria-hidden="true" strokeWidth={1.75} size={15} /></button>}
                   <button type="button" role="switch" aria-checked={tampilKode} aria-labelledby="rab-kode" className={`saklar${tampilKode ? ' is-on' : ''}`} onClick={gantiKode}><span /></button>
                   <span id="rab-kode">Tampilkan kode analisa</span>
                 </div>
               )}
+              {atur.tkdn_aktif !== undefined && (
+                <div className="flex items-center gap-2">
+                  <button type="button" role="switch" aria-checked={atur.tkdn_aktif} aria-labelledby="rab-tkdn" className={`saklar${atur.tkdn_aktif ? ' is-on' : ''}`} disabled={!hak.ubah || proses} title={hak.ubah ? undefined : 'Diatur oleh perencana proyek'}
+                    onClick={() => void jalankan(() => simpanTkdnAktif(proyekId, !atur.tkdn_aktif))}><span /></button>
+                  <span id="rab-tkdn">Tampilkan TKDN</span>
+                </div>
+              )}
             </div>
-            {bagian === 'rekap' ? <TabRekap data={data} hasil={hasil} bolehUbah={hak.ubah} jalankan={jalankan} /> : (
-              <LembarRab hidup={hidup} hasil={hasil} bolehUbah={hak.ubah} dariBackup={dariBackup} semuaAhsp={semuaAhsp} ahsp={ahsp} sumber={sumber}
+            {gabungan === 'rekap' ? <TabRekap data={data} hasil={hasil} bolehUbah={hak.ubah} jalankan={jalankan} /> : gabungan === 'rpd' ? <TabRpd data={data} bolehUbah={hak.ubah} /> : !dibuka ? (
+              <div className="panel-isi">
+                <p className="font-semibold">{hak.ubah ? 'Belum ada bangunan.' : 'RAB belum diisi perencana.'}</p>
+                {hak.ubah && <p className="text-sm">Klik Tambah bangunan untuk membuat tab pertama, atau impor file Excel tim lewat tombol Impor di atas.</p>}
+              </div>
+            ) : (
+              <LembarRab key={dibuka.id} bangunan={dibuka.id} hidup={hidup} hasil={hasil} bolehUbah={hak.ubah} dariBackup={dariBackup} semuaAhsp={semuaAhsp} ahsp={ahsp} sumber={sumber}
                 daerah={atur.daerah} tahun={atur.tahun} pustakaAcuan={acuan} tampilKode={tampilKode} />
             )}
           </div>

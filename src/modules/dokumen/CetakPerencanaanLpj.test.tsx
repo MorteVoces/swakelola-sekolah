@@ -1,11 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { vi, type Mock } from 'vitest'
+import { vi } from 'vitest'
 import { dataRabContoh } from '../ahsp-rab/rab-uji'
-import userEvent from '@testing-library/user-event'
 import { HalamanCetakBoq, HalamanCetakRks, HalamanCetakRpd, HalamanCetakRpdMingguan } from './CetakPerencanaan'
-import * as apiRpd from '../perencanaan/api-rpd'
 import { HalamanCetakLpj } from './CetakLpj'
 
 const proyek = {
@@ -64,32 +62,7 @@ test('RPD penggunaan dana format klien: A fisik dari RAB, B administrasi %, C me
   expect(screen.queryByText(/Mobiler/i)).toBeNull()
   expect(screen.getByRole('row', { name: /TOTAL KESELURUHAN DIBULATKAN/ })).toHaveTextContent(/000,00$/)
   expect(screen.queryByLabelText('Biaya perencanaan (%)')).toBeNull()
-})
-
-test('RPD: perencana mengisi persen & mebelair dengan pratinjau langsung lalu menyimpan', async () => {
-  peran.jabatan = ['perencana']
-  tampil('/proyek/p1/cetak/rpd', '/proyek/:id/cetak/rpd', <HalamanCetakRpd />)
-  const persen = screen.getByLabelText('Biaya perencanaan (%)')
-  await userEvent.clear(persen)
-  await userEvent.type(persen, '3')
-  expect(screen.getByRole('row', { name: /BIAYA PERENCANAAN \(3,00%\)/ })).toHaveTextContent('47.207')
-  await userEvent.click(screen.getByRole('button', { name: 'Simpan pengaturan RPD' }))
-  expect(apiRpd.simpanRpd).toHaveBeenCalledWith('p1', expect.objectContaining({
-    pengaturan: { persen_perencanaan: 3, persen_pengawasan: 2.75, persen_pengelolaan: 3.1 },
-    menu: [expect.objectContaining({ menu_id: 'm1', volume: 112, satuan: 'm²', mebelair: 500_000 })],
-  }))
-})
-
-test('RPD: persen tak terbaca diberi galat dan tidak disimpan sebagai 0', async () => {
-  peran.jabatan = ['perencana']
-  tampil('/proyek/p1/cetak/rpd', '/proyek/:id/cetak/rpd', <HalamanCetakRpd />)
-  const persen = screen.getByLabelText('Biaya pengawasan (%)')
-  await userEvent.clear(persen)
-  await userEvent.type(persen, 'dua')
-  expect(persen).toHaveAttribute('aria-invalid', 'true')
-  await userEvent.click(screen.getByRole('button', { name: 'Simpan pengaturan RPD' }))
-  expect(apiRpd.simpanRpd).not.toHaveBeenCalled()
-  expect(screen.getByRole('alert')).toHaveTextContent(/belum benar/)
+  expect(screen.getByRole('link', { name: 'Buka tab RPD di RAB' })).toHaveAttribute('href', '/proyek/p1/rab?tab=rpd')
 })
 
 test('RPD per minggu: dana per minggu mengikuti bobot jadwal dan totalnya sama dengan RAB', () => {
@@ -117,17 +90,4 @@ test('LPJ: penerimaan, penggunaan per komponen, posisi kas, sisa dana, daftar bu
   expect(within(bukti).getByText('Kwitansi')).toBeInTheDocument()
   expect(screen.getByText(/LAMPIRAN · BUKU KAS UMUM/)).toBeInTheDocument()
   expect(screen.getByText('Rina')).toBeInTheDocument()
-})
-
-test('RPD: perubahan sah tersimpan otomatis tanpa klik tombol', async () => {
-  peran.jabatan = ['perencana']
-  ;(apiRpd.simpanRpd as Mock).mockResolvedValue(undefined)
-  tampil('/proyek/p1/cetak/rpd', '/proyek/:id/cetak/rpd', <HalamanCetakRpd />)
-  const persen = screen.getByLabelText('Biaya pengelolaan (%)')
-  await userEvent.clear(persen)
-  await userEvent.type(persen, '3')
-  await waitFor(() => expect(apiRpd.simpanRpd).toHaveBeenCalledWith('p1', expect.objectContaining({
-    pengaturan: { persen_perencanaan: 2.28, persen_pengawasan: 2.75, persen_pengelolaan: 3 },
-  })), { timeout: 3000 })
-  expect(screen.getByText('Tersimpan otomatis')).toBeInTheDocument()
 })

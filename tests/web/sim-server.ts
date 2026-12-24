@@ -33,7 +33,7 @@ export function simBaru(o: Partial<Sim> = {}): Sim {
   return {
     peran: ['perencana'], tl: false,
     proyek: { id: 'p1', nama_sekolah: 'SDN Simulasi 1', status_rab: 'draf', status_jadwal: 'draf', tanggal_mulai: '2026-08-03', durasi_hari: 84, nilai_bantuan: 300_000_000 },
-    pengaturan: { proyek_id: 'p1', daerah: 'Kota Bogor', tahun: 2026, pustaka_id: 'pJabar', ppn_aktif: false, ppn_persen: 11 },
+    pengaturan: { proyek_id: 'p1', daerah: 'Kota Bogor', tahun: 2026, pustaka_id: 'pJabar', ppn_aktif: false, ppn_persen: 11, tkdn_aktif: false },
     menu: [], item: [],
     pustaka: [
       { id: 'pJabar', kantor_id: 'k1', nama: 'SE Jawa Barat', jenis: 'acuan', dibuat_pada: '' },
@@ -72,7 +72,7 @@ function dataRab() {
     return a.komponen.map((k) => {
       const d = sd.get(k.sumber_daya_id)!
       return { proyek_id: 'p1', rab_item_id: i.id, sumber_daya_id: d.id, kode: d.kode, nama: d.nama, jenis: d.jenis, satuan: d.satuan, koefisien: k.koefisien,
-        harga: s.harga.find((h) => h.sumber_daya_id === d.id)?.harga ?? null, sumber: s.proyek.status_rab === 'disahkan' ? 'beku' : 'pustaka' }
+        harga: s.harga.find((h) => h.sumber_daya_id === d.id)?.harga ?? null, tkdn_persen: d.tkdn_persen ?? null, sumber: s.proyek.status_rab === 'disahkan' ? 'beku' : 'pustaka' }
     })
   })
   const { nama_sekolah, status_rab, nilai_bantuan, tahun_anggaran, rab_diajukan_pada, rab_catatan } = s.proyek
@@ -84,6 +84,7 @@ export const apiRab = {
   ambilRab: async () => dataRab(),
   simpanPengaturan: async (_p: string, daerah: string, tahun: number, pustaka_id: string | null) => { rabTerbuka(); S.sim.pengaturan = { ...S.sim.pengaturan, proyek_id: 'p1', daerah, tahun, pustaka_id } },
   simpanPpn: async (_p: string, aktif: boolean, persen: string) => { rabTerbuka(); S.sim.pengaturan = { ...S.sim.pengaturan!, ppn_aktif: aktif, ppn_persen: Number(persen) } },
+  simpanTkdnAktif: async (_p: string, aktif: boolean) => { S.sim.pengaturan = { ...S.sim.pengaturan!, tkdn_aktif: aktif } },
   simpanLembarRab: async (_p: string, u: UbahanDb) => {
     rabTerbuka()
     await catat('simpanLembarRab', u)

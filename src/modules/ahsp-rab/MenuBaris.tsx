@@ -1,13 +1,13 @@
 // Menu ⋮ satu baris RAB: ganti jenis baris, sisipkan, pindah, hapus. Panah atas/bawah berpindah pilihan.
 import { useRef, type KeyboardEvent } from 'react'
 import { Popover } from '../../layout/Popover'
-import { jenisPilihan, larangan, type BarisLembar, type JenisPilihan, type Lembar } from './lembar-core'
+import { jenisPilihan, larangan, type BarisItem, type BarisJudul, type JenisPilihan, type Lembar } from './lembar-core'
 
 /** Jenis baris beserta namanya di layar, dari tingkat teratas. */
-export const JENIS: [JenisPilihan, string][] = [['ruang', 'Ruang'], ['judul', 'Judul'], ['sub', 'Sub judul'], ['item', 'Item']]
+export const JENIS: [JenisPilihan, string][] = [['judul', 'Judul'], ['sub', 'Sub judul'], ['item', 'Item']]
 export type AksiBaris = { jadikan: JenisPilihan } | 'analisa' | 'sisip' | 'naik' | 'turun' | 'hapus'
 
-export function MenuBaris(p: { jangkar: HTMLElement; lembar: Lembar; baris: BarisLembar; adaAnalisa: boolean; onAksi: (a: AksiBaris) => void; onTutup: () => void }) {
+export function MenuBaris(p: { jangkar: HTMLElement; lembar: Lembar; baris: BarisJudul | BarisItem; adaAnalisa: boolean; onAksi: (a: AksiBaris) => void; onTutup: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const kini = jenisPilihan(p.baris)
   const panah = (e: KeyboardEvent<HTMLDivElement>) => {

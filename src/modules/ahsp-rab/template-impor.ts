@@ -2,9 +2,10 @@
 // tabel beku, dropdown, pemeriksaan isian), lembar Contoh, dan daftar kode/kategori dari web bila ada.
 // Lembar isian sengaja kosong supaya baris contoh tidak pernah ikut terimpor.
 import type ExcelJS from 'exceljs'
-import type { JenisSumberDaya } from '../../lib/db-types'
+import { KATEGORI_MENU, type JenisSumberDaya } from '../../lib/db-types'
 import { KOLOM_TEMPLATE, NAMA_LEMBAR, type JenisTemplate } from './excel-core'
 import { kategoriTampil, LABEL_JENIS_SD } from './material-core'
+import { LABEL_KATEGORI } from './rab-tabel-core'
 import { DAFTAR_SATUAN } from './satuan-core'
 
 /** Daftar yang ikut ditaruh di template supaya kode dan kategorinya tinggal dipilih. */
@@ -60,7 +61,7 @@ const angka = (nama: string, operator: 'greaterThan' | 'greaterThanOrEqual'): Ex
 
 const JENIS = (['upah', 'bahan', 'alat'] as const satisfies readonly JenisSumberDaya[]).map((j) => LABEL_JENIS_SD[j])
 const SATUAN_SD = [...new Set([...DAFTAR_SATUAN.upah, ...DAFTAR_SATUAN.bahan, ...DAFTAR_SATUAN.alat])]
-const KATEGORI_RAB = ['Persiapan', 'Bangun baru', 'Rehabilitasi', 'Perabot']
+const KATEGORI_RAB = KATEGORI_MENU.map((k) => LABEL_KATEGORI[k])
 const SATUAN_KET = 'Pilih dari daftar atau ketik satuan lain.'
 
 const TEMPLATE: Record<JenisTemplate, Template> = {
@@ -79,13 +80,14 @@ const TEMPLATE: Record<JenisTemplate, Template> = {
       Kategori: { wajib: false, isi: 'Kelompok tampilan di web. Kalau kosong, kategori lama tetap dipakai.', lebar: 28 },
       Satuan: { wajib: true, isi: SATUAN_KET, lebar: 11, cek: pilih(SATUAN_SD, true) },
       'Harga Dasar (Rp)': { wajib: true, isi: 'Rupiah bulat tanpa titik dan tanpa Rp, misalnya 72500. Titiknya muncul sendiri.', lebar: 20, rata: 'right', format: FORMAT_RP, cek: RUPIAH },
+      'TKDN (%)': { wajib: false, isi: 'Persen komponen dalam negeri, 0 sampai 100. Kosong = belum diisi.', lebar: 12, format: '0.00', cek: { type: 'decimal', operator: 'between', allowBlank: true, formulae: [0, 100], showErrorMessage: true, errorTitle: 'TKDN', error: 'Angka 0 sampai 100.' } },
     },
     contoh: [
-      ['L.01', 'Pekerja', 'Upah', 'Upah tenaga kerja', 'OH', 105000],
-      ['L.02', 'Tukang batu', 'Upah', 'Upah tenaga kerja', 'OH', 130000],
-      ['M.01', 'Semen Portland', 'Material', 'Semen dan agregat', 'kg', 1300],
-      ['M.02', 'Pasir pasang', 'Material', 'Semen dan agregat', 'm3', 270000],
-      ['E.01', 'Sewa molen 0,3 m3', 'Alat', 'Sewa alat', 'hari', 350000],
+      ['L.01', 'Pekerja', 'Upah', 'Upah tenaga kerja', 'OH', 105000, 100],
+      ['L.02', 'Tukang batu', 'Upah', 'Upah tenaga kerja', 'OH', 130000, 100],
+      ['M.01', 'Semen Portland', 'Material', 'Semen dan agregat', 'kg', 1300, 90],
+      ['M.02', 'Pasir pasang', 'Material', 'Semen dan agregat', 'm3', 270000, ''],
+      ['E.01', 'Sewa molen 0,3 m3', 'Alat', 'Sewa alat', 'hari', 350000, ''],
     ],
     pilihan: [['Pilihan Jenis', JENIS], ['Pilihan Satuan', SATUAN_SD]],
   },
@@ -104,9 +106,10 @@ const TEMPLATE: Record<JenisTemplate, Template> = {
       Satuan: { wajib: true, isi: `Satuan analisa, bukan satuan komponen. ${SATUAN_KET}`, lebar: 11, cek: pilih(DAFTAR_SATUAN.pekerjaan, true) },
       'Kode Harga Dasar': { wajib: true, isi: 'Kode upah, material, atau alat dari tab Harga dasar.', lebar: 20, format: '@' },
       Koefisien: { wajib: true, isi: `Kebutuhan komponen per satu satuan analisa, lebih dari 0. ${DESIMAL}`, lebar: 14, format: '0.000###', cek: angka('Koefisien', 'greaterThan') },
+      'O&P (%)': { wajib: false, isi: 'Overhead dan profit, 0 sampai 10. Cukup di baris pertama analisa. Kosong = nilai lama dipertahankan, analisa baru 0.', lebar: 10, format: '0.00', cek: { type: 'decimal', operator: 'between', allowBlank: true, formulae: [0, 10], showErrorMessage: true, errorTitle: 'O&P', error: 'Angka 0 sampai 10.' } },
     },
     contoh: [
-      ['A.4.4.1', 'Pasangan dinding bata merah 1:4', 'm2', 'L.01', 0.3],
+      ['A.4.4.1', 'Pasangan dinding bata merah 1:4', 'm2', 'L.01', 0.3, 10],
       ['A.4.4.1', 'Pasangan dinding bata merah 1:4', 'm2', 'L.02', 0.1],
       ['A.4.4.1', 'Pasangan dinding bata merah 1:4', 'm2', 'M.01', 11.5],
       ['A.4.4.1', 'Pasangan dinding bata merah 1:4', 'm2', 'M.02', 0.043],
@@ -119,34 +122,34 @@ const TEMPLATE: Record<JenisTemplate, Template> = {
     judul: 'Cara mengisi template RAB',
     langkah: [
       'Isi di lembar "RAB". Satu baris = satu item pekerjaan.',
-      'Semua item di ruang yang sama memakai Kategori, Ruang, Jumlah Ruang, dan Satuan Ruang yang sama.',
-      'Judul dan Sub Judul boleh kosong. Kalau diisi, RAB tersusun berjenjang: Judul (I, II), Sub Judul (a, b), lalu item (1, 2).',
+      'Satu bangunan menjadi satu tab RAB. Semua itemnya memakai Kategori, Bangunan, Jumlah Bangunan, dan Satuan Bangunan yang sama.',
+      'Judul dan Sub Judul boleh kosong. Kalau diisi, RAB tersusun berjenjang: Judul (I, II), Sub Judul (A, B), lalu item (1, 2).',
       'Isi Kode Analisa atau Harga Satuan, jangan keduanya. Kalau dua-duanya kosong, analisanya dipilih di web setelah impor.',
       'Simpan file, lalu di web buka halaman RAB proyek, klik "Impor Excel". Isinya ditambahkan di bawah RAB yang sudah ada.',
     ],
     kolom: {
       Kategori: { wajib: true, isi: `Pilih: ${KATEGORI_RAB.join(', ')}.`, lebar: 15, cek: pilih(KATEGORI_RAB) },
-      Ruang: { wajib: true, isi: 'Nama ruang atau bangunan, misalnya Ruang Kelas 1.', lebar: 22, rata: 'left' },
-      'Jumlah Ruang': {
-        wajib: false, isi: 'Banyaknya ruang, bilangan bulat. Kosong = 1.', lebar: 10,
-        cek: { type: 'whole', operator: 'greaterThanOrEqual', allowBlank: true, formulae: [1], showErrorMessage: true, errorTitle: 'Jumlah Ruang', error: 'Bilangan bulat, minimal 1.' },
+      Bangunan: { wajib: true, isi: 'Nama bangunan atau ruang, misalnya Ruang Kelas 1.', lebar: 22, rata: 'left' },
+      'Jumlah Bangunan': {
+        wajib: false, isi: 'Banyaknya bangunan, bilangan bulat. Kosong = 1.', lebar: 10,
+        cek: { type: 'whole', operator: 'greaterThanOrEqual', allowBlank: true, formulae: [1], showErrorMessage: true, errorTitle: 'Jumlah Bangunan', error: 'Bilangan bulat, minimal 1.' },
       },
-      'Satuan Ruang': { wajib: false, isi: 'Pilih dari daftar. Kosong = Ruang.', lebar: 12, cek: pilih(DAFTAR_SATUAN.menu, true) },
+      'Satuan Bangunan': { wajib: false, isi: 'Pilih dari daftar. Kosong = Ruang.', lebar: 12, cek: pilih(DAFTAR_SATUAN.menu, true) },
       Judul: { wajib: false, isi: 'Kelompok pekerjaan, misalnya Pekerjaan beton. Kosong = ditebak dari uraian.', lebar: 24, rata: 'left' },
       'Sub Judul': { wajib: false, isi: 'Bagian dari Judul, misalnya Sloof. Hanya diisi kalau Judul diisi.', lebar: 18, rata: 'left' },
       'Kode Analisa': { wajib: false, isi: 'Kode dari halaman Analisa. Harga satuannya mengikuti analisa.', lebar: 16, format: '@' },
       'Uraian Pekerjaan': { wajib: true, isi: 'Nama pekerjaan, bebas, tidak harus sama dengan nama analisa.', lebar: 42, rata: 'left' },
       Satuan: { wajib: true, isi: SATUAN_KET, lebar: 10, cek: pilih(DAFTAR_SATUAN.pekerjaan, true) },
       Volume: { wajib: true, isi: `Angka, minimal 0. ${DESIMAL}`, lebar: 12, format: '#,##0.00##', cek: angka('Volume', 'greaterThanOrEqual') },
-      'Harga Satuan (Rp)': { wajib: false, isi: 'Harga sementara untuk pekerjaan tanpa Kode Analisa. Rupiah bulat tanpa titik, misalnya 1200000.', lebar: 20, rata: 'right', format: FORMAT_RP, cek: RUPIAH },
+      'Harga Satuan (Rp)': { wajib: false, isi: 'Harga untuk pekerjaan lumpsum (Ls), atau harga sementara untuk pekerjaan yang analisanya dipilih nanti. Rupiah bulat tanpa titik, misalnya 1200000.', lebar: 20, rata: 'right', format: FORMAT_RP, cek: RUPIAH },
     },
     contoh: [
       ['Rehabilitasi', 'Ruang Kelas 1', 1, 'Ruang', 'Pekerjaan persiapan', '', '', 'Pembersihan lokasi', 'ls', 1, 750000],
       ['Rehabilitasi', 'Ruang Kelas 1', 1, 'Ruang', 'Pekerjaan beton', 'Sloof', 'A.4.1.1.7', 'Beton sloof 15/20', 'm3', 0.8, ''],
       ['Rehabilitasi', 'Ruang Kelas 1', 1, 'Ruang', 'Pekerjaan beton', 'Kolom', 'A.4.1.1.7', 'Beton kolom praktis 15/15', 'm3', 0.45, ''],
-      ['Bangun baru', 'Toilet', 1, 'Unit', 'Pekerjaan sanitasi', '', '', 'Pasang kloset duduk', 'bh', 2, 1850000],
+      ['Bangunan baru', 'Toilet', 1, 'Unit', 'Pekerjaan sanitasi', '', '', 'Pasang kloset duduk', 'bh', 2, 1850000],
     ],
-    pilihan: [['Pilihan Kategori', KATEGORI_RAB], ['Pilihan Satuan Ruang', DAFTAR_SATUAN.menu], ['Pilihan Satuan', DAFTAR_SATUAN.pekerjaan]],
+    pilihan: [['Pilihan Kategori', KATEGORI_RAB], ['Pilihan Satuan Bangunan', DAFTAR_SATUAN.menu], ['Pilihan Satuan', DAFTAR_SATUAN.pekerjaan]],
   },
 }
 
