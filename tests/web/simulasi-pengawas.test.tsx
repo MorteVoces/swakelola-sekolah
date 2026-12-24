@@ -89,8 +89,8 @@ test('pengawas: sekolah saya → isi minggu ke-3 (volume, cuaca, tenaga, alat) �
   // Minggu berikutnya: s/d lalu sudah 10 (realisasi naik); tanpa draf tidak ada dialog
   await userEvent.click(screen.getByRole('tab', { name: 'Progres' }))
   await userEvent.click(screen.getByRole('button', { name: 'Minggu berikutnya' }))
-  const kartu = await screen.findByRole('region', { name: 'Pasang plafon' })
-  expect(within(kartu).getByText(/s\/d lalu 10/)).toBeInTheDocument()
+  const kartu = await screen.findByRole('row', { name: /^Pasang plafon/ })
+  expect(within(kartu).getAllByRole('cell')[2]).toHaveTextContent(/^10$/) // kolom Sebelumnya
   // Salah langkah: angka berlebih → peringatan; pindah minggu dengan draf → dialog, Batal tetap
   await userEvent.type(within(kartu).getByLabelText('Volume minggu ini Pasang plafon'), '15')
   expect(within(kartu).getByText(/Kumulatif jadi 25, lebih dari volume kontrak 20/)).toBeInTheDocument()
