@@ -16,6 +16,7 @@ import { useIntip } from '../../layout/intip'
 import { formatPersen } from '../pengawasan/ringkas'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
+import { KendaliProyek } from '../kendali/KendaliProyek'
 import { useProyek } from './api'
 
 const Kerangka = () => <div className="animate-pulse h-8 rounded-lg" style={{ background: 'var(--bg-hover)' }} aria-label="Memuat ringkasan" />
@@ -93,13 +94,15 @@ function Dashboard({ proyek }: { proyek: Proyek }) {
         <Link to={`/proyek/${proyek.id}/info`} className="btn btn-ghost">Data sekolah</Link>
       </div>
 
-      {tahapRab(proyek) === 'dicek' && (
+      {tahapRab(proyek) === 'dicek' && !pengguna?.team_leader && (
         <div className="list-row flex flex-wrap items-center gap-2" role="status">
           <span className="badge warn">Menunggu dicek</span>
           <p className="text-sm mr-auto">{bolehCekRab ? 'Perencana sudah menyerahkan RAB. Cek lalu kunci, atau kembalikan dengan catatan.' : 'RAB sudah diserahkan dan menunggu dicek.'}</p>
           <Link to={`/proyek/${proyek.id}/rab`} className="btn btn-sm">{bolehCekRab ? 'Cek RAB' : 'Buka RAB'}</Link>
         </div>
       )}
+
+      {pengguna?.team_leader && <KendaliProyek proyek={proyek} />}
 
       <div className="grid gap-3 sm:gap-4 grid-cols-2 xl:grid-cols-4">
         <KartuAngka judul="Progres rencana" Ikon={CalendarClock}>

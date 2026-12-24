@@ -49,7 +49,7 @@ function Batang({ persen, warna }: { persen: number; warna: string }) {
   )
 }
 
-export function KartuRingkasanProyek({ proyek }: { proyek: Proyek }) {
+export function KartuRingkasanProyek({ proyek, tanda = [] }: { proyek: Proyek; /** Tanda tambahan yang tidak bergantung pada ringkasan. */ tanda?: string[] }) {
   const q = useRingkasanProyek(proyek)
   return (
     <Link to={`/proyek/${proyek.id}`} className="list-row block space-y-2">
@@ -60,7 +60,8 @@ export function KartuRingkasanProyek({ proyek }: { proyek: Proyek }) {
       <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
         NPSN {proyek.npsn}{proyek.kabupaten ? ` · ${proyek.kabupaten}` : ''} · <span className="num">{formatRupiah(Number(proyek.nilai_bantuan))}</span>
       </p>
-      {!q.data ? <div className="animate-pulse h-16" aria-label="Memuat ringkasan" /> : (
+      {tanda.length > 0 && <ul className="flex flex-wrap gap-1" aria-label="Belum disiapkan">{tanda.map((x) => <li key={x}><span className="badge warn">{x}</span></li>)}</ul>}
+      {q.isError && !q.data ? <p className="text-xs" role="status" style={{ color: 'var(--text-secondary)' }}>Ringkasan tidak bisa dimuat. Periksa internet, lalu muat ulang halaman.</p> : !q.data ? <div className="animate-pulse h-16" aria-label="Memuat ringkasan" /> : (
         <div className="space-y-2 text-xs">
           <div>
             <div className="flex"><span>Realisasi pekerjaan</span>

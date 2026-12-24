@@ -55,8 +55,8 @@ export async function ajukanRevisiJadwal(proyekId: string, alasan: string, isi: 
 export async function setujuiRevisiJadwal(id: string): Promise<void> {
   cek(await supabase.rpc('setujui_revisi_jadwal', { r: id }))
 }
-export async function tolakRevisiJadwal(id: string): Promise<void> {
-  cek(await supabase.rpc('tolak_revisi_jadwal', { r: id }))
+export async function tolakRevisiJadwal(id: string, catatan: string): Promise<void> {
+  cek(await supabase.rpc('tolak_revisi_jadwal', { r: id, p_catatan: catatan }))
 }
 
 export async function tarikRevisiJadwal(id: string): Promise<void> {

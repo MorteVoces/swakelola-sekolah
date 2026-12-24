@@ -23,6 +23,11 @@ vi.mock('../dashboard/RingkasanProyek', () => ({
   KartuRingkasanProyek: ({ proyek }: { proyek: { nama_sekolah: string } }) => <a href="#" className="list-row">{proyek.nama_sekolah}</a>,
 }))
 
+const kendali = vi.hoisted(() => ({ tanda: [] as string[] }))
+vi.mock('../kendali/api-kendali', () => ({ useTimSemua: (_: unknown, aktif: boolean) => (aktif ? new Map(['a', 'b', 'c'].map((id) => [id, { tim: { perencana: [], pengawas: [{ id: 'w', nama: 'Budi' }], admin: [] }, tanda: id === 'a' ? [] : kendali.tanda }])) : null) }))
+vi.mock('../kendali/PerluKeputusan', () => ({ PerluKeputusan: () => <p>Daftar keputusan</p> }))
+vi.mock('../uang-tl/api-uang-tl', () => ({ useUangTl: () => ({ data: [{ jenis: 'masuk', nominal: 1000 }] }) }))
+
 const tampil = () => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><DaftarProyek /></MemoryRouter></QueryClientProvider>)
 
 test('daftar proyek ala Rumpaka: satu kartu besar dengan judul, tombol proyek baru, dan empat kartu angka', () => {
@@ -118,4 +123,18 @@ test('proyek arsip terpisah dari daftar; hanya Team Leader yang bisa mengembalik
   cleanup()
   sesi.tl = false
   try { tampil(); expect(screen.queryByRole('button', { name: 'Kembalikan SD Negeri Arsip', hidden: true })).toBeNull() } finally { sesi.tl = true }
+})
+
+test('beranda Team Leader: keputusan, proyek bermasalah dengan penanggung jawabnya, dan uangnya; peran lain tidak melihat', () => {
+  kendali.tanda = ['Belum ada admin']
+  tampil()
+  expect(screen.getByText('Daftar keputusan')).toBeInTheDocument()
+  const m = within(screen.getByRole('region', { name: 'Proyek bermasalah' }))
+  expect(m.getByText('2 proyek')).toBeInTheDocument()
+  expect(within(m.getByRole('list', { name: 'Masalah SD Negeri Cibuluh 1' })).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['Belum ada admin', 'Terlambat 10,13%'])
+  expect(m.getAllByText('Pengawas: Budi')).toHaveLength(2)
+  expect(screen.getByRole('link', { name: 'Buka keuangan' })).toHaveAttribute('href', '/keuangan')
+  cleanup()
+  kendali.tanda = []; sesi.tl = false
+  try { tampil(); expect(screen.queryByText('Daftar keputusan')).toBeNull(); expect(screen.queryByRole('link', { name: 'Buka keuangan' })).toBeNull() } finally { sesi.tl = true }
 })

@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useSesi } from '../../auth/useSesi'
+import { ambilSemua } from '../../lib/ambil-semua'
 import { supabase } from '../../lib/supabase'
 import type { Jabatan, Pengguna, Penugasan } from '../../lib/db-types'
+import type { Petugas } from './petugas-core'
 
 export async function daftarAnggotaKantor(): Promise<Pengguna[]> {
   const { data, error } = await supabase.from('pengguna').select('*').order('nama')
@@ -30,6 +32,49 @@ export async function setJabatan(proyekId: string, penggunaId: string, jabatan: 
     const r = await supabase.from('penugasan').delete().eq('proyek_id', proyekId).eq('pengguna_id', penggunaId).in('jabatan', cabut)
     if (r.error) throw new Error(r.error.message)
   }
+}
+
+/** Petugas semua proyek yang terlihat (Team Leader: semua proyek kantor). */
+export const usePenugasanSemua = (aktif: boolean) => useQuery({
+  queryKey: ['penugasan', 'semua'],
+  enabled: aktif,
+  queryFn: () => ambilSemua<Petugas>((a, z) => supabase.from('penugasan').select('proyek_id, pengguna_id, jabatan').order('proyek_id').order('pengguna_id').order('jabatan').range(a, z)),
+})
+
+/** Terapkan perubahan petugas; tambah dulu baru cabut, supaya jabatan tidak sempat kosong. */
+export async function ubahPetugas(tambah: Petugas[], cabut: Petugas[]): Promise<void> {
+  if (tambah.length) {
+    const r = await supabase.from('penugasan').insert(tambah)
+    if (r.error) throw new Error(r.error.message)
+  }
+  for (const t of cabut) {
+    const r = await supabase.from('penugasan').delete().eq('proyek_id', t.proyek_id).eq('pengguna_id', t.pengguna_id).eq('jabatan', t.jabatan)
+    if (r.error) throw new Error(r.error.message)
+  }
+}
+
+/** Pindahkan semua tugas seseorang di proyek berjalan ke orang lain; mengembalikan jumlah tugasnya. */
+export async function gantiPetugas(dari: string, ke: string): Promise<number> {
+  const { data, error } = await supabase.rpc('ganti_petugas', { p_dari: dari, p_ke: ke })
+  if (error) throw new Error(error.message)
+  return Number(data)
+}
+
+/** Kapan tiap anggota terakhir mengisi data (khusus Team Leader). */
+export const useAktivitasAnggota = (aktif: boolean) => useQuery({
+  queryKey: ['aktivitas-anggota'],
+  enabled: aktif,
+  queryFn: async () => {
+    const { data, error } = await supabase.rpc('aktivitas_anggota')
+    if (error) throw new Error(error.message)
+    return new Map((data as { pengguna_id: string; terakhir: string | null }[]).map((r) => [r.pengguna_id, r.terakhir]))
+  },
+})
+
+export async function setTeamLeader(penggunaId: string, teamLeader: boolean): Promise<void> {
+  const { data, error } = await supabase.from('pengguna').update({ team_leader: teamLeader }).eq('id', penggunaId).select('id')
+  if (error) throw new Error(error.message)
+  if (!data?.length) throw new Error('Tidak tersimpan: hanya Team Leader yang bisa mengubah peran ini')
 }
 
 async function panggil(fungsi: string, body: Record<string, string>, gagal: string): Promise<void> {

@@ -1,6 +1,6 @@
 // Daftar proyek ala RumpakaSupervisor "Daftar Proyek Pengawasan": satu kartu besar berisi judul, angka portofolio,
 // pencarian & saringan, lalu kartu proyek.
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
@@ -8,6 +8,8 @@ import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import { formatRupiah } from '../../lib/format'
 import { KartuRingkasanProyek, useRingkasanSemua } from '../dashboard/RingkasanProyek'
+import { useTimSemua } from '../kendali/api-kendali'
+import { KendaliBeranda } from '../kendali/KendaliBeranda'
 import { KartuStorage } from '../pengawasan/KartuStorage'
 import { GrafikBatang } from '../../lib/GrafikBatang'
 import { formatPersen, hariIniIso } from '../pengawasan/ringkas'
@@ -45,14 +47,19 @@ export function DaftarProyek() {
   const diawasi = tl ? [] : semua.filter((p) => penugasan.get(p.id)?.includes('pengawas'))
   const [cari, setCari] = useState('')
   const [saring, setSaring] = useState('semua')
+  const daftar = useRef<HTMLDivElement>(null)
+
+  const tim = useTimSemua(semua, tl)
+  const persiapan = (id: string) => ((ringkas.get(id)?.ring.progresFisik ?? 0) >= 100 ? [] : tim?.get(id)?.tanda ?? [])
+  const tanda = new Map(semua.map((p) => [p.id, [...persiapan(p.id), ...(ringkas.get(p.id)?.peringatan ?? [])]]))
 
   const siap = [...ringkas.values()]
   const rata = siap.length ? Math.round((siap.reduce((s, h) => s + h.ring.progresFisik, 0) / siap.length) * 100) / 100 : 0
-  const perhatian = siap.filter((h) => h.peringatan.length > 0).length
+  const perhatian = [...tanda.values()].filter((x) => x.length > 0).length
   const kata = cari.trim().toLowerCase()
   const tampil = semua.filter((p) => {
     if (kata && ![p.nama_sekolah, p.npsn, p.kabupaten ?? ''].some((x) => x.toLowerCase().includes(kata))) return false
-    if (saring === 'perhatian') return (ringkas.get(p.id)?.peringatan.length ?? 0) > 0
+    if (saring === 'perhatian') return tanda.get(p.id)!.length > 0
     if (saring !== 'semua') return p.jenjang === saring
     return true
   })
@@ -67,6 +74,11 @@ export function DaftarProyek() {
         </div>
         {bolehBuat && <Link to="/proyek/baru" className="btn btn-primary"><Plus aria-hidden="true" /> Proyek baru</Link>}
       </div>
+
+      {tl && semua.length > 0 && (
+        <KendaliBeranda proyek={semua} tim={tim} tanda={tanda} memuat={memuat || !tim}
+          onSemua={() => { setSaring('perhatian'); setCari(''); daftar.current?.scrollIntoView({ block: 'start' }) }} />
+      )}
 
       {diawasi.length > 0 && <SekolahSaya proyek={diawasi} ringkas={ringkas} hariIni={hariIniIso()} />}
 
@@ -99,7 +111,7 @@ export function DaftarProyek() {
       <KartuStorage />
 
       {semua.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
+        <div ref={daftar} className="grid gap-3 sm:grid-cols-[1fr_220px]">
           <input aria-label="Cari proyek" className="input" placeholder="Cari nama sekolah, NPSN, atau kabupaten" value={cari} onChange={(e) => setCari(e.target.value)} />
           <select aria-label="Saring proyek" className="input" value={saring} onChange={(e) => setSaring(e.target.value)}>
             <option value="semua">Semua proyek</option>
@@ -122,7 +134,7 @@ export function DaftarProyek() {
         ? <p className="text-sm" role="status" style={{ color: 'var(--text-secondary)' }}>Memuat ringkasan proyek…</p>
         : semua.length > 0 && tampil.length === 0 && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Tidak ada proyek yang cocok.</p>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {tampil.map((p) => <KartuRingkasanProyek key={p.id} proyek={p} />)}
+        {tampil.map((p) => <KartuRingkasanProyek key={p.id} proyek={p} tanda={persiapan(p.id)} />)}
       </div>
       {arsip.length > 0 && (
         <details className="card">

@@ -100,3 +100,16 @@ _Avoid_: Dock
 **Form kerusakan**:
 Formulir penilaian kerusakan satu lantai bangunan: 16 komponen berbobot yang menghasilkan kesimpulan rusak ringan, sedang, atau berat. Bangunan dua lantai punya dua form.
 _Avoid_: Analisa kerusakan per gedung
+
+**Keuangan Team Leader**:
+Catatan uang masuk dan keluar milik **Team Leader** per proyek. Hanya Team Leader yang bisa melihat, dan tidak pernah masuk buku resmi sekolah.
+_Avoid_: Buku kas, Keuangan proyek
+
+**Perlu keputusan**:
+Daftar **RAB**, **CCO**, dan revisi jadwal yang menunggu persetujuan **Team Leader**.
+
+**Petugas**:
+Anggota kantor yang ditugaskan di satu sekolah sebagai perencana, pengawas, atau admin.
+
+**Proyek arsip**:
+Proyek yang disembunyikan dari daftar. Isinya hanya bisa dibaca sampai Team Leader mengembalikannya.

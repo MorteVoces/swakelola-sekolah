@@ -31,6 +31,7 @@ import { RUTE_DOKUMEN } from './modules/dokumen/rute-cetak'
 import { RuteDokumen } from './modules/dokumen/AturDokumen'
 import { HalamanBundel } from './modules/dokumen/HalamanBundel'
 import { HalamanKeuangan } from './modules/keuangan/HalamanKeuangan'
+import { HalamanUangTl } from './modules/uang-tl/HalamanUangTl'
 import { HalamanCco } from './modules/cco/HalamanCco'
 import { HalamanCetakKeuanganHub } from './modules/dokumen/CetakKeuangan'
 
@@ -59,6 +60,7 @@ export default function App() {
                 <Route path="/proyek/:id/pbj/:pbjId" element={<HalamanPbj />} />
                 <Route path="/proyek/:id/kerusakan" element={<HalamanKerusakan />} />
                 <Route path="/ganti-sandi" element={<HalamanGantiSandi />} />
+                <Route path="/keuangan" element={<HalamanUangTl />} />
                 <Route path="/anggota" element={<HalamanAnggota />} />
                 <Route path="/pustaka" element={<HalamanPustaka />} />
                 <Route path="/pustaka/:pustakaId" element={<HalamanPustaka />} />

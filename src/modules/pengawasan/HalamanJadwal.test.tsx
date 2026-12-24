@@ -239,3 +239,21 @@ test('jadwal diubah orang lain sejak halaman dibuka: simpan otomatis berhenti da
   expect(await screen.findByText(/baru saja diubah orang lain/, {}, { timeout: 3000 })).toBeInTheDocument()
   expect(api.simpanJadwalSemua).not.toHaveBeenCalled()
 })
+
+test('Team Leader menolak revisi dengan alasan; pengawas melihat alasannya', async () => {
+  const rev = { id: 'r1', proyek_id: 'p1', nomor: 1, alasan: 'Hujan', isi: [], sebelum: null, status: 'usulan', dibuat_oleh: 'uPengawas', dibuat_pada: '2026-09-01T02:00:00Z', diputus_oleh: null, diputus_pada: null }
+  siapkan({ peran: 'tl', statusJadwal: 'disahkan', jadwal: [J('i1', [1, 2]), J('i2', [3, 4])], revisi: [rev] })
+  const { unmount } = tampil()
+  await userEvent.click(screen.getByRole('button', { name: 'Tolak' }))
+  const d = within(screen.getByRole('dialog', { name: 'Tolak revisi jadwal #1' }))
+  await userEvent.click(d.getByRole('button', { name: 'Tolak' }))
+  expect(api.tolakRevisiJadwal).not.toHaveBeenCalled()
+  await userEvent.type(d.getByLabelText('Alasan menolak'), 'Terlalu mundur')
+  await userEvent.click(d.getByRole('button', { name: 'Tolak' }))
+  await waitFor(() => expect(api.tolakRevisiJadwal).toHaveBeenCalledWith('r1', 'Terlalu mundur'))
+  unmount()
+  siapkan({ peran: 'pengawas', statusJadwal: 'disahkan', jadwal: [J('i1', [1, 2]), J('i2', [3, 4])], revisi: [{ ...rev, status: 'ditolak', catatan: 'Terlalu mundur' }] })
+  tampil()
+  expect(screen.getByText('Revisi jadwal #1 ditolak Team Leader')).toBeInTheDocument()
+  expect(screen.getByText('Terlalu mundur')).toBeInTheDocument()
+})

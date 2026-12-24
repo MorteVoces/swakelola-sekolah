@@ -25,7 +25,8 @@ import { useProyek } from '../proyek/api'
 import { bisa } from '../tim/akses-core'
 import { useJabatan } from '../tim/useJabatan'
 import { hariIniIso, itemPelaksanaan, ringkasProgres, volumeItem, volumeKontrak } from '../pengawasan/ringkas'
-import { hapusCco, setujuiCco, simpanCco, useCco, type Cco, type CcoItem, type CcoSimpan } from './api-cco'
+import { DialogPeriksaCco } from './DialogPeriksaCco'
+import { hapusCco, simpanCco, useCco, type Cco, type CcoItem, type CcoSimpan } from './api-cco'
 import { cekPagu, nilaiCco, nomorCco } from './cco-core'
 import { segmenPerItem, useBackup } from './api-backup'
 import { LABEL_STATUS_CCO, ringkasCcoTabel, statusCco, volumeBackup, type StatusCco } from './backup-core'
@@ -49,6 +50,7 @@ export function HalamanCco() {
   const harian = usePengawasan(proyekId).data?.harian
   /** Id CCO atau 'baru' yang dibuka; null = daftar saja; undefined = belum dipilih, ditentukan sendiri. */
   const [buka, setBuka] = useState<string | null | undefined>(undefined)
+  const [periksa, setPeriksa] = useState<string | null>(null)
   const [versi, setVersi] = useState(0)
   const [tab, setTab] = useState<string | null>(null)
   const [pesan, setPesan] = useState<string | null>(null)
@@ -60,7 +62,7 @@ export function HalamanCco() {
   if (!qP.data || !qR.data || !qC.data) return <GalatMuat teks="CCO tidak bisa dimuat." />
   const proyek = qP.data.proyek
   const ring = ringkasProgres(qR.data, { harian: [], kegiatan: [], jadwal: [] }, proyek, hariIniIso())
-  const segarkan = () => Promise.all([qc.invalidateQueries({ queryKey: ['cco', proyekId] }), qc.invalidateQueries({ queryKey: ['foto', proyekId] })])
+  const segarkan = () => Promise.all([qc.invalidateQueries({ queryKey: ['cco', proyekId] }), qc.invalidateQueries({ queryKey: ['foto', proyekId] }), qc.invalidateQueries({ queryKey: ['keputusan'] })])
   /** true bila berhasil; form hanya ditutup saat berhasil supaya isian tidak hilang. */
   const jalankan = async (f: () => Promise<unknown>) => {
     setGalat(null)
@@ -78,7 +80,7 @@ export function HalamanCco() {
 
   // Pengawas langsung bekerja di tabelnya: lanjutkan draf terakhir, atau mulai CCO baru bila tidak ada yang menunggu
   const menunggu = qC.data.cco.filter((c) => c.status !== 'disetujui')
-  const bawaan = !boleh ? null : menunggu.filter((c) => c.status === 'draf').pop()?.id ?? (!menunggu.length && (!qC.data.cco.length || jabatan?.includes('pengawas')) ? 'baru' : null)
+  const bawaan = !boleh ? null : (jabatan.includes('pengawas') ? menunggu.filter((c) => c.status === 'draf').pop()?.id : null) ?? (!menunggu.length && (!qC.data.cco.length || jabatan?.includes('pengawas')) ? 'baru' : null)
   const kunciBuka = buka === undefined ? bawaan : buka
   const ubah = !boleh ? null : kunciBuka === 'baru' ? 'baru' as const : menunggu.find((c) => c.id === kunciBuka) ?? null
   const lain = qC.data.cco.filter((c) => ubah === null || ubah === 'baru' || c.id !== ubah.id)
@@ -88,7 +90,6 @@ export function HalamanCco() {
   const terbuka = (c: Cco) => c.status !== 'disetujui'
   const bisaHapus = (c: Cco) => terbuka(c) && boleh
   const fotoPer = (id: string) => (qF.data ?? []).filter((f) => f.pakai?.some((k) => k.cco_id === id)).map((f) => f.id)
-  const setujui = async (c: Cco) => { if (await tanya('Setujui CCO ini? Setelah disetujui tidak bisa diubah.')) void jalankan(() => setujuiCco(c.id)) }
   const hapus = async (c: Cco) => { if (await tanya(c.status === 'draf' ? 'Hapus draf CCO ini?' : 'Hapus usulan CCO ini?')) void jalankan(() => hapusCco(c.id)) }
   const hapusBanyak = async (ids: string[]) => {
     const bisa = ids.filter((id) => bisaHapus(ccoPer.get(id)!))
@@ -137,7 +138,7 @@ export function HalamanCco() {
           const c = ccoPer.get(id)!
           const usulan = c.status === 'usulan'
           return aksiAda(!ubah && terbuka(c) && boleh && { label: c.status === 'draf' ? 'Lanjutkan' : 'Ubah', jalankan: () => setBuka(c.id) }, { label: 'Cetak', jalankan: () => navigate(`/proyek/${proyekId}/cetak/cco/${id}`) },
-            usulan && tl && { label: 'Setujui', jalankan: () => setujui(c) }, bisaHapus(c) && { label: 'Hapus', bahaya: true, jalankan: () => hapus(c) })
+            usulan && tl && { label: 'Periksa', jalankan: () => setPeriksa(c.id) }, bisaHapus(c) && { label: 'Hapus', bahaya: true, jalankan: () => hapus(c) })
         }}
         aksiBanyak={(ids) => aksiAda(boleh && { label: 'Hapus', bahaya: true, mati: !ids.some((id) => bisaHapus(ccoPer.get(id)!)) && 'CCO yang disetujui tidak bisa dihapus', jalankan: () => void hapusBanyak(ids) })}
         salin={{ kepala: ['Status', 'Nomor', 'Tanggal', 'Alasan', 'Tambah (Rp)', 'Kurang (Rp)'], baris: (id) => { const c = ccoPer.get(id)!; const n = nilaiPer(id); return [LABEL_DOK[c.status], c.nomor, formatTanggal(c.tanggal), c.alasan, n.tambah, n.kurang] } }}>
@@ -150,11 +151,11 @@ export function HalamanCco() {
           <div key={c.id} {...t.baris(c.id, 'list-row flex flex-wrap items-center gap-2')}>
             {t.centangan(c.id)}
             <span className={`badge ${c.status === 'disetujui' ? 'ok' : c.status === 'usulan' ? 'warn' : ''}`}>{LABEL_DOK[c.status]}</span>
-            <span className="mr-auto">{c.nomor || 'CCO'} · {formatTanggal(c.tanggal)} · {c.alasan || 'Alasan belum diisi'}{nFoto > 0 && <> · <span className="num">{nFoto}</span> foto</>}</span>
+            <span className="mr-auto">{c.nomor || 'CCO'} · {formatTanggal(c.tanggal)} · {c.alasan || 'Alasan belum diisi'}{nFoto > 0 && <> · <span className="num">{nFoto}</span> foto</>}{c.catatan && <span className="form-ket block">Dikembalikan: {c.catatan}</span>}</span>
             <span className="num text-sm">+{formatRupiah(n.tambah)} / −{formatRupiah(n.kurang)}</span>
             <Link to={`/proyek/${proyekId}/cetak/cco/${c.id}`} className="btn btn-sm btn-ghost">Cetak</Link>
             {!ubah && terbuka(c) && boleh && <button type="button" className="btn btn-sm" onClick={() => setBuka(c.id)}>{c.status === 'draf' ? 'Lanjutkan' : 'Ubah'}</button>}
-            {c.status === 'usulan' && tl && <button type="button" className="btn btn-sm" onClick={() => setujui(c)}>Setujui</button>}
+            {c.status === 'usulan' && tl && <button type="button" className="btn btn-sm" onClick={() => setPeriksa(c.id)}>Periksa</button>}
             {bisaHapus(c) && <button type="button" className="btn btn-sm btn-ghost btn-danger" onClick={() => hapus(c)}>Hapus</button>}
           </div>
         )
@@ -162,6 +163,7 @@ export function HalamanCco() {
       </>)}
       </PilihBaris>
       )}
+      {periksa && <DialogPeriksaCco proyekId={proyekId} ccoId={periksa} onTutup={() => setPeriksa(null)} />}
     </section>
   )
 }
@@ -314,6 +316,11 @@ function FormCco({ proyekId, fotoAwal, fotoSiap, tanggalLaporan, awal, nomorBaru
   const adaUkur = bedaUkur.length > 0
   return (
     <div className="space-y-4">
+      {awal?.status === 'draf' && awal.catatan && (
+        <div className="pita-status is-perhatian" role="status">
+          <div className="grow min-w-0"><p className="font-semibold">CCO dikembalikan Team Leader</p><p className="text-sm whitespace-pre-line" style={{ overflowWrap: 'anywhere' }}>{awal.catatan}</p></div>
+        </div>
+      )}
       <div className="card panel">
         <TabBangunan lembar={lembar} aktif={dibuka?.id ?? null} kurang={jumlahPer} ketKurang="item berubah" onPilih={onTab} />
         <div className="bilah-alat">

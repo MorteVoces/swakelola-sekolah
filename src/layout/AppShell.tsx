@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ArrowLeft, Menu } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useSesi } from '../auth/useSesi'
 import { Breadcrumb } from './Breadcrumb'
 import { Dock } from './Dock'
 import { useDaftarProyek } from '../modules/proyek/api'
@@ -15,6 +16,7 @@ const KUNCI_SIDEBAR = 'rs-sidebar-kecil'
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation()
   const proyekId = proyekDariPath(pathname)
+  const tl = !!useSesi().pengguna?.team_leader
   const hp = useLayarHp()
   const [laci, setLaci] = useState(false)
   const [kecil, setKecil] = useState(() => localStorage.getItem(KUNCI_SIDEBAR) === '1')
@@ -31,7 +33,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('keydown', esc)
   }, [laciTerbuka])
   const utama = useRef<HTMLElement>(null)
-  const namaProyek = useDaftarProyek().data?.find((p) => p.id === proyekId)?.nama_sekolah
+  const proyek = useDaftarProyek().data?.find((p) => p.id === proyekId)
+  const namaProyek = proyek?.nama_sekolah
   useEffect(() => { document.title = judulTab(pathname + search, namaProyek) }, [pathname, search, namaProyek])
   // Pindah halaman: fokus ikut ke isi halaman baru, kecuali halaman itu sudah memfokuskan isiannya sendiri
   const pathLama = useRef(pathname)
@@ -59,7 +62,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       {laci && <div className="sidebar-backdrop no-print md:hidden" onClick={() => setLaci(false)} aria-hidden="true" />}
       <Sidebar ref={refLaci} terbuka={laci} kecil={kecil} tersembunyi={hp && !laci} onTutup={() => setLaci(false)} onKecil={ubahKecil} />
       <div className={`app-main-wrap${kecil ? ' sidebar-kecil' : ''}`} inert={laciTerbuka}>
-        <main ref={utama} tabIndex={-1} className={`app-main${proyekId ? ' ada-dock' : ''}`}>{proyekId && <Breadcrumb />}{children}</main>
+        <main ref={utama} tabIndex={-1} className={`app-main${proyekId ? ' ada-dock' : ''}`}>{proyekId && <Breadcrumb />}
+          {proyek?.diarsipkan_pada && (
+            <div className="pita-status is-perhatian no-print mb-3" role="status">
+              <p className="grow min-w-0 text-sm"><strong>Proyek ini diarsipkan dan hanya bisa dibaca.</strong> {tl ? 'Kembalikan dulu kalau isinya perlu diubah.' : 'Minta Team Leader mengembalikannya kalau isinya perlu diubah.'}</p>
+              {tl && <Link to={`/proyek/${proyekId}/info`} className="btn btn-sm">Buka data sekolah</Link>}
+            </div>
+          )}
+          {children}</main>
         {proyekId && !laci && <div className={kecil ? 'sidebar-kecil' : undefined}><Dock proyekId={proyekId} /></div>}
       </div>
     </div>

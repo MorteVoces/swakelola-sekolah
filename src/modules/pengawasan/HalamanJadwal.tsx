@@ -22,6 +22,7 @@ import { ajukanRevisiJadwal, ambilJadwal, bukaKunciJadwal, sahkanJadwal, setujui
 import { usePengawasan, type DataPengawasan, type JadwalBaru, type JadwalRevisi } from './api-pengawasan'
 import { GridJadwal } from './GridJadwal'
 import { dariBaru, itemTanpaJadwal, keBaru, perubahanRevisi, sidikJadwal, usulanJadwal } from './jadwal-core'
+import { DialogCatatan } from '../../layout/DialogCatatan'
 import { KurvaS } from './KurvaS'
 import { kurvaRencana } from './progres-core'
 import { formatPersen, hariIniIso, itemPelaksanaan, ringkasProgres, volumeKontrak, type Ringkasan } from './ringkas'
@@ -70,9 +71,11 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
   const [grafik, setGrafik] = useState(true)
   const [galat, setGalat] = useState<string | null>(null)
   const [proses, setProses] = useState(false)
+  const [tolak, setTolak] = useState<JadwalRevisi | null>(null)
   const segarkan = () => Promise.all([
     qc.invalidateQueries({ queryKey: ['pengawasan', proyekId] }),
     qc.invalidateQueries({ queryKey: ['proyek', proyekId] }),
+    qc.invalidateQueries({ queryKey: ['keputusan'] }),
   ])
 
   // Versi server yang terakhir kita ketahui; bila server berbeda saat akan menyimpan, berarti ada penyusun lain.
@@ -118,6 +121,10 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
   const tanpa = itemTanpaJadwal(rab.item.map((i) => i.id), tampil)
   const rencana = kurvaRencana(r.item, tampil.map(dariBaru), nMinggu)
   const usulanRevisi = (pg.revisi ?? []).filter((x) => x.status === 'usulan').sort((a, b) => a.nomor - b.nomor)
+
+  // Alasan penolakan tampil sampai pengawas mengajukan revisi berikutnya
+  const revisiAkhir = [...(pg.revisi ?? [])].sort((a, b) => a.nomor - b.nomor).pop()
+  const ditolak = revisiAkhir?.status === 'ditolak' && revisiAkhir.catatan ? revisiAkhir : null
 
   async function jalankan(f: () => Promise<void>) {
     setGalat(null)
@@ -168,7 +175,15 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
       {tl && usulanRevisi.map((v) => <KartuRevisi key={v.id} v={v} pengaju={anggota.find((a) => a.id === v.dibuat_oleh)?.nama ?? 'Pengawas'} proses={proses}
         ubah={perubahanRevisi(server, v.isi).map((u) => ({ ...u, uraian: rab.item.find((i) => i.id === u.rab_item_id)?.uraian ?? 'Item terhapus' }))}
         onSetujui={async () => { if (await tanya(`Setujui revisi jadwal #${v.nomor}? Jadwal sekarang diganti isi revisi.`)) void jalankan(() => setujuiRevisiJadwal(v.id)) }}
-        onTolak={async () => { if (await tanya(`Tolak revisi jadwal #${v.nomor}?`)) void jalankan(() => tolakRevisiJadwal(v.id)) }} />)}
+        onTolak={() => setTolak(v)} />)}
+
+      {tolak && <DialogCatatan judul={`Tolak revisi jadwal #${tolak.nomor}`} label="Alasan menolak" ket="Jadwal tidak berubah. Pengawas melihat alasan ini dan bisa mengajukan revisi baru." ya="Tolak" onTutup={() => setTolak(null)}
+        onKirim={async (t) => { try { await tolakRevisiJadwal(tolak.id, t); setTolak(null); await segarkan(); return null } catch (e) { return e instanceof Error ? e.message : 'Gagal menolak' } }} />}
+      {pengawas && ditolak && (
+        <div className="pita-status is-perhatian" role="status">
+          <div className="grow min-w-0"><p className="font-semibold">Revisi jadwal #{ditolak.nomor} ditolak Team Leader</p><p className="text-sm whitespace-pre-line" style={{ overflowWrap: 'anywhere' }}>{ditolak.catatan}</p></div>
+        </div>
+      )}
 
       {usulanBaru && bisaUbah && (
         <p className="list-row text-sm" role="status">Usulan otomatis dari RAB: persiapan di minggu 1, mebeler di dua minggu terakhir, Management sepanjang pekerjaan, pekerjaan lain berurutan sesuai bobot. Klik sel untuk menggeser.</p>

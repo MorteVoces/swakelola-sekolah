@@ -2,7 +2,7 @@
 // Di laptop bisa dilipat jadi ikon; di HP jadi laci yang dibuka dari tombol menu.
 import { useState, type Ref } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { BookOpen, ChevronLeft, ChevronRight, Eye, FolderKanban, FolderOpen, FolderPlus, History, Images, Lightbulb, KeyRound, LogOut, Moon, Settings, Sun, Users, X } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, Eye, FolderKanban, FolderOpen, FolderPlus, History, Images, Lightbulb, KeyRound, LogOut, Moon, Settings, Sun, Users, Wallet, X } from 'lucide-react'
 import { useSesi } from '../auth/useSesi'
 import { ChipAntrean } from '../modules/pengawasan/ChipAntrean'
 import { useAntreanHarian } from '../modules/pengawasan/HalamanHarian'
@@ -110,9 +110,13 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
           <Item ke={`/proyek/${proyekId}/galeri`} label="Galeri foto" Ikon={Images} onPilih={onTutup} />
           <Item ke={`/proyek/${proyekId}/riwayat`} label="Riwayat perubahan" Ikon={History} onPilih={onTutup} />
         </>}
+        {tl && <>
+          <p className="sidebar-title pt-2">Team Leader</p>
+          <Item ke="/keuangan" label="Keuangan Team Leader" Ikon={Wallet} onPilih={onTutup} />
+          <Item ke="/anggota" label="Pengaturan tim" Ikon={Users} onPilih={onTutup} />
+        </>}
         <p className="sidebar-title pt-2">Master</p>
         <Item ke="/pustaka" label="Master Analisa & Harga Satuan" Ikon={BookOpen} onPilih={onTutup} />
-        {tl && <Item ke="/anggota" label="Pengaturan tim" Ikon={Users} onPilih={onTutup} />}
         <div className="sidebar-hide-collapsed pt-2 px-2.5 flex flex-wrap gap-1.5">
           <ChipAntrean />
           {antreHarian > 0 && <span className="badge warn" role="status">{antreHarian} laporan harian menunggu sinyal</span>}

@@ -26,6 +26,7 @@ vi.mock('../dashboard/RingkasanProyek', () => ({ useRingkasanProyek: () => ({ da
 vi.mock('../pengawasan/api-pengawasan', async (asli) => ({ ...(await asli<object>()), usePengawasan: () => ({ data: { harian: [
   ...Array.from({ length: 7 }, (_, i) => ({ id: `h${i}`, tanggal: `2026-09-0${i + 1}`, cuaca_pagi: 'cerah', catatan: `Catatan ${i + 1}` })),
 ], tenaga: [{ laporan_id: 'h6', jenis: 'tukang', jumlah: 4 }, { laporan_id: 'h6', jenis: 'pekerja', jumlah: 6 }], kegiatan: [] } }) }))
+vi.mock('../kendali/KendaliProyek', () => ({ KendaliProyek: () => <div>Kendali Team Leader</div> }))
 vi.mock('../tim/PanelPenugasan', () => ({ PanelPenugasan: () => <div>Tim proyek</div> }))
 const peran = vi.hoisted(() => ({ jabatan: [] as string[] }))
 vi.mock('../tim/useJabatan', () => ({ useJabatan: () => peran.jabatan }))
