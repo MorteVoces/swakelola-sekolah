@@ -862,3 +862,73 @@ body:has(.bar-simpan) { --naik-bilah: 72px; }
 
 /* Teks sr-only (position: absolute) di dalam tabel yang digeser tidak ikut melebarkan halaman di HP */
 :where(.overflow-x-auto) { position: relative; }
+
+/* Papan tim: seret orang ke kotak tugas (modules/tim) */
+.papan-tim { display: grid; gap: 16px; align-items: start; }
+.papan-tim > * { min-width: 0; }
+.daftar-orang { display: grid; gap: 12px; padding: 12px; }
+.daftar-orang.is-lepas { outline: 2px dashed var(--danger); outline-offset: -4px; border-radius: var(--radius-card); }
+.zona-lepas { padding: 10px; text-align: center; font-size: 13px; font-weight: 600; color: var(--danger); background: var(--danger-bg); border-radius: var(--radius-control); }
+.kelompok-orang { display: grid; gap: 6px; border-radius: var(--radius-control); }
+.kelompok-orang.is-terima { outline: 1px dashed var(--border-control); outline-offset: 4px; }
+.kelompok-orang.is-atas { background: var(--bg-hover); outline: 2px solid var(--accent-line); }
+.deret-orang { display: grid; gap: 6px; }
+.kartu-orang {
+  display: flex; align-items: center; gap: 2px; padding: 2px 4px 2px 2px; font-size: 13px; background: var(--bg-surface-solid);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-control); transition: border-color .15s ease, background-color .15s ease, opacity .15s ease, transform .15s ease;
+}
+.kartu-orang[draggable='true'] { cursor: grab; }
+.kartu-orang[draggable='true']:hover { border-color: var(--accent-line); transform: translateY(-1px); }
+.kartu-orang.is-active { border-color: var(--accent-line); background: linear-gradient(var(--bg-hover), var(--bg-hover)), var(--bg-surface-solid); box-shadow: inset 3px 0 0 var(--accent-line); }
+.kartu-orang .pegangan { flex-shrink: 0; color: var(--text-muted); }
+.kartu-orang-isi { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 44px; padding: 4px; text-align: left; color: var(--text-primary); border-radius: var(--radius-control); }
+button.kartu-orang-isi { cursor: inherit; }
+button.kartu-orang-isi:focus-visible, .chip-lepas:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 1px; }
+.is-seret { opacity: .45; }
+.avatar { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; font-size: 12px; font-weight: 700; color: var(--text-primary); border: 1px solid var(--border-subtle); }
+.avatar-1 { background: var(--baris-ruang); } .avatar-2 { background: var(--safe-border); } .avatar-3 { background: var(--mild-border); } .avatar-4 { background: var(--jump-border); } .avatar-5 { background: var(--surplus-border); }
+.kotak-tugas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 48px; padding: 5px; border: 1px solid transparent; border-radius: var(--radius-control); transition: background-color .15s ease, border-color .15s ease; }
+.kotak-tugas.is-kosong { border: 1px dashed var(--border-subtle); }
+.kotak-tugas.is-siap { border: 1px dashed var(--accent-line); background: var(--bg-hover); }
+.kotak-tugas.is-atas { border-style: solid; background: var(--baris-ruang); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.chip-orang { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 34px; padding: 2px 2px 2px 3px; font-size: 13px; text-align: left; background: var(--bg-surface-solid); color: var(--text-primary); border: 1px solid var(--border-subtle); border-radius: 999px; animation: chip-masuk .18s ease-out; }
+.chip-orang.bisa-seret { cursor: grab; }
+.chip-orang.bisa-seret:hover { border-color: var(--accent-line); }
+.chip-orang .avatar { width: 26px; height: 26px; font-size: 10px; }
+.chip-lepas { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; color: var(--text-secondary); cursor: pointer; }
+.chip-lepas:hover { color: var(--danger); background: var(--danger-bg); }
+.tabel-tim td { vertical-align: middle !important; }
+@keyframes chip-masuk { from { opacity: 0; transform: scale(.92); } }
+@media (min-width: 1024px) {
+  .papan-tim { grid-template-columns: 264px minmax(0, 1fr); }
+  .papan-tim-orang { position: sticky; top: 16px; max-height: calc(100dvh - 120px); overflow-y: auto; }
+}
+/* HP dan tablet: anggota jadi deretan yang digeser dan tetap terlihat saat sekolah digulir */
+@media (max-width: 1023px) {
+  .daftar-orang { display: flex; overflow-x: auto; }
+  .kelompok-orang { flex: 0 0 auto; align-content: start; }
+  .kelompok-orang.is-kosong:not(.is-terima) { display: none; }
+  .deret-orang { display: flex; }
+  .deret-orang > .kartu-orang { flex: 0 0 auto; width: 200px; }
+  .kartu-orang .pegangan { display: none; }
+}
+@media (max-width: 767px) { .chip-lepas { width: 36px; height: 36px; } }
+@media (prefers-reduced-motion: reduce) { .kartu-orang, .kotak-tugas { transition: none; } .kartu-orang[draggable='true']:hover { transform: none; } .chip-orang { animation: none; } }
+
+/* Struktur tim: Team Leader di atas, garis turun ke tiga peran (modules/tim/StrukturTim.tsx) */
+.kartu-peran { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--bg-surface-solid); border: 1px solid var(--border-subtle); border-top: 3px solid var(--kepala-tabel); border-radius: var(--radius-card); }
+.kartu-peran.is-saya { border-color: var(--accent-line); }
+.daftar-tugas { display: grid; gap: 6px; padding-top: 10px; padding-left: 18px; font-size: 13px; list-style: disc; border-top: 1px solid var(--border-subtle); }
+.daftar-tugas li::marker { color: var(--accent-primary); }
+.organigram-atas { position: relative; padding-bottom: 32px; }
+.organigram-atas > .kartu-peran { max-width: 520px; margin: 0 auto; }
+.organigram-atas::after { content: ''; position: absolute; left: 50%; bottom: 0; height: 32px; border-left: 2px solid var(--border-control); }
+.organigram-cabang { display: grid; gap: 16px; }
+@media (min-width: 768px) {
+  .organigram-atas { padding-bottom: 20px; }
+  .organigram-atas::after { height: 20px; }
+  .organigram-cabang { position: relative; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 20px; }
+  .organigram-cabang::before { content: ''; position: absolute; top: 0; left: calc((100% - 32px) / 6); right: calc((100% - 32px) / 6); border-top: 2px solid var(--border-control); }
+  .organigram-cabang > .kartu-peran { position: relative; }
+  .organigram-cabang > .kartu-peran::before { content: ''; position: absolute; top: -22px; left: 50%; height: 20px; border-left: 2px solid var(--border-control); }
+}

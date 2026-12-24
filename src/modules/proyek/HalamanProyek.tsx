@@ -12,7 +12,7 @@ export function HalamanProyekBaru() {
   const nav = useNavigate()
   const qc = useQueryClient()
   const penugasan = usePenugasanSaya()
-  if (!bolehBuatProyek(!!pengguna?.team_leader, penugasan)) return <p className="text-sm">Hanya perencana atau Team Leader yang bisa membuat proyek.</p>
+  if (!bolehBuatProyek(!!pengguna?.team_leader, penugasan, pengguna?.jabatan_utama)) return <p className="text-sm">Hanya perencana atau Team Leader yang bisa membuat proyek.</p>
   const simpan = async (i: ProyekInput) => {
     const id = await simpanProyek(i)
     await Promise.all([qc.invalidateQueries({ queryKey: ['proyek'] }), qc.invalidateQueries({ queryKey: ['penugasan'] })])

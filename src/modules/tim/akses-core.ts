@@ -9,9 +9,9 @@ const AKSI_JABATAN: Record<Jabatan, readonly Aksi[]> = {
 }
 const AKSI_TEAM_LEADER: readonly Aksi[] = ['ubah_proyek', 'atur_penugasan', 'unggah_foto']
 
-/** Membuat proyek baru: Team Leader, atau pengguna yang menjadi perencana di salah satu proyek (sama dengan app.boleh_buat_proyek). */
-export function bolehBuatProyek(teamLeader: boolean, penugasan: Map<string, readonly string[]>): boolean {
-  return teamLeader || [...penugasan.values()].some((js) => js.includes('perencana'))
+/** Membuat proyek baru: Team Leader, pengguna dengan peran utama perencana, atau yang menjadi perencana di salah satu proyek (sama dengan app.boleh_buat_proyek). */
+export function bolehBuatProyek(teamLeader: boolean, penugasan: Map<string, readonly string[]>, jabatanUtama?: Jabatan | null): boolean {
+  return teamLeader || jabatanUtama === 'perencana' || [...penugasan.values()].some((js) => js.includes('perencana'))
 }
 
 /** Hak di klien; RLS di database tetap penentu akhir. Beberapa jabatan = gabungan hak. */
@@ -27,10 +27,10 @@ export const LABEL_JABATAN: Record<Jabatan, string> = {
 }
 
 /** Label peran untuk header: "Team Leader · Perencana · Pengawas". Jabatan berlaku per proyek; ini gabungannya. */
-export function labelPeran(o: { teamLeader: boolean; jabatan: Jabatan[] }): string {
+export function labelPeran(o: { teamLeader: boolean; jabatan: Jabatan[]; utama?: Jabatan | null }): string {
   const bagian = [
     ...(o.teamLeader ? ['Team Leader'] : []),
     ...JABATAN.filter((j) => o.jabatan.includes(j)).map((j) => LABEL_JABATAN[j]),
   ]
-  return bagian.length ? bagian.join(' · ') : 'Belum ditugaskan'
+  return bagian.length ? bagian.join(' · ') : o.utama ? `${LABEL_JABATAN[o.utama]} · belum ditugaskan` : 'Belum ditugaskan'
 }

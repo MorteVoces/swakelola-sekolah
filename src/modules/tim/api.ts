@@ -77,6 +77,12 @@ export async function setTeamLeader(penggunaId: string, teamLeader: boolean): Pr
   if (!data?.length) throw new Error('Tidak tersimpan: hanya Team Leader yang bisa mengubah peran ini')
 }
 
+export async function setPeranUtama(penggunaId: string, jabatan: Jabatan | null): Promise<void> {
+  const { data, error } = await supabase.from('pengguna').update({ jabatan_utama: jabatan }).eq('id', penggunaId).select('id')
+  if (error) throw new Error(error.message)
+  if (!data?.length) throw new Error('Tidak tersimpan: hanya Team Leader yang bisa mengatur peran')
+}
+
 async function panggil(fungsi: string, body: Record<string, string>, gagal: string): Promise<void> {
   const { error } = await supabase.functions.invoke(fungsi, { body })
   if (error) {
@@ -90,7 +96,12 @@ async function panggil(fungsi: string, body: Record<string, string>, gagal: stri
   }
 }
 
-export const tambahAnggota = (i: { email: string; nama: string; passwordSementara: string }) => panggil('tambah-anggota', i, 'Gagal menambah anggota')
+export async function tambahAnggota({ jabatan, ...i }: { email: string; nama: string; passwordSementara: string; jabatan: Jabatan }): Promise<void> {
+  await panggil('tambah-anggota', i, 'Gagal menambah anggota')
+  // Akunnya sudah jadi; kalau perannya gagal tersimpan, orangnya tetap ada di "Belum ada peran"
+  const { data } = await supabase.from('pengguna').select('id').ilike('email', i.email.replace(/[%_\\]/g, '\\$&')).maybeSingle()
+  if (data) await setPeranUtama((data as { id: string }).id, jabatan)
+}
 /** Kata sandi sementara baru untuk anggota yang lupa (khusus Team Leader). */
 export const aturSandi = (penggunaId: string, sandi: string) => panggil('atur-sandi', { penggunaId, sandi }, 'Gagal mengatur kata sandi')
 

@@ -43,7 +43,7 @@ export function DaftarProyek() {
     try { await arsipkanProyek(id, false); await qc.invalidateQueries({ queryKey: ['proyek'] }) } catch (e) { setGalatArsip(e instanceof Error ? e.message : 'Gagal mengembalikan') }
   }
   const penugasan = usePenugasanSaya()
-  const bolehBuat = bolehBuatProyek(tl, penugasan)
+  const bolehBuat = bolehBuatProyek(tl, penugasan, pengguna?.jabatan_utama)
   const diawasi = tl ? [] : semua.filter((p) => penugasan.get(p.id)?.includes('pengawas'))
   const [cari, setCari] = useState('')
   const [saring, setSaring] = useState('semua')
@@ -127,7 +127,7 @@ export function DaftarProyek() {
       )}
       {q.data && semua.length === 0 && (
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-          {arsip.length ? 'Semua proyek sudah diarsipkan.' : tl ? 'Belum ada proyek. Buat proyek pertama untuk mulai.' : 'Belum ada proyek yang ditugaskan kepada Anda.'}
+          {arsip.length ? 'Semua proyek sudah diarsipkan.' : tl ? 'Belum ada proyek. Buat proyek pertama untuk mulai.' : 'Belum ada proyek yang ditugaskan kepada Anda.'}{!tl && <> <Link to="/tim" className="underline">Lihat tugas peran Anda</Link></>}
         </p>
       )}
       {saring === 'perhatian' && memuat

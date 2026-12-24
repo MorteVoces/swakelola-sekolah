@@ -56,7 +56,7 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
   const [intip, setIntip] = useIntip()
   const [panduan, setPanduan] = usePanduanNyala()
   const tl = !!pengguna?.team_leader
-  const bolehBuat = bolehBuatProyek(tl, usePenugasanSaya())
+  const bolehBuat = bolehBuatProyek(tl, usePenugasanSaya(), pengguna?.jabatan_utama)
   const modeSekarang: ModeDemo = tl ? 'team_leader' : (jabatan[0] ?? 'perencana')
   const lawan: Tema = tema === 'dark' ? 'light' : 'dark'
 
@@ -104,6 +104,7 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
         <p className="sidebar-title">Proyek</p>
         <Item ke="/" akhir label="Semua proyek" Ikon={FolderKanban} onPilih={onTutup} />
         {bolehBuat && <Item ke="/proyek/baru" label="Proyek baru" Ikon={FolderPlus} onPilih={onTutup} />}
+        {pengguna && !tl && <Item ke="/tim" label="Tim dan tugas" Ikon={Users} onPilih={onTutup} />}
         {proyekId && <>
           <p className="sidebar-title pt-2">Proyek ini</p>
           <Item ke={`/proyek/${proyekId}/dokumen`} label="Dokumen proyek" Ikon={FolderOpen} onPilih={onTutup} />
@@ -150,7 +151,7 @@ export function Sidebar({ ref, terbuka, kecil, tersembunyi, onTutup, onKecil }: 
         {pengguna && (
           <div className="sidebar-hide-collapsed px-2.5 leading-tight">
             <p className="text-sm truncate">{pengguna.nama}</p>
-            <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>{labelPeran({ teamLeader: tl, jabatan })}</p>
+            <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>{labelPeran({ teamLeader: tl, jabatan, utama: pengguna.jabatan_utama })}</p>
           </div>
         )}
         <PilihTema />

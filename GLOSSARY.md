@@ -111,6 +111,9 @@ Perkiraan sisa uang **Team Leader** per bulan, dari catatan yang sudah terjadi d
 **Rencana uang**:
 Uang Team Leader yang bakal masuk atau keluar beserta perkiraan tanggalnya. Selesai begitu dicatat sebagai uang yang sudah terjadi.
 
+**Peran utama**:
+Peran yang diberikan **Team Leader** ke anggota tanpa menunggu ada proyek. Hanya patokan: hak di tiap sekolah tetap dari penugasannya.
+
 **Perlu keputusan**:
 Daftar **RAB**, **CCO**, dan revisi jadwal yang menunggu persetujuan **Team Leader**.
 

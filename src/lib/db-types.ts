@@ -22,6 +22,8 @@ export interface Pengguna {
   email: string
   team_leader: boolean
   aktif: boolean
+  /** Peran utama yang diberikan Team Leader; hak per proyek tetap dari penugasan. */
+  jabatan_utama?: Jabatan | null
   /** Akun demo boleh berganti mode peran (lihat demo_ganti_mode). */
   demo?: boolean
   dibuat_pada: string

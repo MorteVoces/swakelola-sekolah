@@ -16,6 +16,7 @@ import { HalamanKerusakan } from './modules/perencanaan/HalamanKerusakan'
 const HalamanPetaFoto = lazy(() => import('./modules/pengawasan/HalamanPetaFoto'))
 import { HalamanGantiSandi } from './modules/akun/HalamanGantiSandi'
 import { HalamanAnggota } from './modules/tim/HalamanAnggota'
+import { HalamanTim } from './modules/tim/StrukturTim'
 import { HalamanPustaka } from './modules/ahsp-rab/HalamanPustaka'
 import { HalamanRab } from './modules/ahsp-rab/HalamanRab'
 import { HalamanGaleri } from './modules/pengawasan/HalamanGaleri'
@@ -62,6 +63,7 @@ export default function App() {
                 <Route path="/ganti-sandi" element={<HalamanGantiSandi />} />
                 <Route path="/keuangan" element={<HalamanUangTl />} />
                 <Route path="/anggota" element={<HalamanAnggota />} />
+                <Route path="/tim" element={<HalamanTim />} />
                 <Route path="/pustaka" element={<HalamanPustaka />} />
                 <Route path="/pustaka/:pustakaId" element={<HalamanPustaka />} />
                 <Route path="/proyek/:id/analisa" element={<HalamanPustaka />} />

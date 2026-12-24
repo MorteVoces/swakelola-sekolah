@@ -1,23 +1,26 @@
-import { useState, type FormEvent } from 'react'
+// Papan tim: anggota di kiri, sekolah di kanan. Menugaskan = menyeret orang ke kotak tugas.
+import { useEffect, useState, type FormEvent } from 'react'
+import { UserPlus } from 'lucide-react'
 import { tanya } from '../../layout/Tanya'
+import { useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSesi } from '../../auth/useSesi'
 import { Dialog } from '../../layout/Dialog'
-import type { Pengguna } from '../../lib/db-types'
-import { formatTanggal } from '../../lib/format'
+import { useToast } from '../../layout/Toast'
+import { JABATAN, type Jabatan, type Pengguna } from '../../lib/db-types'
 import { useDaftarProyek } from '../proyek/api'
-import { aturSandi, gantiPetugas, setAktif, setTeamLeader, tambahAnggota, useAktivitasAnggota, useAnggotaKantor, usePenugasanSemua } from './api'
-import { jumlahSekolah } from './petugas-core'
+import { aturSandi, gantiPetugas, setAktif, setPeranUtama, setTeamLeader, tambahAnggota, useAktivitasAnggota, useAnggotaKantor, usePenugasanSemua } from './api'
+import { LABEL_JABATAN } from './akses-core'
+import { DaftarOrang, type Kelompok } from './DaftarOrang'
+import { jumlahSekolah, peranUtama, type Pegangan } from './petugas-core'
 import { PetugasSekolah } from './PetugasSekolah'
+import { StrukturTim } from './StrukturTim'
+import { useSusunTim } from './useSusunTim'
 
 export function HalamanAnggota() {
   const { pengguna } = useSesi()
   const qc = useQueryClient()
   const q = useAnggotaKantor()
-  const [nama, setNama] = useState('')
-  const [email, setEmail] = useState('')
-  const [sandi, setSandi] = useState('')
-  const [proses, setProses] = useState(false)
   const [galat, setGalat] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const tl = !!pengguna?.team_leader
@@ -27,30 +30,27 @@ export function HalamanAnggota() {
   const beban = (id: string) => jumlahSekolah(tugas, id, berjalan)
   const [ganti, setGanti] = useState<Pengguna | null>(null)
   const [reset, setReset] = useState<Pengguna | null>(null)
+  const [tambah, setTambah] = useState(false)
+  const susun = useSusunTim()
+  const [alamat, setAlamat] = useSearchParams()
+  const struktur = alamat.get('tab') === 'struktur'
+  const { tampilkan } = useToast()
+  /** Orang yang diketuk, menunggu kotak tugasnya diketuk. */
+  const [pilihan, setPilihan] = useState<string | null>(null)
+  const [seret, setSeret] = useState<Pegangan | null>(null)
+  useEffect(() => {
+    if (!pilihan) return
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setPilihan(null) }
+    document.addEventListener('keydown', esc)
+    return () => document.removeEventListener('keydown', esc)
+  }, [pilihan])
 
   if (!pengguna || !tl) return <p className="text-sm">Hanya Team Leader yang bisa mengelola anggota.</p>
 
-  async function kirim(e: FormEvent) {
-    e.preventDefault()
-    setGalat(null)
-    setInfo(null)
-    setProses(true)
-    try {
-      await tambahAnggota({ nama: nama.trim(), email: email.trim(), passwordSementara: sandi })
-      setInfo(`${nama.trim()} ditambahkan. Berikan kata sandi sementara kepadanya.`)
-      setNama('')
-      setEmail('')
-      setSandi('')
-      await qc.invalidateQueries({ queryKey: ['anggota'] })
-    } catch (err) {
-      setGalat(err instanceof Error ? err.message : 'Gagal menambah anggota')
-    } finally {
-      setProses(false)
-    }
-  }
-
   async function ubah(tanyaan: string, opsi: { ya: string; bahaya?: boolean }, kerjakan: () => Promise<void>) {
-    if (!await tanya(tanyaan, opsi)) return
+    if (await tanya(tanyaan, opsi)) await simpan(kerjakan)
+  }
+  async function simpan(kerjakan: () => Promise<void>) {
     setGalat(null); setInfo(null)
     try {
       await kerjakan()
@@ -62,67 +62,57 @@ export function HalamanAnggota() {
   const ubahAktif = (o: Pengguna) => {
     const n = beban(o.id)
     return ubah(o.aktif
-      ? `Nonaktifkan ${o.nama}? Ia tidak bisa membuka proyek apa pun sampai diaktifkan lagi.${n ? ` Ia masih bertugas di ${n} sekolah; pakai "Ganti orang" dulu supaya tugasnya ada yang meneruskan.` : ''}`
+      ? `Nonaktifkan ${o.nama}? Ia tidak bisa membuka proyek apa pun sampai diaktifkan lagi.${n ? ` Ia masih bertugas di ${n} sekolah; pakai "Ganti dengan orang lain" dulu supaya tugasnya ada yang meneruskan.` : ''}`
       : `Aktifkan lagi ${o.nama}?`, { ya: o.aktif ? 'Nonaktifkan' : 'Aktifkan', bahaya: o.aktif }, () => setAktif(o.id, !o.aktif))
   }
   const ubahPeran = (o: Pengguna) => ubah(o.team_leader
     ? `Cabut peran Team Leader ${o.nama}? Ia hanya bisa membuka sekolah yang ditugaskan kepadanya.`
     : `Jadikan ${o.nama} Team Leader? Ia bisa melihat dan mengatur semua proyek, tim, dan Keuangan Team Leader.`,
   { ya: o.team_leader ? 'Cabut' : 'Jadikan', bahaya: o.team_leader }, () => setTeamLeader(o.id, !o.team_leader))
+  const beriPeran = (o: Pengguna, j: Jabatan) => simpan(async () => {
+    const lama = o.jabatan_utama ?? null
+    await setPeranUtama(o.id, j)
+    tampilkan({ teks: `Peran utama ${o.nama} sekarang ${LABEL_JABATAN[j]}`, durasi: 6000, aksi: { label: 'Urungkan', jalankan: () => void simpan(() => setPeranUtama(o.id, lama)) } })
+  })
+
+  const pindah = async (o: Pengguna, ke: Kelompok) => {
+    if (ke === 'nonaktif' || !o.aktif) return ubahAktif(o)
+    if (ke === 'tl' || ke === 'tanpa') return ubahPeran(o)
+    if (!o.team_leader) return beriPeran(o, ke)
+    return ubah(`Cabut peran Team Leader ${o.nama} dan jadikan ${LABEL_JABATAN[ke]}? Ia hanya bisa membuka sekolah yang ditugaskan kepadanya.`, { ya: 'Cabut', bahaya: true }, async () => { await setTeamLeader(o.id, false); await setPeranUtama(o.id, ke) })
+  }
+  const semua = q.data ?? []
+  const lepas = () => {
+    const t = seret?.asal
+    setSeret(null)
+    if (t) void susun([], [t], `${semua.find((o) => o.id === t.pengguna_id)?.nama ?? 'Petugas'} dilepas dari ${LABEL_JABATAN[t.jabatan].toLowerCase()}`)
+  }
+  const terpilih = semua.find((o) => o.id === pilihan)
 
   return (
     <section className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold">Pengaturan tim</h1>
-        <p className="form-ket">Atur siapa bertugas di sekolah mana, dan siapa saja anggota kantor.</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="mr-auto min-w-0">
+          <h1 className="text-xl font-semibold">Pengaturan tim</h1>
+          <p className="form-ket">Atur siapa bertugas di sekolah mana, dan siapa saja anggota kantor.</p>
+        </div>
+        <button type="button" className="btn btn-primary" onClick={() => { setInfo(null); setGalat(null); setTambah(true) }}><UserPlus aria-hidden="true" /> Tambah anggota</button>
       </div>
-      <PetugasSekolah />
-      <section className="space-y-3" aria-label="Anggota kantor">
-      <h2 className="font-semibold">Anggota kantor</h2>
-      <form onSubmit={kirim} className="card grid gap-3 sm:grid-cols-4 items-end">
-        <div>
-          <label className="label" htmlFor="ang-nama">Nama</label>
-          <input id="ang-nama" className="input" value={nama} onChange={(e) => setNama(e.target.value)} />
-        </div>
-        <div>
-          <label className="label" htmlFor="ang-email">Email</label>
-          <input id="ang-email" type="email" className="input" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div>
-          <label className="label" htmlFor="ang-sandi">Kata sandi sementara</label>
-          <input id="ang-sandi" className="input" autoComplete="new-password" value={sandi} onChange={(e) => setSandi(e.target.value)} />
-        </div>
-        <button type="submit" className="btn btn-primary" disabled={proses || !nama || !email || !sandi}>
-          {proses ? 'Memproses…' : 'Tambah anggota'}
-        </button>
-      </form>
       {galat && <p className="field-error" role="alert">{galat}</p>}
       {info && <p className="badge ok" role="status">{info}</p>}
-      <div className="space-y-2">
-        {q.data?.map((o) => (
-          <div key={o.id} className="list-row flex flex-wrap items-center gap-2">
-            <div className="min-w-0">
-              <p className="flex flex-wrap items-center gap-2"><span className="font-medium">{o.nama}</span>
-                {o.team_leader && <span className="badge info">Team Leader</span>}
-                {!o.aktif && <span className="badge bad">Nonaktif</span>}</p>
-              <p className="form-ket" style={{ overflowWrap: 'anywhere' }}>{o.email}</p>
-              <p className="form-ket">{o.team_leader ? 'Semua sekolah' : `${beban(o.id)} sekolah`}{aktivitas && ` · ${aktivitas.get(o.id) ? `Terakhir mengisi ${formatTanggal(aktivitas.get(o.id)!)}` : 'Belum pernah mengisi data'}`}</p>
-            </div>
-            {o.id !== pengguna.id && (
-              <span className="ml-auto flex flex-wrap gap-2">
-              {!o.team_leader && beban(o.id) > 0 && <button type="button" className="btn btn-sm" aria-label={`Ganti ${o.nama} dengan orang lain`} onClick={() => { setInfo(null); setGalat(null); setGanti(o) }}>Ganti orang</button>}
-              {!o.team_leader && <button type="button" className="btn btn-sm" aria-label={`Atur kata sandi ${o.nama}`} onClick={() => { setInfo(null); setGalat(null); setReset(o) }}>Atur kata sandi</button>}
-              {(o.aktif || o.team_leader) && <button type="button" className="btn btn-sm" aria-label={o.team_leader ? `Cabut Team Leader ${o.nama}` : `Jadikan ${o.nama} Team Leader`} onClick={() => void ubahPeran(o)}>{o.team_leader ? 'Cabut Team Leader' : 'Jadikan Team Leader'}</button>}
-              <button type="button" className={`btn btn-sm${o.aktif ? ' btn-danger' : ''}`} aria-label={`${o.aktif ? 'Nonaktifkan' : 'Aktifkan'} ${o.nama}`}
-                onClick={() => void ubahAktif(o)}>
-                {o.aktif ? 'Nonaktifkan' : 'Aktifkan'}
-              </button>
-              </span>
-            )}
-          </div>
-        ))}
+      <div role="tablist" aria-label="Tampilan tim" className="flex flex-wrap gap-2">
+        {([[false, 'Atur petugas'], [true, 'Struktur dan tugas']] as const).map(([s, l]) => <button key={l} role="tab" type="button" aria-selected={struktur === s} className={`seg-btn${struktur === s ? ' is-active' : ''}`} onClick={() => { setPilihan(null); setAlamat(s ? { tab: 'struktur' } : {}, { replace: true }) }}>{l}</button>)}
       </div>
-      </section>
+      {struktur ? <StrukturTim /> : <div className="papan-tim">
+        <section className="card panel papan-tim-orang" aria-label="Anggota kantor">
+          <div className="panel-kepala"><h2 className="font-semibold mr-auto">Anggota kantor</h2><span className="form-ket">{semua.length} orang</span></div>
+          <DaftarOrang orang={semua} saya={pengguna.id} peran={(o) => peranUtama(o, tugas)} beban={beban} aktivitas={aktivitas} pilihan={pilihan} seret={seret} onPilih={setPilihan} onSeret={setSeret} onLepas={lepas} onPindah={(o, ke) => void pindah(o, ke)}
+            onGanti={(o) => { setInfo(null); setGalat(null); setGanti(o) }} onSandi={(o) => { setInfo(null); setGalat(null); setReset(o) }} />
+        </section>
+        <PetugasSekolah pilihan={pilihan} seret={seret} onSeret={setSeret} susun={susun} />
+      </div>}
+      {terpilih && <div className="bilah-pilih" role="status"><span><strong>{terpilih.nama}</strong> dipilih. Ketuk kotak tugasnya.</span><button type="button" className="btn btn-sm" onClick={() => setPilihan(null)}>Selesai</button></div>}
+      {tambah && <DialogTambah onTutup={() => setTambah(false)} onSelesai={async (nama) => { setTambah(false); setInfo(`${nama} ditambahkan. Berikan kata sandi sementara kepadanya.`); await qc.invalidateQueries({ queryKey: ['anggota'] }) }} />}
       {ganti && <DialogGanti orang={ganti} jumlah={beban(ganti.id)} pilihan={(q.data ?? []).filter((o) => o.aktif && !o.team_leader && o.id !== ganti.id)} onTutup={() => setGanti(null)}
         onSelesai={async (ke) => { setInfo(`Tugas ${ganti.nama} sudah dipindah ke ${ke}.`); setGanti(null); await qc.invalidateQueries({ queryKey: ['penugasan'] }) }} />}
       {reset && <DialogSandi orang={reset} onTutup={() => setReset(null)} onSelesai={() => { setInfo(`Kata sandi ${reset.nama} sudah diganti. Sampaikan kata sandi sementaranya, lalu minta ia menggantinya sendiri.`); setReset(null) }} />}
@@ -181,6 +171,38 @@ function DialogSandi({ orang, onTutup, onSelesai }: { orang: Pengguna; onTutup: 
           {galat && <p className="field-error" role="alert">{galat}</p>}
         </div>
         <div className="flex justify-end"><button type="submit" className="btn btn-primary" disabled={proses}>{proses ? 'Menyimpan…' : 'Simpan kata sandi'}</button></div>
+      </form>
+    </Dialog>
+  )
+}
+
+function DialogTambah({ onTutup, onSelesai }: { onTutup: () => void; onSelesai: (nama: string) => Promise<void> }) {
+  const [nama, setNama] = useState('')
+  const [email, setEmail] = useState('')
+  const [sandi, setSandi] = useState('')
+  const [jabatan, setJabatan] = useState<Jabatan | null>(null)
+  const [proses, setProses] = useState(false)
+  const [galat, setGalat] = useState<string | null>(null)
+  async function kirim(e: FormEvent) {
+    e.preventDefault()
+    if (!jabatan) return
+    setGalat(null); setProses(true)
+    try { await tambahAnggota({ jabatan, nama: nama.trim(), email: email.trim(), passwordSementara: sandi }); await onSelesai(nama.trim()) }
+    catch (err) { setGalat(err instanceof Error ? err.message : 'Gagal menambah anggota'); setProses(false) }
+  }
+  return (
+    <Dialog judul="Tambah anggota" lebar="max-w-md" onTutup={onTutup}>
+      <form onSubmit={(e) => void kirim(e)} className="space-y-3">
+        <div><label className="label" htmlFor="ang-nama">Nama</label><input id="ang-nama" className="input" value={nama} onChange={(e) => setNama(e.target.value)} /></div>
+        <fieldset>
+          <legend className="label">Peran utama</legend>
+          <div className="grid grid-cols-3 gap-2">{JABATAN.map((j) => <label key={j} className={`seg-btn cursor-pointer${jabatan === j ? ' is-active' : ''}`}><input type="radio" name="ang-peran" className="sr-only" checked={jabatan === j} onChange={() => setJabatan(j)} />{LABEL_JABATAN[j]}</label>)}</div>
+          <p className="form-ket mt-1">Bisa diganti kapan saja, dan boleh ditugaskan sebagai peran lain di sekolah tertentu.</p>
+        </fieldset>
+        <div><label className="label" htmlFor="ang-email">Email</label><input id="ang-email" type="email" className="input" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+        <div><label className="label" htmlFor="ang-sandi">Kata sandi sementara</label><input id="ang-sandi" className="input" autoComplete="new-password" value={sandi} onChange={(e) => setSandi(e.target.value)} /></div>
+        {galat && <p className="field-error" role="alert">{galat}</p>}
+        <div className="flex justify-end"><button type="submit" className="btn btn-primary" disabled={proses || !jabatan || !nama.trim() || !email || !sandi}>{proses ? 'Memproses…' : 'Simpan anggota'}</button></div>
       </form>
     </Dialog>
   )

@@ -215,7 +215,7 @@ export function judulTab(alamat: string, namaProyek: string | undefined): string
     return [halaman, namaProyek, APP].filter(Boolean).join(' · ')
   }
   const halaman = path === '/' ? 'Semua proyek' : path === '/proyek/baru' ? 'Proyek baru'
-    : path.startsWith('/pustaka') ? 'Master Analisa & Harga Satuan' : path === '/anggota' ? 'Pengaturan tim' : path === '/keuangan' ? 'Keuangan Team Leader' : ''
+    : path.startsWith('/pustaka') ? 'Master Analisa & Harga Satuan' : path === '/anggota' ? 'Pengaturan tim' : path === '/tim' ? 'Tim dan tugas' : path === '/keuangan' ? 'Keuangan Team Leader' : ''
   return [halaman, APP].filter(Boolean).join(' · ')
 }
 
