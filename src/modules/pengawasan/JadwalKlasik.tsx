@@ -8,6 +8,8 @@ import type { JadwalBentuk } from './jadwal-core'
 export interface BarisJadwal { id: string; uraian: string; jumlah: number; bobot: number; kelompok?: string }
 
 const pct = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 2 })
+/** Kolom satu minggu terlalu sempit untuk nama bulan lengkap: "Februari 2027" jadi "Feb 2027". */
+const singkat = (bulan: string) => bulan.replace(/^(\S{3})\S*/, '$1')
 
 export function JadwalKlasik({ baris, jadwal, nMinggu, tanggalMulai, realisasi }: {
   baris: BarisJadwal[]
@@ -46,7 +48,7 @@ export function JadwalKlasik({ baris, jadwal, nMinggu, tanggalMulai, realisasi }
       {bulan.length > 0 && <div role="row" style={{ display: 'contents' }}>
         <div role="cell" style={sel({ gridColumn: `1 / ${kolomTetap + 1}`, gridRow: 1 })} />
         {bulan.reduce<{ el: ReactElement[]; kol: number }>((a, b) => {
-          a.el.push(<div key={b.label} role="columnheader" style={sel({ gridColumn: `${a.kol} / span ${b.span}`, gridRow: 1, textAlign: 'center', fontWeight: 700 })}>{b.label}</div>)
+          a.el.push(<div key={b.label} role="columnheader" style={sel({ gridColumn: `${a.kol} / span ${b.span}`, gridRow: 1, textAlign: 'center', fontWeight: 700 })}>{b.span > 1 ? b.label : singkat(b.label)}</div>)
           a.kol += b.span
           return a
         }, { el: [], kol: kolomTetap + 1 }).el}

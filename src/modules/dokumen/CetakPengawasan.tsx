@@ -1,7 +1,7 @@
 // Dokumen pengawasan A4: harian, mingguan, bulanan, BA MC 0%, kurva S, Laporan Pendahuluan 0%.
 // Semua angka dihitung dari laporan harian + RAB (tidak ada angka yang diketik ulang).
-import type { ReactNode } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useState, type ReactNode } from 'react'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { GalatMuat } from '../../layout/GalatMuat'
 import type { PejabatProyek, Proyek } from '../../lib/db-types'
 import { angkaRupiah, formatRupiah, formatTanggal } from '../../lib/format'
@@ -445,9 +445,9 @@ export function HalamanCetakBulanan() {
 
 // ---------- Kurva S ----------
 export function HalamanCetakKurvaS() {
-  const { id } = useParams()
   const [q] = useSearchParams()
-  const klasik = q.get('templat') === 'klasik'
+  // Ganti templat hanya mengganti lembar ini, bukan alamatnya: di halaman Cetak alamat milik seluruh halaman
+  const [klasik, setKlasik] = useState(q.get('templat') === 'klasik')
   // Laporan minggu/bulan lama: realisasi berhenti di akhir periodenya, bukan di minggu berjalan.
   const sampai = q.get('sampai')
   const batas = sampai && sampai < hariIniIso() ? sampai : hariIniIso()
@@ -457,8 +457,8 @@ export function HalamanCetakKurvaS() {
         const ring = ringkasDasar(d.rab, d.pg, d.proyek, batas, d.kontrak)
         const pilih = (
           <div className="no-print flex gap-2 mb-2">
-            <Link to={`/proyek/${id}/cetak/kurva-s`} className={`seg-btn${klasik ? '' : ' is-active'}`}>Templat standar</Link>
-            <Link to={`/proyek/${id}/cetak/kurva-s?templat=klasik`} className={`seg-btn${klasik ? ' is-active' : ''}`}>Templat klasik</Link>
+            <button type="button" className={`seg-btn${klasik ? '' : ' is-active'}`} aria-pressed={!klasik} onClick={() => setKlasik(false)}>Templat standar</button>
+            <button type="button" className={`seg-btn${klasik ? ' is-active' : ''}`} aria-pressed={klasik} onClick={() => setKlasik(true)}>Templat klasik</button>
           </div>
         )
         if (klasik) {
@@ -471,7 +471,7 @@ export function HalamanCetakKurvaS() {
             <div>
               {pilih}
               <KopSekolah proyek={d.proyek} />
-              <JudulDok teks="JADWAL PELAKSANAAN PEKERJAAN (KURVA S)" />
+              <JudulDok kunci="judul-klasik" teks="JADWAL PELAKSANAAN PEKERJAAN (KURVA S)" />
               {!d.pg.jadwal.length && <p>Isi jadwal pekerjaan per item dulu (halaman Kurva S) supaya batang & kurva rencana terbentuk.</p>}
               <JadwalKlasik baris={baris} jadwal={d.pg.jadwal} nMinggu={ring.rencana.length} tanggalMulai={d.proyek.tanggal_mulai}
                 realisasi={ring.mingguSekarang > 0 ? ring.realisasi.slice(0, ring.mingguSekarang) : undefined} />

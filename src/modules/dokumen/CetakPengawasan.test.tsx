@@ -1,6 +1,7 @@
 import type React from 'react'
 import { render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { vi } from 'vitest'
 import {
   HalamanCetakBulanan, HalamanCetakHarian, HalamanCetakKurvaS, HalamanCetakMc0, HalamanCetakMingguan, HalamanCetakMingguanFasilitator, HalamanCetakPendahuluan,
@@ -46,6 +47,7 @@ vi.mock('../tim/api', () => ({
   useAnggotaKantor: () => ({ data: [{ id: 'u2', nama: 'Budi Pengawas' }] }),
 }))
 
+const AlamatKini = () => <span data-testid="alamat">{useLocation().pathname}</span>
 const tampil = (path: string, pola: string, el: React.ReactElement) => render(
   <MemoryRouter initialEntries={[path]}><Routes><Route path={pola} element={el} /></Routes></MemoryRouter>,
 )
@@ -137,7 +139,17 @@ test('kurva S templat klasik: jadwal pelaksanaan dengan bobot per minggu, kelomp
   expect(within(t).getByText(/Pekerjaan dinding/)).toBeInTheDocument()
   const kum = within(t).getAllByRole('row').find((r) => r.textContent?.startsWith('Rencana kumulatif'))!
   expect(kum).toHaveTextContent('100')
-  expect(screen.getByRole('link', { name: 'Templat standar' })).toBeInTheDocument()
+})
+
+test('ganti templat kurva S tetap di halaman yang sama', async () => {
+  // Seperti di halaman Cetak: lembar dirender di dalam halaman lain
+  render(<MemoryRouter initialEntries={['/proyek/p1/laporan']}><AlamatKini /><Routes location="/proyek/p1/cetak/kurva-s"><Route path="/proyek/:id/cetak/kurva-s" element={<HalamanCetakKurvaS />} /></Routes></MemoryRouter>)
+  expect(screen.getByText('KURVA S RENCANA DAN REALISASI')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Templat klasik' }))
+  expect(screen.getByText('JADWAL PELAKSANAAN PEKERJAAN (KURVA S)')).toBeInTheDocument()
+  expect(screen.getByTestId('alamat')).toHaveTextContent('/proyek/p1/laporan')
+  await userEvent.click(screen.getByRole('button', { name: 'Templat standar' }))
+  expect(screen.getByText('KURVA S RENCANA DAN REALISASI')).toBeInTheDocument()
 })
 
 test('laporan pendahuluan memuat foto eksterior bangunan: tampak depan, belakang, kanan, kiri', () => {
