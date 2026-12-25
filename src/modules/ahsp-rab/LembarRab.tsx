@@ -19,7 +19,7 @@ import type { AhspLengkap } from './api-pustaka'
 import { desDb, formatDesTetap, keTeksDb } from './desimal'
 import { JendelaAnalisa } from './JendelaAnalisa'
 import {
-  bacaPapanKlip, hapusBanyakBaris, hapusBaris, isiBangunan, isiBlok, itemDalam, jadikan, namaBaris, nomorBaru, pindahBaris, susunTampilan, tambahBaris, tanpaAnalisa, tempel, satuanLumpsum, ujungJudul, ubahItem, ubahNama,
+  bacaPapanKlip, hapusBanyakBaris, hapusBaris, isianAnalisa, isianLumpsum, isiBangunan, isiBlok, itemDalam, jadikan, namaBaris, nomorBaru, pindahBaris, susunTampilan, tambahBaris, tanpaAnalisa, tempel, ujungJudul, ubahItem, ubahNama,
   type BarisItem, type BarisTampil, type JenisPilihan, type Lembar,
 } from './lembar-core'
 import { JENIS, MenuBaris, type AksiBaris } from './MenuBaris'
@@ -332,14 +332,14 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
   const pakai = (id: string, a: AhspLengkap) => {
     setPilih(null)
     setBaru(null)
-    const u = ubahItem(lembar, id, { ahsp_id: a.id, satuan: a.satuan, harga_manual: null, tkdn_persen: null })
+    const u = ubahItem(lembar, id, isianAnalisa(a))
     if (u) terapkan(u)
     fokus(sel(id, 'harga'))
   }
   const pakaiLs = (id: string, harga: number, persen: string | null) => {
     setPilih(null)
     const b = barisId(id)
-    const u = ubahItem(lembar, id, { ahsp_id: null, satuan: b?.jenis === 'item' && satuanLumpsum(b.satuan) ? b.satuan : 'Ls', harga_manual: harga, ...(b?.jenis === 'item' && desDb(b.volume) === 0n && !dariBackup.has(id) ? { volume: '1' } : {}), ...(tkdn ? { tkdn_persen: persen } : {}) })
+    const u = b?.jenis === 'item' ? ubahItem(lembar, id, isianLumpsum(b, harga, { tkdn: tkdn ? persen : undefined, adaHitungan: dariBackup.has(id) })) : null
     if (u) terapkan(u)
     fokus(sel(id, 'harga'))
   }

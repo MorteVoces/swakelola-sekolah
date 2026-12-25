@@ -525,6 +525,9 @@
   .sel-isian { text-overflow: ellipsis; }
   .sel-isian::placeholder { color: var(--text-muted); opacity: 1; }
   .sel-harga { flex-wrap: nowrap; cursor: pointer; }
+  .sel-analisa { flex-wrap: nowrap; gap: 2px; padding-inline: 4px; cursor: pointer; }
+  .sel-analisa svg { color: var(--warning); flex-shrink: 0; }
+  .sel-analisa:hover:not(:disabled) { background: var(--bg-hover); }
   .sel-harga svg { color: var(--text-secondary); flex-shrink: 0; }
   .sel-ket { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
   .sel-ket.belum-diisi { color: var(--warning); }

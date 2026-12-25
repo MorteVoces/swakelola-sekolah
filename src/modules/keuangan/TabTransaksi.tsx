@@ -59,22 +59,22 @@ export function TabTransaksi({ proyekId, d, boleh, jalankan, segarkan, fokus, le
   const terkait = kaitan.upah.has(f.id) ? 'upah' : kaitan.transport.has(f.id) ? 'transport' : null
   const sedangUbah = d.transaksi.some((t) => t.id === f.id)
   const kotor = asli ? JSON.stringify([f, pajak]) !== asli : !!(f.uraian.trim() || f.penerima.trim() || f.nominal.trim() || pajak.length)
-  usePenjagaKeluar(kotor)
+  usePenjagaKeluar(kotor, { simpan: () => simpan() })
   const kosongkan = (tanggal = hariIniIso()) => { setF({ ...kosong(), tanggal }); setPajak([]); setAsli(''); setGalat(null); setGalatNomor(null) }
 
-  async function simpan() {
+  async function simpan(): Promise<boolean> {
     setGalat(null); setGalatNomor(null)
     const n = parseRupiah(f.nominal)
-    if (!f.uraian.trim() || !n || n <= 0) return setGalat('Isi uraian dan nominal')
-    if (f.tanggal > hariIniIso()) return setGalat('Tanggal transaksi belum tiba. Buku kas hanya berisi transaksi yang sudah terjadi.')
-    if (terkunci(f.tanggal, kunci)) return setGalat(`Buku sampai ${formatTanggal(kunci!)} sudah ditutup. Pilih tanggal sesudahnya.`)
+    if (!f.uraian.trim() || !n || n <= 0) { setGalat('Isi uraian dan nominal'); return false }
+    if (f.tanggal > hariIniIso()) { setGalat('Tanggal transaksi belum tiba. Buku kas hanya berisi transaksi yang sudah terjadi.'); return false }
+    if (terkunci(f.tanggal, kunci)) { setGalat(`Buku sampai ${formatTanggal(kunci!)} sudah ditutup. Pilih tanggal sesudahnya.`); return false }
     const pemakai = f.jenis === 'keluar' ? pemakaiNomor(d.transaksi, f.id, f.nomor_bukti) : undefined
-    if (pemakai) return setGalatNomor(`Sudah dipakai untuk "${pemakai.uraian}"`)
+    if (pemakai) { setGalatNomor(`Sudah dipakai untuk "${pemakai.uraian}"`); return false }
     const pj = pajak.map((p) => ({ jenis: p.jenis, nominal: parseRupiah(p.nominal) ?? 0, disetor_pada: p.disetor_pada ?? null, ...(p.ntpn ? { ntpn: p.ntpn } : {}) }))
-    if (pj.some((p) => p.nominal <= 0)) return setGalat('Nominal pajak harus diisi')
-    if (f.jenis === 'pindah' && f.ke_kas === f.kas) return setGalat('Kas tujuan harus berbeda dengan kas asal')
+    if (pj.some((p) => p.nominal <= 0)) { setGalat('Nominal pajak harus diisi'); return false }
+    if (f.jenis === 'pindah' && f.ke_kas === f.kas) { setGalat('Kas tujuan harus berbeda dengan kas asal'); return false }
     const kurang = kekuranganSaldo(d.transaksi, d.pajak, { id: f.id, tanggal: f.tanggal, jenis: f.jenis, kas: f.kas, ke_kas: f.jenis === 'pindah' ? f.ke_kas : null, nominal: n }, f.jenis === 'keluar' ? pj : [])
-    if (kurang > 0 && !await tanyaSaldo(f.kas, kurang)) return
+    if (kurang > 0 && !await tanyaSaldo(f.kas, kurang)) return false
     setProses(true)
     const ok = await jalankan(() => simpanTransaksi({
       id: f.id, proyek_id: proyekId, tanggal: f.tanggal, uraian: f.uraian.trim(), jenis: f.jenis, kas: f.kas,
@@ -88,9 +88,10 @@ export function TabTransaksi({ proyekId, d, boleh, jalankan, segarkan, fokus, le
         : { kode_rekening: '', kode_kegiatan: '', penerima_wakil: '', penerima_jabatan: '' }),
     }))
     setProses(false)
-    if (!ok) return
+    if (!ok) return false
     if (f.jenis === 'keluar' && !sedangUbah) panduan('transaksi-tersimpan', proyekId, f.id)
     kosongkan(f.tanggal)
+    return true
   }
 
   async function ubah(t: DataKeuangan['transaksi'][number]) {

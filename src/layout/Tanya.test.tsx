@@ -28,13 +28,13 @@ test('tanpa wadah memakai konfirmasi peramban', async () => {
   c.mockRestore()
 })
 
-function Form({ pindah }: { pindah?: boolean }) {
-  usePenjagaKeluar(true, { pindah })
+function Form({ pindah, simpan }: { pindah?: boolean; simpan?: () => Promise<boolean> }) {
+  usePenjagaKeluar(true, { pindah, simpan })
   return <><p>Form</p><Link to="/lain">Ke lain</Link><Link to="/form?tab=2">Ganti tab</Link></>
 }
-const aplikasi = (pindah?: boolean) => {
+const aplikasi = (pindah?: boolean, simpan?: () => Promise<boolean>) => {
   const r = createMemoryRouter([
-    { path: '/form', element: <><PenjagaPindah /><Form pindah={pindah} /></> },
+    { path: '/form', element: <><PenjagaPindah /><Form pindah={pindah} simpan={simpan} /></> },
     { path: '/lain', element: <p>Halaman lain</p> },
   ], { initialEntries: ['/form'] })
   render(<><RouterProvider router={r} /><WadahTanya /></>)
@@ -45,6 +45,7 @@ test('pindah halaman dengan isian belum disimpan ditanyakan dulu; ganti tab di h
   await userEvent.click(screen.getByRole('link', { name: 'Ganti tab' }))
   expect(screen.queryByRole('alertdialog')).toBeNull()
   await userEvent.click(screen.getByRole('link', { name: 'Ke lain' }))
+  expect(screen.queryByRole('button', { name: 'Simpan' })).toBeNull()
   await userEvent.click(await screen.findByRole('button', { name: 'Tetap di sini' }))
   expect(screen.getByText('Form')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('link', { name: 'Ke lain' }))
@@ -62,4 +63,27 @@ test('izinkanPindah melepas penjaga untuk satu perpindahan setelah simpan', asyn
   izinkanPindah()
   await userEvent.click(screen.getByRole('link', { name: 'Ke lain' }))
   expect(await screen.findByText('Halaman lain')).toBeInTheDocument()
+})
+
+test('Simpan menunggu tersimpan lalu pindah; form tanpa cara menyimpan tidak menawarkannya', async () => {
+  let selesai = (_: boolean) => {}
+  aplikasi(true, () => new Promise((r) => { selesai = r }))
+  await userEvent.click(screen.getByRole('link', { name: 'Ke lain' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+  expect(screen.getByRole('button', { name: 'Menyimpan…' })).toBeDisabled()
+  expect(screen.getByText('Form')).toBeInTheDocument()
+  await act(async () => selesai(true))
+  expect(await screen.findByText('Halaman lain')).toBeInTheDocument()
+})
+test('gagal menyimpan, atau memilih Tetap di sini selama menyimpan: tidak pindah', async () => {
+  const jawab: ((ok: boolean) => void)[] = []
+  aplikasi(true, () => new Promise((r) => { jawab.push(r) }))
+  const simpan = async () => { await userEvent.click(screen.getByRole('link', { name: 'Ke lain' })); await userEvent.click(screen.getByRole('button', { name: 'Simpan' })) }
+  await simpan()
+  await act(async () => jawab[0](false))
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  await simpan()
+  await userEvent.click(screen.getByRole('button', { name: 'Tetap di sini' }))
+  await act(async () => jawab[1](true))
+  expect(screen.getByText('Form')).toBeInTheDocument()
 })

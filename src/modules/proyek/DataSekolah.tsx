@@ -21,14 +21,16 @@ export const jumlahLengkap = (d: ProyekInput) => ([...KARTU, 'pejabat'] as Kartu
 function useSimpan(onSimpan: Simpan) {
   const [proses, setProses] = useState(false)
   const [galat, setGalat] = useState<string | null>(null)
-  const jalankan = async (kartu: KartuData, isian: ProyekInput, awal: ProyekInput, sesudah: () => void) => {
+  const jalankan = async (kartu: KartuData, isian: ProyekInput, awal: ProyekInput, sesudah: () => void): Promise<boolean> => {
     setProses(true)
     setGalat(null)
     try {
       await onSimpan(kartu, isian, awal)
       sesudah()
+      return true
     } catch (e) {
       setGalat(e instanceof Error ? e.message : 'Gagal menyimpan. Coba lagi.')
+      return false
     } finally {
       setProses(false)
     }
@@ -66,7 +68,7 @@ function FormKartu({ kartu, data, onSimpan, onTutup }: { kartu: KartuIsian; data
   const [sudahKirim, setSudahKirim] = useState(false)
   const s = useSimpan(onSimpan)
   const berubah = JSON.stringify([i, selesai]) !== JSON.stringify([awal.data, awal.selesai])
-  usePenjagaKeluar(berubah)
+  usePenjagaKeluar(berubah, { simpan: () => simpan() })
 
   const durasi = durasiDariTanggal(i.tanggal_mulai, selesai)
   const isian: ProyekInput = kartu === 'kontrak' ? { ...i, durasi_hari: durasi } : i
@@ -79,10 +81,10 @@ function FormKartu({ kartu, data, onSimpan, onTutup }: { kartu: KartuIsian; data
   const ubah = (u: Partial<ProyekInput>) => setI((x) => ({ ...x, ...u }))
   const judul = KARTU_DATA[kartu].judul
 
-  function kirim(e: FormEvent) {
-    e.preventDefault()
+  const kirim = (e: FormEvent) => { e.preventDefault(); void simpan() }
+  async function simpan(): Promise<boolean> {
     setSudahKirim(true)
-    if (Object.keys(semuaGalat).length === 0) void s.jalankan(kartu, isian, awal.data, onTutup)
+    return Object.keys(semuaGalat).length === 0 && s.jalankan(kartu, isian, awal.data, onTutup)
   }
 
   return (
@@ -152,16 +154,16 @@ function TabelPejabat({ data, bisaUbah, onSimpan }: Props) {
   const s = useSimpan(onSimpan)
   const l = useLipat('data-sekolah-pejabat')
   const berubah = Object.keys(ketikan).length > 0
-  usePenjagaKeluar(berubah)
+  usePenjagaKeluar(berubah, { simpan: () => simpan() })
   const isian: ProyekInput = { ...data, pejabat: { ...data.pejabat, ...ketikan } }
   const terisi = PERAN_PEJABAT.length - kekuranganKartu(data, 'pejabat').length
   const galat = galatKartu(isian, 'pejabat')
   const ubah = (p: PeranPejabat, u: Partial<Pejabat>) => setKetikan((k) => ({ ...k, [p]: { ...isian.pejabat[p], ...u } }))
 
-  function kirim(e: FormEvent) {
-    e.preventDefault()
+  const kirim = (e: FormEvent) => { e.preventDefault(); void simpan() }
+  async function simpan(): Promise<boolean> {
     setSudahKirim(true)
-    if (Object.keys(galat).length === 0) void s.jalankan('pejabat', isian, data, () => { setKetikan({}); setSudahKirim(false) })
+    return Object.keys(galat).length === 0 && s.jalankan('pejabat', isian, data, () => { setKetikan({}); setSudahKirim(false) })
   }
 
   return (

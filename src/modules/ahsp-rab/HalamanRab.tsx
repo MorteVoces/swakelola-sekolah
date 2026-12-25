@@ -12,7 +12,6 @@ import { useToast } from '../../layout/Toast'
 import { useBackup } from '../cco/api-backup'
 import { useJabatan } from '../tim/useJabatan'
 import { hitungRab } from './ahsp-core'
-import { useAhsp, usePustaka, type AhspLengkap } from './api-pustaka'
 import { TabRpd } from '../perencanaan/TabRpd'
 import { ajukanRab, bukaKembaliRab, kembalikanRab, sahkanRab, simpanPengaturan, simpanTkdnAktif, sinkronNilaiKontrak, tarikRab, useLapanganMulai, useRab, type DataRab } from './api-rab'
 import { ImporExcel } from './ImporExcel'
@@ -26,6 +25,7 @@ import { BADGE_TAHAP, belumSiapDicek, hakRab, LABEL_TAHAP, tahapRab } from './st
 import { TabBangunan } from './TabBangunan'
 import { TabRekap } from './TabRekap'
 import { TombolEksporRab } from './TombolEksporRab'
+import { useAnalisaProyek } from './useAnalisaProyek'
 import { useLembarRab } from './useLembarRab'
 
 const KUNCI_KODE = 'rab-tampil-kode'
@@ -56,8 +56,6 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
   const qBackup = useBackup(proyekId)
   const { pengguna } = useSesi()
   const jabatan = useJabatan(proyekId)
-  const qAhsp = useAhsp()
-  const daftarPustaka = usePustaka().data ?? []
   const [tempatPilih, setTempatPilih] = useState<HTMLElement | null>(null)
   const [galat, setGalat] = useState<string | null>(null)
   const [proses, setProses] = useState(false)
@@ -91,12 +89,8 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
   const atur = server.pengaturan
   const adaPpn = atur?.ppn_aktif ?? true
 
-  // Analisa yang boleh dipakai proyek: kumpulan resmi pilihannya + custom (RAB lama tanpa pilihan: semua)
   const acuan = atur?.pustaka_id ?? null
-  const custom = new Set(daftarPustaka.filter((x) => x.jenis === 'custom').map((x) => x.id))
-  const semuaAhsp = qAhsp.data ?? []
-  const ahsp = semuaAhsp.filter((a) => !acuan || a.pustaka_id === acuan || custom.has(a.pustaka_id))
-  const sumber = (a: AhspLengkap) => (custom.has(a.pustaka_id) ? 'custom' as const : 'resmi' as const)
+  const { pustaka: daftarPustaka, semua: semuaAhsp, ahsp, sumber, siap: ahspSiap } = useAnalisaProyek(acuan)
   const dariBackup = useMemo(() => new Set((qBackup.data ?? []).filter((x) => x.jenis === 'rencana').map((x) => x.rab_item_id)), [qBackup.data])
 
   const jalankan = async (f: () => Promise<void>): Promise<boolean> => {
@@ -164,7 +158,7 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
         {atur && (
           <div className="ml-auto flex flex-wrap gap-2">
             {hak.ubah && (
-              <ImporExcel proyekId={proyekId} kantorId={pengguna?.kantor_id ?? ''} daerah={atur.daerah} tahun={atur.tahun} pustaka={daftarPustaka} ahsp={qAhsp.data ? ahsp : undefined}
+              <ImporExcel proyekId={proyekId} kantorId={pengguna?.kantor_id ?? ''} daerah={atur.daerah} tahun={atur.tahun} pustaka={daftarPustaka} ahsp={ahspSiap ? ahsp : undefined}
                 kategoriBaru={atur.tkdn_aktif !== undefined} nonaktif={hidup.kotor} onSelesai={(t) => { toast.tampilkan({ teks: t, durasi: 5000 }); void muatUlang().catch(() => undefined) }} />
             )}
             {data.item.length > 0 && <TombolEksporRab proyekId={proyekId} teks="Ekspor" />}
