@@ -21,6 +21,16 @@ test('tanya menampilkan kotak konfirmasi aplikasi; Batal, Escape, dan tombol uta
   expect(screen.queryByRole('alertdialog')).toBeNull()
 })
 
+test('jalan lain di samping Batal: dijalankan, dan jawabannya tidak', async () => {
+  render(<WadahTanya />)
+  const jalankan = vi.fn()
+  let jawab: boolean | undefined
+  await act(async () => { void tanya('Kirim RAB? 2 volume masih 0.', { ya: 'Tetap kirim', lain: { label: 'Isi volume dulu', jalankan } }).then((x) => { jawab = x }) })
+  await userEvent.click(screen.getByRole('button', { name: 'Isi volume dulu' }))
+  expect(jalankan).toHaveBeenCalledOnce()
+  expect(jawab).toBe(false)
+})
+
 test('tanpa wadah memakai konfirmasi peramban', async () => {
   const c = vi.spyOn(window, 'confirm').mockReturnValue(true)
   expect(await tanya('Lanjut?')).toBe(true)

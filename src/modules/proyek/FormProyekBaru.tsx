@@ -54,7 +54,7 @@ export function FormProyekBaru({ onSimpan, onBatal }: { /** `tetap`: sedang menu
       </div>
       {galatSimpan && <p className="field-error panel-isi" role="alert">{galatSimpan}</p>}
       <div className="panel-kaki">
-        <button type="button" className="btn ml-auto" onClick={async () => { if (!berubah || await tanya('Proyek belum dibuat. Tutup form?')) onBatal() }}>Batal</button>
+        <button type="button" className="btn ml-auto" onClick={async () => { if (!berubah || await tanya('Tutup form? Proyek belum dibuat dan isiannya akan hilang.')) onBatal() }}>Batal</button>
         <button type="submit" className="btn btn-primary" disabled={proses}>{proses ? 'Menyimpan…' : 'Buat proyek'}</button>
       </div>
     </form>

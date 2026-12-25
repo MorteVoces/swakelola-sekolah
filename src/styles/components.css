@@ -312,7 +312,7 @@
     cursor: pointer;
     transition: background-color 0.15s ease, color 0.15s ease;
   }
-  .dock-tab > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .dock-tab > span { max-width: 100%; }
   .dock-tab > .dock-label-pendek { display: none; }
   .dock-tab svg { width: 16px; height: 16px; flex-shrink: 0; stroke-width: 1.75; }
   .dock-tab:hover { background: var(--dock-hover); }
@@ -415,7 +415,9 @@
     .dock-tab > .dock-label-panjang { display: none; }
     .dock-tab > .dock-label-pendek { display: block; }
   }
-  @media (max-width: 379px) { .dock { left: 4px; right: 4px; padding: 6px 2px; } .dock-tab { padding: 6px 0; letter-spacing: -0.02em; } }
+  @media (max-width: 429px) { .dock { left: 4px; right: 4px; padding: 6px 2px; } .dock-tab { padding: 6px 0; letter-spacing: -0.02em; } }
+  /* Layar tersempit: lebar tiap menu mengikuti tulisannya supaya label tidak saling menimpa */
+  @media (max-width: 349px) { .dock-tab { min-width: auto; font-size: 9px; } .dock-fab { width: 38px; height: 38px; } .dock-baris > .dock-kecil { min-width: 24px; padding: 0; } }
   /* Tablet: dock selebar layar (sidebar berupa laci), tumpuk ikon di atas label */
   @media (min-width: 768px) { .dock { left: 12px; right: 12px; bottom: 16px; } }
   /* Laptop: dock di area konten (tidak menutupi sidebar) */
@@ -461,7 +463,8 @@
   .belum-diisi { color: var(--warning); font-weight: 600; }
 
   /* Tabel layar: kepala biru tua, garis sel tegas (dokumen cetak memakai .dok-tabel sendiri) */
-  .tabel, .app-main table.w-full { border-collapse: separate; border-spacing: 0; border-top: 1px solid var(--border-subtle); border-left: 1px solid var(--border-subtle); }
+  /* Latar di tabelnya, bukan di sel: warna baris tetap berlaku dan gelombang halaman tidak tembus di belakang angka */
+  .tabel, .app-main table.w-full { background: var(--bg-surface-solid); border-collapse: separate; border-spacing: 0; border-top: 1px solid var(--border-subtle); border-left: 1px solid var(--border-subtle); }
   .panel .tabel { border: 0; }
   .tabel th, .app-main table.w-full th {
     background: var(--kepala-tabel);
@@ -501,8 +504,12 @@
   /* HP: kolom uraian menempel di kiri saat tabel digeser, supaya harga tetap terbaca bersama pekerjaannya */
   @media (max-width: 767px) {
     .lembar-rab { min-width: 760px; }
-    .lembar-rab tr > .kiri:not([colspan]) { position: sticky; left: 0; z-index: 1; box-shadow: 2px 0 0 var(--border-control); }
-    .lembar-rab thead tr > .kiri { z-index: 3; }
+    .lembar-rab tr > .kiri:not([colspan]), .lembar-backup tr > .kolom-uraian { position: sticky; left: 0; z-index: 1; box-shadow: 2px 0 0 var(--border-control); }
+    .lembar-rab thead tr > .kiri:not([colspan]), .lembar-backup thead tr > .kolom-uraian { z-index: 3; }
+    .lembar-backup thead tr > .kolom-uraian { width: 128px; }
+    /* Judul kelompok ikut terlihat saat tabel digeser ke samping */
+    .lembar-backup tbody th[colspan] > div { position: sticky; left: 8px; width: max-content; max-width: calc(100vw - 64px); }
+    .tabel.lembar-backup tbody tr > td.kolom-uraian, .tabel.lembar-backup tbody tr:not(.baris-ruang):hover > td.kolom-uraian { background: var(--bg-surface-solid); font-size: 13px; }
     .lembar-rab tbody tr > td.kiri, .tabel.lembar-rab tbody tr:hover > td.kiri { background: var(--bg-surface-solid); }
   }
   /* Isi sel: tombol yang jadi isian saat diklik atau diketik */
@@ -669,7 +676,10 @@
   .angka-besar { font-size: 22px; line-height: 1.15; }
   @media (min-width: 640px) { .angka-besar { font-size: 28px; line-height: 1.1; } }
 
-  .angka-sedang { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+  .angka-sedang { font-size: 15px; line-height: 1.3; }
+  /* Kartu angka uang: dua kolom selama "Rp 999.999.999,00" muat satu baris, selebihnya satu kolom */
+  .kisi-uang { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr)); }
+  @media (min-width: 1280px) { .kisi-uang { gap: var(--space-4); grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @media (min-width: 640px) { .angka-sedang { font-size: 20px; } }
   @media (max-width: 767px) { .app-sidebar { background: var(--bg-surface-solid); } }
 
@@ -745,6 +755,25 @@
   border-radius: var(--radius-card); background: var(--bg-surface-solid); box-shadow: var(--shadow-card);
 }
 .ada-dock .bar-simpan { bottom: var(--ruang-dock); }
+/* Langkah berikutnya di dashboard proyek */
+.daftar-langkah > li { display: flex; align-items: center; gap: var(--space-3); padding: 10px var(--space-4); }
+.daftar-langkah > li + li { border-top: 1px solid var(--border-subtle); }
+.daftar-langkah > .is-kini { background: var(--bg-hover); }
+.langkah-tanda { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 24px; height: 24px; border: 1px solid var(--border-control); border-radius: 50%; font-size: 12px; font-weight: 600; }
+.is-selesai > .langkah-tanda { border-color: currentColor; color: var(--success); }
+.list-row.is-baru { border-color: var(--success); }
+
+/* HP: bar merapat ke dock dan tetap satu baris; keterangannya yang melipat, bukan tombolnya */
+@media (max-width: 767px) {
+  .bar-simpan { flex-wrap: nowrap; padding: 6px 6px 6px var(--space-3); }
+  .bar-simpan:has(> .w-full) { flex-wrap: wrap; }
+  .bar-simpan > :first-child { flex: 1 1 0; min-width: 0; font-size: 13px; line-height: 1.3; }
+  .bar-simpan > .btn { flex-shrink: 0; }
+  .ada-dock .bar-simpan { bottom: calc(var(--ruang-dock) - 10px); }
+}
+/* Pemberitahuan di atas dock; bila ada bar simpan, di atas bar itu supaya tombolnya tidak tertutup */
+.toast-wilayah { bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+html:has(.bar-simpan) .toast-wilayah { bottom: calc(var(--ruang-dock) + 72px); }
 .grup-form-kepala {
   margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-4)) var(--space-3);
   padding: var(--space-2) var(--space-4);

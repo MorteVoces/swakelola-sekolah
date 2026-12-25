@@ -22,6 +22,7 @@ import {
   bacaPapanKlip, hapusBanyakBaris, hapusBaris, isianAnalisa, isianLumpsum, isiBangunan, isiBlok, itemDalam, jadikan, namaBaris, nomorBaru, pindahBaris, susunTampilan, tambahBaris, tanpaAnalisa, tempel, ujungJudul, ubahItem, ubahNama,
   type BarisItem, type BarisTampil, type JenisPilihan, type Lembar,
 } from './lembar-core'
+import { tanpaVolume } from './status-rab-core'
 import { JENIS, MenuBaris, type AksiBaris } from './MenuBaris'
 import { PilihAnalisa, type SumberAnalisa } from './PilihAnalisa'
 import { keBarisRab } from './rab-data'
@@ -349,6 +350,7 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
   const jangkar = (id: string, k: Kolom) => elemen.current.get(sel(id, k))
   const item = isi.filter((b): b is BarisItem => b.jenis === 'item')
   const belum = item.filter(tanpaAnalisa).length
+  const volumeNol = tanpaVolume(item)
   const tkdnBangunan = tkdn?.perMenu.get(bangunan)
 
   return (
@@ -383,6 +385,7 @@ export function LembarRab({ hidup, bangunan, hasil, bolehUbah, dariBackup, semua
       <div className="panel-kaki text-sm">
         <span>{item.length} item</span>
         {item.length > 0 && (belum ? <span className="belum-diisi">{belum} item belum ada analisa</span> : <span>Semua item sudah ada analisa</span>)}
+        {volumeNol > 0 && <span className="belum-diisi">{volumeNol} item volumenya masih 0{bolehUbah && <> · <Link to={`/proyek/${proyekId}/rab/backup?tab=${bangunan}`} className="underline">Isi volume</Link></>}</span>}
         {bolehUbah && <span role="status" style={{ color: 'var(--text-secondary)' }}>{hidup.menyimpan ? 'Menyimpan' : hidup.kotor ? 'Belum tersimpan' : hidup.bisaUrung ? 'Tersimpan' : ''}</span>}
         {tkdnBangunan?.persen != null && <span>TKDN <strong className="num">{formatDesTetap(tkdnBangunan.persen, 2, 2)}%</strong></span>}
         <span className="ml-auto">Jumlah {kepala && namaBaris(kepala.baris)} <strong className="num" data-testid={`subtotal-${bangunan}`}>{formatRupiah(Number(kepala?.jumlah ?? 0n))}</strong></span>

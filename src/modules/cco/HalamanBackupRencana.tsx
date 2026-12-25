@@ -183,14 +183,14 @@ export function HalamanBackupRencana() {
               <thead>
                 <tr>
                   {t.kepala}<th style={{ width: 52 }}>No</th>
-                  <th className="kiri">Uraian pekerjaan</th>
-                  <th style={{ width: 84 }}>Nama</th>
-                  <th className="kiri" style={{ width: '22%' }}>Perhitungan</th>
-                  <th style={{ width: 104 }}>Koef. besi (kg/m)</th>
-                  <th style={{ width: 84 }}>Hasil</th>
-                  <th style={{ width: 70 }}>Satuan</th>
-                  <th style={{ width: 96 }}>Volume</th>
-                  {adaKet && <th className="kiri" style={{ width: '16%' }}>Keterangan</th>}
+                  <th className="kiri kolom-uraian">Uraian pekerjaan</th>
+                  <th style={{ width: 76 }}>Nama</th>
+                  <th className="kiri" style={{ width: '20%' }}>Perhitungan</th>
+                  <th style={{ width: 92 }}>Koef. besi (kg/m)</th>
+                  <th style={{ width: 76 }}>Hasil</th>
+                  <th style={{ width: 60 }}>Satuan</th>
+                  <th style={{ width: 84 }}>Volume</th>
+                  {adaKet && <th className="kiri" style={{ width: '12%' }}>Keterangan</th>}
                 </tr>
               </thead>
               <tbody>

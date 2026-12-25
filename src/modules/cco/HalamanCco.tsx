@@ -104,11 +104,11 @@ export function HalamanCco() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold mr-auto">CCO / adendum</h1>
+        {boleh && !ubah && <button type="button" className="btn btn-primary" onClick={() => setBuka('baru')}>CCO baru</button>}
       </div>
       <p className="form-ket">Digunakan untuk: mengubah volume yang berbeda dari kontrak. Kontrak baru berubah setelah disetujui Team Leader.</p>
       {aktif && <p><span className="badge ok">Volume &amp; bobot CCO aktif</span></p>}
       {galat && <p className="field-error" role="alert">{galat}</p>}
-      {boleh && !ubah && <button type="button" className="btn btn-primary" onClick={() => setBuka('baru')}>CCO baru</button>}
       {ubah && (
         <FormCco key={`${ubah === 'baru' ? 'baru' : ubah.id}-${versi}`} proyekId={proyekId} fotoAwal={ubah === 'baru' ? [] : fotoPer(ubah.id)} fotoSiap={!!qF.data}
           tanggalLaporan={new Set((harian ?? []).map((h) => h.tanggal))} awal={ubah === 'baru' ? null : ubah} nomorBaru={nomorCco(qC.data.cco)}

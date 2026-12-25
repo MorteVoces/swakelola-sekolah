@@ -29,6 +29,7 @@ import { KurvaS } from './KurvaS'
 import { PanelJalurKritis } from './PanelJalurKritis'
 import { kurvaRencana } from './progres-core'
 import { formatPersen, hariIniIso, itemPelaksanaan, ringkasProgres, volumeKontrak, type Ringkasan } from './ringkas'
+import { MintaTanggalMulai } from '../proyek/MintaTanggalMulai'
 
 export function HalamanJadwal() {
   const { id } = useParams()
@@ -174,7 +175,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
         <span className={`badge ${status === 'Draf' ? 'warn' : status === 'Terkunci' ? 'ok' : ''}`}>{status}</span>
         <Link to={`/proyek/${proyekId}/cetak/kurva-s`} className="btn btn-sm btn-ghost">Cetak kurva S</Link>
       </div>
-      {!proyek.tanggal_mulai && <p className="list-row text-sm" role="status">Isi tanggal mulai dan durasi proyek dulu supaya minggu bisa dihitung.</p>}
+      {!proyek.tanggal_mulai && <MintaTanggalMulai proyekId={proyekId} supaya="minggunya bisa dihitung" denganDurasi />}
       {galat && <p className="field-error" role="alert">{galat}</p>}
 
       {!draf && (

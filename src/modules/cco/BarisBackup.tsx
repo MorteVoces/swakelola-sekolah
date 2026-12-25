@@ -49,7 +49,7 @@ export function BarisBackup({ nomor, uraian, satuan, baris, fokus, bolehUbah, pr
       <tr key={n} {...pilihan.baris(idBaris(n))} aria-label={n === 0 ? uraian : `Baris ${n + 1} ${uraian}`}>
         {pilihan.kotak(idBaris(n))}
         {n === 0 && <td rowSpan={gabung}>{nomor}</td>}
-        {n === 0 && <td rowSpan={gabung} className="kiri" style={{ overflowWrap: 'anywhere' }}>{uraian}</td>}
+        {n === 0 && <td rowSpan={gabung} className="kiri kolom-uraian" style={{ overflowWrap: 'anywhere' }}>{uraian}</td>}
         <td className="p-0">
           {bolehUbah
             ? <input aria-label={`Nama baris ${nama}`} className="sel sel-isian" title={b.nama} maxLength={40} value={b.nama} disabled={proses} onChange={(e) => ubah(n, { nama: e.target.value })} />
