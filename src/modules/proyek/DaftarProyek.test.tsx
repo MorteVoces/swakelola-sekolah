@@ -10,7 +10,7 @@ vi.mock('../../auth/useSesi', () => ({ useSesi: () => ({ pengguna: { id: 'u', te
 vi.mock('../tim/useJabatan', () => ({ usePenugasanSaya: () => sesi.peta }))
 vi.mock('../pengawasan/KartuStorage', () => ({ KartuStorage: () => null }))
 const P = (id: string, nama: string, npsn: string, jenjang = 'SD', nilai = 300_000_000) =>
-  ({ id, nama_sekolah: nama, npsn, jenjang, kabupaten: 'Kota Bogor', nilai_bantuan: nilai })
+  ({ id, nama_sekolah: nama, npsn, jenjang, kabupaten: 'Kota Bogor', nilai_bantuan: nilai, tanggal_mulai: '2026-01-05', durasi_hari: 120 })
 const arsipkan = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 vi.mock('./api', () => ({ arsipkanProyek: arsipkan, useDaftarProyek: () => ({ isLoading: false, data: [
   { ...P('z', 'SD Negeri Arsip', '20210000', 'SD', 900_000_000), diarsipkan_pada: '2026-12-01T00:00:00Z' },
@@ -79,16 +79,16 @@ test('grafik interaktif realisasi per proyek (rencana vs realisasi); batang memb
   expect(within(g).getAllByRole('link')).toHaveLength(3)
 })
 
-test('Team Leader tidak melihat bagian Sekolah saya', () => {
+test('Team Leader tidak melihat bagian Belum diisi minggu ini', () => {
   sesi.tl = true
   tampil()
-  expect(screen.queryByRole('heading', { name: 'Sekolah saya' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Belum diisi minggu ini' })).toBeNull()
 })
 
-test('pengawas melihat Sekolah saya berisi sekolah yang ia awasi saja', () => {
+test('pengawas melihat sekolah yang belum diisi, hanya yang ia awasi', () => {
   sesi.tl = false
   tampil()
-  const bagian = screen.getByRole('region', { name: 'Sekolah saya' })
+  const bagian = screen.getByRole('region', { name: 'Belum diisi minggu ini' })
   expect(within(bagian).getByText('SD Negeri Cibuluh 1')).toBeInTheDocument()
   expect(within(bagian).queryByText('SLB Negeri Bogor')).toBeNull()
   sesi.tl = true

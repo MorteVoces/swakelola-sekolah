@@ -1,7 +1,7 @@
 // Halaman RAB: kepala (status, impor, ekspor, minta dicek), pita status, lalu tab per bangunan, Rekap, dan RPD.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { tanya } from '../../layout/Tanya'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Undo2 } from 'lucide-react'
 import { GalatMuat } from '../../layout/GalatMuat'
@@ -21,7 +21,7 @@ import { PengaturanHarga } from './PengaturanHarga'
 import { PitaStatusRab } from './PitaStatusRab'
 import { keBarisRab } from './rab-data'
 import { LABEL_KATEGORI, rekapRab } from './rab-tabel-core'
-import { BADGE_TAHAP, belumSiapDicek, hakRab, LABEL_TAHAP, tahapRab } from './status-rab-core'
+import { BADGE_TAHAP, belumSiapDicek, hakRab, LABEL_TAHAP, tahapRab, tanpaVolume } from './status-rab-core'
 import { TabBangunan } from './TabBangunan'
 import { TabRekap } from './TabRekap'
 import { TombolEksporRab } from './TombolEksporRab'
@@ -53,6 +53,7 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
   const qc = useQueryClient()
   const toast = useToast()
   const panduan = usePanduan()
+  const navigate = useNavigate()
   const qBackup = useBackup(proyekId)
   const { pengguna } = useSesi()
   const jabatan = useJabatan(proyekId)
@@ -121,22 +122,24 @@ function IsiHalaman({ data: server, muatUlang: refetch }: { data: DataRab; muatU
 
   const berhasil = useRef(false)
   /** Minta dicek dan kunci selalu memakai angka terbaru dari server, bukan yang tersimpan di layar. */
-  const denganNilaiTerbaru = (f: (nilai: number) => Promise<boolean>) => jalankan(async () => {
-    const k = hitungKontrak(await muatUlang())
+  const denganNilaiTerbaru = (f: (nilai: number, volumeNol: number) => Promise<boolean>) => jalankan(async () => {
+    const terbaru = await muatUlang()
+    const k = hitungKontrak(terbaru)
     if (k.belumSiap || k.nilai === null) throw new Error(`${k.belumSiap ?? 'Harga belum lengkap'}. Periksa RAB lagi.`)
-    berhasil.current = await f(k.nilai)
+    berhasil.current = await f(k.nilai, tanpaVolume(terbaru.item))
   })
   const minta = async () => {
-    const ok = await denganNilaiTerbaru(async (n) => {
-      if (!await tanya(`Minta pengawas mengecek RAB ini? Nilai kontraknya ${formatRupiah(n)}. RAB tidak bisa diubah selama dicek, tapi bisa ditarik kembali.`)) return false
+    const ok = await denganNilaiTerbaru(async (n, nol) => {
+      if (!await tanya(`Minta pengawas mengecek RAB ini? ${nol ? `${nol} pekerjaan volumenya masih 0, jadi belum terhitung di nilai kontrak. ` : ''}Nilai kontraknya ${formatRupiah(n)}. RAB tidak bisa diubah selama dicek, tapi bisa ditarik kembali.`,
+        nol ? { ya: 'Tetap kirim', lain: { label: 'Isi volume dulu', jalankan: () => navigate(`/proyek/${proyekId}/rab/backup`) } } : { ya: 'Kirim untuk dicek' })) return false
       await ajukanRab(proyekId, n)
       return true
     })
     if (ok && berhasil.current) toast.tampilkan({ teks: 'RAB dikirim untuk dicek', durasi: 4000 })
   }
   const kunci = async () => {
-    const ok = await denganNilaiTerbaru(async (n) => {
-      if (!await tanya(`Kunci RAB dengan nilai kontrak ${formatRupiah(n)} (${adaPpn ? 'termasuk' : 'tanpa'} PPN, dibulatkan)? Koefisien dan harga dibekukan. Sebelum pekerjaan lapangan mulai, perencana masih bisa membuka kuncinya.`)) return false
+    const ok = await denganNilaiTerbaru(async (n, nol) => {
+      if (!await tanya(`Kunci RAB dengan nilai kontrak ${formatRupiah(n)} (${adaPpn ? 'termasuk' : 'tanpa'} PPN, dibulatkan)? ${nol ? `${nol} pekerjaan volumenya masih 0. ` : ''}Koefisien dan harga dibekukan. Sebelum pekerjaan lapangan mulai, perencana masih bisa membuka kuncinya.`)) return false
       await sahkanRab(proyekId, n)
       return true
     })
