@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSesi } from '../../auth/useSesi'
+import { tanya } from '../../layout/Tanya'
 import { useToast } from '../../layout/Toast'
 import { useJabatan } from '../tim/useJabatan'
 import type { AhspLengkap } from './api-pustaka'
@@ -19,6 +20,7 @@ export function useKelolaAnalisa(proyekId: string, data: DataRab | undefined, on
   /** Kenapa perencana belum bisa mengubah; null = bisa, atau memang bukan tugasnya. */
   alasan: string | null
   tambah: () => void
+  /** Analisa resmi dikonfirmasi dulu karena ubahannya jadi analisa custom. */
   ubah: (a: AhspLengkap, itemIds: string[]) => void
   lapisan: ReactNode
 } {
@@ -72,6 +74,14 @@ export function useKelolaAnalisa(proyekId: string, data: DataRab | undefined, on
     if (await coba(() => kirim(satuan), 'Analisa tersimpan, tetapi satuan di RAB belum berubah')) toast.tampilkan({ teks: `${a.kode} tersimpan` })
   }
 
+  const ubah = async (analisa: AhspLengkap, itemIds: string[]) => {
+    if (sumber(analisa) !== 'custom' && !await tanya(
+      `Jadikan ${analisa.kode} analisa custom? Analisa resminya tetap. Hasil ubahan disimpan sebagai analisa custom dan dipakai di ${itemIds.length} pekerjaan pada RAB ini.`,
+      { ya: 'Jadikan custom' })) return
+    setGalat(null)
+    setBuka({ analisa, itemIds })
+  }
+
   const jendela = () => {
     if (!buka || !boleh) return null
     const umum = {
@@ -94,7 +104,7 @@ export function useKelolaAnalisa(proyekId: string, data: DataRab | undefined, on
   return {
     boleh, alasan,
     tambah: () => { setGalat(null); setBuka('baru') },
-    ubah: (analisa, itemIds) => { setGalat(null); setBuka({ analisa, itemIds }) },
+    ubah: (a, itemIds) => void ubah(a, itemIds),
     lapisan: <>{galat && <p className="field-error p-3" role="alert">{galat}</p>}{jendela()}</>,
   }
 }
