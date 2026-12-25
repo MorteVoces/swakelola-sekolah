@@ -1,5 +1,6 @@
 // Widget dashboard per proyek: realisasi pekerjaan, realisasi dokumen, cashflow.
 import { useQueries, useQuery } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { Proyek } from '../../lib/db-types'
 import { formatRupiah } from '../../lib/format'
@@ -49,11 +50,18 @@ function Batang({ persen, warna }: { persen: number; warna: string }) {
   )
 }
 
-export function KartuRingkasanProyek({ proyek, tanda = [] }: { proyek: Proyek; /** Tanda tambahan yang tidak bergantung pada ringkasan. */ tanda?: string[] }) {
+export function KartuRingkasanProyek({ proyek, tanda = [], centang }: {
+  proyek: Proyek
+  /** Tanda tambahan yang tidak bergantung pada ringkasan. */
+  tanda?: string[]
+  /** Kotak centang saat memilih banyak; selama itu kartunya bukan tautan. */
+  centang?: ReactNode
+}) {
   const q = useRingkasanProyek(proyek)
-  return (
-    <Link to={`/proyek/${proyek.id}`} className="list-row block space-y-2">
+  const isi = (
+    <>
       <div className="flex items-start gap-2">
+        {centang}
         <span className="font-semibold" style={{ overflowWrap: 'anywhere' }}>{proyek.nama_sekolah}</span>
         <span className="badge info ml-auto">{proyek.jenjang}</span>
       </div>
@@ -86,8 +94,11 @@ export function KartuRingkasanProyek({ proyek, tanda = [] }: { proyek: Proyek; /
           </div>
         </div>
       )}
-    </Link>
+    </>
   )
+  // Yang diseret kartunya, bukan alamat tautannya
+  return centang ? <div className="list-row space-y-2">{isi}</div>
+    : <Link to={`/proyek/${proyek.id}`} draggable={false} className="list-row block space-y-2">{isi}</Link>
 }
 
 /** Ringkasan semua proyek (dipakai kartu angka & saringan daftar proyek). */

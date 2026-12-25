@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -27,6 +27,9 @@ const kendali = vi.hoisted(() => ({ tanda: [] as string[] }))
 vi.mock('../kendali/api-kendali', () => ({ useTimSemua: (_: unknown, aktif: boolean) => (aktif ? new Map(['a', 'b', 'c'].map((id) => [id, { tim: { perencana: [], pengawas: [{ id: 'w', nama: 'Budi' }], admin: [] }, tanda: id === 'a' ? [] : kendali.tanda }])) : null) }))
 vi.mock('../kendali/PerluKeputusan', () => ({ PerluKeputusan: () => <p>Daftar keputusan</p> }))
 vi.mock('../uang-tl/api-uang-tl', () => ({ useUangTl: () => ({ data: [{ jenis: 'masuk', nominal: 1000, tanggal: '2026-01-01' }] }), useRencanaUang: () => ({ data: [{ id: 'r', jenis: 'keluar', nominal: 5000, tanggal: '2026-01-02', uraian: 'x' }] }) }))
+
+const urut = vi.hoisted(() => ({ kini: [] as string[], siap: true, simpan: vi.fn() }))
+vi.mock('./useUrutanProyek', () => ({ useUrutanProyek: () => ({ urut: urut.kini, siap: urut.siap, simpan: urut.simpan }) }))
 
 const tampil = () => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><DaftarProyek /></MemoryRouter></QueryClientProvider>)
 
@@ -140,4 +143,64 @@ test('beranda Team Leader: keputusan, proyek bermasalah dengan penanggung jawabn
   cleanup()
   kendali.tanda = []; sesi.tl = false
   try { tampil(); expect(screen.queryByText('Daftar keputusan')).toBeNull(); expect(screen.queryByRole('link', { name: 'Buka keuangan' })).toBeNull() } finally { sesi.tl = true }
+})
+
+const namaKartu = () => screen.getAllByRole('link').filter((a) => a.classList.contains('list-row')).map((a) => a.textContent)
+const kartu = (nama: string) => screen.getAllByText(nama).map((x) => x.closest('.kartu-proyek')).find(Boolean) as HTMLElement
+const pilihMenu = (nama: string) => userEvent.click(screen.getByRole('menuitem', { name: nama }))
+
+test('kartu mengikuti urutan pilihan; menyeret kartu menyimpan urutan baru', async () => {
+  urut.kini = ['c', 'a']; urut.simpan.mockClear()
+  try {
+    tampil()
+    expect(namaKartu()).toEqual(['SLB Negeri Bogor', 'SD Negeri Bantarjati 5', 'SD Negeri Cibuluh 1'])
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '', dropEffect: '' }
+    const dari = kartu('SLB Negeri Bogor'), ke = kartu('SD Negeri Bantarjati 5')
+    fireEvent.dragStart(dari, { dataTransfer })
+    await waitFor(() => expect(dari).toHaveClass('is-seret'))
+    fireEvent.dragOver(ke, { dataTransfer })
+    expect(ke).toHaveClass('is-sesudah')
+    const jatuh = createEvent.drop(ke, { dataTransfer })
+    fireEvent(ke, jatuh)
+    expect(jatuh.defaultPrevented).toBe(true)
+    expect(urut.simpan).toHaveBeenCalledWith(['a', 'c', 'z', 'b'], 'SLB Negeri Bogor dipindah')
+    expect(dari).not.toHaveClass('is-seret')
+  } finally { urut.kini = [] }
+})
+
+test('klik kanan kartu: isi menu menurut hak, pindah urutan, dan arsipkan setelah konfirmasi', async () => {
+  urut.simpan.mockClear(); arsipkan.mockClear()
+  tampil()
+  fireEvent.contextMenu(kartu('SD Negeri Cibuluh 1'))
+  expect(screen.getAllByRole('menuitem').map((x) => x.textContent)).toEqual(['Buka', 'Buka di tab baru', 'Langsung ke', 'Ubah data sekolah', 'Atur tim', 'Urutan', 'Arsipkan', 'Pilih proyek ini', 'Salin proyek'])
+  await pilihMenu('Urutan')
+  await pilihMenu('Maju satu')
+  expect(urut.simpan).toHaveBeenLastCalledWith(['z', 'b', 'a', 'c'], 'SD Negeri Cibuluh 1 dipindah')
+  const tanya = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+  fireEvent.contextMenu(kartu('SD Negeri Cibuluh 1'))
+  await pilihMenu('Arsipkan')
+  expect(arsipkan).not.toHaveBeenCalled()
+  fireEvent.contextMenu(kartu('SD Negeri Cibuluh 1'))
+  await pilihMenu('Arsipkan')
+  await waitFor(() => expect(arsipkan).toHaveBeenCalledWith('b', true))
+  tanya.mockRestore()
+  cleanup()
+  sesi.tl = false
+  try {
+    tampil()
+    fireEvent.contextMenu(kartu('SD Negeri Cibuluh 1'))
+    expect(screen.getByRole('menuitem', { name: 'Lihat data sekolah' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Arsipkan' })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: 'Atur tim' })).toBeNull()
+  } finally { sesi.tl = true }
+})
+
+test('urutan yang belum termuat tidak bisa ditimpa', () => {
+  urut.siap = false
+  try {
+    tampil()
+    expect(kartu('SD Negeri Cibuluh 1')).toHaveAttribute('draggable', 'false')
+    fireEvent.contextMenu(kartu('SD Negeri Cibuluh 1'))
+    expect(screen.getByRole('menuitem', { name: /Urutan/ })).toBeDisabled()
+  } finally { urut.siap = true }
 })
