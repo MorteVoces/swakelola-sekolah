@@ -140,6 +140,16 @@ test('usulan otomatis bisa mengisi item yang belum dijadwalkan saja', async () =
   expect(isi).toHaveLength(2)
 })
 
+test('jalur kritis: ditandai di tabel, bisa disembunyikan, juga tampil saat kurva S terkunci', async () => {
+  siapkan({ peran: 'pengawas', statusJadwal: 'disahkan', jadwal: [J('i1', [1, 2]), J('i2', [11, 12])] })
+  tampil()
+  expect(screen.getByRole('region', { name: 'Jalur kritis' })).toHaveTextContent('1 dari 2 item lapangan kritis')
+  expect(within(screen.getByRole('row', { name: 'Pasang plafon' })).getByText('Kritis')).toBeInTheDocument()
+  expect(within(screen.getByRole('row', { name: 'Bongkar plafon' })).getByText(/^\d+ minggu$/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Tandai di tabel' }))
+  expect(screen.queryByRole('columnheader', { name: 'Longgar' })).toBeNull()
+})
+
 test('kurva S disahkan: perencana hanya membaca, pita kunci tampil', () => {
   siapkan({ peran: 'perencana', statusJadwal: 'disahkan', jadwal: [J('i1', [1, 2]), J('i2', [3, 4])] })
   tampil()
