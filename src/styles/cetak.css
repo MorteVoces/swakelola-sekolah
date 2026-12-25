@@ -134,7 +134,7 @@
   .papan-tabel { margin: 8mm; font-size: 14pt; border-collapse: collapse; }
   .papan-tabel td { padding: 2mm 3mm; vertical-align: top; }
   .papan-label { white-space: nowrap; font-weight: 700; }
-  .papan-rincian { margin: 1mm 0 0 5mm; list-style: disc; }
+  .papan-rincian { margin: 1mm 0 0; white-space: pre-line; }
   .papan-catatan { margin: 0 8mm; font-size: 9pt; font-style: italic; }
   .kuitansi-kode { margin-left: auto; margin-right: 0; }
   .kuitansi-judul { text-decoration: underline; margin: 8mm 0 6mm; }
