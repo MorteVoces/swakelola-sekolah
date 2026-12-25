@@ -15,7 +15,9 @@ import { JudulDok } from './TeksUbah'
 
 const dua = (n: number) => n.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const angka = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 2 })
-const LEBAR = [4, 16, 19, 10, 11.6, 6.3, 6.3, 6.3, 6.3, 6.3, 6.3, 9.5, 12.5, 24.5, 5.7, 5.7, 5.7, 5.7, 5.7, 5.7, 6.4, 7.2, 11.4, 12]
+const LEBAR = [4, 15.5, 19.5, 10, 11.6, 6.3, 6.3, 6.3, 6.3, 6.3, 6.3, 9.5, 12.5, 24.5, 5.7, 5.7, 5.7, 5.7, 5.7, 5.7, 6.4, 7.2, 11.4, 12]
+// Kolom pertama tiap kelompok (tahap 2, tahap 1, perhitungan, total, bobot) dibatasi garis tebal
+const AWAL_KELOMPOK = [5, 13, 14, 21, 22]
 const HURUF_KELAS = ['Tdk Rusak', 'Sangat Ringan', 'Ringan', 'Sedang', 'Berat', 'Sangat Berat', 'Komponen Tdk Sesuai / Tdk Ada']
 const besar = (t: string) => t.replace(/\b[a-z]/g, (h) => h.toUpperCase())
 
@@ -60,7 +62,7 @@ function Lembar({ f, banyakLantai, proyek, pejabat }: { f: FormKerusakan; banyak
         ))}</tbody>
       </table>
       <table className="fk-tabel" aria-label="Penilaian kerusakan">
-        <colgroup>{LEBAR.map((w, i) => <col key={i} style={{ width: `${(w / LEBAR.reduce((a, b) => a + b, 0)) * 100}%` }} />)}</colgroup>
+        <colgroup>{LEBAR.map((w, i) => <col key={i} className={AWAL_KELOMPOK.includes(i) ? 'fk-batas-kolom' : undefined} style={{ width: `${(w / LEBAR.reduce((a, b) => a + b, 0)) * 100}%` }} />)}</colgroup>
         <thead>
           <tr>
             <th rowSpan={4}>NO</th><th rowSpan={4}>SISTEM</th><th rowSpan={4}>KOMPONEN</th><th rowSpan={4}>SATUAN</th><th rowSpan={4}>VOLUME SELURUH KOMPONEN</th>
@@ -82,7 +84,7 @@ function Lembar({ f, banyakLantai, proyek, pejabat }: { f: FormKerusakan; banyak
             const pct = d.satuan === '%'
             const kosong = k.periksa === 'kosong' || k.periksa === 'volume-kosong'
             return (
-              <tr key={d.kode}>
+              <tr key={d.kode} className={awal ? 'fk-awal' : undefined}>
                 {awal && <><td rowSpan={banyak}>{['Struktur', 'Arsitektur', 'Utilitas'].indexOf(d.sistem) + 1}</td><td rowSpan={banyak}>{d.sistem.toUpperCase()}</td></>}
                 <td className="kiri">{d.nama}</td><td>{d.satuan}</td>
                 <td>{d.pilihan ? '' : pct ? '100%' : k.isian.volume ? angka(k.isian.volume) : ''}</td>
@@ -91,8 +93,8 @@ function Lembar({ f, banyakLantai, proyek, pejabat }: { f: FormKerusakan; banyak
                   <td>{kosong ? 'Belum diisi' : teksPeriksa(k)}</td>
                 </>}
                 <td>{k.keselamatan ? TEKS_KESELAMATAN[k.keselamatan] : ''}</td>
-                {d.pilihan ? <td colSpan={7} className="fk-hitung" /> : KELAS_FORM.map((x, n) => <td key={x.label} className="fk-hitung fk-kecil">{k.bagian[n] && x.faktor ? dua(k.bagian[n] * x.faktor * (pct ? 100 : 1)) : '-'}</td>)}
-                <td className="fk-hitung"><strong>{kosong ? '-' : persen(k.tingkat, 0, 0)}</strong></td><td className="fk-hitung">{persen(d.bobot / 100, 2)}</td><td className="fk-hitung">{kosong ? '-' : persen(k.sumbangan, 2)}</td>
+                {d.pilihan ? <td colSpan={7} /> : KELAS_FORM.map((x, n) => <td key={x.label} className="fk-kecil">{k.bagian[n] && x.faktor ? dua(k.bagian[n] * x.faktor * (pct ? 100 : 1)) : '-'}</td>)}
+                <td className="fk-hitung"><strong>{kosong ? '-' : persen(k.tingkat, 0, 0)}</strong></td><td>{persen(d.bobot / 100, 2)}</td><td className="fk-hitung">{kosong ? '-' : persen(k.sumbangan, 2)}</td>
               </tr>
             )
           })}

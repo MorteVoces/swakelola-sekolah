@@ -389,8 +389,9 @@
     --ink-line: #000000;
     --paper-shade: #F1F5F9;
     /* Formulir penilaian kerusakan (dokumen cetak): hanya abu tipis untuk kepala tabel dan kolom hitungan */
-    --kertas-hitung: #F2F2F2;
-    --kertas-garis: #BFBFBF;
+    --kertas-kepala: #BFC5CD;
+    --kertas-hitung: #E1E5EA;
+    --kertas-garis: #4B5563;
     /* Jadwal pelaksanaan klasik (dokumen cetak) */
     --jadwal-batang: #CBD5E1;
     --kurva-rencana: #1D4ED8;
