@@ -61,7 +61,18 @@ const bukaUbah = async (nama: string) => {
 }
 const pakai = () => S.sim.item.map((i) => i.ahsp_id)
 
+test('ubah analisa resmi dikonfirmasi dulu; batal tidak membuka jendelanya', async () => {
+  const tanya = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  tampil(duaPekerjaan())
+  await userEvent.click(await screen.findByRole('button', { name: 'Pasang plafon gypsum' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Ubah analisa' }))
+  expect(tanya).toHaveBeenCalledWith(expect.stringMatching(/^Jadikan A\.4\.4 analisa custom\?/))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  tanya.mockRestore()
+})
+
 test('ubah analisa resmi: yang resmi tetap, salinan customnya menggantikan di semua pekerjaan RAB ini', async () => {
+  const tanya = vi.spyOn(window, 'confirm').mockReturnValue(true)
   tampil(duaPekerjaan())
   const d = await bukaUbah('Pasang plafon gypsum')
   const koef = await d.findByLabelText('Koefisien Papan gypsum')
@@ -78,12 +89,15 @@ test('ubah analisa resmi: yang resmi tetap, salinan customnya menggantikan di se
   expect(await screen.findByText(baru.kode)).toBeInTheDocument()
   // 10.000 + 29.000 + 0,4 x 95.000
   expect(within(screen.getByRole('table', { name: 'Analisa yang dipakai di RAB' })).getByRole('row', { name: 'Pasang plafon gypsum' })).toHaveTextContent('77.000,00')
+  tanya.mockRestore()
 })
 
 test('ubah analisa custom: berubah di tempat, satuan pekerjaannya ikut', async () => {
   const ahsp = simBaru().ahsp.map((a) => ({ ...a, pustaka_id: 'pCustom', kode: 'PLF-0001' }))
+  const tanya = vi.spyOn(window, 'confirm')
   tampil({ ...duaPekerjaan(), ahsp })
   const d = await bukaUbah('Pasang plafon gypsum')
+  expect(tanya).not.toHaveBeenCalled()
   expect(d.getByText(/ikut ke RAB proyek lain/)).toBeInTheDocument()
   await d.findByLabelText('Koefisien Pekerja')
   await userEvent.selectOptions(d.getByLabelText('Satuan analisa'), 'm1')
