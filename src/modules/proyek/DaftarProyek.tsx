@@ -7,7 +7,7 @@ import { Plus } from 'lucide-react'
 import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import { formatRupiah } from '../../lib/format'
-import { KartuRingkasanProyek, useRingkasanSemua } from '../dashboard/RingkasanProyek'
+import { useRingkasanSemua } from '../dashboard/RingkasanProyek'
 import { useTimSemua } from '../kendali/api-kendali'
 import { KendaliBeranda } from '../kendali/KendaliBeranda'
 import { KartuStorage } from '../pengawasan/KartuStorage'
@@ -15,7 +15,10 @@ import { namaPendekSekolah } from './proyek-core'
 import { GrafikBatang } from '../../lib/GrafikBatang'
 import { formatPersen, hariIniIso } from '../pengawasan/ringkas'
 import { arsipkanProyek, useDaftarProyek } from './api'
+import { KisiProyek } from './KisiProyek'
 import { SekolahSaya } from './SekolahSaya'
+import { urutkanProyek } from './urutan-core'
+import { useUrutanProyek } from './useUrutanProyek'
 import { usePenugasanSaya } from '../tim/useJabatan'
 import { bolehBuatProyek } from '../tim/akses-core'
 
@@ -34,7 +37,9 @@ export function DaftarProyek() {
   const { pengguna } = useSesi()
   const q = useDaftarProyek()
   const tl = !!pengguna?.team_leader
-  const semua = (q.data ?? []).filter((p) => !p.diarsipkan_pada)
+  const urutan = useUrutanProyek()
+  const terurut = urutkanProyek(q.data ?? [], urutan.urut)
+  const semua = terurut.filter((p) => !p.diarsipkan_pada)
   const arsip = (q.data ?? []).filter((p) => p.diarsipkan_pada)
   const { ringkas, memuat } = useRingkasanSemua(semua)
   const qc = useQueryClient()
@@ -134,9 +139,7 @@ export function DaftarProyek() {
       {saring === 'perhatian' && memuat
         ? <p className="text-sm" role="status" style={{ color: 'var(--text-secondary)' }}>Memuat ringkasan proyek…</p>
         : semua.length > 0 && tampil.length === 0 && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Tidak ada proyek yang cocok.</p>}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {tampil.map((p) => <KartuRingkasanProyek key={p.id} proyek={p} tanda={persiapan(p.id)} />)}
-      </div>
+      <KisiProyek proyek={tampil} urutSemua={terurut.map((p) => p.id)} urutan={urutan} penugasan={penugasan} persiapan={persiapan} />
       {arsip.length > 0 && (
         <details className="card">
           <summary className="font-semibold cursor-pointer">Arsip ({arsip.length})</summary>
