@@ -105,11 +105,13 @@ function Lembar({ f, banyakLantai, proyek, pejabat }: { f: FormKerusakan; banyak
       <div className="fk-bawah">
         <div>
           <div className="fk-sketsa"><p>SKETSA DENAH BANGUNAN</p>{f.sketsa_path && <GambarBerkas path={f.sketsa_path} alt="Sketsa denah bangunan" />}</div>
-          <p style={{ marginTop: '2mm' }}>Note :<br />* : Dinas PU/Dinas yang menangani Bangunan Gedung</p>
+          <div className="fk-kaki">
+            <p>Note :<br />* : Dinas PU/Dinas yang menangani Bangunan Gedung</p>
+            <div className="fk-batas"><p style={{ textAlign: 'center', fontWeight: 700, textDecoration: 'underline' }}>Tingkat Kerusakan</p>
+              <dl><dt>Ringan</dt><dd>: ≤ 30%</dd><dt>Sedang</dt><dd>: &gt; 30% - 45%</dd><dt>Berat</dt><dd>: &gt; 45%</dd></dl></div>
+          </div>
         </div>
         <div>
-          <div className="fk-batas"><p style={{ textAlign: 'center', fontWeight: 700, textDecoration: 'underline' }}>Tingkat Kerusakan</p>
-            <dl><dt>Ringan</dt><dd>: ≤ 30%</dd><dt>Sedang</dt><dd>: &gt; 30% - 45%</dd><dt>Berat</dt><dd>: &gt; 45%</dd></dl></div>
           <BlokTandaTangan tumpuk pejabat={pejabat} kolom={[
             { pengantar: 'TIM SURVEI :', judul: 'Petugas Survey', nama: idn.petugas || undefined },
             { pengantar: 'MENYETUJUI', judul: 'Dinas PU Kab/Kota/Provinsi/Yayasan Bagi Sekolah Swasta*' },

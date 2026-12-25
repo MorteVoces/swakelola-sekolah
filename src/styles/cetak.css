@@ -116,17 +116,18 @@
   .fk-kesimpulan { display: grid; grid-template-columns: 1fr 26mm; width: 86mm; margin: 2mm 0 2mm auto; border: 1.5px solid var(--ink-line); font-weight: 700; }
   .fk-kesimpulan > * { padding: 1.2mm; display: flex; align-items: center; justify-content: flex-end; text-align: right; }
   .fk-kesimpulan > :last-child { justify-content: center; text-align: center; font-size: 10pt; border-left: 1.5px solid var(--ink-line); }
-  .fk-bawah { display: grid; grid-template-columns: 1fr 44mm; gap: 8mm; }
-  .fk-sketsa { border: 1px solid var(--ink-line); height: 72mm; padding: 1.5mm; display: flex; flex-direction: column; }
+  .fk-bawah { display: grid; grid-template-columns: 1fr 78mm; gap: 6mm; }
+  .fk-kaki { display: grid; grid-template-columns: 1fr 40mm; gap: 3mm; align-items: start; margin-top: 2mm; }
+  .fk-sketsa { border: 1px solid var(--ink-line); height: 55mm; padding: 1.5mm; display: flex; flex-direction: column; }
   .fk-sketsa p { font-weight: 700; text-decoration: underline; }
   .fk-sketsa img { flex: 1; min-height: 0; width: 100%; object-fit: contain; margin-top: 1mm; }
-  .fk-batas { border: 1.5px solid var(--ink-line); padding: 1mm; margin-bottom: 2mm; }
+  .fk-batas { border: 1.5px solid var(--ink-line); padding: 1mm; }
   .fk-batas dl { display: grid; grid-template-columns: 1fr 1fr; margin: 0; }
   .fk-batas dd { margin: 0; }
-  .ttd-tumpuk { text-align: center; break-inside: avoid; }
+  .ttd-tumpuk { text-align: center; font-size: 7pt; break-inside: avoid; }
   .ttd-tumpuk > div { margin-top: 1.5mm; }
-  /* Tiga tanda tangan ke bawah: ruangnya kira-kira 40% dari blok biasa */
-  .ttd-tumpuk .ttd-ruang { height: calc(var(--ttd-ruang, 22mm) * .4); }
+  /* Tiga tanda tangan ke bawah: ruangnya sedikit lebih pendek dari blok biasa */
+  .ttd-tumpuk .ttd-ruang { height: calc(var(--ttd-ruang, 22mm) * .8); }
 
   .papan-nama { border: 2px solid var(--ink-line); min-height: 170mm; display: flex; flex-direction: column; }
   .papan-kepala { text-align: center; font-weight: 700; padding: 6mm; border-bottom: 2px solid var(--ink-line); }
