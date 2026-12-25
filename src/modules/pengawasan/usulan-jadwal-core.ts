@@ -114,7 +114,7 @@ export interface HasilUsulan {
   mingguWajar: number | null
 }
 
-interface Kegiatan { menu: string; menuUrutan: number; tahap: Tahap; kerja: number; item: { id: string; kerja: number }[]; sisa: number; dahulu: { k: Kegiatan; bagian: number; jeda: number }[] }
+export interface Kegiatan { menu: string; menuUrutan: number; tahap: Tahap; kerja: number; item: { id: string; kerja: number }[]; sisa: number; dahulu: { k: Kegiatan; bagian: number; jeda: number }[] }
 interface Simulasi { selesai: boolean; riwayat: number[][] }
 
 /** Taksiran untuk item tanpa koefisien upah bila proyek tidak punya pembanding: ±30% harga adalah upah, ±Rp160 ribu per orang-hari. */
@@ -214,17 +214,21 @@ export function rapikanPorsi(id: string, bagian: number[]): JadwalBaru {
 
 const rentang = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i)
 
-export function usulanJadwal(item: ItemUsulan[], nMinggu: number): HasilUsulan {
-  const n = Math.max(1, Math.floor(nMinggu))
+/** Item dikelompokkan jadi kegiatan (bangunan × tahap) lengkap dengan kebutuhan tenaga dan syarat mulainya. */
+export function siapkanKegiatan(item: ItemUsulan[]) {
   const bertahap = item.map((i) => ({ ...i, tahap: tahapItem(i) }))
   const lapangan = bertahap.filter((i) => SYARAT[i.tahap])
-
   // Orang-hari item tanpa koefisien upah: pembanding orang-hari per rupiah dari tahap yang sama, lalu seluruh proyek.
   const rasio = lapangan.filter((i) => (i.orangHari ?? 0) > 0 && i.nilai > 0).map((i) => ({ tahap: i.tahap, r: i.orangHari! / i.nilai }))
   const rasioUmum = rasio.length >= 5 ? tengah(rasio.map((x) => x.r)) : OH_PER_RUPIAH
   const rasioTahap = (t: Tahap) => { const xs = rasio.filter((x) => x.tahap === t).map((x) => x.r); return xs.length ? tengah(xs) : rasioUmum }
   const kerja = (i: (typeof lapangan)[number]) => Math.max(0.05, i.orangHari ?? Math.max(0, i.nilai) * rasioTahap(i.tahap))
-  const keg = susunKegiatan(lapangan.map((i) => ({ ...i, kerja: kerja(i) })))
+  return { bertahap, lapangan, keg: susunKegiatan(lapangan.map((i) => ({ ...i, kerja: kerja(i) }))) }
+}
+
+export function usulanJadwal(item: ItemUsulan[], nMinggu: number): HasilUsulan {
+  const n = Math.max(1, Math.floor(nMinggu))
+  const { bertahap, lapangan, keg } = siapkanKegiatan(item)
   const total = keg.reduce((s, k) => s + k.kerja, 0)
 
   const hasil = new Map<string, JadwalBaru>()

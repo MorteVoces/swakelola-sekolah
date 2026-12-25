@@ -22,9 +22,11 @@ import { ajukanRevisiJadwal, ambilJadwal, bukaKunciJadwal, sahkanJadwal, setujui
 import { usePengawasan, type DataPengawasan, type JadwalBaru, type JadwalRevisi } from './api-pengawasan'
 import { GridJadwal } from './GridJadwal'
 import { dariBaru, itemTanpaJadwal, keBaru, perubahanRevisi, sidikJadwal } from './jadwal-core'
-import { orangHariItem, usulanJadwal, type HasilUsulan } from './usulan-jadwal-core'
+import { orangHariItem, usulanJadwal, type HasilUsulan, type ItemUsulan } from './usulan-jadwal-core'
 import { DialogCatatan } from '../../layout/DialogCatatan'
+import { jalurKritis } from './jalur-kritis-core'
 import { KurvaS } from './KurvaS'
+import { PanelJalurKritis } from './PanelJalurKritis'
 import { kurvaRencana } from './progres-core'
 import { formatPersen, hariIniIso, itemPelaksanaan, ringkasProgres, volumeKontrak, type Ringkasan } from './ringkas'
 
@@ -72,6 +74,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
   const [pratinjau, setPratinjau] = useState<HasilUsulan | null>(null)
   const [terpakai, setTerpakai] = useState<HasilUsulan | null>(null)
   const [grafik, setGrafik] = useState(true)
+  const [tandaiKritis, setTandaiKritis] = useState(true)
   const [galat, setGalat] = useState<string | null>(null)
   const [proses, setProses] = useState(false)
   const [tolak, setTolak] = useState<JadwalRevisi | null>(null)
@@ -98,24 +101,27 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
     },
   })
 
-  const menuPer = new Map(rab.menu.map((m) => [m.id, m]))
-  const usulan = () => {
+  const itemUsulan = useMemo<ItemUsulan[]>(() => {
+    const menuPer = new Map(rab.menu.map((m) => [m.id, m]))
     const per = new Map(r.item.map((i) => [i.id, i]))
     const orangHari = orangHariItem(r.item, rab.komponen)
-    return usulanJadwal(rab.item.map((i) => ({
+    return rab.item.map((i) => ({
       id: i.id, menuId: i.menu_id, menuUrutan: menuPer.get(i.menu_id)?.urutan ?? 0, urutan: i.urutan,
       uraian: i.uraian, kelompok: kelompokItem(i), kategori: menuPer.get(i.menu_id)?.kategori ?? 'rehabilitasi',
       nilai: Number(per.get(i.id)?.jumlah ?? 0n), orangHari: orangHari.get(i.id) ?? null,
-    })), r.nMinggu)
-  }
+    }))
+  }, [rab, r.item])
+  const usulan = () => usulanJadwal(itemUsulan, r.nMinggu)
 
   // Buka pertama tanpa jadwal: langsung tampilkan usulan otomatis (tersimpan otomatis seperti perubahan biasa)
   useEffect(() => {
-    if (bisaUbah && server.length === 0 && rab.item.length > 0) { const u = usulan(); setKerja(u.jadwal); setTerpakai(u) }
+    if (bisaUbah && server.length === 0 && kerja.length === 0 && rab.item.length > 0) { const u = usulan(); setKerja(u.jadwal); setTerpakai(u) }
+    // Peran pengguna bisa baru termuat setelah halaman tampil, jadi diperiksa lagi saat hak ubahnya diketahui
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [bisaUbah])
 
   const tampil = revisi ?? (bisaUbah ? pratinjau?.jadwal ?? kerja : server)
+  const jalur = useMemo(() => jalurKritis(itemUsulan, tampil), [itemUsulan, tampil])
   const modeGrid: 'klik' | 'angka' | 'baca' = (bisaUbah && !pratinjau) || revisi ? mode : 'baca'
   const ganti = (j: JadwalBaru) => {
     const f = (xs: JadwalBaru[]) => [...xs.filter((x) => x.rab_item_id !== j.rab_item_id), j]
@@ -219,6 +225,8 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Progres fisik {formatPersen(r.progresFisik)} · rencana minggu ke-{r.mingguSekarang} {formatPersen(r.mingguSekarang > 0 ? rencana[r.mingguSekarang - 1] ?? 0 : 0)}</p>
       </div>
 
+      <PanelJalurKritis jalur={jalur} menu={rab.menu} aktif={tandaiKritis} onAktif={setTandaiKritis} />
+
       {((bisaUbah && !pratinjau) || revisi) && (
         <div className="flex flex-wrap items-center gap-2">
           <div role="radiogroup" aria-label="Cara mengisi" className="flex gap-2">
@@ -240,7 +248,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
             : 'Digunakan untuk: mengatur porsi tiap minggu. Angka di sel sama dengan mode Klik minggu: bobot item di minggu itu (persen dari total proyek); jumlah tiap baris harus sama dengan bobot item. Isi 0 untuk mematikan minggu.'}
       </p>
 
-      <GridJadwal item={r.item} menu={rab.menu} jadwal={tampil} nMinggu={nMinggu} mode={modeGrid} onUbah={ganti} onHapus={hapus} />
+      <GridJadwal item={r.item} menu={rab.menu} jadwal={tampil} nMinggu={nMinggu} mode={modeGrid} longgar={tandaiKritis ? jalur.longgar : undefined} onUbah={ganti} onHapus={hapus} />
 
       {bisaUbah && !pratinjau && (
         <div className="flex flex-wrap items-center gap-2 justify-end">
