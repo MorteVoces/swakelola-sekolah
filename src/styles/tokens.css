@@ -388,10 +388,10 @@
     --ink: #000000;
     --ink-line: #000000;
     --paper-shade: #F1F5F9;
-    /* Formulir penilaian kerusakan (dokumen cetak): hanya abu tipis untuk kepala tabel dan kolom hitungan */
-    --kertas-kepala: #BFC5CD;
-    --kertas-hitung: #E1E5EA;
-    --kertas-garis: #4B5563;
+    /* Formulir penilaian kerusakan (dokumen cetak): cream dinas untuk kepala tabel dan kolom hasil */
+    --kertas-kepala: #EBDDC0;
+    --kertas-hitung: #F8F2E4;
+    --kertas-garis: #57534E;
     /* Jadwal pelaksanaan klasik (dokumen cetak) */
     --jadwal-batang: #CBD5E1;
     --kurva-rencana: #1D4ED8;
