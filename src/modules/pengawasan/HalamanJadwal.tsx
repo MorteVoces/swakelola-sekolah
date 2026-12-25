@@ -21,7 +21,8 @@ import { useJabatan } from '../tim/useJabatan'
 import { ajukanRevisiJadwal, ambilJadwal, bukaKunciJadwal, sahkanJadwal, setujuiRevisiJadwal, simpanJadwalSemua, tarikRevisiJadwal, tolakRevisiJadwal } from './api-jadwal'
 import { usePengawasan, type DataPengawasan, type JadwalBaru, type JadwalRevisi } from './api-pengawasan'
 import { GridJadwal } from './GridJadwal'
-import { dariBaru, itemTanpaJadwal, keBaru, perubahanRevisi, sidikJadwal, usulanJadwal } from './jadwal-core'
+import { dariBaru, itemTanpaJadwal, keBaru, perubahanRevisi, sidikJadwal } from './jadwal-core'
+import { orangHariItem, usulanJadwal, type HasilUsulan } from './usulan-jadwal-core'
 import { DialogCatatan } from '../../layout/DialogCatatan'
 import { KurvaS } from './KurvaS'
 import { kurvaRencana } from './progres-core'
@@ -67,7 +68,9 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
   const [alasan, setAlasan] = useState('')
   const [galatAlasan, setGalatAlasan] = useState<string | null>(null)
   const [mode, setMode] = useState<'klik' | 'angka'>('klik')
-  const [usulanBaru, setUsulanBaru] = useState(false)
+  // Usulan yang sedang dilihat (belum mengubah jadwal) dan usulan yang baru saja dipakai (keterangan dasarnya)
+  const [pratinjau, setPratinjau] = useState<HasilUsulan | null>(null)
+  const [terpakai, setTerpakai] = useState<HasilUsulan | null>(null)
   const [grafik, setGrafik] = useState(true)
   const [galat, setGalat] = useState<string | null>(null)
   const [proses, setProses] = useState(false)
@@ -96,24 +99,28 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
   })
 
   const menuPer = new Map(rab.menu.map((m) => [m.id, m]))
-  const bobotPer = new Map(r.item.map((i) => [i.id, i.bobot]))
-  const usulan = () => usulanJadwal(rab.item.map((i) => ({
-    id: i.id, menuUrutan: menuPer.get(i.menu_id)?.urutan ?? 0, urutan: i.urutan, kelompok: kelompokItem(i),
-    kategori: menuPer.get(i.menu_id)?.kategori ?? 'rehabilitasi', bobot: bobotPer.get(i.id) ?? 0,
-  })), nMinggu)
+  const usulan = () => {
+    const per = new Map(r.item.map((i) => [i.id, i]))
+    const orangHari = orangHariItem(r.item, rab.komponen)
+    return usulanJadwal(rab.item.map((i) => ({
+      id: i.id, menuId: i.menu_id, menuUrutan: menuPer.get(i.menu_id)?.urutan ?? 0, urutan: i.urutan,
+      uraian: i.uraian, kelompok: kelompokItem(i), kategori: menuPer.get(i.menu_id)?.kategori ?? 'rehabilitasi',
+      nilai: Number(per.get(i.id)?.jumlah ?? 0n), orangHari: orangHari.get(i.id) ?? null,
+    })), r.nMinggu)
+  }
 
   // Buka pertama tanpa jadwal: langsung tampilkan usulan otomatis (tersimpan otomatis seperti perubahan biasa)
   useEffect(() => {
-    if (bisaUbah && server.length === 0 && rab.item.length > 0) { setKerja(usulan()); setUsulanBaru(true) }
+    if (bisaUbah && server.length === 0 && rab.item.length > 0) { const u = usulan(); setKerja(u.jadwal); setTerpakai(u) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const tampil = revisi ?? (bisaUbah ? kerja : server)
-  const modeGrid: 'klik' | 'angka' | 'baca' = bisaUbah || revisi ? mode : 'baca'
+  const tampil = revisi ?? (bisaUbah ? pratinjau?.jadwal ?? kerja : server)
+  const modeGrid: 'klik' | 'angka' | 'baca' = (bisaUbah && !pratinjau) || revisi ? mode : 'baca'
   const ganti = (j: JadwalBaru) => {
     const f = (xs: JadwalBaru[]) => [...xs.filter((x) => x.rab_item_id !== j.rab_item_id), j]
     if (revisi) setRevisi(f(revisi)); else setKerja(f)
-    setUsulanBaru(false)
+    setTerpakai(null)
   }
   const hapus = (itemId: string) => {
     if (revisi) setRevisi(revisi.filter((x) => x.rab_item_id !== itemId)); else setKerja((xs) => xs.filter((x) => x.rab_item_id !== itemId))
@@ -131,10 +138,11 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
     setProses(true)
     try { await f(); await segarkan(); return true } catch (e) { setGalat(e instanceof Error ? e.message : 'Gagal menyimpan'); return false } finally { setProses(false) }
   }
-  const susunUlang = async () => {
-    if (kerja.length && !await tanya('Susun ulang akan mengganti jadwal yang sudah diatur. Lanjut?')) return
-    setKerja(usulan())
-    setUsulanBaru(true)
+  const kosong = itemTanpaJadwal(rab.item.map((i) => i.id), kerja)
+  const pakaiUsulan = (u: HasilUsulan, hanyaKosong = false) => {
+    setKerja(hanyaKosong ? [...kerja, ...u.jadwal.filter((j) => kosong.includes(j.rab_item_id))] : u.jadwal)
+    setTerpakai(hanyaKosong ? null : u)
+    setPratinjau(null)
   }
   const sahkan = async () => {
     if (!(await otomatis.simpanSekarang())) {
@@ -185,8 +193,22 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
         </div>
       )}
 
-      {usulanBaru && bisaUbah && (
-        <p className="list-row text-sm" role="status">Usulan otomatis dari RAB: persiapan di minggu 1, mebeler di dua minggu terakhir, Management sepanjang pekerjaan, pekerjaan lain berurutan sesuai bobot. Klik sel untuk menggeser.</p>
+      {bisaUbah && pratinjau && (
+        <section className="grup-form space-y-2" aria-label="Usulan otomatis">
+          <h2 className="font-semibold">Usulan otomatis</h2>
+          <p className="text-sm">Grafik dan tabel di bawah menampilkan usulan. Jadwal Anda belum berubah sampai usulan dipakai.</p>
+          <DasarUsulan u={pratinjau} nMinggu={r.nMinggu} />
+          <div className="flex flex-wrap gap-2 justify-end">
+            <button type="button" className="btn" onClick={() => setPratinjau(null)}>Batal</button>
+            {kosong.length > 0 && kosong.length < rab.item.length && (
+              <button type="button" className="btn" onClick={() => pakaiUsulan(pratinjau, true)}>Isi {kosong.length} item yang kosong saja</button>
+            )}
+            <button type="button" className="btn btn-primary" onClick={() => pakaiUsulan(pratinjau)}>Pakai usulan</button>
+          </div>
+        </section>
+      )}
+      {bisaUbah && !pratinjau && terpakai && (
+        <div className="list-row text-sm" role="status"><DasarUsulan u={terpakai} nMinggu={r.nMinggu} /></div>
       )}
 
       <div className="card space-y-2">
@@ -194,10 +216,10 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
           {grafik ? <ChevronDown aria-hidden="true" size={15} strokeWidth={1.75} /> : <ChevronRight aria-hidden="true" size={15} strokeWidth={1.75} />} Grafik kurva S
         </button>
         {grafik && <KurvaS rencana={rencana} realisasi={r.realisasi.slice(0, nMinggu)} mingguSekarang={r.mingguSekarang} />}
-        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Progres fisik {formatPersen(r.progresFisik)} · rencana minggu ke-{r.mingguSekarang} {formatPersen(r.rencanaSekarang)}</p>
+        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Progres fisik {formatPersen(r.progresFisik)} · rencana minggu ke-{r.mingguSekarang} {formatPersen(r.mingguSekarang > 0 ? rencana[r.mingguSekarang - 1] ?? 0 : 0)}</p>
       </div>
 
-      {(bisaUbah || revisi) && (
+      {((bisaUbah && !pratinjau) || revisi) && (
         <div className="flex flex-wrap items-center gap-2">
           <div role="radiogroup" aria-label="Cara mengisi" className="flex gap-2">
             {([['klik', 'Klik minggu'], ['angka', 'Edit angka']] as const).map(([k, t]) => (
@@ -207,7 +229,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
             ))}
           </div>
           <span className="grow" />
-          {bisaUbah && <button type="button" className="btn btn-sm" onClick={susunUlang}>Susun ulang otomatis</button>}
+          {bisaUbah && <button type="button" className="btn btn-sm" disabled={!rab.item.length} onClick={() => setPratinjau(usulan())}>Usulan otomatis</button>}
         </div>
       )}
       <p className="form-ket">
@@ -220,7 +242,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
 
       <GridJadwal item={r.item} menu={rab.menu} jadwal={tampil} nMinggu={nMinggu} mode={modeGrid} onUbah={ganti} onHapus={hapus} />
 
-      {bisaUbah && (
+      {bisaUbah && !pratinjau && (
         <div className="flex flex-wrap items-center gap-2 justify-end">
           {otomatis.status === 'galat' && <p className="field-error mr-auto">{otomatis.pesan}</p>}
           {alasanSahkan && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{alasanSahkan}</p>}
@@ -249,6 +271,23 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
         </section>
       )}
     </section>
+  )
+}
+
+/** Dasar hitungan usulan, supaya perencana bisa menilai apakah jumlah tenaganya masuk akal. */
+function DasarUsulan({ u, nMinggu }: { u: HasilUsulan; nMinggu: number }) {
+  const puncak = Math.max(...u.orangPerMinggu)
+  return (
+    <div className="space-y-1 text-sm">
+      <p>Usulan otomatis dihitung dari kebutuhan tenaga (koefisien upah × volume) dan urutan kerja tiap bangunan, termasuk jeda beton mengeras dan plesteran kering.</p>
+      {u.orangHari > 0 && (
+        <p>Kebutuhan sekitar {Math.ceil(u.orangHari).toLocaleString('id-ID')} orang-hari, paling ramai di minggu ke-{u.orangPerMinggu.indexOf(puncak) + 1} dengan rata-rata {Math.ceil(puncak).toLocaleString('id-ID')} orang per hari.</p>
+      )}
+      {u.ditaksir > 0 && <p>{u.ditaksir} item tidak punya koefisien upah, jadi tenaganya ditaksir dari harga.</p>}
+      {u.mingguWajar !== null && (
+        <p style={{ color: 'var(--warning)' }}>Durasi {nMinggu} minggu terlalu rapat untuk pekerjaan ini. Urutan kerja yang wajar butuh sekitar {u.mingguWajar} minggu, jadi jeda pengeringan dipersingkat dan jumlah tenaga dinaikkan.</p>
+      )}
+    </div>
   )
 }
 
