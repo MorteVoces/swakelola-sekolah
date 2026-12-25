@@ -103,6 +103,7 @@ test('pengawas mengajukan revisi jadwal; Team Leader menyetujui dan jadwal berga
   const konfirmasi = vi.spyOn(window, 'confirm').mockReturnValue(true)
   const r = buka('/proyek/p1/jadwal')
   await userEvent.click(await screen.findByRole('button', { name: 'Ajukan revisi jadwal' }))
+  await userEvent.click(screen.getByRole('radio', { name: 'Klik minggu' }))
   await userEvent.click(screen.getByRole('button', { name: 'Pasang plafon minggu 6' }))
   await userEvent.type(screen.getByLabelText('Alasan revisi'), 'Gypsum terlambat datang')
   await userEvent.click(screen.getByRole('button', { name: 'Kirim ke Team Leader' }))
