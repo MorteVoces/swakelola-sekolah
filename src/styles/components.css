@@ -830,6 +830,23 @@ body:has(.bilah-pilih) .app-main.ada-dock { padding-bottom: 168px; }
 body:has(.bar-simpan) { --naik-bilah: 72px; }
 /* HP: tekan lama memilih baris, bukan menyorot teks */
 @media (hover: none) { .bisa-pilih { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } }
+/* Kartu proyek: seret untuk mengatur urutan, garis menandai tempat jatuhnya */
+.kartu-proyek { position: relative; min-width: 0; }
+.kartu-proyek > .list-row { height: 100%; }
+.kartu-proyek[draggable="true"] { cursor: grab; }
+.kartu-proyek.is-pilih > .list-row { background: linear-gradient(var(--bg-hover), var(--bg-hover)), var(--baris-ruang); box-shadow: inset 3px 0 0 var(--accent-line); }
+.kartu-proyek.is-menu:not(.is-pilih) > .list-row { background: var(--bg-hover); }
+.kartu-proyek.is-sebelum::before, .kartu-proyek.is-sesudah::before { content: ''; position: absolute; border-radius: 2px; background: var(--accent-line); pointer-events: none; }
+@media (max-width: 639.98px) {
+  .kartu-proyek.is-sebelum::before, .kartu-proyek.is-sesudah::before { left: 0; right: 0; height: 4px; }
+  .kartu-proyek.is-sebelum::before { top: -10px; } .kartu-proyek.is-sesudah::before { bottom: -10px; }
+}
+@media (min-width: 640px) {
+  .kartu-proyek.is-sebelum::before, .kartu-proyek.is-sesudah::before { top: 0; bottom: 0; width: 4px; }
+  .kartu-proyek.is-sebelum::before { left: -10px; } .kartu-proyek.is-sesudah::before { right: -10px; }
+}
+.ket-sentuh { display: none; }
+@media (hover: none) { .ket-sentuh { display: inline; } .ket-tetikus { display: none; } }
 /* Sejajar dengan dock di area isi */
 @media (min-width: 1024px) { body:has(.app-sidebar) .bilah-pilih { left: calc(50% + 128px); } body:has(.sidebar-kecil) .bilah-pilih { left: calc(50% + 32px); } }
 
