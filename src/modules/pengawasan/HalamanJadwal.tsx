@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { tanya } from '../../layout/Tanya'
 import { Link, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronRight, Redo2, Undo2 } from 'lucide-react'
 import { GalatMuat } from '../../layout/GalatMuat'
 import { useSesi } from '../../auth/useSesi'
 import type { Proyek } from '../../lib/db-types'
@@ -20,6 +20,8 @@ import { useAnggotaKantor } from '../tim/api'
 import { useJabatan } from '../tim/useJabatan'
 import { ajukanRevisiJadwal, ambilJadwal, bukaKunciJadwal, sahkanJadwal, setujuiRevisiJadwal, simpanJadwalSemua, tarikRevisiJadwal, tolakRevisiJadwal } from './api-jadwal'
 import { usePengawasan, type DataPengawasan, type JadwalBaru, type JadwalRevisi } from './api-pengawasan'
+import { BatangJadwal } from './BatangJadwal'
+import { gabungJadwal, kelompokTahap } from './batang-core'
 import { GridJadwal } from './GridJadwal'
 import { dariBaru, itemTanpaJadwal, keBaru, perubahanRevisi, sidikJadwal } from './jadwal-core'
 import { orangHariItem, usulanJadwal, type HasilUsulan, type ItemUsulan } from './usulan-jadwal-core'
@@ -66,10 +68,14 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
   const server = useMemo(() => pg.jadwal.map(keBaru), [pg.jadwal])
   const nMinggu = Math.max(r.nMinggu, ...server.flatMap((j) => j.minggu))
   const [kerja, setKerja] = useState<JadwalBaru[]>(server)
+  /** Jadwal selama batang ditarik; belum disimpan. */
+  const [seret, setSeret] = useState<JadwalBaru[] | null>(null)
+  const [lampau, setLampau] = useState<JadwalBaru[][]>([])
+  const [depan, setDepan] = useState<JadwalBaru[][]>([])
   const [revisi, setRevisi] = useState<JadwalBaru[] | null>(null)
   const [alasan, setAlasan] = useState('')
   const [galatAlasan, setGalatAlasan] = useState<string | null>(null)
-  const [mode, setMode] = useState<'klik' | 'angka'>('klik')
+  const [mode, setMode] = useState<'batang' | 'klik' | 'angka'>('batang')
   // Usulan yang sedang dilihat (belum mengubah jadwal) dan usulan yang baru saja dipakai (keterangan dasarnya)
   const [pratinjau, setPratinjau] = useState<HasilUsulan | null>(null)
   const [terpakai, setTerpakai] = useState<HasilUsulan | null>(null)
@@ -84,13 +90,48 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
     qc.invalidateQueries({ queryKey: ['keputusan'] }),
   ])
 
+  const bisaEdit = (bisaUbah && !pratinjau) || !!revisi
+  const pasang = (v: JadwalBaru[]) => { if (revisi) setRevisi(v); else setKerja(v) }
+  /** Semua perubahan jadwal lewat sini supaya bisa diurungkan. */
+  const catat = (v: JadwalBaru[]) => {
+    setLampau((x) => [...x.slice(-49), revisi ?? kerja])
+    setDepan([])
+    setTerpakai(null)
+    pasang(v)
+  }
+  const urungkan = () => {
+    const v = lampau.at(-1)
+    if (!v) return
+    setLampau(lampau.slice(0, -1)); setDepan([...depan, revisi ?? kerja]); setTerpakai(null); pasang(v)
+  }
+  const ulangi = () => {
+    const v = depan.at(-1)
+    if (!v) return
+    setDepan(depan.slice(0, -1)); setLampau([...lampau, revisi ?? kerja]); setTerpakai(null); pasang(v)
+  }
+  const aturRevisi = (v: JadwalBaru[] | null) => { setRevisi(v); setLampau([]); setDepan([]) }
+  const pintasan = useRef({ urungkan, ulangi, bisaEdit })
+  pintasan.current = { urungkan, ulangi, bisaEdit }
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (!pintasan.current.bisaEdit || !(e.ctrlKey || e.metaKey) || (t.matches?.('input:not([type=radio]):not([type=checkbox]), textarea, select'))) return
+      const k = e.key.toLowerCase()
+      if (k !== 'z' && k !== 'y') return
+      e.preventDefault()
+      if (k === 'y' || e.shiftKey) pintasan.current.ulangi(); else pintasan.current.urungkan()
+    }
+    window.addEventListener('keydown', f)
+    return () => window.removeEventListener('keydown', f)
+  }, [])
+
   // Versi server yang terakhir kita ketahui; bila server berbeda saat akan menyimpan, berarti ada penyusun lain.
   const dasar = useRef(sidikJadwal(server))
   const otomatis = useSimpanOtomatis({
     nilai: kerja,
     valid: bisaUbah,
     label: 'Kurva S rencana',
-    pulihkan: setKerja,
+    pulihkan: (v) => catat(v),
     simpan: async (v) => {
       if (sidikJadwal(await ambilJadwal(proyekId)) !== dasar.current) {
         throw new Error('Kurva S baru saja diubah orang lain. Muat ulang halaman untuk melihat versi terbaru; perubahan Anda belum disimpan.')
@@ -120,16 +161,15 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bisaUbah])
 
-  const tampil = revisi ?? (bisaUbah ? pratinjau?.jadwal ?? kerja : server)
+  const kelompok = useMemo(() => kelompokTahap(itemUsulan), [itemUsulan])
+  const tampil = seret ?? revisi ?? (bisaUbah ? pratinjau?.jadwal ?? kerja : server)
   const jalur = useMemo(() => jalurKritis(itemUsulan, tampil), [itemUsulan, tampil])
-  const modeGrid: 'klik' | 'angka' | 'baca' = (bisaUbah && !pratinjau) || revisi ? mode : 'baca'
+  const modeGrid: 'klik' | 'angka' | 'baca' = bisaEdit && mode !== 'batang' ? mode : 'baca'
   const ganti = (j: JadwalBaru) => {
-    const f = (xs: JadwalBaru[]) => [...xs.filter((x) => x.rab_item_id !== j.rab_item_id), j]
-    if (revisi) setRevisi(f(revisi)); else setKerja(f)
-    setTerpakai(null)
+    catat([...(revisi ?? kerja).filter((x) => x.rab_item_id !== j.rab_item_id), j])
   }
   const hapus = (itemId: string) => {
-    if (revisi) setRevisi(revisi.filter((x) => x.rab_item_id !== itemId)); else setKerja((xs) => xs.filter((x) => x.rab_item_id !== itemId))
+    catat((revisi ?? kerja).filter((x) => x.rab_item_id !== itemId))
   }
   const tanpa = itemTanpaJadwal(rab.item.map((i) => i.id), tampil)
   const rencana = kurvaRencana(r.item, tampil.map(dariBaru), nMinggu)
@@ -146,7 +186,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
   }
   const kosong = itemTanpaJadwal(rab.item.map((i) => i.id), kerja)
   const pakaiUsulan = (u: HasilUsulan, hanyaKosong = false) => {
-    setKerja(hanyaKosong ? [...kerja, ...u.jadwal.filter((j) => kosong.includes(j.rab_item_id))] : u.jadwal)
+    catat(hanyaKosong ? [...kerja, ...u.jadwal.filter((j) => kosong.includes(j.rab_item_id))] : u.jadwal)
     setTerpakai(hanyaKosong ? null : u)
     setPratinjau(null)
   }
@@ -162,7 +202,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
     if (!alasan.trim()) { setGalatAlasan('Isi alasan revisi'); return }
     setGalatAlasan(null)
     const ok = await jalankan(() => ajukanRevisiJadwal(proyekId, alasan, revisi ?? []))
-    if (ok) { setRevisi(null); setAlasan('') }
+    if (ok) { aturRevisi(null); setAlasan('') }
   }
   const alasanSahkan = proyek.status_rab !== 'disahkan' ? 'RAB belum dikunci' : tanpa.length ? `${tanpa.length} item belum dijadwalkan` : null
   const status = !draf ? (usulanRevisi.length ? 'Revisi diajukan' : 'Terkunci') : 'Draf'
@@ -227,28 +267,39 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
 
       <PanelJalurKritis jalur={jalur} menu={rab.menu} aktif={tandaiKritis} onAktif={setTandaiKritis} />
 
-      {((bisaUbah && !pratinjau) || revisi) && (
+      {rab.item.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <div role="radiogroup" aria-label="Cara mengisi" className="flex gap-2">
-            {([['klik', 'Klik minggu'], ['angka', 'Edit angka']] as const).map(([k, t]) => (
-              <label key={k} className={`seg-btn cursor-pointer${mode === k ? ' is-active' : ''}`}>
-                <input type="radio" name="mode-jadwal" className="sr-only" checked={mode === k} onChange={() => setMode(k)} />{t}
+          <div role="radiogroup" aria-label={bisaEdit ? 'Cara mengisi' : 'Tampilan jadwal'} className="flex gap-2">
+            {(bisaEdit ? [['batang', 'Per tahap'], ['klik', 'Klik minggu'], ['angka', 'Edit angka']] as const : [['batang', 'Per tahap'], ['klik', 'Per item']] as const).map(([k, t]) => (
+              <label key={k} className={`seg-btn cursor-pointer${mode === k || (!bisaEdit && k === 'klik' && mode === 'angka') ? ' is-active' : ''}`}>
+                <input type="radio" name="mode-jadwal" className="sr-only" checked={mode === k || (!bisaEdit && k === 'klik' && mode === 'angka')} onChange={() => setMode(k)} />{t}
               </label>
             ))}
           </div>
           <span className="grow" />
-          {bisaUbah && <button type="button" className="btn btn-sm" disabled={!rab.item.length} onClick={() => setPratinjau(usulan())}>Usulan otomatis</button>}
+          {bisaEdit && (
+            <>
+              <button type="button" className="btn btn-sm" title="Ctrl+Z" disabled={!lampau.length} onClick={urungkan}><Undo2 aria-hidden="true" size={15} strokeWidth={1.75} /> Urungkan</button>
+              <button type="button" className="btn btn-sm" title="Ctrl+Y" disabled={!depan.length} onClick={ulangi}><Redo2 aria-hidden="true" size={15} strokeWidth={1.75} /> Ulangi</button>
+            </>
+          )}
+          {bisaUbah && !pratinjau && <button type="button" className="btn btn-sm" disabled={!rab.item.length} onClick={() => setPratinjau(usulan())}>Usulan otomatis</button>}
         </div>
       )}
       <p className="form-ket">
-        {modeGrid === 'baca'
+        {bisaEdit && mode === 'batang'
+          ? 'Digunakan untuk: mengatur minggu kerja per tahap. Tarik batang untuk menggeser semua item di dalamnya, tarik ujungnya untuk mengubah lama kerja, dan buka tahap untuk mengatur item satu per satu.'
+          : modeGrid === 'baca'
           ? 'Digunakan untuk: melihat minggu kerja tiap item dan rencana kumulatif yang menjadi acuan progres.'
           : mode === 'klik'
             ? 'Digunakan untuk: menentukan minggu kerja tiap item. Klik sel untuk menyalakan atau mematikan minggu, lalu pilih pola porsinya: rata, naik, atau menurun. Angka di sel = bobot item di minggu itu (persen dari total proyek).'
             : 'Digunakan untuk: mengatur porsi tiap minggu. Angka di sel sama dengan mode Klik minggu: bobot item di minggu itu (persen dari total proyek); jumlah tiap baris harus sama dengan bobot item. Isi 0 untuk mematikan minggu.'}
       </p>
 
-      <GridJadwal item={r.item} menu={rab.menu} jadwal={tampil} nMinggu={nMinggu} mode={modeGrid} longgar={tandaiKritis ? jalur.longgar : undefined} onUbah={ganti} onHapus={hapus} />
+      {mode === 'batang' ? (
+        <BatangJadwal item={r.item} menu={rab.menu} kelompok={kelompok} jadwal={tampil} nMinggu={nMinggu} baca={!bisaEdit} longgar={tandaiKritis ? jalur.longgar : undefined}
+          onSeret={(js) => setSeret(js && gabungJadwal(revisi ?? kerja, js))} onUbah={(js) => catat(gabungJadwal(revisi ?? kerja, js))} />
+      ) : <GridJadwal item={r.item} menu={rab.menu} jadwal={tampil} nMinggu={nMinggu} mode={modeGrid} longgar={tandaiKritis ? jalur.longgar : undefined} onUbah={ganti} onHapus={hapus} />}
 
       {bisaUbah && !pratinjau && (
         <div className="flex flex-wrap items-center gap-2 justify-end">
@@ -260,7 +311,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
 
       {!draf && pengawas && !revisi && (
         <div className="flex justify-end">
-          <button type="button" className="btn" onClick={() => { setRevisi(server); setMode('klik') }}>Ajukan revisi jadwal</button>
+          <button type="button" className="btn" onClick={() => { aturRevisi(server); setMode('batang') }}>Ajukan revisi jadwal</button>
         </div>
       )}
       {revisi && (
@@ -273,7 +324,7 @@ function IsiJadwal({ proyek, rab, pg, r }: { proyek: Proyek; rab: DataRab; pg: D
             {galatAlasan && <p className="field-error">{galatAlasan}</p>}
           </div>
           <div className="flex gap-2 justify-end">
-            <button type="button" className="btn" onClick={async () => { if (await tanya('Buang usulan revisi ini?')) { setRevisi(null); setAlasan(''); setGalatAlasan(null) } }}>Batal</button>
+            <button type="button" className="btn" onClick={async () => { if (await tanya('Buang usulan revisi ini?')) { aturRevisi(null); setAlasan(''); setGalatAlasan(null) } }}>Batal</button>
             <button type="button" className="btn btn-primary" disabled={proses} onClick={() => void kirimRevisi()}>Kirim ke Team Leader</button>
           </div>
         </section>
